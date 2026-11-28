@@ -1,0 +1,192 @@
+import { X } from "lucide-react";
+import { useId, useState } from "react";
+import { ApiError, errorMessage, unwrap, useLibMutation, useVariants, type Exercise, type Variant, type VariantScheme } from "@/api";
+import { ErrorAlert } from "@/components/LoadError";
+import { Chip } from "@/components/library/Chip";
+import { SchemeForm } from "@/components/library/SchemeForm";
+import { draftFromVariant, draftToScheme, newDraft, type SchemeDraft } from "@/components/library/schemeDraft";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { usedByLabel } from "@/lib/library";
+import { schemeLabel, styleLabel, variantLabel } from "@/lib/scheme";
+import { cn } from "@/lib/utils";
+import type { PickResult, PickTarget } from "./pick";
+
+const OTHER = "other";
+const NEW = "new";
+
+/**
+ * The shared variation-then-scheme picker (web/AGENTS.md "Add exercise"):
+ * 1 · Which variation? (chips, plus Other… to name a new one), then
+ * 2 · Sets & reps for it: an existing variant (with the routines using it)
+ * or New scheme. Picking an existing scheme reuses its variant.
+ */
+export function VariationPicker({
+  exercise,
+  target,
+  onPicked,
+  onClose,
+}: {
+  exercise: Exercise;
+  target: PickTarget;
+  onPicked: (r: PickResult) => void;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const variations = exercise.variations.filter((v) => !v.archived);
+  const all = useVariants(exercise.id).data ?? [];
+  const isolated = (variationId: string) => all.filter((v) => v.variation_id === variationId && v.superset_id === null);
+
+  const firstVariation = variations[0]?.id ?? OTHER;
+  const [variation, setVariation] = useState<string>(firstVariation);
+  const [otherName, setOtherName] = useState("");
+  // "" means "the variation's first variant, or New scheme when it has none".
+  const [scheme, setScheme] = useState<string>("");
+  const [draft, setDraft] = useState<SchemeDraft>(newDraft);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const options = variation === OTHER ? [] : isolated(variation);
+  // Until the variants load, or when the variation changes, start on its first variant.
+  const chosen: Variant | undefined = options.find((v) => v.id === scheme);
+  const effectiveScheme = chosen ? scheme : options.length && scheme !== NEW ? options[0].id : scheme;
+  const picked = options.find((v) => v.id === effectiveScheme);
+  const variationName = variation === OTHER ? otherName.trim() : (variations.find((v) => v.id === variation)?.name ?? "");
+
+  const pick = useLibMutation(async (api): Promise<PickResult> => {
+    let variationId = variation;
+    if (variation === OTHER) {
+      if (!otherName.trim()) throw new Error("Name the new variation.");
+      variationId = (
+        await unwrap(api.POST("/v1/exercises/{id}/variations", { params: { path: { id: exercise.id } }, body: { name: otherName.trim() } }))
+      ).id;
+    }
+    let body: VariantScheme;
+    if (picked) {
+      if (target === "routine") return { kind: "variant", variant: picked };
+      const copy = draftToScheme(draftFromVariant(picked), variationId, exercise);
+      body = copy.scheme!;
+    } else {
+      const r = draftToScheme(draft, variationId, exercise);
+      if (!r.scheme) throw new Error(r.problem);
+      body = r.scheme;
+    }
+    if (target === "superset") {
+      return { kind: "scheme", scheme: body, exerciseName: exercise.name, variationName, label: variantLabelOf(body, exercise) };
+    }
+    try {
+      return { kind: "variant", variant: await unwrap(api.POST("/v1/variants", { body })) };
+    } catch (err) {
+      // The scheme exists already (one variant per scheme): use that variant.
+      if (err instanceof ApiError && err.code === "variant_exists") {
+        const fresh = await unwrap(api.GET("/v1/variants", { params: { query: { exercise_id: exercise.id } } }));
+        const match = fresh.items.find((v) => v.variation_id === variationId && v.superset_id === null && sameScheme(v, body));
+        if (match) return { kind: "variant", variant: match };
+      }
+      throw err;
+    }
+  });
+
+  const addLabel = `Add ${variationName || "new variation"} · ${picked ? schemeLabel(picked) : "new scheme"}`;
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-primary bg-card p-3">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 font-semibold">{exercise.name}</span>
+        <Button variant="ghost" size="icon-sm" aria-label={`Close ${exercise.name}`} onClick={onClose}>
+          <X aria-hidden />
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span id={`${id}-v`} className="text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+          1 · Which variation?
+        </span>
+        <div role="radiogroup" aria-labelledby={`${id}-v`} className="flex flex-wrap gap-1.5">
+          {variations.map((v) => (
+            <Chip key={v.id} role="radio" aria-checked={variation === v.id} selected={variation === v.id} onClick={() => (setVariation(v.id), setScheme(""))}>
+              {v.name}
+            </Chip>
+          ))}
+          <Chip role="radio" aria-checked={variation === OTHER} selected={variation === OTHER} onClick={() => (setVariation(OTHER), setScheme(NEW))}>
+            Other…
+          </Chip>
+        </div>
+        {variation === OTHER && (
+          <Input aria-label="Name the variation" placeholder="e.g. Cable, Seated, Spider" value={otherName} maxLength={80} onChange={(e) => setOtherName(e.target.value)} autoFocus />
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span id={`${id}-s`} className="text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+          {`2 · Sets & reps for ${variationName || "the new variation"}`}
+        </span>
+        <div role="radiogroup" aria-labelledby={`${id}-s`} className="flex flex-col gap-1.5">
+          {options.map((v) => (
+            <SchemeOption key={v.id} checked={effectiveScheme === v.id} onSelect={() => setScheme(v.id)} title={variantLabel(v)} meta={`${styleLabel(v)} · ${v.used_by.length ? `in ${usedByLabel(v)}` : "planned"}`} drop={v.style === "drop"} />
+          ))}
+          <SchemeOption checked={!picked} onSelect={() => setScheme(NEW)} title="New scheme" dashed />
+        </div>
+        {!picked && (
+          <div className="rounded-lg border bg-background p-3">
+            <SchemeForm exercise={exercise} value={draft} onChange={setDraft} />
+          </div>
+        )}
+        {target === "superset" && picked && (
+          <p className="m-0 text-[13px] text-muted-foreground">The superset gets its own copy of this scheme, with its own target.</p>
+        )}
+      </div>
+
+      {(problem || pick.isError) && <ErrorAlert>{problem ?? (pick.error instanceof ApiError ? errorMessage(pick.error) : (pick.error as Error).message)}</ErrorAlert>}
+      <Button
+        className="h-12"
+        disabled={pick.isPending}
+        onClick={() => {
+          setProblem(null);
+          pick.mutate(undefined, { onSuccess: onPicked });
+        }}
+      >
+        {addLabel}
+      </Button>
+    </div>
+  );
+}
+
+function SchemeOption({ checked, onSelect, title, meta, drop, dashed }: { checked: boolean; onSelect: () => void; title: string; meta?: string; drop?: boolean; dashed?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      onClick={onSelect}
+      className={cn(
+        "flex min-h-12 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-left focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
+        dashed && "border-dashed",
+        checked ? "border-primary bg-primary/10" : "border-border bg-muted",
+      )}
+    >
+      <span aria-hidden className={cn("size-4 shrink-0 rounded-full border-2", checked ? "border-primary bg-primary" : "border-planned-border")} />
+      <span className="flex flex-col">
+        <span className={cn("text-sm font-semibold tabular-nums", drop && "text-drop-foreground")}>{title}</span>
+        {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
+      </span>
+    </button>
+  );
+}
+
+function sameScheme(v: Variant, s: VariantScheme): boolean {
+  if (v.style !== s.style || v.sets !== s.sets) return false;
+  if (s.style === "drop") return v.steps.map((x) => x.reps).join(">") === (s.steps ?? []).map((x) => x.reps).join(">");
+  return (v.reps ?? null) === (s.reps ?? null);
+}
+
+function variantLabelOf(s: VariantScheme, e: Exercise): string {
+  return variantLabel({
+    style: s.style,
+    sets: s.sets,
+    reps: s.reps ?? null,
+    steps: s.steps ?? [],
+    target_weight: s.target_weight ?? null,
+    target_seconds: s.target_seconds ?? null,
+    tracking: e.tracking,
+    load: e.load,
+  });
+}
