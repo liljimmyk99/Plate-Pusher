@@ -286,3 +286,12 @@ export function useUpdateWorkout() {
     },
   });
 }
+
+/** Finished workouts in a date range (one page): Today's week and last workout. */
+export function useWorkoutsInRange(from: string | undefined, to: string | undefined, limit = 20) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...workoutsKey, "list", "range", from, to, limit],
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/workouts", { params: { query: { from, to, limit } }, signal })),
+  });
+}
