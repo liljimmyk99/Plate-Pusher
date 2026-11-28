@@ -1,0 +1,97 @@
+/*
+ * Forge design tokens: the single place colours, fonts and radii are defined.
+ * Source of truth: web/AGENTS.md "Theme: Forge" and the design canvas (root
+ * AGENTS.md §1). Never hard-code hex values anywhere else.
+ *
+ * Dark only: there is no light theme and no theme setting.
+ *
+ * Two groups:
+ *   1. shadcn/ui's variables (--background, --primary, --sidebar-*, ...),
+ *      exactly as web/AGENTS.md lists them, plus the hover and foreground
+ *      variants the components need.
+ *   2. Our own variables (alerts, links, drop-set and superset badges, ...).
+ * Literal hex only (tokens.contrast.test.ts reads them), except where a value
+ * must follow the accent colour, which src/theme/accent.ts sets at runtime
+ * (--primary, --primary-foreground, --chart-1, --sidebar-primary,
+ * --sidebar-primary-foreground, and the info colour for the Blue accent).
+ */
+
+:root {
+  color-scheme: dark;
+  --radius: 0.625rem;
+
+  /* 1. shadcn/ui */
+  --background: #0a0c10;
+  --foreground: #eceef2;
+  --card: #11141a;
+  --card-foreground: #eceef2;
+  --popover: #171b23;
+  --popover-foreground: #eceef2;
+  --primary: #ff7a1a; /* accent: actions (Done, Start, progress, streaks, PRs) */
+  --primary-foreground: #1a0b00;
+  --primary-hover: color-mix(in srgb, var(--primary) 86%, #ffffff);
+  --secondary: #2563eb; /* blue: information actions */
+  --secondary-foreground: #ffffff;
+  --muted: #171b23;
+  --muted-foreground: #949cae;
+  --accent: #1c212b;
+  --accent-foreground: #eceef2;
+  --destructive: #f2555a;
+  --destructive-foreground: #1a0405;
+  --destructive-hover: #f47377;
+  --border: #242a36;
+  --input: #2e3543;
+  --ring: #60a5fa;
+  --chart-1: #ff7a1a; /* working weight (follows the accent) */
+  --chart-2: #60a5fa; /* target, e1RM, reps */
+  --chart-3: #fdba74;
+  --chart-4: #1d4ed8;
+  --chart-5: #94a3b8;
+  --sidebar: #0d1015;
+  --sidebar-foreground: #eceef2;
+  --sidebar-muted-foreground: #a3abbc;
+  --sidebar-primary: #ff7a1a;
+  --sidebar-primary-foreground: #1a0b00;
+  --sidebar-accent: #171b23;
+  --sidebar-accent-foreground: #eceef2;
+  --sidebar-border: #1c212b;
+  --sidebar-ring: #60a5fa;
+  --sidebar-hover: #141821;
+
+  /* 2. Plate Pusher */
+  --brand: #ff7a1a; /* the logo ring; fixed, never the accent */
+  --brand-dot: #60a5fa; /* the logo's centre */
+  --on-brand: #1a0b00;
+  --link: #60a5fa;
+  --link-hover: #93c5fd;
+  --info: #60a5fa; /* information: targets, prompts, focus (teal with the Blue accent) */
+  --info-alert-bg: #0c1730;
+  --info-alert-border: #1e3a8a;
+  --info-alert-text: #93c5fd;
+  --danger-alert-bg: #24100f;
+  --danger-alert-border: #6b2224;
+  --danger-alert-text: #ff8a8e;
+  --danger-alert-line: #f2555a;
+  --success: #22c55e;
+  --success-hover: #4ade80;
+  --success-foreground: #04140a;
+  --success-alert-bg: #0b2116;
+  --success-alert-border: #1f5a36;
+  --success-alert-text: #6ee7a0;
+  --selected: #0f1e3a;
+  --selected-foreground: #93c5fd;
+  --toast: #171b23;
+  --toast-foreground: #eceef2;
+  --drop-bg: #2a1a0c; /* drop-set badges: soft orange */
+  --drop-text: #fdba74;
+  --drop-border: #5a3412;
+  --superset-bg: #0f1e3a; /* superset badges: blue */
+  --superset-text: #93c5fd;
+  --superset-border: #1e3a8a;
+  --planned-border: #3a4252; /* planned / empty states: dashed */
+  --shadow-raised: 0 12px 32px rgb(0 0 0 / 0.5);
+
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-heading: "Space Grotesk Variable", "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+}

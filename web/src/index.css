@@ -1,0 +1,168 @@
+/*
+ * Tailwind CSS v4, tw-animate-css and the self-hosted fonts, with Tailwind's
+ * preflight (its CSS reset). Fonts are bundled (CSP: font-src 'self').
+ *
+ * The token values live in src/styles/tokens.css (Forge). `@theme inline`
+ * below only names them for Tailwind, so bg-card, text-muted-foreground,
+ * border-input, bg-drop and the rest resolve to var(--card) etc.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* App-wide element defaults, after preflight. Every utility still wins. */
+@layer base {
+  /* Preflight's borders default to currentColor; ours are the border token. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--foreground);
+    background: var(--background);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+
+  /* Numbers line up in columns everywhere (web/AGENTS.md, Fonts). */
+  input,
+  .tabular-nums,
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Plain text links (a Link that isn't a Button). Preflight strips colour and underline. */
+  a:where(:not([data-slot])) {
+    color: var(--link);
+    text-decoration: underline;
+  }
+
+  a:where(:not([data-slot])):hover {
+    color: var(--link-hover);
+  }
+
+  /* Not on the shadcn/ui components (data-slot), which draw their own 3px ring (#169). */
+  :where(:not([data-slot])):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* With the Red accent, destructive actions switch to an outlined style so
+     "act" and "danger" stay distinct (web/AGENTS.md, Accent colour). */
+  [data-accent="red"] [data-slot="button"][data-variant="destructive"] {
+    background: transparent;
+    color: var(--danger-alert-text);
+    border: 1px solid var(--danger-alert-line);
+  }
+
+  /* Reduced motion (#179): tw-animate-css's enter/exit animations and the
+     components' transitions don't check prefers-reduced-motion themselves.
+     0.01ms rather than none, so Radix still gets its animationend and unmounts
+     closed dialogs and menus. Sonner handles its own. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot],
+    [data-slot] * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-heading);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* shadcn/ui */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-hover: var(--sidebar-hover);
+
+  /* Plate Pusher */
+  --color-brand: var(--brand);
+  --color-brand-dot: var(--brand-dot);
+  --color-on-brand: var(--on-brand);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+  --color-info: var(--info);
+  --color-info-alert: var(--info-alert-bg);
+  --color-info-alert-border: var(--info-alert-border);
+  --color-info-alert-foreground: var(--info-alert-text);
+  --color-danger-alert: var(--danger-alert-bg);
+  --color-danger-alert-border: var(--danger-alert-border);
+  --color-danger-alert-foreground: var(--danger-alert-text);
+  --color-danger-alert-line: var(--danger-alert-line);
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-alert: var(--success-alert-bg);
+  --color-success-alert-border: var(--success-alert-border);
+  --color-success-alert-foreground: var(--success-alert-text);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-toast: var(--toast);
+  --color-toast-foreground: var(--toast-foreground);
+  --color-drop: var(--drop-bg);
+  --color-drop-foreground: var(--drop-text);
+  --color-drop-border: var(--drop-border);
+  --color-superset: var(--superset-bg);
+  --color-superset-foreground: var(--superset-text);
+  --color-superset-border: var(--superset-border);
+  --color-planned-border: var(--planned-border);
+}
