@@ -40,7 +40,7 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Every SQL value is a `?` parameter; only constant fragments are ever joined. | `backend/internal/store` |
 | Request types are generated from the OpenAPI spec, so malformed bodies are refused with `400` before handlers run. | `api/openapi.yaml`, `backend/internal/api` |
 | **Body caps:** every request body is wrapped in `http.MaxBytesReader` (1 MB); over the cap is `413 request_too_large`. The proxy caps `/v1/*` at 12 MiB as a backstop. | `backend/internal/http/limits.go`, `deploy/plate-pusher.caddy` |
-| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, which only the e2e stack sets. | `backend/internal/http/limits.go`, `backend/internal/config` |
+| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, which only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set; never Compose or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
 | Slow clients: `ReadHeaderTimeout` 5 s, read and idle timeouts 2 min, a 30 s write deadline per response. | `backend/cmd/api/main.go`, `backend/internal/http/limits.go` |
 
 ### Transport and headers
@@ -49,6 +49,7 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 |---|---|
 | HTTPS only, on the app's own tailnet hostname, with HSTS for one year (not for `localhost`). | `deploy/plate-pusher.caddy` |
 | The `api` and `web` containers publish ports on `127.0.0.1` only; nothing listens on a public interface. | `docker-compose.yml` |
+| The e2e/demo stack publishes its proxy on `127.0.0.1` only. The one exception is `scripts/web.sh --lan`, an opt-in for testing from a phone, which publishes it on every interface (`e2e/compose.lan.yml`) and warns that anyone on the network can reach it. Never used by the root Compose file or the server. | `e2e/compose.yml`, `e2e/compose.lan.yml` |
 | **Content-Security-Policy:** `'self'` only for scripts, styles, fonts and connections; no inline script, no `eval`, `frame-ancestors 'none'`. Fonts are self-hosted, so no font origin is allowed. Dependencies that would inject a `<style>` element are rewritten to constructed stylesheets. | `deploy/plate-pusher.caddy`, `web/plugins/cspSafeStyles.ts`, `web/src/lib/cspStyleSingleton.ts` |
 | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
 | The e2e stack serves through exactly this site block and checks HTTPS and HSTS. | `e2e/compose.yml`, `e2e/tests/smoke.spec.ts` |

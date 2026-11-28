@@ -13,7 +13,8 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 
 - `E2E_KEEP_STACK=1 npm test` leaves the stack running afterwards; `E2E_SKIP_STACK=1 npx playwright test …` reruns specs against it.
 - The stack is its own compose project on its own port, so it never touches the dev stack or its data.
-- `npm run seed` adds a demo admin to the running stack with generic made-up exercises, variations, variants, a superset and routines (workouts join in M2), and saves its generated password to a file in the temp folder.
+- `npm run seed` adds a demo admin (`demo` / `demo-password-123`, made up) to the running stack with generic exercises, variations, variants, a superset and routines (workouts join in M2). It leaves an account that already has data alone. `scripts/web.sh` runs the same seed, against a native API with `E2E_BASE_URL` (docs/demo-data.md). Keep it generic and extend it as milestones add data.
+- `compose.lan.yml` and `Caddyfile.lan` exist only for `scripts/web.sh --lan` (the stack reachable from the local network). The suite never uses them; keep `Caddyfile.lan`'s local block in step with `Caddyfile`.
 
 ## How it works
 

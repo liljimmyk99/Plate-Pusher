@@ -10,7 +10,8 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, type APIRequestContext } from "@playwright/test";
 
-export const BASE_URL = "https://localhost:18443";
+/** The e2e stack; `E2E_BASE_URL` points the seed at another API (scripts/web.sh). */
+export const BASE_URL = process.env.E2E_BASE_URL ?? "https://localhost:18443";
 /** The same stack under a name that isn't `localhost`, which gets HSTS. */
 export const HSTS_URL = "https://plate-pusher.localhost:18443";
 const E2E_DIR = dirname(dirname(fileURLToPath(import.meta.url)));

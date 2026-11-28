@@ -1,5 +1,16 @@
 # Running locally
 
+## With the script (demo data included)
+
+```bash
+scripts/web.sh              # native: Go API on :8080, Vite on :5173
+scripts/web.sh --docker     # the e2e Docker stack on https://localhost:18443
+scripts/web.sh --lan        # the Docker stack, also reachable from your local network
+scripts/web.sh --no-seed    # any mode, without the demo account
+```
+
+Native mode builds the API to `.local/pp-api`, installs web dependencies if needed, regenerates the API types, starts the API on its own database (`.local/demo.db`, log in `.local/api.log`), creates a `demo` / `demo-password-123` admin with sample data, and starts Vite. Ctrl-C stops both. Everything is in [demo-data.md](demo-data.md).
+
 ## With Docker Compose
 
 ```bash
