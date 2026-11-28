@@ -14,7 +14,7 @@ export const testMe = {
   display_name: null,
   role: "member",
   must_change_password: false,
-  onboarded: false,
+  onboarded: true,
 } as const;
 
 export const testLogin = (over: Partial<LoginResult> = {}): LoginResult => ({

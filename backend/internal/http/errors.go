@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -45,4 +46,25 @@ func weakPasswordError(field, issue string) api.Error {
 		Issue string `json:"issue"`
 	}{{Field: field, Issue: issue}}
 	return e
+}
+
+// writeStoreError answers the store's business-rule errors, which handlers
+// return as plain errors: ErrNotFound (404), ValidationError (400) and
+// RuleError (its own status and code). It reports whether it wrote one.
+func writeStoreError(w http.ResponseWriter, err error) bool {
+	var ve *store.ValidationError
+	var re *store.RuleError
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, api.ErrorErrorCodeNotFound, "Not found.")
+	case errors.As(err, &ve):
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(validationError(ve))
+	case errors.As(err, &re):
+		writeError(w, re.Status, api.ErrorErrorCode(re.Code), re.Message)
+	default:
+		return false
+	}
+	return true
 }

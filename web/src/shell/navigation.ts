@@ -14,19 +14,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: "/",
     label: "Today",
     Icon: House,
-    description: "Your workout in progress, this week's goal and a routine to start. Coming with routines (M1) and logging (M2).",
+    description: "Your workout in progress, this week's goal and a routine to start.",
   },
   {
     path: "/routines",
     label: "Routines",
     Icon: ListChecks,
-    description: "Routines grouped by split day, built from your exercises and supersets. Coming in M1.",
+    description: "Routines grouped by split day, built from your exercises and supersets.",
   },
   {
     path: "/exercises",
     label: "Exercises",
     Icon: Dumbbell,
-    description: "Your exercise library, with variations, variants and how-to notes. Coming in M1.",
+    description: "Your exercise library, with variations, variants and how-to notes.",
   },
   {
     path: "/history",

@@ -89,6 +89,11 @@
   --superset-text: #93c5fd;
   --superset-border: #1e3a8a;
   --planned-border: #3a4252; /* planned / empty states: dashed */
+  /* Accent presets as Settings swatches (theme/accent.ts holds the same values). */
+  --swatch-orange: #ff7a1a;
+  --swatch-blue: #3b82f6;
+  --swatch-green: #22c55e;
+  --swatch-red: #ef4444;
   --shadow-raised: 0 12px 32px rgb(0 0 0 / 0.5);
 
   --font-sans: "Inter Variable", Inter, system-ui, sans-serif;

@@ -8,7 +8,8 @@
     "report": "playwright show-report",
     "stack:up": "docker compose up -d --build --wait",
     "stack:down": "docker compose down -v",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed": "node support/seed.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

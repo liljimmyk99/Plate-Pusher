@@ -31,9 +31,8 @@ type NewUser struct {
 	Role               string // RoleAdmin or RoleMember
 }
 
-// AddUser inserts a user and returns the new id. Per-user seed data (the six
-// muscle groups, root AGENTS.md §4) joins this transaction in M1, when its
-// table exists.
+// AddUser inserts a user and returns the new id. The six seed muscle groups
+// (root AGENTS.md §4) are created in the same transaction.
 func AddUser(ctx context.Context, db *sql.DB, u NewUser) (int64, error) {
 	u.Username = strings.TrimSpace(u.Username)
 	if u.Username == "" {
@@ -69,6 +68,9 @@ func AddUser(ctx context.Context, db *sql.DB, u NewUser) (int64, error) {
 	}
 	id, err := res.LastInsertId()
 	if err != nil {
+		return 0, err
+	}
+	if err := seedMuscleGroups(ctx, tx, id); err != nil {
 		return 0, err
 	}
 	if err := tx.Commit(); err != nil {

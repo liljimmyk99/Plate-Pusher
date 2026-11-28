@@ -17,3 +17,5 @@ export {
 } from "./errors";
 export { useMe, meQueryKey } from "./me";
 export { createQueryClient } from "./queryClient";
+export * from "./library";
+export * from "./settings";

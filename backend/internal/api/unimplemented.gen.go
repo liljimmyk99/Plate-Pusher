@@ -32,6 +32,226 @@ func (Unimplemented) ChangePassword(context.Context, ChangePasswordRequestObject
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListExercises(context.Context, ListExercisesRequestObject) (ListExercisesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateExercise(context.Context, CreateExerciseRequestObject) (CreateExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteExercise(context.Context, DeleteExerciseRequestObject) (DeleteExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetExercise(context.Context, GetExerciseRequestObject) (GetExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateExercise(context.Context, UpdateExerciseRequestObject) (UpdateExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveExercise(context.Context, ArchiveExerciseRequestObject) (ArchiveExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetExercisePage(context.Context, GetExercisePageRequestObject) (GetExercisePageResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveExercise(context.Context, UnarchiveExerciseRequestObject) (UnarchiveExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateVariation(context.Context, CreateVariationRequestObject) (CreateVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderVariations(context.Context, ReorderVariationsRequestObject) (ReorderVariationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetMe(context.Context, GetMeRequestObject) (GetMeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListMuscleGroups(context.Context, ListMuscleGroupsRequestObject) (ListMuscleGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateMuscleGroup(context.Context, CreateMuscleGroupRequestObject) (CreateMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderMuscleGroups(context.Context, ReorderMuscleGroupsRequestObject) (ReorderMuscleGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteMuscleGroup(context.Context, DeleteMuscleGroupRequestObject) (DeleteMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameMuscleGroup(context.Context, RenameMuscleGroupRequestObject) (RenameMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeprecateMuscleGroup(context.Context, DeprecateMuscleGroupRequestObject) (DeprecateMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CompleteOnboarding(context.Context, CompleteOnboardingRequestObject) (CompleteOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListRoutineGroups(context.Context, ListRoutineGroupsRequestObject) (ListRoutineGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateRoutineGroup(context.Context, CreateRoutineGroupRequestObject) (CreateRoutineGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderRoutineGroups(context.Context, ReorderRoutineGroupsRequestObject) (ReorderRoutineGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteRoutineGroup(context.Context, DeleteRoutineGroupRequestObject) (DeleteRoutineGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameRoutineGroup(context.Context, RenameRoutineGroupRequestObject) (RenameRoutineGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListRoutines(context.Context, ListRoutinesRequestObject) (ListRoutinesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateRoutine(context.Context, CreateRoutineRequestObject) (CreateRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderRoutines(context.Context, ReorderRoutinesRequestObject) (ReorderRoutinesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteRoutine(context.Context, DeleteRoutineRequestObject) (DeleteRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetRoutine(context.Context, GetRoutineRequestObject) (GetRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateRoutine(context.Context, UpdateRoutineRequestObject) (UpdateRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DuplicateRoutine(context.Context, DuplicateRoutineRequestObject) (DuplicateRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReplaceRoutineItems(context.Context, ReplaceRoutineItemsRequestObject) (ReplaceRoutineItemsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListSessions(context.Context, ListSessionsRequestObject) (ListSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RevokeOtherSessions(context.Context, RevokeOtherSessionsRequestObject) (RevokeOtherSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RevokeSession(context.Context, RevokeSessionRequestObject) (RevokeSessionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetSettings(context.Context, GetSettingsRequestObject) (GetSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateSettings(context.Context, UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListSupersets(context.Context, ListSupersetsRequestObject) (ListSupersetsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateSuperset(context.Context, CreateSupersetRequestObject) (CreateSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteSuperset(context.Context, DeleteSupersetRequestObject) (DeleteSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetSuperset(context.Context, GetSupersetRequestObject) (GetSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameSuperset(context.Context, RenameSupersetRequestObject) (RenameSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveSuperset(context.Context, ArchiveSupersetRequestObject) (ArchiveSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReplaceSupersetMembers(context.Context, ReplaceSupersetMembersRequestObject) (ReplaceSupersetMembersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveSuperset(context.Context, UnarchiveSupersetRequestObject) (UnarchiveSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListVariants(context.Context, ListVariantsRequestObject) (ListVariantsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateVariant(context.Context, CreateVariantRequestObject) (CreateVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteVariant(context.Context, DeleteVariantRequestObject) (DeleteVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetVariant(context.Context, GetVariantRequestObject) (GetVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateVariantTarget(context.Context, UpdateVariantTargetRequestObject) (UpdateVariantTargetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveVariant(context.Context, ArchiveVariantRequestObject) (ArchiveVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveVariant(context.Context, UnarchiveVariantRequestObject) (UnarchiveVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteVariation(context.Context, DeleteVariationRequestObject) (DeleteVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameVariation(context.Context, RenameVariationRequestObject) (RenameVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveVariation(context.Context, ArchiveVariationRequestObject) (ArchiveVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveVariation(context.Context, UnarchiveVariationRequestObject) (UnarchiveVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }

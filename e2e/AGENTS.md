@@ -13,11 +13,11 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 
 - `E2E_KEEP_STACK=1 npm test` leaves the stack running afterwards; `E2E_SKIP_STACK=1 npx playwright test …` reruns specs against it.
 - The stack is its own compose project on its own port, so it never touches the dev stack or its data.
-- `npm run seed` (added once there is data to seed, from M1) adds a demo admin with generic made-up routines, variations and a few months of workouts to click around in.
+- `npm run seed` adds a demo admin to the running stack with generic made-up exercises, variations, variants, a superset and routines (workouts join in M2), and saves its generated password to a file in the temp folder.
 
 ## How it works
 
-- Same API and web images as the root `docker-compose.yml`, behind a test-only Caddy (`e2e/Caddyfile`) that loads the app's site block from `/deploy` (the same headers and CSP the host proxy serves), with its own local certificate. Tailscale isn't part of the stack. No auth shortcuts: every test creates a **fresh user** with the real `api user add` CLI and a generated password, and signs in through the real sign-in screen.
+- Same API and web images as the root `docker-compose.yml`, behind a test-only Caddy (`e2e/Caddyfile`) that loads the app's site block from `/deploy` (the same headers and CSP the host proxy serves), with its own local certificate. Tailscale isn't part of the stack. No auth shortcuts: every test creates a **fresh user** with the real `api user add` CLI and a generated password, and signs in through the real sign-in screen. New accounts choose the Custom split through the API (`onboardSync`, using `curl`) so specs start on Today; `onboarding.spec.ts` passes `onboarded: false` to test the screen itself.
 - Tests drive the UI and check results through the API. They arrange data through the API where the UI isn't what's being tested.
 - **Two Playwright projects:** `desktop` (1280×800) for planning, history, analytics, import, export and settings, and `phone` (an iPhone-sized viewport with touch) for the workout screen and the phone routine flows. Logging specs run on `phone`.
 - The browser runs in a time zone whose date differs from UTC's at the moment of the run, to catch `toISOString()` date bugs.
@@ -38,7 +38,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M0 | Sign in, sign out (revokes the session), wrong password, expired session, forced password change, change password in Settings, lock-out after 10 failures | `auth.spec.ts` |
 | M0 | Sidebar screens; profile menu opens Settings and Sign out; Admin shows only for admins; a member can't open Admin; phone navigation sheet | `shell.spec.ts` |
 | M0 | `/healthz`, HTTPS, security headers and HSTS on the stack; no CSP violations | `smoke.spec.ts` |
-| M1 | Create exercises (weighted, bodyweight, assisted, duration) with a primary and secondary muscle group and how-to notes; archive one with history, delete one without | `library.spec.ts` |
+| M1 | Create exercises (weighted, bodyweight, assisted, duration) with a primary and secondary muscle group and how-to notes; archive one, delete one without history | `library.spec.ts` |
 | M1 | Variations: a new exercise gets "Standard"; add, rename and archive variations; the exercise page groups variants by variation | `variations.spec.ts` |
 | M1 | Muscle groups: deprecate one in use (hidden from pickers, kept on exercises), restore it, delete an unused one; delete refused when in use | `muscle-groups.spec.ts` |
 | M1 | First sign-in: each split creates its routine groups; Skip creates none; the weekly goal is saved | `onboarding.spec.ts` |
@@ -52,6 +52,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M2 | Log a full routine on `phone` with one-tap Done; the weight stepper follows the weight step setting | `logging.spec.ts` |
 | M2 | Shorthand (straight and every drop form, including rising steps), a planned drop set, an unplanned drop, superset rounds with a drop-set member | `logging.spec.ts` |
 | M2 | Skip, swap, add, Start Empty Workout | `deviations.spec.ts` |
+| M2 | An exercise, variation, variant and superset with logged sets can't be deleted (409), only archived; `load` is locked after history (moved from M1) | `history.spec.ts` |
 | M2 | Target prompt (straight and drop): Update changes the target, Keep doesn't; the logged weights are kept either way | `target-prompts.spec.ts` |
 | M2 | Reload mid-workout resumes it; a failed set save shows Retry | `logging.spec.ts` |
 | M2 | Editing a target or routine afterwards leaves past workouts unchanged; logging doesn't change a routine's modified date | `history.spec.ts` |

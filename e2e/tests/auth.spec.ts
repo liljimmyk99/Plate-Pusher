@@ -105,6 +105,9 @@ test("a user whose password an admin set must choose their own before anything e
   await expect(page.getByText("That isn't your current password.")).toBeVisible();
 
   await changePassword(page, "Temporary password", account.password, chosen);
+  // A brand-new account then chooses its split (M1) before the app opens.
+  await expect(heading(page)).toHaveText("Which split do you follow?");
+  await page.getByRole("button", { name: "Skip" }).click();
   await expect(heading(page)).toHaveText("Settings");
 
   // The old token stopped working; only the new password signs in now.

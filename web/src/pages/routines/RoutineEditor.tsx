@@ -1,0 +1,388 @@
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  errorMessage,
+  unwrap,
+  useApi,
+  useExercise,
+  useLibMutation,
+  useRoutine,
+  useRoutineGroups,
+  useRoutines,
+  type RoutineDetail,
+  type RoutineGroup,
+  type Routine,
+  type Superset,
+  type Variant,
+} from "@/api";
+import { ErrorAlert, LoadError } from "@/components/LoadError";
+import { LoadingSection } from "@/components/LoadingSection";
+import { TargetEditor } from "@/components/library/TargetEditor";
+import { AddExerciseDialog } from "@/components/picker/AddExerciseDialog";
+import { VariationPicker } from "@/components/picker/VariationPicker";
+import { AddSupersetDialog } from "@/components/superset/AddSupersetDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { memberName, supersetName } from "@/lib/library";
+import { memberLetter, styleLabel, variantLabel } from "@/lib/scheme";
+import { toast } from "@/lib/toast";
+import { Page } from "../Page";
+import { DuplicateDialog } from "./DuplicateDialog";
+import { GroupSelect } from "./GroupSelect";
+import { routineDates, suggestedName } from "./routineText";
+
+/** One item being edited: an isolated variant or a superset. */
+type Item = { key: string; variant?: Variant; superset?: Superset };
+
+let nextKey = 0;
+const keyed = (it: Omit<Item, "key">): Item => ({ key: `k${nextKey++}`, ...it });
+const fromRoutine = (r: RoutineDetail): Item[] => r.items.map((it) => keyed({ variant: it.variant ?? undefined, superset: it.superset ?? undefined }));
+const itemInput = (it: Item) => (it.variant ? { variant_id: it.variant.id } : { superset_id: it.superset!.id });
+const sameList = (a: Item[], b: Item[]) =>
+  a.length === b.length && a.every((x, i) => (x.variant?.id ?? x.superset?.id) === (b[i].variant?.id ?? b[i].superset?.id));
+
+/** New routine (`/routines/new?group=`) or the editor for an existing one. */
+export function RoutineEditor() {
+  const { id } = useParams();
+  const groups = useRoutineGroups();
+  const routines = useRoutines();
+  const routine = useRoutine(id);
+  const error = groups.error ?? routines.error ?? routine.error;
+  if (error)
+    return (
+      <Page title="Routine">
+        <LoadError message={errorMessage(error)} />
+      </Page>
+    );
+  if (!groups.data || !routines.data || (id && !routine.data))
+    return (
+      <Page title="Routine">
+        <LoadingSection label="routine" />
+      </Page>
+    );
+  return <EditorForm key={id ?? "new"} routine={routine.data} groups={groups.data} routines={routines.data} />;
+}
+
+function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; groups: RoutineGroup[]; routines: Routine[] }) {
+  const api = useApi();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const startGroup = routine ? routine.group_id : (params.get("group") ?? null);
+  const [name, setName] = useState(() => routine?.name ?? suggestedName(groups.find((g) => g.id === startGroup), routines));
+  const [group, setGroup] = useState<string | null>(startGroup);
+  const [notes, setNotes] = useState(routine?.notes ?? "");
+  const [items, setItems] = useState<Item[]>(() => (routine ? fromRoutine(routine) : []));
+  const [picking, setPicking] = useState(false);
+  const [addingSuperset, setAddingSuperset] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const save = useLibMutation(async () => {
+    const body = items.map(itemInput);
+    if (!routine) return unwrap(api.POST("/v1/routines", { body: { name: name.trim(), group_id: group ?? undefined, notes: notes.trim() || undefined, items: body } }));
+    if (name.trim() !== routine.name || (notes.trim() || null) !== routine.notes || group !== routine.group_id)
+      await unwrap(
+        api.PATCH("/v1/routines/{id}", {
+          params: { path: { id: routine.id } },
+          body: { name: name.trim(), notes: notes.trim() || null, group_id: group },
+        }),
+      );
+    if (!sameList(items, fromRoutine(routine)))
+      return unwrap(api.PUT("/v1/routines/{id}/items", { params: { path: { id: routine.id } }, body: { items: body } }));
+    return routine;
+  });
+  // Leave before the library refreshes: refetching the deleted routine would
+  // 404 and unmount this form before an onSuccess callback could navigate.
+  const remove = useLibMutation(async () => {
+    await unwrap(api.DELETE("/v1/routines/{id}", { params: { path: { id: routine!.id } } }));
+    toast(`${routine!.name} deleted`);
+    navigate("/routines");
+  });
+  const copy = useLibMutation((client, from: string) => unwrap(client.GET("/v1/routines/{id}", { params: { path: { id: from } } })));
+
+  const canSave = name.trim() !== "" && items.length > 0;
+  const replace = (i: number, it: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...it } : x)));
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...items];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    setItems(next);
+  };
+  return (
+    <Page title={routine ? routine.name : "New routine"}>
+      <Link to={routine ? `/routines?selected=${routine.id}` : "/routines"} className="-mt-4 text-sm text-link">
+        ‹ Routines
+      </Link>
+      <form
+        aria-label={routine ? "Edit routine" : "New routine"}
+        className="flex max-w-3xl flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSave)
+            save.mutate(undefined, {
+              onSuccess: (r) => {
+                toast(routine ? "Routine saved" : "Routine created");
+                navigate(`/routines?selected=${r.id}`);
+              },
+            });
+        }}
+      >
+        <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
+          Routine name
+          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-14 font-heading text-2xl font-bold text-foreground" />
+        </label>
+        <GroupSelect groups={groups} value={group} onChange={setGroup} />
+        {!routine && group === null && <p className="-mt-2 m-0 text-[13px] text-muted-foreground">No group picked yet · optional, defaults to No group</p>}
+        {routine && <p className="m-0 text-[13px] text-muted-foreground">{routineDates(routine)}</p>}
+
+        {items.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-planned-border p-6 text-center">
+            <p className="m-0 font-semibold">No exercises yet</p>
+            <p className="m-0 text-sm text-muted-foreground">Add an exercise or a superset to start this routine. You can reorder them later.</p>
+          </div>
+        ) : (
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {items.map((it, i) => (
+              <li key={it.key}>
+                <ItemCard
+                  item={it}
+                  index={i}
+                  count={items.length}
+                  routineId={routine?.id}
+                  onMove={(d) => move(i, d)}
+                  onRemove={() => setItems(items.filter((_, j) => j !== i))}
+                  onChange={(next) => replace(i, next)}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+
+        <div className="flex flex-wrap gap-2.5">
+          <Button type="button" variant="outline" className="h-13 flex-1 border-dashed" onClick={() => setPicking(true)}>
+            <Plus aria-hidden /> Add exercise
+          </Button>
+          <Button type="button" variant="outline" className="h-13 flex-1 border-dashed border-superset-border text-superset-foreground" onClick={() => setAddingSuperset(true)}>
+            <Plus aria-hidden /> Add superset
+          </Button>
+        </div>
+        {!routine && routines.length > 0 && (
+          <CopyFrom
+            routines={routines}
+            onPick={(from) => copy.mutate(from, { onSuccess: (r) => setItems(fromRoutine(r)) })}
+          />
+        )}
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Notes (optional)
+          <Textarea value={notes} rows={2} maxLength={4000} onChange={(e) => setNotes(e.target.value)} />
+        </label>
+
+        {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-3">
+          {!canSave && <p className="m-0 mr-auto text-[13px] text-muted-foreground">Save turns on once there's a name and at least one item.</p>}
+          {routine && (
+            <>
+              <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>
+                Delete
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setDuplicating(true)}>
+                Duplicate
+              </Button>
+            </>
+          )}
+          <Button type="button" variant="ghost" asChild>
+            <Link to="/routines">Cancel</Link>
+          </Button>
+          <Button type="submit" className="h-12" disabled={!canSave || save.isPending}>
+            Save routine
+          </Button>
+        </div>
+      </form>
+
+      <AddExerciseDialog open={picking} onOpenChange={setPicking} target="routine" onPicked={(r) => r.kind === "variant" && setItems([...items, keyed({ variant: r.variant })])} />
+      <AddSupersetDialog open={addingSuperset} onOpenChange={setAddingSuperset} onDone={(s) => setItems([...items, keyed({ superset: s })])} />
+      {routine && (
+        <>
+          <DuplicateDialog routine={routine} groups={groups} open={duplicating} onOpenChange={setDuplicating} />
+          <AlertDialog open={deleting} onOpenChange={setDeleting}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{`Delete ${routine.name}?`}</AlertDialogTitle>
+                <AlertDialogDescription>Exercises, variants and supersets stay in your library. Past workouts keep the routine's name.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => remove.mutate(undefined)}
+                >
+                  Delete routine
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      )}
+    </Page>
+  );
+}
+
+function CopyFrom({ routines, onPick }: { routines: Routine[]; onPick: (id: string) => void }) {
+  return (
+    <div className="flex max-w-xs flex-col gap-1.5">
+      <span id="copy-from" className="text-sm font-semibold">
+        Copy from…
+      </span>
+      <Select onValueChange={onPick}>
+        <SelectTrigger aria-labelledby="copy-from">
+          <SelectValue placeholder="Copy an existing routine" />
+        </SelectTrigger>
+        <SelectContent>
+          {routines.map((r) => (
+            <SelectItem key={r.id} value={r.id}>
+              {r.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** One item: its variation and variant, its shared target and the other routines sharing it. */
+function ItemCard({
+  item,
+  index,
+  count,
+  routineId,
+  onMove,
+  onRemove,
+  onChange,
+}: {
+  item: Item;
+  index: number;
+  count: number;
+  routineId?: string;
+  onMove: (d: -1 | 1) => void;
+  onRemove: () => void;
+  onChange: (it: Partial<Item>) => void;
+}) {
+  const title = item.variant ? item.variant.exercise_name : supersetName(item.superset!);
+  return (
+    <article aria-label={`${index + 1}. ${title}`} className={`flex flex-col gap-3 rounded-2xl border bg-card p-4 ${item.superset ? "border-superset-border" : ""}`}>
+      <div className="flex items-center gap-2">
+        <span className="flex size-6.5 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-muted-foreground tabular-nums">{index + 1}</span>
+        {item.superset && <Badge variant="superset">Superset</Badge>}
+        <span className="min-w-0 flex-1 text-[17px] font-semibold">{title}</span>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+          <ArrowUp aria-hidden />
+        </Button>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${title} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
+          <ArrowDown aria-hidden />
+        </Button>
+        <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${title}`} onClick={onRemove}>
+          <X aria-hidden />
+        </Button>
+      </div>
+      {item.variant ? (
+        <VariantRow variant={item.variant} routineId={routineId} onChange={(v) => onChange({ variant: v })} />
+      ) : (
+        <SupersetRows superset={item.superset!} routineId={routineId} onChange={(s) => onChange({ superset: s })} />
+      )}
+    </article>
+  );
+}
+
+function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant; routineId?: string; onChange: (v: Variant) => void; letter?: string }) {
+  const [editing, setEditing] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const others = variant.used_by.filter((r) => r.id !== routineId).map((r) => r.name);
+  const label = `${variant.variation_name} · ${variantLabel(variant)}`;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {letter && <span className="w-5 font-bold text-muted-foreground">{letter}</span>}
+        <span className="flex min-w-0 flex-1 flex-col">
+          {letter && <span className="text-sm font-medium">{variant.exercise_name}</span>}
+          <span className={`text-sm tabular-nums ${variant.style === "drop" ? "text-drop-foreground" : "text-info"}`}>{label}</span>
+        </span>
+        {variant.style === "drop" && <Badge variant="drop">{styleLabel(variant)}</Badge>}
+        {!editing && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${variant.exercise_name} ${label}`}>
+            Edit target
+          </Button>
+        )}
+        {!letter && (
+          <Button type="button" size="sm" variant="outline" onClick={() => setChanging(true)} aria-label={`Change scheme for ${variant.exercise_name}`}>
+            Change
+          </Button>
+        )}
+      </div>
+      {editing && <TargetEditor variant={variant} onDone={() => setEditing(false)} onSaved={onChange} />}
+      {others.length > 0 && <span className="text-[13px] text-info">{`Shared target · also in ${others.join(", ")}`}</span>}
+      {changing && <ChangeSchemeDialog variant={variant} onClose={() => setChanging(false)} onPicked={onChange} />}
+    </div>
+  );
+}
+
+function SupersetRows({ superset, routineId, onChange }: { superset: Superset; routineId?: string; onChange: (s: Superset) => void }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="flex flex-col gap-2">
+      {superset.members.map((m) => (
+        <VariantRow
+          key={m.variant.id}
+          letter={memberLetter(m.position)}
+          variant={{ ...m.variant, exercise_name: memberName(superset, m.variant) }}
+          routineId={routineId}
+          onChange={(v) => onChange({ ...superset, members: superset.members.map((x) => (x.variant.id === v.id ? { ...x, variant: v } : x)) })}
+        />
+      ))}
+      <Button type="button" variant="ghost" className="self-start text-link" onClick={() => setEditing(true)}>
+        Edit superset
+      </Button>
+      <AddSupersetDialog open={editing} onOpenChange={setEditing} superset={superset} onDone={onChange} />
+    </div>
+  );
+}
+
+/** Change an item's scheme: pick another variant of the same exercise (or a new one). */
+function ChangeSchemeDialog({ variant, onClose, onPicked }: { variant: Variant; onClose: () => void; onPicked: (v: Variant) => void }) {
+  const exercise = useExercise(variant.exercise_id);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{`Change ${variant.exercise_name}`}</DialogTitle>
+        </DialogHeader>
+        {exercise.data ? (
+          <VariationPicker
+            exercise={exercise.data}
+            target="routine"
+            onClose={onClose}
+            onPicked={(r) => {
+              if (r.kind === "variant") onPicked(r.variant);
+              onClose();
+            }}
+          />
+        ) : (
+          <LoadingSection label="exercise" />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
