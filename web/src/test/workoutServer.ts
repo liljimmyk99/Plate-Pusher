@@ -1,0 +1,61 @@
+import type { LoggedSet, Workout, WorkoutEntry } from "../api";
+import type { FakeRequest } from "./fakeApi";
+
+type SetBody = { client_id?: string; variant_id?: string; round_number?: number; segments: { weight: number; reps?: number; seconds?: number }[] };
+
+/**
+ * A small in-memory server for the workout screen's routes: logs, deletes
+ * and expands sets on a copy of `initial`, honouring client ids. `failNext`
+ * makes the next set save answer 503 once.
+ */
+export function workoutServer(initial: Workout) {
+  const state = { workout: structuredClone(initial) as Workout, failNext: false, seq: 100 };
+  const findEntry = (id: string) => state.workout.entries.find((e) => e.id === id)!;
+  const addSet = (e: WorkoutEntry, body: SetBody): LoggedSet => {
+    const variantId = body.variant_id ?? e.variant!.id;
+    const mine = e.sets.filter((s) => s.variant_id === variantId);
+    const s: LoggedSet = {
+      id: `ls${++state.seq}`,
+      variant_id: variantId,
+      set_number: body.round_number ?? mine.length + 1,
+      round_number: e.superset ? (body.round_number ?? mine.length + 1) : null,
+      client_id: body.client_id ?? null,
+      segments: body.segments.map((g) => ({ weight: g.weight, reps: g.reps ?? null, seconds: g.seconds ?? null })),
+    };
+    e.sets.push(s);
+    return s;
+  };
+  const routes = {
+    "GET /v1/workouts/current": () => ({ workout: state.workout.finished_at ? null : state.workout }),
+    "GET /v1/workouts/:id": () => state.workout,
+    "POST /v1/workouts/:id/entries/:entry/sets": (req: FakeRequest) => {
+      if (state.failNext) {
+        state.failNext = false;
+        return [503, { error: { code: "internal", message: "Something went wrong." } }];
+      }
+      const e = findEntry(req.params.entry);
+      const body = req.body as SetBody;
+      if (body.client_id && e.sets.some((s) => s.client_id === body.client_id)) return [200, e];
+      addSet(e, body);
+      return [201, e];
+    },
+    "DELETE /v1/workouts/:id/entries/:entry/sets/:set": (req: FakeRequest) => {
+      const e = findEntry(req.params.entry);
+      e.sets = e.sets.filter((s) => s.id !== req.params.set);
+      return e;
+    },
+    "POST /v1/workouts/:id/entries/:entry/sets/expand": (req: FakeRequest) => {
+      const e = findEntry(req.params.entry);
+      const text = (req.body as { shorthand: string }).shorthand;
+      const m = /^(\d+)x(\d+) @(\d+)$/.exec(text);
+      if (!m) return [400, { error: { code: "invalid_shorthand", message: "Can't read that shorthand: at position 1: expected a number." } }];
+      for (let i = 0; i < Number(m[1]); i++) addSet(e, { segments: [{ weight: Number(m[3]) * 100, reps: Number(m[2]) }] });
+      return [201, e];
+    },
+    "POST /v1/workouts/:id/finish": () => {
+      state.workout.finished_at = new Date().toISOString();
+      return { workout: state.workout, totals: { entries_done: 1, entries_skipped: 0, sets: 1, reps: 10 }, unanswered_prompts: [] };
+    },
+  };
+  return { state, routes };
+}
