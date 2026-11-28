@@ -101,10 +101,26 @@ func reorder(ctx context.Context, tx *sql.Tx, table, scope string, scopeArgs []a
 	return nil
 }
 
-// History checks (root AGENTS.md §10, "History checks before M2"): M1 has
-// no log tables, so nothing has logged sets yet. M2 gives these real bodies
-// (and adds the trigger safety net); every caller already handles true.
-func exerciseHasHistory(ctx context.Context, q queryer, exerciseID int64) (bool, error)   { return false, nil }
-func variationHasHistory(ctx context.Context, q queryer, variationID int64) (bool, error) { return false, nil }
-func variantHasHistory(ctx context.Context, q queryer, variantID int64) (bool, error)     { return false, nil }
-func supersetHasHistory(ctx context.Context, q queryer, supersetID int64) (bool, error)   { return false, nil }
+// History checks (root AGENTS.md §10, "History checks before M2"). A row has
+// history when any workout used it: a logged set, a workout entry, or a
+// swapped entry's planned variant. Triggers in migration 0003 are the safety
+// net behind these checks.
+const variantHistorySQL = `SELECT 1 FROM logged_sets s WHERE s.variant_id = v.id
+	UNION ALL SELECT 1 FROM workout_entries e WHERE e.variant_id = v.id OR e.swapped_from_variant_id = v.id`
+
+func exerciseHasHistory(ctx context.Context, q queryer, exerciseID int64) (bool, error) {
+	return exists(ctx, q, `SELECT 1 FROM variants v WHERE v.exercise_id = ? AND EXISTS (`+variantHistorySQL+`)`, exerciseID)
+}
+
+func variationHasHistory(ctx context.Context, q queryer, variationID int64) (bool, error) {
+	return exists(ctx, q, `SELECT 1 FROM variants v WHERE v.variation_id = ? AND EXISTS (`+variantHistorySQL+`)`, variationID)
+}
+
+func variantHasHistory(ctx context.Context, q queryer, variantID int64) (bool, error) {
+	return exists(ctx, q, `SELECT 1 FROM variants v WHERE v.id = ? AND EXISTS (`+variantHistorySQL+`)`, variantID)
+}
+
+func supersetHasHistory(ctx context.Context, q queryer, supersetID int64) (bool, error) {
+	return exists(ctx, q, `SELECT 1 FROM workout_entries e WHERE e.superset_id = ?
+		UNION ALL SELECT 1 FROM logged_sets s JOIN variants v ON v.id = s.variant_id WHERE v.superset_id = ?`, supersetID, supersetID)
+}

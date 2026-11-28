@@ -34,7 +34,7 @@ type Variant struct {
 	SchemeKey     string
 	Archived      bool
 	UsedBy        []RoutineRef
-	LastDone      *string // always nil until M2
+	LastDone      *string // date of the last finished workout with a set of it
 }
 
 // VariantSpec is a scheme with its target load for a variation.
@@ -59,7 +59,9 @@ func schemeErr(e *domain.SchemeError) error {
 }
 
 const variantSelect = `SELECT v.id, v.exercise_id, e.name, e.tracking, e.load, v.variation_id, va.name, v.superset_id,
-       v.style, v.sets, v.reps, v.target_weight, v.target_seconds, v.scheme_key, v.archived
+       v.style, v.sets, v.reps, v.target_weight, v.target_seconds, v.scheme_key, v.archived,
+       (SELECT max(w.date) FROM logged_sets s JOIN workout_entries we ON we.id = s.entry_id
+          JOIN workouts w ON w.id = we.workout_id WHERE s.variant_id = v.id AND w.finished_at IS NOT NULL)
   FROM variants v
   JOIN exercises e ON e.id = v.exercise_id
   JOIN variations va ON va.id = v.variation_id`
@@ -78,12 +80,14 @@ func loadVariants(ctx context.Context, q queryer, userID int64, where string, ar
 	for rows.Next() {
 		var v Variant
 		var ss, reps, tw, tsec sql.NullInt64
+		var last sql.NullString
 		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.ExerciseName, &v.Tracking, &v.Load, &v.VariationID, &v.VariationName,
-			&ss, &v.Style, &v.Sets, &reps, &tw, &tsec, &v.SchemeKey, &v.Archived); err != nil {
+			&ss, &v.Style, &v.Sets, &reps, &tw, &tsec, &v.SchemeKey, &v.Archived, &last); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		v.SupersetID, v.Reps, v.TargetWeight, v.TargetSeconds = nullInt(ss), nullInt(reps), nullInt(tw), nullInt(tsec)
+		v.LastDone = nullStr(last)
 		v.Steps = []domain.Step{}
 		v.UsedBy = []RoutineRef{}
 		idx[v.ID] = len(out)
