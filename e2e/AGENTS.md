@@ -26,7 +26,7 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 ## When it runs
 
 - **Not on every PR** (PR checks must stay under 2 minutes; root §9).
-- At each **milestone gate**, on demand (`workflow_dispatch`), and on pushes to `main`.
+- At each **milestone gate**, on demand (`workflow_dispatch`, `.github/workflows/e2e.yml`), and on pushes to `master`.
 
 ## Gate coverage
 
