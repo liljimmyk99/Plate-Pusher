@@ -21,35 +21,39 @@ import (
 
 // Defines values for ErrorErrorCode.
 const (
-	ErrorErrorCodeAdminRequired          ErrorErrorCode = "admin_required"
-	ErrorErrorCodeDropNeedsWeightReps    ErrorErrorCode = "drop_needs_weight_reps"
-	ErrorErrorCodeDropTooShort           ErrorErrorCode = "drop_too_short"
-	ErrorErrorCodeExerciseExists         ErrorErrorCode = "exercise_exists"
-	ErrorErrorCodeExerciseHasHistory     ErrorErrorCode = "exercise_has_history"
-	ErrorErrorCodeExerciseInUse          ErrorErrorCode = "exercise_in_use"
-	ErrorErrorCodeInternal               ErrorErrorCode = "internal"
-	ErrorErrorCodeInvalidCredentials     ErrorErrorCode = "invalid_credentials"
-	ErrorErrorCodeInvalidRequest         ErrorErrorCode = "invalid_request"
-	ErrorErrorCodeLastVariation          ErrorErrorCode = "last_variation"
-	ErrorErrorCodeLoadLocked             ErrorErrorCode = "load_locked"
-	ErrorErrorCodeMuscleGroupExists      ErrorErrorCode = "muscle_group_exists"
-	ErrorErrorCodeMuscleGroupInUse       ErrorErrorCode = "muscle_group_in_use"
-	ErrorErrorCodeNegativeWeight         ErrorErrorCode = "negative_weight"
-	ErrorErrorCodeNotFound               ErrorErrorCode = "not_found"
-	ErrorErrorCodeNotImplemented         ErrorErrorCode = "not_implemented"
-	ErrorErrorCodePasswordChangeRequired ErrorErrorCode = "password_change_required"
-	ErrorErrorCodeRateLimited            ErrorErrorCode = "rate_limited"
-	ErrorErrorCodeRequestTooLarge        ErrorErrorCode = "request_too_large"
-	ErrorErrorCodeSessionExpired         ErrorErrorCode = "session_expired"
-	ErrorErrorCodeTrackingLocked         ErrorErrorCode = "tracking_locked"
-	ErrorErrorCodeUnauthenticated        ErrorErrorCode = "unauthenticated"
-	ErrorErrorCodeVariantExists          ErrorErrorCode = "variant_exists"
-	ErrorErrorCodeVariantHasHistory      ErrorErrorCode = "variant_has_history"
-	ErrorErrorCodeVariantInUse           ErrorErrorCode = "variant_in_use"
-	ErrorErrorCodeVariationExists        ErrorErrorCode = "variation_exists"
-	ErrorErrorCodeVariationHasHistory    ErrorErrorCode = "variation_has_history"
-	ErrorErrorCodeVariationInUse         ErrorErrorCode = "variation_in_use"
-	ErrorErrorCodeWeakPassword           ErrorErrorCode = "weak_password"
+	ErrorErrorCodeAdminRequired           ErrorErrorCode = "admin_required"
+	ErrorErrorCodeDropNeedsWeightReps     ErrorErrorCode = "drop_needs_weight_reps"
+	ErrorErrorCodeDropTooShort            ErrorErrorCode = "drop_too_short"
+	ErrorErrorCodeExerciseExists          ErrorErrorCode = "exercise_exists"
+	ErrorErrorCodeExerciseHasHistory      ErrorErrorCode = "exercise_has_history"
+	ErrorErrorCodeExerciseInUse           ErrorErrorCode = "exercise_in_use"
+	ErrorErrorCodeInternal                ErrorErrorCode = "internal"
+	ErrorErrorCodeInvalidCredentials      ErrorErrorCode = "invalid_credentials"
+	ErrorErrorCodeInvalidRequest          ErrorErrorCode = "invalid_request"
+	ErrorErrorCodeLastVariation           ErrorErrorCode = "last_variation"
+	ErrorErrorCodeLoadLocked              ErrorErrorCode = "load_locked"
+	ErrorErrorCodeMuscleGroupExists       ErrorErrorCode = "muscle_group_exists"
+	ErrorErrorCodeMuscleGroupInUse        ErrorErrorCode = "muscle_group_in_use"
+	ErrorErrorCodeNegativeWeight          ErrorErrorCode = "negative_weight"
+	ErrorErrorCodeNotFound                ErrorErrorCode = "not_found"
+	ErrorErrorCodeNotImplemented          ErrorErrorCode = "not_implemented"
+	ErrorErrorCodePasswordChangeRequired  ErrorErrorCode = "password_change_required"
+	ErrorErrorCodeRateLimited             ErrorErrorCode = "rate_limited"
+	ErrorErrorCodeRequestTooLarge         ErrorErrorCode = "request_too_large"
+	ErrorErrorCodeSessionExpired          ErrorErrorCode = "session_expired"
+	ErrorErrorCodeSupersetDuplicateMember ErrorErrorCode = "superset_duplicate_member"
+	ErrorErrorCodeSupersetHasHistory      ErrorErrorCode = "superset_has_history"
+	ErrorErrorCodeSupersetInUse           ErrorErrorCode = "superset_in_use"
+	ErrorErrorCodeSupersetTooSmall        ErrorErrorCode = "superset_too_small"
+	ErrorErrorCodeTrackingLocked          ErrorErrorCode = "tracking_locked"
+	ErrorErrorCodeUnauthenticated         ErrorErrorCode = "unauthenticated"
+	ErrorErrorCodeVariantExists           ErrorErrorCode = "variant_exists"
+	ErrorErrorCodeVariantHasHistory       ErrorErrorCode = "variant_has_history"
+	ErrorErrorCodeVariantInUse            ErrorErrorCode = "variant_in_use"
+	ErrorErrorCodeVariationExists         ErrorErrorCode = "variation_exists"
+	ErrorErrorCodeVariationHasHistory     ErrorErrorCode = "variation_has_history"
+	ErrorErrorCodeVariationInUse          ErrorErrorCode = "variation_in_use"
+	ErrorErrorCodeWeakPassword            ErrorErrorCode = "weak_password"
 )
 
 // Valid indicates whether the value is a known member of the ErrorErrorCode enum.
@@ -94,6 +98,14 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeRequestTooLarge:
 		return true
 	case ErrorErrorCodeSessionExpired:
+		return true
+	case ErrorErrorCodeSupersetDuplicateMember:
+		return true
+	case ErrorErrorCodeSupersetHasHistory:
+		return true
+	case ErrorErrorCodeSupersetInUse:
+		return true
+	case ErrorErrorCodeSupersetTooSmall:
 		return true
 	case ErrorErrorCodeTrackingLocked:
 		return true
@@ -213,35 +225,39 @@ func (e Tracking) Valid() bool {
 
 // Defines values for VariantConflictErrorCode.
 const (
-	VariantConflictErrorCodeAdminRequired          VariantConflictErrorCode = "admin_required"
-	VariantConflictErrorCodeDropNeedsWeightReps    VariantConflictErrorCode = "drop_needs_weight_reps"
-	VariantConflictErrorCodeDropTooShort           VariantConflictErrorCode = "drop_too_short"
-	VariantConflictErrorCodeExerciseExists         VariantConflictErrorCode = "exercise_exists"
-	VariantConflictErrorCodeExerciseHasHistory     VariantConflictErrorCode = "exercise_has_history"
-	VariantConflictErrorCodeExerciseInUse          VariantConflictErrorCode = "exercise_in_use"
-	VariantConflictErrorCodeInternal               VariantConflictErrorCode = "internal"
-	VariantConflictErrorCodeInvalidCredentials     VariantConflictErrorCode = "invalid_credentials"
-	VariantConflictErrorCodeInvalidRequest         VariantConflictErrorCode = "invalid_request"
-	VariantConflictErrorCodeLastVariation          VariantConflictErrorCode = "last_variation"
-	VariantConflictErrorCodeLoadLocked             VariantConflictErrorCode = "load_locked"
-	VariantConflictErrorCodeMuscleGroupExists      VariantConflictErrorCode = "muscle_group_exists"
-	VariantConflictErrorCodeMuscleGroupInUse       VariantConflictErrorCode = "muscle_group_in_use"
-	VariantConflictErrorCodeNegativeWeight         VariantConflictErrorCode = "negative_weight"
-	VariantConflictErrorCodeNotFound               VariantConflictErrorCode = "not_found"
-	VariantConflictErrorCodeNotImplemented         VariantConflictErrorCode = "not_implemented"
-	VariantConflictErrorCodePasswordChangeRequired VariantConflictErrorCode = "password_change_required"
-	VariantConflictErrorCodeRateLimited            VariantConflictErrorCode = "rate_limited"
-	VariantConflictErrorCodeRequestTooLarge        VariantConflictErrorCode = "request_too_large"
-	VariantConflictErrorCodeSessionExpired         VariantConflictErrorCode = "session_expired"
-	VariantConflictErrorCodeTrackingLocked         VariantConflictErrorCode = "tracking_locked"
-	VariantConflictErrorCodeUnauthenticated        VariantConflictErrorCode = "unauthenticated"
-	VariantConflictErrorCodeVariantExists          VariantConflictErrorCode = "variant_exists"
-	VariantConflictErrorCodeVariantHasHistory      VariantConflictErrorCode = "variant_has_history"
-	VariantConflictErrorCodeVariantInUse           VariantConflictErrorCode = "variant_in_use"
-	VariantConflictErrorCodeVariationExists        VariantConflictErrorCode = "variation_exists"
-	VariantConflictErrorCodeVariationHasHistory    VariantConflictErrorCode = "variation_has_history"
-	VariantConflictErrorCodeVariationInUse         VariantConflictErrorCode = "variation_in_use"
-	VariantConflictErrorCodeWeakPassword           VariantConflictErrorCode = "weak_password"
+	VariantConflictErrorCodeAdminRequired           VariantConflictErrorCode = "admin_required"
+	VariantConflictErrorCodeDropNeedsWeightReps     VariantConflictErrorCode = "drop_needs_weight_reps"
+	VariantConflictErrorCodeDropTooShort            VariantConflictErrorCode = "drop_too_short"
+	VariantConflictErrorCodeExerciseExists          VariantConflictErrorCode = "exercise_exists"
+	VariantConflictErrorCodeExerciseHasHistory      VariantConflictErrorCode = "exercise_has_history"
+	VariantConflictErrorCodeExerciseInUse           VariantConflictErrorCode = "exercise_in_use"
+	VariantConflictErrorCodeInternal                VariantConflictErrorCode = "internal"
+	VariantConflictErrorCodeInvalidCredentials      VariantConflictErrorCode = "invalid_credentials"
+	VariantConflictErrorCodeInvalidRequest          VariantConflictErrorCode = "invalid_request"
+	VariantConflictErrorCodeLastVariation           VariantConflictErrorCode = "last_variation"
+	VariantConflictErrorCodeLoadLocked              VariantConflictErrorCode = "load_locked"
+	VariantConflictErrorCodeMuscleGroupExists       VariantConflictErrorCode = "muscle_group_exists"
+	VariantConflictErrorCodeMuscleGroupInUse        VariantConflictErrorCode = "muscle_group_in_use"
+	VariantConflictErrorCodeNegativeWeight          VariantConflictErrorCode = "negative_weight"
+	VariantConflictErrorCodeNotFound                VariantConflictErrorCode = "not_found"
+	VariantConflictErrorCodeNotImplemented          VariantConflictErrorCode = "not_implemented"
+	VariantConflictErrorCodePasswordChangeRequired  VariantConflictErrorCode = "password_change_required"
+	VariantConflictErrorCodeRateLimited             VariantConflictErrorCode = "rate_limited"
+	VariantConflictErrorCodeRequestTooLarge         VariantConflictErrorCode = "request_too_large"
+	VariantConflictErrorCodeSessionExpired          VariantConflictErrorCode = "session_expired"
+	VariantConflictErrorCodeSupersetDuplicateMember VariantConflictErrorCode = "superset_duplicate_member"
+	VariantConflictErrorCodeSupersetHasHistory      VariantConflictErrorCode = "superset_has_history"
+	VariantConflictErrorCodeSupersetInUse           VariantConflictErrorCode = "superset_in_use"
+	VariantConflictErrorCodeSupersetTooSmall        VariantConflictErrorCode = "superset_too_small"
+	VariantConflictErrorCodeTrackingLocked          VariantConflictErrorCode = "tracking_locked"
+	VariantConflictErrorCodeUnauthenticated         VariantConflictErrorCode = "unauthenticated"
+	VariantConflictErrorCodeVariantExists           VariantConflictErrorCode = "variant_exists"
+	VariantConflictErrorCodeVariantHasHistory       VariantConflictErrorCode = "variant_has_history"
+	VariantConflictErrorCodeVariantInUse            VariantConflictErrorCode = "variant_in_use"
+	VariantConflictErrorCodeVariationExists         VariantConflictErrorCode = "variation_exists"
+	VariantConflictErrorCodeVariationHasHistory     VariantConflictErrorCode = "variation_has_history"
+	VariantConflictErrorCodeVariationInUse          VariantConflictErrorCode = "variation_in_use"
+	VariantConflictErrorCodeWeakPassword            VariantConflictErrorCode = "weak_password"
 )
 
 // Valid indicates whether the value is a known member of the VariantConflictErrorCode enum.
@@ -286,6 +302,14 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeRequestTooLarge:
 		return true
 	case VariantConflictErrorCodeSessionExpired:
+		return true
+	case VariantConflictErrorCodeSupersetDuplicateMember:
+		return true
+	case VariantConflictErrorCodeSupersetHasHistory:
+		return true
+	case VariantConflictErrorCodeSupersetInUse:
+		return true
+	case VariantConflictErrorCodeSupersetTooSmall:
 		return true
 	case VariantConflictErrorCodeTrackingLocked:
 		return true
@@ -521,6 +545,63 @@ type RoutineRef struct {
 // Style defines model for Style.
 type Style string
 
+// Superset defines model for Superset.
+type Superset struct {
+	Archived  bool       `json:"archived"`
+	CreatedAt *Timestamp `json:"created_at,omitempty"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id      Id                        `json:"id"`
+	Members []SupersetMember          `json:"members"`
+	Name    nullable.Nullable[string] `json:"name"`
+	UsedBy  []RoutineRef              `json:"used_by"`
+}
+
+// SupersetCreate defines model for SupersetCreate.
+type SupersetCreate struct {
+	Members []SupersetMemberInput `json:"members"`
+	Name    *string               `json:"name,omitempty"`
+}
+
+// SupersetList defines model for SupersetList.
+type SupersetList struct {
+	Items []Superset `json:"items"`
+}
+
+// SupersetMember defines model for SupersetMember.
+type SupersetMember struct {
+	// Position 1 is A, 2 is B, and so on.
+	Position int `json:"position"`
+
+	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
+	// Drop: `sets` of the `steps`, each with its reps and target weight.
+	Variant Variant `json:"variant"`
+}
+
+// SupersetMemberInput Exactly one of `variant_id` (an existing member of this superset) or `scheme` (get or create in this superset).
+type SupersetMemberInput struct {
+	// Scheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
+	// Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+	Scheme *VariantScheme `json:"scheme,omitempty"`
+
+	// VariantId Opaque identifier.
+	//
+	// Examples: 42
+	VariantId *Id `json:"variant_id,omitempty"`
+}
+
+// SupersetMembersUpdate defines model for SupersetMembersUpdate.
+type SupersetMembersUpdate struct {
+	Members []SupersetMemberInput `json:"members"`
+}
+
+// SupersetUpdate defines model for SupersetUpdate.
+type SupersetUpdate struct {
+	Name nullable.Nullable[string] `json:"name"`
+}
+
 // Timestamp defines model for Timestamp.
 type Timestamp = time.Time
 
@@ -702,6 +783,11 @@ type ListMuscleGroupsParams struct {
 	IncludeDeprecated *bool `form:"include_deprecated,omitempty" json:"include_deprecated,omitempty"`
 }
 
+// ListSupersetsParams defines parameters for ListSupersets.
+type ListSupersetsParams struct {
+	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+}
+
 // ListVariantsParams defines parameters for ListVariants.
 type ListVariantsParams struct {
 	ExerciseId      Id    `form:"exercise_id" json:"exercise_id"`
@@ -734,6 +820,15 @@ type ReorderMuscleGroupsJSONRequestBody = IdList
 
 // RenameMuscleGroupJSONRequestBody defines body for RenameMuscleGroup for application/json ContentType.
 type RenameMuscleGroupJSONRequestBody = NameInput
+
+// CreateSupersetJSONRequestBody defines body for CreateSuperset for application/json ContentType.
+type CreateSupersetJSONRequestBody = SupersetCreate
+
+// RenameSupersetJSONRequestBody defines body for RenameSuperset for application/json ContentType.
+type RenameSupersetJSONRequestBody = SupersetUpdate
+
+// ReplaceSupersetMembersJSONRequestBody defines body for ReplaceSupersetMembers for application/json ContentType.
+type ReplaceSupersetMembersJSONRequestBody = SupersetMembersUpdate
 
 // CreateVariantJSONRequestBody defines body for CreateVariant for application/json ContentType.
 type CreateVariantJSONRequestBody = VariantCreate
@@ -809,6 +904,30 @@ type ServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ListSupersets List supersets
+	// (GET /v1/supersets)
+	ListSupersets(w http.ResponseWriter, r *http.Request, params ListSupersetsParams)
+	// CreateSuperset Create a superset
+	// (POST /v1/supersets)
+	CreateSuperset(w http.ResponseWriter, r *http.Request)
+	// DeleteSuperset Delete an unused superset
+	// (DELETE /v1/supersets/{id})
+	DeleteSuperset(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetSuperset One superset
+	// (GET /v1/supersets/{id})
+	GetSuperset(w http.ResponseWriter, r *http.Request, id IdPath)
+	// RenameSuperset Rename a superset
+	// (PATCH /v1/supersets/{id})
+	RenameSuperset(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ArchiveSuperset Archive a superset
+	// (POST /v1/supersets/{id}/archive)
+	ArchiveSuperset(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ReplaceSupersetMembers Replace or reorder a superset's members
+	// (PUT /v1/supersets/{id}/members)
+	ReplaceSupersetMembers(w http.ResponseWriter, r *http.Request, id IdPath)
+	// UnarchiveSuperset Unarchive a superset
+	// (POST /v1/supersets/{id}/unarchive)
+	UnarchiveSuperset(w http.ResponseWriter, r *http.Request, id IdPath)
 	// ListVariants An exercise's variants
 	// (GET /v1/variants)
 	ListVariants(w http.ResponseWriter, r *http.Request, params ListVariantsParams)
@@ -1343,6 +1462,209 @@ func (siw *ServerInterfaceWrapper) RestoreMuscleGroup(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListSupersets operation middleware
+func (siw *ServerInterfaceWrapper) ListSupersets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSupersetsParams
+
+	// ------------- Optional query parameter "include_archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_archived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_archived", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSupersets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSuperset operation middleware
+func (siw *ServerInterfaceWrapper) CreateSuperset(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSuperset(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSuperset operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSuperset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSuperset(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSuperset operation middleware
+func (siw *ServerInterfaceWrapper) GetSuperset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSuperset(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameSuperset operation middleware
+func (siw *ServerInterfaceWrapper) RenameSuperset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameSuperset(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveSuperset operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveSuperset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveSuperset(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceSupersetMembers operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceSupersetMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceSupersetMembers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnarchiveSuperset operation middleware
+func (siw *ServerInterfaceWrapper) UnarchiveSuperset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnarchiveSuperset(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVariants operation middleware
 func (siw *ServerInterfaceWrapper) ListVariants(w http.ResponseWriter, r *http.Request) {
 
@@ -1789,6 +2111,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variants/{id}", wrapper.UpdateVariantTarget)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variants/{id}/archive", wrapper.ArchiveVariant)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variants/{id}/unarchive", wrapper.UnarchiveVariant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/supersets", wrapper.ListSupersets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/supersets", wrapper.CreateSuperset)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/supersets/{id}", wrapper.DeleteSuperset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/supersets/{id}", wrapper.GetSuperset)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/supersets/{id}", wrapper.RenameSuperset)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/supersets/{id}/members", wrapper.ReplaceSupersetMembers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/supersets/{id}/archive", wrapper.ArchiveSuperset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/supersets/{id}/unarchive", wrapper.UnarchiveSuperset)
 
 	return m
 }
@@ -3202,6 +3532,542 @@ func (response RestoreMuscleGroup404JSONResponse) VisitRestoreMuscleGroupRespons
 	return err
 }
 
+type ListSupersetsRequestObject struct {
+	Params ListSupersetsParams
+}
+
+type ListSupersetsResponseObject interface {
+	VisitListSupersetsResponse(w http.ResponseWriter) error
+}
+
+type ListSupersets200JSONResponse SupersetList
+
+func (response ListSupersets200JSONResponse) VisitListSupersetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSupersets401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListSupersets401JSONResponse) VisitListSupersetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSupersets403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListSupersets403JSONResponse) VisitListSupersetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSupersetRequestObject struct {
+	Body *CreateSupersetJSONRequestBody
+}
+
+type CreateSupersetResponseObject interface {
+	VisitCreateSupersetResponse(w http.ResponseWriter) error
+}
+
+type CreateSuperset201JSONResponse Superset
+
+func (response CreateSuperset201JSONResponse) VisitCreateSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSuperset400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateSuperset400JSONResponse) VisitCreateSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSuperset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateSuperset401JSONResponse) VisitCreateSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSuperset403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateSuperset403JSONResponse) VisitCreateSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSupersetRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeleteSupersetResponseObject interface {
+	VisitDeleteSupersetResponse(w http.ResponseWriter) error
+}
+
+type DeleteSuperset204Response struct {
+}
+
+func (response DeleteSuperset204Response) VisitDeleteSupersetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSuperset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteSuperset401JSONResponse) VisitDeleteSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSuperset403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteSuperset403JSONResponse) VisitDeleteSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSuperset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteSuperset404JSONResponse) VisitDeleteSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSuperset409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeleteSuperset409JSONResponse) VisitDeleteSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSupersetRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetSupersetResponseObject interface {
+	VisitGetSupersetResponse(w http.ResponseWriter) error
+}
+
+type GetSuperset200JSONResponse Superset
+
+func (response GetSuperset200JSONResponse) VisitGetSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSuperset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetSuperset401JSONResponse) VisitGetSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSuperset403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetSuperset403JSONResponse) VisitGetSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSuperset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetSuperset404JSONResponse) VisitGetSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameSupersetRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *RenameSupersetJSONRequestBody
+}
+
+type RenameSupersetResponseObject interface {
+	VisitRenameSupersetResponse(w http.ResponseWriter) error
+}
+
+type RenameSuperset200JSONResponse Superset
+
+func (response RenameSuperset200JSONResponse) VisitRenameSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameSuperset400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RenameSuperset400JSONResponse) VisitRenameSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameSuperset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RenameSuperset401JSONResponse) VisitRenameSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameSuperset403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RenameSuperset403JSONResponse) VisitRenameSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameSuperset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RenameSuperset404JSONResponse) VisitRenameSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveSupersetRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type ArchiveSupersetResponseObject interface {
+	VisitArchiveSupersetResponse(w http.ResponseWriter) error
+}
+
+type ArchiveSuperset200JSONResponse Superset
+
+func (response ArchiveSuperset200JSONResponse) VisitArchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveSuperset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ArchiveSuperset401JSONResponse) VisitArchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveSuperset403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ArchiveSuperset403JSONResponse) VisitArchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveSuperset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ArchiveSuperset404JSONResponse) VisitArchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceSupersetMembersRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *ReplaceSupersetMembersJSONRequestBody
+}
+
+type ReplaceSupersetMembersResponseObject interface {
+	VisitReplaceSupersetMembersResponse(w http.ResponseWriter) error
+}
+
+type ReplaceSupersetMembers200JSONResponse Superset
+
+func (response ReplaceSupersetMembers200JSONResponse) VisitReplaceSupersetMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceSupersetMembers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReplaceSupersetMembers400JSONResponse) VisitReplaceSupersetMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceSupersetMembers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReplaceSupersetMembers401JSONResponse) VisitReplaceSupersetMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceSupersetMembers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReplaceSupersetMembers403JSONResponse) VisitReplaceSupersetMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceSupersetMembers404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReplaceSupersetMembers404JSONResponse) VisitReplaceSupersetMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveSupersetRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type UnarchiveSupersetResponseObject interface {
+	VisitUnarchiveSupersetResponse(w http.ResponseWriter) error
+}
+
+type UnarchiveSuperset200JSONResponse Superset
+
+func (response UnarchiveSuperset200JSONResponse) VisitUnarchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveSuperset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UnarchiveSuperset401JSONResponse) VisitUnarchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveSuperset403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UnarchiveSuperset403JSONResponse) VisitUnarchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveSuperset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UnarchiveSuperset404JSONResponse) VisitUnarchiveSupersetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVariantsRequestObject struct {
 	Params ListVariantsParams
 }
@@ -4059,6 +4925,30 @@ type StrictServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(ctx context.Context, request RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error)
+	// ListSupersets List supersets
+	// (GET /v1/supersets)
+	ListSupersets(ctx context.Context, request ListSupersetsRequestObject) (ListSupersetsResponseObject, error)
+	// CreateSuperset Create a superset
+	// (POST /v1/supersets)
+	CreateSuperset(ctx context.Context, request CreateSupersetRequestObject) (CreateSupersetResponseObject, error)
+	// DeleteSuperset Delete an unused superset
+	// (DELETE /v1/supersets/{id})
+	DeleteSuperset(ctx context.Context, request DeleteSupersetRequestObject) (DeleteSupersetResponseObject, error)
+	// GetSuperset One superset
+	// (GET /v1/supersets/{id})
+	GetSuperset(ctx context.Context, request GetSupersetRequestObject) (GetSupersetResponseObject, error)
+	// RenameSuperset Rename a superset
+	// (PATCH /v1/supersets/{id})
+	RenameSuperset(ctx context.Context, request RenameSupersetRequestObject) (RenameSupersetResponseObject, error)
+	// ArchiveSuperset Archive a superset
+	// (POST /v1/supersets/{id}/archive)
+	ArchiveSuperset(ctx context.Context, request ArchiveSupersetRequestObject) (ArchiveSupersetResponseObject, error)
+	// ReplaceSupersetMembers Replace or reorder a superset's members
+	// (PUT /v1/supersets/{id}/members)
+	ReplaceSupersetMembers(ctx context.Context, request ReplaceSupersetMembersRequestObject) (ReplaceSupersetMembersResponseObject, error)
+	// UnarchiveSuperset Unarchive a superset
+	// (POST /v1/supersets/{id}/unarchive)
+	UnarchiveSuperset(ctx context.Context, request UnarchiveSupersetRequestObject) (UnarchiveSupersetResponseObject, error)
 	// ListVariants An exercise's variants
 	// (GET /v1/variants)
 	ListVariants(ctx context.Context, request ListVariantsRequestObject) (ListVariantsResponseObject, error)
@@ -4719,6 +5609,233 @@ func (sh *strictHandler) RestoreMuscleGroup(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMuscleGroupResponseObject); ok {
 		if err := validResponse.VisitRestoreMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSupersets operation middleware
+func (sh *strictHandler) ListSupersets(w http.ResponseWriter, r *http.Request, params ListSupersetsParams) {
+	var request ListSupersetsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSupersets(ctx, request.(ListSupersetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSupersets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSupersetsResponseObject); ok {
+		if err := validResponse.VisitListSupersetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSuperset operation middleware
+func (sh *strictHandler) CreateSuperset(w http.ResponseWriter, r *http.Request) {
+	var request CreateSupersetRequestObject
+
+	var body CreateSupersetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateSuperset(ctx, request.(CreateSupersetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSuperset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSupersetResponseObject); ok {
+		if err := validResponse.VisitCreateSupersetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSuperset operation middleware
+func (sh *strictHandler) DeleteSuperset(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeleteSupersetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteSuperset(ctx, request.(DeleteSupersetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSuperset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSupersetResponseObject); ok {
+		if err := validResponse.VisitDeleteSupersetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSuperset operation middleware
+func (sh *strictHandler) GetSuperset(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetSupersetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSuperset(ctx, request.(GetSupersetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSuperset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSupersetResponseObject); ok {
+		if err := validResponse.VisitGetSupersetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameSuperset operation middleware
+func (sh *strictHandler) RenameSuperset(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request RenameSupersetRequestObject
+
+	request.Id = id
+
+	var body RenameSupersetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RenameSuperset(ctx, request.(RenameSupersetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameSuperset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameSupersetResponseObject); ok {
+		if err := validResponse.VisitRenameSupersetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArchiveSuperset operation middleware
+func (sh *strictHandler) ArchiveSuperset(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request ArchiveSupersetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ArchiveSuperset(ctx, request.(ArchiveSupersetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArchiveSuperset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArchiveSupersetResponseObject); ok {
+		if err := validResponse.VisitArchiveSupersetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceSupersetMembers operation middleware
+func (sh *strictHandler) ReplaceSupersetMembers(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request ReplaceSupersetMembersRequestObject
+
+	request.Id = id
+
+	var body ReplaceSupersetMembersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceSupersetMembers(ctx, request.(ReplaceSupersetMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceSupersetMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceSupersetMembersResponseObject); ok {
+		if err := validResponse.VisitReplaceSupersetMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnarchiveSuperset operation middleware
+func (sh *strictHandler) UnarchiveSuperset(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UnarchiveSupersetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnarchiveSuperset(ctx, request.(UnarchiveSupersetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnarchiveSuperset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnarchiveSupersetResponseObject); ok {
+		if err := validResponse.VisitUnarchiveSupersetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

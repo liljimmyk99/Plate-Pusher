@@ -100,6 +100,38 @@ func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupReque
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListSupersets(context.Context, ListSupersetsRequestObject) (ListSupersetsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateSuperset(context.Context, CreateSupersetRequestObject) (CreateSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteSuperset(context.Context, DeleteSupersetRequestObject) (DeleteSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetSuperset(context.Context, GetSupersetRequestObject) (GetSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameSuperset(context.Context, RenameSupersetRequestObject) (RenameSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveSuperset(context.Context, ArchiveSupersetRequestObject) (ArchiveSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReplaceSupersetMembers(context.Context, ReplaceSupersetMembersRequestObject) (ReplaceSupersetMembersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveSuperset(context.Context, UnarchiveSupersetRequestObject) (UnarchiveSupersetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListVariants(context.Context, ListVariantsRequestObject) (ListVariantsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
