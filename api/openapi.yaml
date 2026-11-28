@@ -59,6 +59,8 @@ tags:
     description: The user's muscle groups (seeded with six), deprecated rather than deleted once in use.
   - name: exercises
     description: The exercise library and each exercise's variations.
+  - name: variants
+    description: "The plan for each way of doing an exercise: one per variation, context, style and scheme, each with its own target load."
 
 paths:
   /healthz:
@@ -550,6 +552,145 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/variants:
+    get:
+      tags: [variants]
+      operationId: listVariants
+      summary: An exercise's variants
+      description: Isolated and superset variants of one exercise, each with the routines that use it. Archived ones only with `include_archived=true`.
+      parameters:
+        - name: exercise_id
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VariantList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [variants]
+      operationId: createVariant
+      summary: Add an isolated variant (get or create)
+      description: |
+        One variant exists per variation, context, style and scheme. If this scheme already exists for the variation (isolated),
+        the answer is `409 variant_exists` with that `variant`, unchanged; use it. A variant's scheme and variation never change.
+        Drop sets need at least two steps (`400 drop_too_short`), with no direction rule, and a `weight_reps` exercise
+        (`400 drop_needs_weight_reps`). Weights are never negative (`400 negative_weight`).
+        Superset variants are created through their superset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VariantCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variant' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The scheme already exists for this variation (`variant_exists`); `variant` is the existing one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VariantConflict' }
+
+  /v1/variants/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [variants]
+      operationId: getVariant
+      summary: One variant
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [variants]
+      operationId: updateVariantTarget
+      summary: Change a variant's target load
+      description: |
+        The target load only, in one place: every routine using this variant reads it. Straight weight × reps: `target_weight`.
+        Duration: `target_seconds`. Drop: `step_weights`, one per step. Never changes the scheme, another variant or a logged set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VariantTargetUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variant' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [variants]
+      operationId: deleteVariant
+      summary: Delete an unused variant
+      description: '`409 variant_has_history` when it has logged sets (archive it instead); `409 variant_in_use` when a routine or superset uses it.'
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/variants/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [variants]
+      operationId: archiveVariant
+      summary: Archive a variant
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/variants/{id}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [variants]
+      operationId: unarchiveVariant
+      summary: Unarchive a variant
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -671,6 +812,12 @@ components:
                 - variation_has_history
                 - variation_in_use
                 - last_variation
+                - variant_exists
+                - variant_has_history
+                - variant_in_use
+                - drop_too_short
+                - drop_needs_weight_reps
+                - negative_weight
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -862,3 +1009,112 @@ components:
         tracking: { $ref: '#/components/schemas/Tracking' }
         load: { $ref: '#/components/schemas/Load' }
         notes: { type: [string, 'null'], maxLength: 4000 }
+    Weight:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 1000000
+      description: Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+    Style:
+      type: string
+      enum: [straight, drop]
+    VariantStep:
+      type: object
+      required: [reps, target_weight]
+      properties:
+        reps: { type: integer, minimum: 1, maximum: 999 }
+        target_weight: { $ref: '#/components/schemas/Weight' }
+    RoutineRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+    Variant:
+      type: object
+      description: |
+        Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
+        Drop: `sets` of the `steps`, each with its reps and target weight.
+      required: [id, exercise_id, exercise_name, tracking, load, variation_id, variation_name, superset_id, style, sets, reps, steps,
+                 target_weight, target_seconds, scheme_key, archived, used_by, last_done]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        exercise_id: { $ref: '#/components/schemas/Id' }
+        exercise_name: { type: string }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        variation_id: { $ref: '#/components/schemas/Id' }
+        variation_name: { type: string }
+        superset_id:
+          description: The superset this variant belongs to, or null for an isolated variant.
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        style: { $ref: '#/components/schemas/Style' }
+        sets: { type: integer, minimum: 1, maximum: 99 }
+        reps: { type: [integer, 'null'] }
+        steps:
+          type: array
+          description: Drop sets only; empty otherwise.
+          items: { $ref: '#/components/schemas/VariantStep' }
+        target_weight:
+          description: Straight weight × reps only.
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_seconds: { type: [integer, 'null'] }
+        scheme_key:
+          type: string
+          description: Canonical scheme text ("3x14", "3" for 3 timed sets, "1x10>8>6").
+        archived: { type: boolean }
+        used_by:
+          type: array
+          description: Routines that use this variant, directly or through a superset.
+          items: { $ref: '#/components/schemas/RoutineRef' }
+        last_done:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+    VariantList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Variant' }
+    VariantScheme:
+      type: object
+      description: |
+        A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
+        Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+      required: [variation_id, style, sets]
+      properties:
+        variation_id: { $ref: '#/components/schemas/Id' }
+        style: { $ref: '#/components/schemas/Style' }
+        sets: { type: integer, minimum: 1, maximum: 99 }
+        reps: { type: integer, minimum: 1, maximum: 999 }
+        steps:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/VariantStep' }
+        target_weight: { type: integer, format: int64 }
+        target_seconds: { type: integer, minimum: 1, maximum: 86400 }
+    VariantCreate:
+      $ref: '#/components/schemas/VariantScheme'
+    VariantTargetUpdate:
+      type: object
+      properties:
+        target_weight: { type: integer, format: int64 }
+        target_seconds: { type: integer, minimum: 1, maximum: 86400 }
+        step_weights:
+          type: array
+          maxItems: 10
+          items: { type: integer, format: int64 }
+    VariantConflict:
+      description: The shared error body plus the existing variant.
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          required: [variant]
+          properties:
+            variant: { $ref: '#/components/schemas/Variant' }
