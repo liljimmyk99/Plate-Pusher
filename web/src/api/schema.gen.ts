@@ -949,7 +949,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * History of finished workouts
+         * @description Finished workouts, newest first (by date, then started), paged with `cursor`. Filter by a date range (`from`, `to`,
+         *     inclusive) and a routine (`routine_id`, or `none` for empty workouts). `weeks` gives every Monday-to-Sunday week
+         *     that has a listed workout, with how many workouts were finished that week (all of them, not just the filtered ones)
+         *     against the current weekly goal.
+         */
+        get: operations["listWorkouts"];
         put?: never;
         /**
          * Start a workout
@@ -1005,7 +1012,11 @@ export interface paths {
         delete: operations["deleteWorkout"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change a workout's date or notes
+         * @description Fixes a past (or the current) workout. Never changes a target load or a routine; sets are edited through their own routes.
+         */
+        patch: operations["updateWorkout"];
         trace?: never;
     };
     "/v1/workouts/{id}/finish": {
@@ -1771,6 +1782,37 @@ export interface components {
              */
             shorthand: string;
             client_id?: string;
+        };
+        WorkoutListItem: {
+            id: components["schemas"]["Id"];
+            routine_id: components["schemas"]["Id"] | null;
+            /** @description Null for an empty workout (shown as "Empty workout"). */
+            routine_name: string | null;
+            date: components["schemas"]["Date"];
+            started_at: components["schemas"]["Timestamp"];
+            finished_at: components["schemas"]["Timestamp"];
+            /** @description Entries done (not skipped). */
+            entry_count: number;
+            set_count: number;
+            week_start: components["schemas"]["Date"];
+        };
+        WeekProgress: {
+            week_start: components["schemas"]["Date"];
+            week_end: components["schemas"]["Date"];
+            /** @description Finished workouts that week, whatever the filters. */
+            workouts: number;
+            goal: number;
+        };
+        WorkoutPage: {
+            items: components["schemas"]["WorkoutListItem"][];
+            /** @description The weeks of `items`, newest first. */
+            weeks: components["schemas"]["WeekProgress"][];
+            /** @description Pass as `cursor` for older workouts; null at the end. */
+            next_cursor: string | null;
+        };
+        WorkoutUpdate: {
+            date?: components["schemas"]["Date"];
+            notes?: string | null;
         };
     };
     responses: {
@@ -3466,6 +3508,37 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listWorkouts: {
+        parameters: {
+            query?: {
+                from?: components["schemas"]["Date"];
+                to?: components["schemas"]["Date"];
+                /** @description A routine id, or `none` for empty workouts (logged without a routine). */
+                routine_id?: string;
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     startWorkout: {
         parameters: {
             query?: never;
@@ -3559,6 +3632,36 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

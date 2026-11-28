@@ -256,6 +256,10 @@ func (Unimplemented) UnarchiveVariation(context.Context, UnarchiveVariationReque
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListWorkouts(context.Context, ListWorkoutsRequestObject) (ListWorkoutsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) StartWorkout(context.Context, StartWorkoutRequestObject) (StartWorkoutResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -269,6 +273,10 @@ func (Unimplemented) DeleteWorkout(context.Context, DeleteWorkoutRequestObject) 
 }
 
 func (Unimplemented) GetWorkout(context.Context, GetWorkoutRequestObject) (GetWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateWorkout(context.Context, UpdateWorkoutRequestObject) (UpdateWorkoutResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

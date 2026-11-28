@@ -180,3 +180,59 @@ func (s *Server) DecideTarget(ctx context.Context, req api.DecideTargetRequestOb
 	}
 	return api.DecideTarget200JSONResponse(toEntry(e)), nil
 }
+
+func (s *Server) ListWorkouts(ctx context.Context, req api.ListWorkoutsRequestObject) (api.ListWorkoutsResponseObject, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f := store.HistoryFilter{RoutineID: req.Params.RoutineId, Cursor: req.Params.Cursor}
+	if req.Params.From != nil {
+		d := fmtDate(*req.Params.From)
+		f.From = &d
+	}
+	if req.Params.To != nil {
+		d := fmtDate(*req.Params.To)
+		f.To = &d
+	}
+	if req.Params.Limit != nil {
+		f.Limit = *req.Params.Limit
+	}
+	p, err := store.ListWorkouts(ctx, s.data, uid, f)
+	if err != nil {
+		return nil, err
+	}
+	out := api.WorkoutPage{Items: make([]api.WorkoutListItem, len(p.Items)), Weeks: make([]api.WeekProgress, len(p.Weeks)), NextCursor: nullableOf(p.NextCursor)}
+	for i, r := range p.Items {
+		out.Items[i] = api.WorkoutListItem{
+			Id: fmtID(r.ID), RoutineId: nullableOf(fmtIDp(r.RoutineID)), RoutineName: nullableOf(r.RoutineName),
+			Date: api.Date{Time: mustDate(r.Date)}, StartedAt: tsOf(r.StartedAt), FinishedAt: tsOf(r.FinishedAt),
+			EntryCount: int(r.EntryCount), SetCount: int(r.SetCount), WeekStart: api.Date{Time: mustDate(r.WeekStart)},
+		}
+	}
+	for i, w := range p.Weeks {
+		out.Weeks[i] = api.WeekProgress{WeekStart: api.Date{Time: mustDate(w.Start)}, WeekEnd: api.Date{Time: mustDate(w.End)}, Workouts: int(w.Workouts), Goal: int(w.Goal)}
+	}
+	return api.ListWorkouts200JSONResponse(out), nil
+}
+
+func (s *Server) UpdateWorkout(ctx context.Context, req api.UpdateWorkoutRequestObject) (api.UpdateWorkoutResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	var date *string
+	if req.Body.Date != nil {
+		d := fmtDate(*req.Body.Date)
+		date = &d
+	}
+	var notes *string
+	if v, err := req.Body.Notes.Get(); err == nil {
+		notes = &v
+	}
+	w, err := store.UpdateWorkout(ctx, s.data, uid, id, date, req.Body.Notes.IsSpecified(), notes)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateWorkout200JSONResponse(toWorkout(w)), nil
+}

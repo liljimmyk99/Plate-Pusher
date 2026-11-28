@@ -1217,6 +1217,42 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/workouts:
+    get:
+      tags: [workouts]
+      operationId: listWorkouts
+      summary: History of finished workouts
+      description: |
+        Finished workouts, newest first (by date, then started), paged with `cursor`. Filter by a date range (`from`, `to`,
+        inclusive) and a routine (`routine_id`, or `none` for empty workouts). `weeks` gives every Monday-to-Sunday week
+        that has a listed workout, with how many workouts were finished that week (all of them, not just the filtered ones)
+        against the current weekly goal.
+      parameters:
+        - name: from
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: routine_id
+          in: query
+          description: A routine id, or `none` for empty workouts (logged without a routine).
+          schema: { type: string, maxLength: 40 }
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page.
+          schema: { type: string, maxLength: 80 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [workouts]
       operationId: startWorkout
@@ -1270,6 +1306,26 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Workout' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [workouts]
+      operationId: updateWorkout
+      summary: Change a workout's date or notes
+      description: Fixes a past (or the current) workout. Never changes a target load or a routine; sets are edited through their own routes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkoutUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2520,3 +2576,55 @@ components:
       properties:
         shorthand: { type: string, minLength: 1, maxLength: 200, examples: ['3x10 @135', '10@135 > 8@115 > 6@95'] }
         client_id: { type: string, minLength: 1, maxLength: 56 }
+    WorkoutListItem:
+      type: object
+      required: [id, routine_id, routine_name, date, started_at, finished_at, entry_count, set_count, week_start]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        routine_id:
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        routine_name:
+          type: [string, 'null']
+          description: Null for an empty workout (shown as "Empty workout").
+        date: { $ref: '#/components/schemas/Date' }
+        started_at: { $ref: '#/components/schemas/Timestamp' }
+        finished_at: { $ref: '#/components/schemas/Timestamp' }
+        entry_count:
+          type: integer
+          minimum: 0
+          description: Entries done (not skipped).
+        set_count: { type: integer, minimum: 0 }
+        week_start:
+          $ref: '#/components/schemas/Date'
+    WeekProgress:
+      type: object
+      required: [week_start, week_end, workouts, goal]
+      properties:
+        week_start: { $ref: '#/components/schemas/Date' }
+        week_end: { $ref: '#/components/schemas/Date' }
+        workouts:
+          type: integer
+          minimum: 0
+          description: Finished workouts that week, whatever the filters.
+        goal: { type: integer, minimum: 1, maximum: 7 }
+    WorkoutPage:
+      type: object
+      required: [items, weeks, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/WorkoutListItem' }
+        weeks:
+          type: array
+          description: The weeks of `items`, newest first.
+          items: { $ref: '#/components/schemas/WeekProgress' }
+        next_cursor:
+          type: [string, 'null']
+          description: Pass as `cursor` for older workouts; null at the end.
+    WorkoutUpdate:
+      type: object
+      properties:
+        date: { $ref: '#/components/schemas/Date' }
+        notes: { type: [string, 'null'], maxLength: 4000 }
