@@ -63,6 +63,8 @@ tags:
     description: "The plan for each way of doing an exercise: one per variation, context, style and scheme, each with its own target load."
   - name: supersets
     description: "Reusable ordered groups of two or more members, done back to back in rounds."
+  - name: routines
+    description: "Routine groups (a folder per split day) and the routines in them."
 
 paths:
   /healthz:
@@ -843,6 +845,249 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/routine-groups:
+    get:
+      tags: [routines]
+      operationId: listRoutineGroups
+      summary: List routine groups
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineGroupList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [routines]
+      operationId: createRoutineGroup
+      summary: Add a routine group
+      description: Added at the end. Names are unique per user ignoring case (`409 routine_group_exists`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineGroup' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/routine-groups/order:
+    put:
+      tags: [routines]
+      operationId: reorderRoutineGroups
+      summary: Reorder routine groups
+      description: '`ids` must list every routine group exactly once.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdList' }
+      responses:
+        '204':
+          description: Reordered.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/routine-groups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    patch:
+      tags: [routines]
+      operationId: renameRoutineGroup
+      summary: Rename a routine group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineGroup' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [routines]
+      operationId: deleteRoutineGroup
+      summary: Delete a routine group
+      description: Its routines move to No group in the same transaction; no routine is deleted.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/routines:
+    get:
+      tags: [routines]
+      operationId: listRoutines
+      summary: List routines
+      description: |
+        In the user's order: by group (in group order, then No group), then each group's routine order.
+        At most one routine has `suggested: true`: the one with items that has gone longest without being done, never-done first, ties by order.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [routines]
+      operationId: createRoutine
+      summary: Create a routine
+      description: |
+        Added at the end of its group. Starts with `items`, or as a copy of `copy_from`'s items. An empty routine is allowed here
+        (the web app requires a name and at least one item before saving).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoutineCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/routines/order:
+    put:
+      tags: [routines]
+      operationId: reorderRoutines
+      summary: Reorder the routines in one group
+      description: '`ids` must list every routine in `group_id` (null for No group) exactly once. Never changes `updated_at`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoutineOrder' }
+      responses:
+        '204':
+          description: Reordered.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/routines/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [routines]
+      operationId: getRoutine
+      summary: One routine with its items
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [routines]
+      operationId: updateRoutine
+      summary: Rename, edit notes or move a routine
+      description: Moving to another group (`group_id`, null for No group) puts it at the end there. None of these change `updated_at`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoutineUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [routines]
+      operationId: deleteRoutine
+      summary: Delete a routine
+      description: Its workouts (M2) keep the routine name they were logged under.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/routines/{id}/items:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    put:
+      tags: [routines]
+      operationId: replaceRoutineItems
+      summary: Replace a routine's items
+      description: |
+        The full ordered list; each item is an isolated variant or a superset, never both. `updated_at` changes only when the list
+        actually changes (an item added, removed or moved).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoutineItemsUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/routines/{id}/duplicate:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [routines]
+      operationId: duplicateRoutine
+      summary: Duplicate a routine
+      description: Copies its items under a new name, with fresh created and modified dates, at the end of the group (the same one unless `group_id` is sent).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoutineDuplicate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutineDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -974,6 +1219,7 @@ components:
                 - superset_duplicate_member
                 - superset_has_history
                 - superset_in_use
+                - routine_group_exists
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -1329,3 +1575,129 @@ components:
           type: array
           maxItems: 20
           items: { $ref: '#/components/schemas/SupersetMemberInput' }
+    RoutineGroup:
+      type: object
+      required: [id, name, sort_order]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        sort_order: { type: integer }
+    RoutineGroupList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RoutineGroup' }
+    Routine:
+      type: object
+      required: [id, name, group_id, sort_order, notes, item_count, last_done, created_at, updated_at, suggested]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        group_id:
+          description: Its routine group, or null for No group.
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        sort_order: { type: integer }
+        notes: { type: [string, 'null'] }
+        item_count: { type: integer, minimum: 0 }
+        last_done:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        suggested:
+          type: boolean
+          description: True on at most one routine (Today's Suggested).
+    RoutineList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Routine' }
+    RoutineItem:
+      type: object
+      description: Exactly one of `variant` (isolated) and `superset` is set.
+      required: [id, position, variant, superset]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        position: { type: integer, minimum: 1 }
+        variant:
+          oneOf:
+            - $ref: '#/components/schemas/Variant'
+            - type: 'null'
+        superset:
+          oneOf:
+            - $ref: '#/components/schemas/Superset'
+            - type: 'null'
+    RoutineDetail:
+      allOf:
+        - $ref: '#/components/schemas/Routine'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/RoutineItem' }
+    RoutineItemInput:
+      type: object
+      description: Exactly one of `variant_id` (an isolated variant) or `superset_id`.
+      properties:
+        variant_id: { $ref: '#/components/schemas/Id' }
+        superset_id: { $ref: '#/components/schemas/Id' }
+    RoutineCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        group_id: { $ref: '#/components/schemas/Id' }
+        notes: { type: string, maxLength: 4000 }
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/RoutineItemInput' }
+        copy_from:
+          $ref: '#/components/schemas/Id'
+    RoutineUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        group_id:
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+    RoutineItemsUpdate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/RoutineItemInput' }
+    RoutineDuplicate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        group_id:
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+    RoutineOrder:
+      type: object
+      required: [group_id, ids]
+      properties:
+        group_id:
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        ids:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/Id' }

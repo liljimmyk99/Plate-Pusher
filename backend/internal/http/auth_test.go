@@ -160,8 +160,11 @@ func TestMustChangePasswordGate(t *testing.T) {
 	if next.MustChangePassword {
 		t.Fatal("flag still set")
 	}
-	// Past the gate: an unknown route is now a plain 404, not 403.
-	if rec := a.call("GET", "/v1/routines", next.Token, ""); rec.Code != 404 {
+	// Past the gate: a real route answers, and an unknown one is a plain 404, not 403.
+	if rec := a.call("GET", "/v1/routines", next.Token, ""); rec.Code != 200 {
+		t.Fatalf("routines after change = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.call("GET", "/v1/no-such-route", next.Token, ""); rec.Code != 404 {
 		t.Fatalf("after change = %d %s", rec.Code, rec.Body)
 	}
 	// The old token was revoked with the change.
