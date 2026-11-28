@@ -69,6 +69,8 @@ tags:
     description: "First sign-in: choose a split and a weekly goal."
   - name: settings
     description: "Settings stored on the server (the weekly goal) and signed-in devices. Accent, weight step and screen-awake are kept per device by the client."
+  - name: workouts
+    description: "Logged workouts: start, resume, log sets, deviate, finish, and history."
 
 paths:
   /healthz:
@@ -1214,6 +1216,96 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/workouts:
+    post:
+      tags: [workouts]
+      operationId: startWorkout
+      summary: Start a workout
+      description: |
+        From a routine (`routine_id`): one entry per routine item, in order, each pointing at the item's variant or superset,
+        so it is prefilled from that variant's scheme and target load. Without `routine_id`: an empty workout ("Empty workout").
+        `date` is the user's local calendar date. Only one workout can be in progress: starting another is
+        `409 workout_in_progress`. Starting never changes the routine.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkoutStart' }
+      responses:
+        '201':
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/current:
+    get:
+      tags: [workouts]
+      operationId: getCurrentWorkout
+      summary: The workout in progress
+      description: The workout in progress with every logged set, or `workout` null. Any device resumes it from here.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentWorkout' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/workouts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [workouts]
+      operationId: getWorkout
+      summary: One workout with every set
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workout' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [workouts]
+      operationId: deleteWorkout
+      summary: Discard or delete a workout
+      description: Discards the workout in progress, or deletes a past one, with all its sets. Never changes a routine or a target load.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/workouts/{id}/finish:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [workouts]
+      operationId: finishWorkout
+      summary: Finish the workout in progress
+      description: |
+        Sets `finished_at` and returns the summary. Pending entries with logged sets become `done`; pending entries without any
+        become `skipped`. Finishing a workout that is already finished is `409 workout_finished`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1347,6 +1439,8 @@ components:
                 - superset_in_use
                 - routine_group_exists
                 - already_onboarded
+                - workout_in_progress
+                - workout_finished
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -1876,3 +1970,123 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/SessionInfo' }
+    WorkoutStart:
+      type: object
+      required: [date]
+      properties:
+        routine_id:
+          $ref: '#/components/schemas/Id'
+        date:
+          $ref: '#/components/schemas/Date'
+    SetSegment:
+      type: object
+      description: One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises).
+      required: [weight, reps, seconds]
+      properties:
+        weight: { $ref: '#/components/schemas/Weight' }
+        reps: { type: [integer, 'null'], minimum: 0, maximum: 999 }
+        seconds: { type: [integer, 'null'], minimum: 1, maximum: 86400 }
+    LoggedSet:
+      type: object
+      description: A set as it was done. A drop set is one set with several segments, in the order they were done.
+      required: [id, variant_id, set_number, round_number, client_id, segments]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        variant_id:
+          $ref: '#/components/schemas/Id'
+        set_number: { type: integer, minimum: 1 }
+        round_number:
+          type: [integer, 'null']
+          minimum: 1
+          description: The round, for a superset entry; null otherwise.
+        client_id:
+          type: [string, 'null']
+          description: The client's idempotency key, if it sent one.
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/SetSegment' }
+    WorkoutEntry:
+      type: object
+      description: |
+        One planned or ad-hoc entry: exactly one of `variant` (isolated) and `superset`. `sets` are every set logged for it, in
+        order (by round, then member, for a superset). `last_sets` are the sets of the last finished workout that did the same
+        variant (or superset), for "last time".
+      required: [id, position, status, ad_hoc, variant, superset, swapped_from, notes, sets, last_sets]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        position: { type: integer, minimum: 1 }
+        status:
+          type: string
+          enum: [pending, done, skipped]
+        ad_hoc:
+          type: boolean
+          description: Added during the workout rather than planned in the routine.
+        variant:
+          oneOf:
+            - $ref: '#/components/schemas/Variant'
+            - type: 'null'
+        superset:
+          oneOf:
+            - $ref: '#/components/schemas/Superset'
+            - type: 'null'
+        swapped_from:
+          description: The planned variant, when this entry was swapped for another.
+          oneOf:
+            - $ref: '#/components/schemas/Variant'
+            - type: 'null'
+        notes: { type: [string, 'null'] }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/LoggedSet' }
+        last_sets:
+          type: array
+          items: { $ref: '#/components/schemas/LoggedSet' }
+    Workout:
+      type: object
+      required: [id, routine_id, routine_name, date, started_at, finished_at, notes, entries]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        routine_id:
+          description: The routine it was started from, or null for an empty workout (or a since-deleted routine).
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        routine_name:
+          type: [string, 'null']
+          description: The routine's name when the workout was logged; null for an empty workout.
+        date: { $ref: '#/components/schemas/Date' }
+        started_at: { $ref: '#/components/schemas/Timestamp' }
+        finished_at:
+          description: Null while in progress.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        notes: { type: [string, 'null'] }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/WorkoutEntry' }
+    CurrentWorkout:
+      type: object
+      required: [workout]
+      properties:
+        workout:
+          oneOf:
+            - $ref: '#/components/schemas/Workout'
+            - type: 'null'
+    WorkoutTotals:
+      type: object
+      required: [entries_done, entries_skipped, sets, reps]
+      properties:
+        entries_done: { type: integer, minimum: 0 }
+        entries_skipped: { type: integer, minimum: 0 }
+        sets: { type: integer, minimum: 0 }
+        reps:
+          type: integer
+          minimum: 0
+          description: Reps summed over every segment (duration sets add none).
+    WorkoutSummary:
+      type: object
+      required: [workout, totals]
+      properties:
+        workout: { $ref: '#/components/schemas/Workout' }
+        totals: { $ref: '#/components/schemas/WorkoutTotals' }

@@ -255,3 +255,23 @@ func (Unimplemented) ArchiveVariation(context.Context, ArchiveVariationRequestOb
 func (Unimplemented) UnarchiveVariation(context.Context, UnarchiveVariationRequestObject) (UnarchiveVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
+
+func (Unimplemented) StartWorkout(context.Context, StartWorkoutRequestObject) (StartWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetCurrentWorkout(context.Context, GetCurrentWorkoutRequestObject) (GetCurrentWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteWorkout(context.Context, DeleteWorkoutRequestObject) (DeleteWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetWorkout(context.Context, GetWorkoutRequestObject) (GetWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) FinishWorkout(context.Context, FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
