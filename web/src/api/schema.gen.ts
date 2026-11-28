@@ -219,6 +219,209 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List exercises
+         * @description Sorted by name. `muscle_group_id` matches the primary or a secondary group. Archived exercises only with `include_archived=true`.
+         */
+        get: operations["listExercises"];
+        put?: never;
+        /**
+         * Add an exercise
+         * @description Also creates its first variation, "Standard" unless `first_variation_name` is given, in the same transaction.
+         *     Names are unique per user ignoring case (`409 exercise_exists`). A deprecated muscle group can't be chosen for new data.
+         */
+        post: operations["createExercise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /** One exercise with its variations */
+        get: operations["getExercise"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an unused exercise
+         * @description An exercise with logged sets can only be archived (`409 exercise_has_history`); one used by a routine or superset must be removed from it first (`409 exercise_in_use`).
+         */
+        delete: operations["deleteExercise"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit an exercise
+         * @description Only the fields sent change; `notes: null` clears the how-to notes. Sending muscle groups replaces them.
+         *     `tracking` can't change once the exercise has variants (`409 tracking_locked`), and `load` can't change once it has logged sets (`409 load_locked`).
+         */
+        patch: operations["updateExercise"];
+        trace?: never;
+    };
+    "/v1/exercises/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive an exercise
+         * @description Hidden from pickers; kept in routines, history and analytics.
+         */
+        post: operations["archiveExercise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive an exercise */
+        post: operations["unarchiveExercise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{id}/variations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a variation
+         * @description Added at the end. Names are unique per exercise ignoring case (`409 variation_exists`).
+         */
+        post: operations["createVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{id}/variations/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder an exercise's variations
+         * @description `ids` must list every variation of the exercise (archived ones included) exactly once.
+         */
+        put: operations["reorderVariations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/variations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an unused variation
+         * @description `409 variation_has_history` when its variants have logged sets (archive it instead), `409 variation_in_use` when a routine or
+         *     superset uses one of its variants, and `409 last_variation` for an exercise's only variation.
+         */
+        delete: operations["deleteVariation"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a variation
+         * @description Never changes a logged set.
+         */
+        patch: operations["renameVariation"];
+        trace?: never;
+    };
+    "/v1/variations/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a variation */
+        post: operations["archiveVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/variations/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive a variation */
+        post: operations["unarchiveVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -236,7 +439,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -297,6 +500,71 @@ export interface components {
         };
         MuscleGroupList: {
             items: components["schemas"]["MuscleGroup"][];
+        };
+        /**
+         * Format: date
+         * @description A calendar date, `YYYY-MM-DD`, no time zone.
+         * @example 2026-11-28
+         */
+        Date: string;
+        /**
+         * @description `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+         * @enum {string}
+         */
+        Tracking: "weight_reps" | "duration";
+        /**
+         * @description What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+         *     or assistance (`assisted`, lower is better, 0 is "Unassisted").
+         * @enum {string}
+         */
+        Load: "weighted" | "bodyweight" | "assisted";
+        Variation: {
+            id: components["schemas"]["Id"];
+            exercise_id: components["schemas"]["Id"];
+            /** @example Incline bench */
+            name: string;
+            sort_order: number;
+            archived: boolean;
+        };
+        Exercise: {
+            id: components["schemas"]["Id"];
+            name: string;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            /** @description How-to notes (form cues), one cue per line. */
+            notes: string | null;
+            archived: boolean;
+            primary_muscle_group_id: components["schemas"]["Id"];
+            secondary_muscle_group_ids: components["schemas"]["Id"][];
+            /** @description In order, archived ones included. */
+            variations: components["schemas"]["Variation"][];
+            /** @description Isolated and superset variants, archived ones included. */
+            variant_count: number;
+            /** @description The date of the last workout it was done in, or null. */
+            last_done: components["schemas"]["Date"] | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ExerciseList: {
+            items: components["schemas"]["Exercise"][];
+        };
+        ExerciseCreate: {
+            name: string;
+            primary_muscle_group_id: components["schemas"]["Id"];
+            /** @description No duplicates and never the primary. */
+            secondary_muscle_group_ids?: components["schemas"]["Id"][];
+            tracking?: components["schemas"]["Tracking"];
+            load?: components["schemas"]["Load"];
+            notes?: string;
+            /** @description Defaults to "Standard". */
+            first_variation_name?: string;
+        };
+        ExerciseUpdate: {
+            name?: string;
+            primary_muscle_group_id?: components["schemas"]["Id"];
+            secondary_muscle_group_ids?: components["schemas"]["Id"][];
+            tracking?: components["schemas"]["Tracking"];
+            load?: components["schemas"]["Load"];
+            notes?: string | null;
         };
     };
     responses: {
@@ -723,6 +991,355 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MuscleGroup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listExercises: {
+        parameters: {
+            query?: {
+                muscle_group_id?: components["schemas"]["Id"];
+                include_archived?: boolean;
+                /** @description Case-insensitive substring of the name. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    archiveExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unarchiveExercise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    reorderVariations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdList"];
+            };
+        };
+        responses: {
+            /** @description Reordered. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    renameVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    archiveVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unarchiveVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variation"];
                 };
             };
             401: components["responses"]["Unauthorized"];

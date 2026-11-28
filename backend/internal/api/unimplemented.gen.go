@@ -32,6 +32,42 @@ func (Unimplemented) ChangePassword(context.Context, ChangePasswordRequestObject
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListExercises(context.Context, ListExercisesRequestObject) (ListExercisesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateExercise(context.Context, CreateExerciseRequestObject) (CreateExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteExercise(context.Context, DeleteExerciseRequestObject) (DeleteExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetExercise(context.Context, GetExerciseRequestObject) (GetExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateExercise(context.Context, UpdateExerciseRequestObject) (UpdateExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveExercise(context.Context, ArchiveExerciseRequestObject) (ArchiveExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveExercise(context.Context, UnarchiveExerciseRequestObject) (UnarchiveExerciseResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateVariation(context.Context, CreateVariationRequestObject) (CreateVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderVariations(context.Context, ReorderVariationsRequestObject) (ReorderVariationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetMe(context.Context, GetMeRequestObject) (GetMeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -61,5 +97,21 @@ func (Unimplemented) DeprecateMuscleGroup(context.Context, DeprecateMuscleGroupR
 }
 
 func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteVariation(context.Context, DeleteVariationRequestObject) (DeleteVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameVariation(context.Context, RenameVariationRequestObject) (RenameVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveVariation(context.Context, ArchiveVariationRequestObject) (ArchiveVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveVariation(context.Context, UnarchiveVariationRequestObject) (UnarchiveVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
