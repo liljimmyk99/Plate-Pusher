@@ -66,8 +66,9 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
   const monday = weekStartOf(today);
   const sunday = addDays(monday, 6);
   const week = useWorkoutsInRange(monday, sunday, 50);
-  const dates = new Set((week.data?.items ?? []).map((w) => w.date));
-  const count = week.data?.items.length ?? 0;
+  const items = week.data?.items ?? [];
+  const dates = new Set(items.map((w) => w.date));
+  const count = items.length;
   const days = DAYS.map((l, i) => ({ l, date: addDays(monday, i) }));
   const trained = days.filter((d) => dates.has(d.date)).map((d) => DAY_NAMES[days.indexOf(d)]);
   return (
@@ -109,7 +110,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
 
 /** The last finished workout, linking to it in History. */
 function LastWorkout() {
-  const last = useWorkoutsInRange(undefined, undefined, 1).data?.items[0];
+  const last = useWorkoutsInRange(undefined, undefined, 1).data?.items?.[0];
   if (!last) return null;
   const day = `${dowLabel(last.date).slice(0, 1)}${dowLabel(last.date).slice(1).toLowerCase()}`;
   const text = `${last.routine_name ?? "Empty workout"} · ${day} · ${last.set_count} sets`;
