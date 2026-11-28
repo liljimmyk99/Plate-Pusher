@@ -248,3 +248,22 @@ func (s *Server) UnarchiveVariation(ctx context.Context, req api.UnarchiveVariat
 	}
 	return api.UnarchiveVariation200JSONResponse(toVariation(v)), nil
 }
+
+func (s *Server) GetExercisePage(ctx context.Context, req api.GetExercisePageRequestObject) (api.GetExercisePageResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	p, err := store.GetExercisePage(ctx, s.data, uid, id)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ExercisePage{Exercise: toExercise(p.Exercise), Variants: make([]api.Variant, len(p.Variants)), Supersets: make([]api.Superset, len(p.Supersets))}
+	for i, v := range p.Variants {
+		out.Variants[i] = toVariant(v)
+	}
+	for i, ss := range p.Supersets {
+		out.Supersets[i] = toSuperset(ss)
+	}
+	return api.GetExercisePage200JSONResponse(out), nil
+}

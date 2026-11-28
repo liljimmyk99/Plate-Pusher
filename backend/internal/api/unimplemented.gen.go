@@ -56,6 +56,10 @@ func (Unimplemented) ArchiveExercise(context.Context, ArchiveExerciseRequestObje
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetExercisePage(context.Context, GetExercisePageRequestObject) (GetExercisePageResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UnarchiveExercise(context.Context, UnarchiveExerciseRequestObject) (UnarchiveExerciseResponseObject, error) {
 	return nil, ErrNotImplemented
 }

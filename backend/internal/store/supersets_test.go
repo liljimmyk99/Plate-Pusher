@@ -131,3 +131,33 @@ func TestSupersetTenancy(t *testing.T) {
 		t.Fatal("other user sees supersets")
 	}
 }
+
+func TestExercisePageGroupsEverything(t *testing.T) {
+	ctx := context.Background()
+	f := newVariantFixture(t)
+	a := mustVariant(t, f.h, f.u, straight(f.std, 3, 14, 9500))
+	mustVariant(t, f.h, f.u, straight(f.inc, 4, 8, 7000))
+	if _, err := SetVariantArchived(ctx, f.h.db, f.u, a.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	g := groupIDs(t, f.h, f.u)
+	push := mustExercise(t, f.h, f.u, NewExercise{Name: "Pushdown", PrimaryGroupID: g["Arms"]})
+	ss, err := CreateSuperset(ctx, f.h.db, f.u, nil, []MemberInput{spec(straight(f.std, 3, 12, 2500)), spec(straight(push.Variations[0].ID, 3, 12, 4000))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A superset without this exercise is left out.
+	if _, err := CreateSuperset(ctx, f.h.db, f.u, nil, []MemberInput{spec(straight(push.Variations[0].ID, 3, 10, 1)), spec(straight(push.Variations[0].ID, 4, 10, 1))}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := GetExercisePage(ctx, f.h.db, f.u, f.curl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Variants) != 3 || len(p.Supersets) != 1 || p.Supersets[0].ID != ss.ID || p.Exercise.Name != "Curl" {
+		t.Fatalf("page = %d variants, %d supersets", len(p.Variants), len(p.Supersets))
+	}
+	if _, err := GetExercisePage(ctx, f.h.db, f.other, f.curl.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("tenancy = %v", err)
+	}
+}
