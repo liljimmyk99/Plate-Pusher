@@ -165,4 +165,8 @@
   --color-superset-foreground: var(--superset-text);
   --color-superset-border: var(--superset-border);
   --color-planned-border: var(--planned-border);
+  --color-swatch-orange: var(--swatch-orange);
+  --color-swatch-blue: var(--swatch-blue);
+  --color-swatch-green: var(--swatch-green);
+  --color-swatch-red: var(--swatch-red);
 }

@@ -124,3 +124,50 @@ func (s Sessions) DeleteExpired(ctx context.Context) (int64, error) {
 	}
 	return res.RowsAffected()
 }
+
+// SessionInfo is one signed-in device, for Settings.
+type SessionInfo struct {
+	ID          int64
+	DeviceLabel string
+	CreatedAt   string
+	LastUsedAt  string
+}
+
+// ListForUser returns the user's live sessions, most recently used first.
+func (s Sessions) ListForUser(ctx context.Context, userID int64) ([]SessionInfo, error) {
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT id, device_label, created_at, last_used_at FROM sessions
+		  WHERE user_id = ? AND created_at >= ? ORDER BY last_used_at DESC, id DESC`,
+		userID, formatTS(s.now().Add(-auth.MaxSessionAge)))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SessionInfo{}
+	for rows.Next() {
+		var si SessionInfo
+		if err := rows.Scan(&si.ID, &si.DeviceLabel, &si.CreatedAt, &si.LastUsedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, si)
+	}
+	return out, rows.Err()
+}
+
+// RevokeForUser signs out one of the user's sessions; another user's is ErrNotFound.
+func (s Sessions) RevokeForUser(ctx context.Context, userID, sessionID int64) error {
+	res, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE id = ? AND user_id = ?`, sessionID, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RevokeOthers signs the user out on every session but keep.
+func (s Sessions) RevokeOthers(ctx context.Context, userID, keep int64) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id <> ?`, userID, keep)
+	return err
+}

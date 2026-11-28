@@ -1,0 +1,114 @@
+import { Check } from "lucide-react";
+import { useState } from "react";
+import { SectionCard } from "@/components/SectionCard";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ACCENTS, accentHex, applyAccent, saveAccent, savedAccent, visibleOnBackground, type Accent, type AccentName } from "@/theme/accent";
+import { HEX_RE } from "@/theme/color";
+import { cn } from "@/lib/utils";
+
+const NAMES: Record<AccentName, string> = { orange: "Orange", blue: "Blue", green: "Green", red: "Red" };
+const SWATCH: Record<AccentName, string> = { orange: "bg-swatch-orange", blue: "bg-swatch-blue", green: "bg-swatch-green", red: "bg-swatch-red" };
+
+/**
+ * Accent colour (root §10): a preset or a custom hex, saved on this device
+ * and applied at once. A custom colour too dark for the background is
+ * lightened for text and charts (the note says so).
+ */
+export function AccentSection() {
+  const [accent, setAccent] = useState<Accent>(() => savedAccent());
+  const custom = !(accent in ACCENTS);
+  const [hex, setHex] = useState(custom ? accent : "");
+  const choose = (a: Accent) => {
+    setAccent(a);
+    saveAccent(a);
+    applyAccent(a);
+  };
+  const hexOk = HEX_RE.test(hex);
+  const lightened = custom && visibleOnBackground(accentHex(accent)).toLowerCase() !== accentHex(accent).toLowerCase();
+  return (
+    <SectionCard title="Accent colour" description="Used for main buttons, Done, progress, streaks and PRs. Saved on this device.">
+      <div className="flex flex-col gap-4">
+        <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2">
+          {(Object.keys(ACCENTS) as AccentName[]).map((a) => (
+            <button
+              key={a}
+              type="button"
+              role="radio"
+              aria-checked={accent === a}
+              onClick={() => choose(a)}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
+                accent === a ? "border-foreground" : "border-input hover:bg-accent",
+              )}
+            >
+              <span aria-hidden className={cn("flex size-5 items-center justify-center rounded-full", SWATCH[a])}>
+                {accent === a && <Check className="size-3.5 text-black" />}
+              </span>
+              {NAMES[a]}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={custom}
+            onClick={() => hexOk && choose(hex.toLowerCase() as Accent)}
+            disabled={!hexOk}
+            className={cn("flex min-h-11 items-center rounded-full border px-3 text-sm font-semibold disabled:opacity-50", custom ? "border-foreground" : "border-input")}
+          >
+            Custom
+          </button>
+        </div>
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (hexOk) choose(hex.toLowerCase() as Accent);
+          }}
+        >
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Hex
+            <Input
+              value={hex}
+              maxLength={7}
+              placeholder="#ff7a1a"
+              aria-invalid={hex !== "" && !hexOk ? true : undefined}
+              onChange={(e) => setHex(e.target.value.startsWith("#") || e.target.value === "" ? e.target.value : `#${e.target.value}`)}
+              className="w-32 font-mono"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Pick
+            <input
+              type="color"
+              value={hexOk ? hex : accentHex(accent)}
+              onChange={(e) => {
+                setHex(e.target.value);
+                choose(e.target.value as Accent);
+              }}
+              className="h-11 w-14 cursor-pointer rounded-md border bg-card p-1"
+            />
+          </label>
+          <Button type="submit" variant="outline" disabled={!hexOk}>
+            Use colour
+          </Button>
+        </form>
+        <p role="status" className="m-0 text-[13px] text-muted-foreground">
+          {hex !== "" && !hexOk
+            ? "Enter a 6-digit hex colour, like #ff7a1a."
+            : lightened
+              ? "Lightened for text and charts so it stays readable on the dark background."
+              : ""}
+        </p>
+        <div aria-label="Preview" role="group" className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-4">
+          <Button type="button" tabIndex={-1}>
+            Start workout
+          </Button>
+          <Badge>New PR</Badge>
+          <span className="font-heading text-lg font-bold text-primary">5 weeks</span>
+        </div>
+      </div>
+    </SectionCard>
+  );
+}

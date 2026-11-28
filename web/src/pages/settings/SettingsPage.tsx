@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
 import { useMe } from "../../api";
@@ -7,11 +6,16 @@ import { ChangePasswordForm, useSession } from "../../auth";
 import { toast } from "../../lib/toast";
 import { displayName, roleLabel } from "../../shell/me";
 import { Page } from "../Page";
+import { AccentSection } from "./AccentSection";
+import { DevicesSection } from "./DevicesSection";
+import { GoalSection } from "./GoalSection";
+import { LoggingSection } from "./LoggingSection";
+import { MuscleGroupsSection } from "./MuscleGroupsSection";
 
 /**
- * Settings (use case 15). M0 has Change password and Account; the goal,
- * accent colour, logging, muscle groups, signed-in devices and export
- * sections arrive in M1 and M4, in the order web/AGENTS.md fixes.
+ * Settings (use case 15), in the order web/AGENTS.md fixes: weekly goal,
+ * accent colour, logging, muscle groups, change password, signed-in
+ * devices and account. Export data arrives in M4.
  */
 export function SettingsPage() {
   const me = useMe().data;
@@ -21,9 +25,10 @@ export function SettingsPage() {
 
   return (
     <Page title="Settings">
-      <Card className="gap-2 p-6 text-muted-foreground">
-        <p className="m-0">Weekly goal, accent colour, logging, muscle groups and signed-in devices arrive in M1.</p>
-      </Card>
+      <GoalSection />
+      <AccentSection />
+      <LoggingSection />
+      <MuscleGroupsSection />
 
       <SectionCard title="Change password" description="At least 12 characters. Changing it signs you out on your other devices.">
         <div className="max-w-[420px]">
@@ -38,6 +43,8 @@ export function SettingsPage() {
           />
         </div>
       </SectionCard>
+
+      <DevicesSection />
 
       <SectionCard title="Account">
         <div className="flex flex-wrap items-center justify-between gap-4">
