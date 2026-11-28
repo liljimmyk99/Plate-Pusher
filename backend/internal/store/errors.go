@@ -31,3 +31,27 @@ func sqliteCode(err error) int {
 	}
 	return 0
 }
+
+// RuleError is a request that breaks a rule about existing data. Status is
+// the HTTP status (409 for conflicts, 400 for invalid shapes) and Code the
+// spec's error code; Message is safe to show.
+type RuleError struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *RuleError) Error() string { return e.Code }
+
+func conflict(code, message string) error { return &RuleError{Status: 409, Code: code, Message: message} }
+
+func badRequest(code, message string) error { return &RuleError{Status: 400, Code: code, Message: message} }
+
+// isUniqueViolation reports a UNIQUE or PRIMARY KEY constraint failure.
+func isUniqueViolation(err error) bool {
+	c := sqliteCode(err)
+	return c == 2067 || c == 1555 // SQLITE_CONSTRAINT_UNIQUE, SQLITE_CONSTRAINT_PRIMARYKEY
+}
+
+// isFKViolation reports a FOREIGN KEY constraint failure.
+func isFKViolation(err error) bool { return sqliteCode(err) == 787 }

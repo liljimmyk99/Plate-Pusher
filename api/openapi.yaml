@@ -55,6 +55,8 @@ tags:
     description: Username and password sign-in, sign-out and password change.
   - name: me
     description: The signed-in user and their role.
+  - name: muscle-groups
+    description: The user's muscle groups (seeded with six), deprecated rather than deleted once in use.
 
 paths:
   /healthz:
@@ -162,6 +164,136 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/muscle-groups:
+    get:
+      tags: [muscle-groups]
+      operationId: listMuscleGroups
+      summary: List muscle groups
+      description: |
+        In the user's order, each with how many exercises use it. Pickers leave out deprecated groups
+        (the default); Settings, history and analytics pass `include_deprecated=true`.
+      parameters:
+        - name: include_deprecated
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MuscleGroupList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [muscle-groups]
+      operationId: createMuscleGroup
+      summary: Add a muscle group
+      description: Added at the end of the order. Names are unique per user, ignoring case (`409 muscle_group_exists`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MuscleGroup' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/muscle-groups/order:
+    put:
+      tags: [muscle-groups]
+      operationId: reorderMuscleGroups
+      summary: Reorder muscle groups
+      description: '`ids` must list every one of the user''s muscle groups (deprecated ones included) exactly once.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdList' }
+      responses:
+        '204':
+          description: Reordered.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/muscle-groups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    patch:
+      tags: [muscle-groups]
+      operationId: renameMuscleGroup
+      summary: Rename a muscle group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '200':
+          description: Renamed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MuscleGroup' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [muscle-groups]
+      operationId: deleteMuscleGroup
+      summary: Delete an unused muscle group
+      description: A group used by any exercise can't be deleted (`409 muscle_group_in_use`); deprecate it instead.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/muscle-groups/{id}/deprecate:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [muscle-groups]
+      operationId: deprecateMuscleGroup
+      summary: Deprecate a muscle group
+      description: Hides it from pickers and filters for new data. Exercises, history and analytics keep it.
+      responses:
+        '200':
+          description: Deprecated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MuscleGroup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/muscle-groups/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [muscle-groups]
+      operationId: restoreMuscleGroup
+      summary: Restore a deprecated muscle group
+      responses:
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MuscleGroup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -172,7 +304,24 @@ components:
         The opaque session token returned by `POST /v1/auth/login` or `POST /v1/auth/password`.
         The backend looks up its hash on every request.
 
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+
   responses:
+    NotFound:
+      description: No such resource for this user (`not_found`). Another user's data is never visible.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The request breaks a rule about existing data; `code` says which (for example `muscle_group_exists`, `muscle_group_in_use`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     BadRequest:
       description: Malformed JSON or a value that fails validation (`invalid_request`, `weak_password`). `weak_password` carries a `details` entry for the password field.
       content:
@@ -255,6 +404,8 @@ components:
                 - rate_limited
                 - not_implemented
                 - internal
+                - muscle_group_exists
+                - muscle_group_in_use
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -322,3 +473,36 @@ components:
           maxLength: 256
           format: password
           writeOnly: true
+
+    NameInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+    IdList:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/Id' }
+    MuscleGroup:
+      type: object
+      required: [id, name, sort_order, deprecated, exercise_count]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        sort_order: { type: integer }
+        deprecated: { type: boolean }
+        exercise_count:
+          type: integer
+          minimum: 0
+          description: Exercises that use this group, as primary or secondary (archived ones included).
+    MuscleGroupList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MuscleGroup' }
