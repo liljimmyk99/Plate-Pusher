@@ -94,7 +94,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       # Build only; nothing is pushed. The layer cache keeps this well under budget.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.image }}
           push: false
