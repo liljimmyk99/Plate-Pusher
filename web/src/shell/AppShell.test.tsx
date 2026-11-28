@@ -87,8 +87,8 @@ describe("sidebar navigation", () => {
     expect(within(nav()).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
-  // Screens of later milestones (M2–M4) show a placeholder until they are built.
-  it.each(["History", "Analytics", "Import"])("%s has a placeholder page", (label) => {
+  // Screens of later milestones (M3–M4) show a placeholder until they are built.
+  it.each(["Analytics", "Import"])("%s has a placeholder page", (label) => {
     renderShell({ path: `/${label.toLowerCase()}` });
     expect(heading()).toHaveTextContent(label);
     expect(screen.getByText("This screen isn't built yet.")).toBeInTheDocument();
@@ -150,8 +150,8 @@ describe("phone width", () => {
     expect(within(nav()).getAllByRole("link").map((link) => link.textContent)).toEqual(NAV_ORDER);
     expect(within(sheet).getByRole("button", { name: /Account menu for sam/ })).toBeInTheDocument();
 
-    await user.click(within(nav()).getByRole("link", { name: "History" }));
-    expect(heading()).toHaveTextContent("History");
+    await user.click(within(nav()).getByRole("link", { name: "Analytics" }));
+    expect(heading()).toHaveTextContent("Analytics");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(heading()).toHaveFocus());
   });

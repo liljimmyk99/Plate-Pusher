@@ -17,3 +17,18 @@ describe("dates", () => {
     expect(shortDate(undefined)).toBe("");
   });
 });
+
+describe("week helpers", () => {
+  it("finds Mondays and labels weeks, across a year boundary", async () => {
+    const { weekStartOf, weekLabel, addDays, dowLabel, durationLabel } = await import("./dates");
+    expect(weekStartOf("2026-01-04")).toBe("2025-12-29");
+    expect(weekStartOf("2025-12-29")).toBe("2025-12-29");
+    expect(addDays("2025-12-29", 6)).toBe("2026-01-04");
+    expect(weekLabel("2026-11-23", "2026-11-29", "2026-11-28")).toBe("This week");
+    expect(weekLabel("2026-11-16", "2026-11-22", "2026-11-28")).toBe("Last week");
+    expect(weekLabel("2026-11-09", "2026-11-15", "2026-11-28")).toBe("Nov 9–15");
+    expect(weekLabel("2025-12-29", "2026-01-04", "2026-11-28")).toBe("Dec 29–Jan 4");
+    expect(dowLabel("2026-11-25")).toBe("WED");
+    expect(durationLabel("2026-11-25T10:00:00Z", "2026-11-25T10:52:10Z")).toBe("52 min");
+  });
+});

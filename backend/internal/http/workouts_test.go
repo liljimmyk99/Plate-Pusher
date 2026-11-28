@@ -187,3 +187,29 @@ func TestExpandShorthandAPI(t *testing.T) {
 	// The set routes still match next to /expand.
 	a.jsonCall("DELETE", base+"/"+e.Sets[0].Id, tokMember, nil, 200, &e)
 }
+
+func TestHistoryAPI(t *testing.T) {
+	a := newTestAPI(t)
+	_, r := newRoutineWithVariant(t, a, tokMember, "Lunge")
+	var w api.Workout
+	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"routine_id": r.Id, "date": "2026-11-23"}, 201, &w)
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/finish", tokMember, nil, 200, nil)
+	var p api.WorkoutPage
+	a.jsonCall("GET", "/v1/workouts?from=2026-11-01&routine_id="+r.Id, tokMember, nil, 200, &p)
+	if len(p.Items) != 1 || p.Items[0].WeekStart.Format("2006-01-02") != "2026-11-23" || len(p.Weeks) != 1 || p.Weeks[0].Goal != 3 || !p.NextCursor.IsNull() {
+		t.Fatalf("page = %+v", p)
+	}
+	a.jsonCall("GET", "/v1/workouts?routine_id=none", tokMember, nil, 200, &p)
+	if len(p.Items) != 0 {
+		t.Fatal("empty filter matched a routine workout")
+	}
+	wantError(t, a.call("GET", "/v1/workouts?routine_id=abc", tokMember, ""), 400, api.ErrorErrorCodeInvalidRequest)
+	a.jsonCall("PATCH", "/v1/workouts/"+w.Id, tokMember, map[string]any{"date": "2026-11-22", "notes": "Deload"}, 200, &w)
+	if w.Date.Format("2006-01-02") != "2026-11-22" || w.Notes.MustGet() != "Deload" {
+		t.Fatalf("patched = %+v", w)
+	}
+	a.jsonCall("GET", "/v1/workouts", tokAdmin, nil, 200, &p)
+	if len(p.Items) != 0 {
+		t.Fatal("admin sees member history")
+	}
+}

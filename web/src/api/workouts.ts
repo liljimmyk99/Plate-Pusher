@@ -7,7 +7,7 @@
  * Set and entry mutations answer with the changed entry, which is written
  * straight into the cached workout so a logged set shows at once.
  */
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { useApi } from "./context";
 import { libKey } from "./library";
@@ -118,7 +118,10 @@ export function useLogSet() {
   return useMutation({
     mutationFn: (v: EntryRef & { body: Schemas["SetCreate"] }) =>
       unwrap(api.POST("/v1/workouts/{id}/entries/{entry_id}/sets", { params: entryPath(v), body: v.body })),
-    onSuccess: (e, v) => putEntry(queryClient, v.workoutId, e),
+    onSuccess: (e, v) => {
+      putEntry(queryClient, v.workoutId, e);
+      void queryClient.invalidateQueries({ queryKey: [...workoutsKey, "list"] });
+    },
   });
 }
 
@@ -248,3 +251,38 @@ export function useDecideTarget() {
 
 /** True when the entry has a target prompt nobody has answered yet. */
 export const unanswered = (e: WorkoutEntry) => e.target_prompts.length > 0 && e.target_decision == null;
+
+export type WorkoutListItem = Schemas["WorkoutListItem"];
+export type WeekProgress = Schemas["WeekProgress"];
+export type HistoryFilter = { from?: string; to?: string; routineId?: string };
+
+/** Finished workouts, newest first, a page at a time ("Load older workouts"). */
+export function useHistory(filter: HistoryFilter) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...workoutsKey, "list", filter],
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: Schemas["WorkoutPage"]) => last.next_cursor ?? undefined,
+    queryFn: ({ pageParam, signal }) =>
+      unwrap(
+        api.GET("/v1/workouts", {
+          params: { query: { from: filter.from, to: filter.to, routine_id: filter.routineId, cursor: pageParam, limit: 20 } },
+          signal,
+        }),
+      ),
+  });
+}
+
+/** Changes a workout's date or notes; never a target. */
+export function useUpdateWorkout() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; body: Schemas["WorkoutUpdate"] }) =>
+      unwrap(api.PATCH("/v1/workouts/{id}", { params: { path: { id: v.id } }, body: v.body })),
+    onSuccess: (w) => {
+      putWorkout(queryClient, w);
+      refreshDerived(queryClient);
+    },
+  });
+}
