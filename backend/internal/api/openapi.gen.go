@@ -52,6 +52,7 @@ const (
 	ErrorErrorCodeInternal                ErrorErrorCode = "internal"
 	ErrorErrorCodeInvalidCredentials      ErrorErrorCode = "invalid_credentials"
 	ErrorErrorCodeInvalidRequest          ErrorErrorCode = "invalid_request"
+	ErrorErrorCodeInvalidShorthand        ErrorErrorCode = "invalid_shorthand"
 	ErrorErrorCodeLastVariation           ErrorErrorCode = "last_variation"
 	ErrorErrorCodeLoadLocked              ErrorErrorCode = "load_locked"
 	ErrorErrorCodeMuscleGroupExists       ErrorErrorCode = "muscle_group_exists"
@@ -111,6 +112,8 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeInvalidCredentials:
 		return true
 	case ErrorErrorCodeInvalidRequest:
+		return true
+	case ErrorErrorCodeInvalidShorthand:
 		return true
 	case ErrorErrorCodeLastVariation:
 		return true
@@ -310,6 +313,7 @@ const (
 	VariantConflictErrorCodeInternal                VariantConflictErrorCode = "internal"
 	VariantConflictErrorCodeInvalidCredentials      VariantConflictErrorCode = "invalid_credentials"
 	VariantConflictErrorCodeInvalidRequest          VariantConflictErrorCode = "invalid_request"
+	VariantConflictErrorCodeInvalidShorthand        VariantConflictErrorCode = "invalid_shorthand"
 	VariantConflictErrorCodeLastVariation           VariantConflictErrorCode = "last_variation"
 	VariantConflictErrorCodeLoadLocked              VariantConflictErrorCode = "load_locked"
 	VariantConflictErrorCodeMuscleGroupExists       VariantConflictErrorCode = "muscle_group_exists"
@@ -369,6 +373,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeInvalidCredentials:
 		return true
 	case VariantConflictErrorCodeInvalidRequest:
+		return true
+	case VariantConflictErrorCodeInvalidShorthand:
 		return true
 	case VariantConflictErrorCodeLastVariation:
 		return true
@@ -937,6 +943,14 @@ type SettingsUpdate struct {
 	WeeklyGoal int `json:"weekly_goal"`
 }
 
+// ShorthandInput defines model for ShorthandInput.
+type ShorthandInput struct {
+	ClientId *string `json:"client_id,omitempty"`
+
+	// Shorthand Examples: 3x10 @135, 10@135 > 8@115 > 6@95
+	Shorthand string `json:"shorthand"`
+}
+
 // Split defines model for Split.
 type Split string
 
@@ -1402,6 +1416,9 @@ type UpdateWorkoutEntryJSONRequestBody = EntryUpdate
 // LogSetJSONRequestBody defines body for LogSet for application/json ContentType.
 type LogSetJSONRequestBody = SetCreate
 
+// ExpandShorthandJSONRequestBody defines body for ExpandShorthand for application/json ContentType.
+type ExpandShorthandJSONRequestBody = ShorthandInput
+
 // UpdateSetJSONRequestBody defines body for UpdateSet for application/json ContentType.
 type UpdateSetJSONRequestBody = SetUpdate
 
@@ -1620,6 +1637,9 @@ type ServerInterface interface {
 	// LogSet Log a set
 	// (POST /v1/workouts/{id}/entries/{entry_id}/sets)
 	LogSet(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath)
+	// ExpandShorthand Log sets from shorthand
+	// (POST /v1/workouts/{id}/entries/{entry_id}/sets/expand)
+	ExpandShorthand(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath)
 	// DeleteSet Delete a logged set
 	// (DELETE /v1/workouts/{id}/entries/{entry_id}/sets/{set_id})
 	DeleteSet(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath, setId Id)
@@ -3264,6 +3284,41 @@ func (siw *ServerInterfaceWrapper) LogSet(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// ExpandShorthand operation middleware
+func (siw *ServerInterfaceWrapper) ExpandShorthand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entry_id" -------------
+	var entryId EntryIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entry_id", r.PathValue("entry_id"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entry_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExpandShorthand(w, r, id, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSet operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSet(w http.ResponseWriter, r *http.Request) {
 
@@ -3714,6 +3769,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/unskip", wrapper.UnskipWorkoutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/swap", wrapper.SwapWorkoutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/target-decision", wrapper.DecideTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/sets/expand", wrapper.ExpandShorthand)
 
 	return m
 }
@@ -8456,6 +8512,114 @@ func (response LogSet409JSONResponse) VisitLogSetResponse(w http.ResponseWriter)
 	return err
 }
 
+type ExpandShorthandRequestObject struct {
+	Id      IdPath      `json:"id"`
+	EntryId EntryIdPath `json:"entry_id"`
+	Body    *ExpandShorthandJSONRequestBody
+}
+
+type ExpandShorthandResponseObject interface {
+	VisitExpandShorthandResponse(w http.ResponseWriter) error
+}
+
+type ExpandShorthand200JSONResponse WorkoutEntry
+
+func (response ExpandShorthand200JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExpandShorthand201JSONResponse WorkoutEntry
+
+func (response ExpandShorthand201JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExpandShorthand400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExpandShorthand400JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExpandShorthand401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExpandShorthand401JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExpandShorthand403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExpandShorthand403JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExpandShorthand404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ExpandShorthand404JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExpandShorthand409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ExpandShorthand409JSONResponse) VisitExpandShorthandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteSetRequestObject struct {
 	Id      IdPath      `json:"id"`
 	EntryId EntryIdPath `json:"entry_id"`
@@ -9236,6 +9400,9 @@ type StrictServerInterface interface {
 	// LogSet Log a set
 	// (POST /v1/workouts/{id}/entries/{entry_id}/sets)
 	LogSet(ctx context.Context, request LogSetRequestObject) (LogSetResponseObject, error)
+	// ExpandShorthand Log sets from shorthand
+	// (POST /v1/workouts/{id}/entries/{entry_id}/sets/expand)
+	ExpandShorthand(ctx context.Context, request ExpandShorthandRequestObject) (ExpandShorthandResponseObject, error)
 	// DeleteSet Delete a logged set
 	// (DELETE /v1/workouts/{id}/entries/{entry_id}/sets/{set_id})
 	DeleteSet(ctx context.Context, request DeleteSetRequestObject) (DeleteSetResponseObject, error)
@@ -11252,6 +11419,40 @@ func (sh *strictHandler) LogSet(w http.ResponseWriter, r *http.Request, id IdPat
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LogSetResponseObject); ok {
 		if err := validResponse.VisitLogSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExpandShorthand operation middleware
+func (sh *strictHandler) ExpandShorthand(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath) {
+	var request ExpandShorthandRequestObject
+
+	request.Id = id
+	request.EntryId = entryId
+
+	var body ExpandShorthandJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ExpandShorthand(ctx, request.(ExpandShorthandRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExpandShorthand")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExpandShorthandResponseObject); ok {
+		if err := validResponse.VisitExpandShorthandResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

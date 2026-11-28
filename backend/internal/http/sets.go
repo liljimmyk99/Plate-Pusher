@@ -77,3 +77,18 @@ func (s *Server) DeleteSet(ctx context.Context, req api.DeleteSetRequestObject) 
 	}
 	return api.DeleteSet200JSONResponse(toEntry(e)), nil
 }
+
+func (s *Server) ExpandShorthand(ctx context.Context, req api.ExpandShorthandRequestObject) (api.ExpandShorthandResponseObject, error) {
+	uid, wid, eid, err := entryPath(ctx, req.Id, req.EntryId)
+	if err != nil {
+		return nil, err
+	}
+	e, created, err := store.ExpandShorthand(ctx, s.data, uid, wid, eid, req.Body.Shorthand, req.Body.ClientId)
+	if err != nil {
+		return nil, err
+	}
+	if !created {
+		return api.ExpandShorthand200JSONResponse(toEntry(e)), nil
+	}
+	return api.ExpandShorthand201JSONResponse(toEntry(e)), nil
+}

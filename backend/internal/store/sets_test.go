@@ -220,3 +220,27 @@ func TestHistoryBlocksDeleteAndLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestExpandShorthandOnEntries(t *testing.T) {
+	f := newWorkoutFixture(t)
+	g := groupIDs(t, f.h, f.u)
+	dip := mustExercise(t, f.h, f.u, NewExercise{Name: "Dip", PrimaryGroupID: g["Chest"], Load: LoadBodyweight})
+	dv := mustVariant(t, f.h, f.u, straight(dip.Variations[0].ID, 3, 10, 0))
+	r := mustRoutine(t, f.h, f.u, NewRoutine{Name: "BW", Items: []ItemInput{item(dv), ssItem(f.ss)}})
+	w, err := StartWorkout(f.ctx, f.h.db, f.u, &r.ID, "2026-11-28")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, created, err := ExpandShorthand(f.ctx, f.h.db, f.u, w.ID, w.Entries[0].ID, "2x10 BW + 25", nil)
+	if err != nil || !created || len(e.Sets) != 2 || e.Sets[1].Segments[0].Weight != 2500 {
+		t.Fatalf("bw = %+v %v", e.Sets, err)
+	}
+	_, _, err = ExpandShorthand(f.ctx, f.h.db, f.u, w.ID, w.Entries[1].ID, "3x10 @10", nil)
+	wantInvalid(t, err) // supersets go round by round
+	_, _, err = ExpandShorthand(f.ctx, f.h.db, f.u, w.ID, w.Entries[0].ID, "3x10 @", nil)
+	wantRule(t, err, "invalid_shorthand")
+	// The routine is untouched and the target unchanged.
+	if v := f.target(t, dv.ID); *v.TargetWeight != 0 {
+		t.Fatal("target changed")
+	}
+}

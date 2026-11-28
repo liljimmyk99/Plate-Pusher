@@ -1,6 +1,7 @@
 package http
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
@@ -157,4 +158,32 @@ func TestTargetDecisionAPI(t *testing.T) {
 		t.Fatalf("target = %d", v.TargetWeight.MustGet())
 	}
 	wantError(t, a.call("POST", entry+"/target-decision", tokMember, `{"decision":"update"}`), 409, "no_target_prompt")
+}
+
+func TestExpandShorthandAPI(t *testing.T) {
+	a := newTestAPI(t)
+	_, r := newRoutineWithVariant(t, a, tokMember, "Bench")
+	var w api.Workout
+	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"routine_id": r.Id, "date": "2026-11-28"}, 201, &w)
+	base := "/v1/workouts/" + w.Id + "/entries/" + w.Entries[0].Id + "/sets"
+	var e api.WorkoutEntry
+	a.jsonCall("POST", base+"/expand", tokMember, map[string]any{"shorthand": "3x10 @135", "client_id": "k"}, 201, &e)
+	a.jsonCall("POST", base+"/expand", tokMember, map[string]any{"shorthand": "3x10 @135", "client_id": "k"}, 200, &e)
+	if len(e.Sets) != 3 || e.Sets[2].Segments[0].Weight != 13500 || e.Sets[2].ClientId.MustGet() != "k-3" || e.Sets[2].SetNumber != 3 {
+		t.Fatalf("sets = %+v", e.Sets)
+	}
+	a.jsonCall("POST", base+"/expand", tokMember, map[string]any{"shorthand": "10@135 > 8@115 > 6@95"}, 201, &e)
+	if len(e.Sets) != 4 || len(e.Sets[3].Segments) != 3 || e.Sets[3].Segments[2].Weight != 9500 {
+		t.Fatalf("drop = %+v", e.Sets[3])
+	}
+	rec := a.call("POST", base+"/expand", tokMember, `{"shorthand":"3x10 @"}`)
+	wantError(t, rec, 400, "invalid_shorthand")
+	if !strings.Contains(rec.Body.String(), `"field":"shorthand"`) || !strings.Contains(rec.Body.String(), "position 7") {
+		t.Fatalf("error body = %s", rec.Body)
+	}
+	wantError(t, a.call("POST", base+"/expand", tokMember, `{"shorthand":"3x10 BW"}`), 400, "invalid_shorthand")
+	wantError(t, a.call("POST", base+"/expand", tokMember, `{"shorthand":"3x60s"}`), 400, "invalid_shorthand")
+	wantError(t, a.call("POST", base+"/expand", tokAdmin, `{"shorthand":"3x10 @1"}`), 404, api.ErrorErrorCodeNotFound)
+	// The set routes still match next to /expand.
+	a.jsonCall("DELETE", base+"/"+e.Sets[0].Id, tokMember, nil, 200, &e)
 }

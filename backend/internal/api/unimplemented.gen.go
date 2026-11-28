@@ -292,6 +292,10 @@ func (Unimplemented) LogSet(context.Context, LogSetRequestObject) (LogSetRespons
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ExpandShorthand(context.Context, ExpandShorthandRequestObject) (ExpandShorthandResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) DeleteSet(context.Context, DeleteSetRequestObject) (DeleteSetResponseObject, error) {
 	return nil, ErrNotImplemented
 }
