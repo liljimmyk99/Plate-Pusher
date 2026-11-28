@@ -22,6 +22,8 @@ import (
 // Defines values for ErrorErrorCode.
 const (
 	ErrorErrorCodeAdminRequired          ErrorErrorCode = "admin_required"
+	ErrorErrorCodeDropNeedsWeightReps    ErrorErrorCode = "drop_needs_weight_reps"
+	ErrorErrorCodeDropTooShort           ErrorErrorCode = "drop_too_short"
 	ErrorErrorCodeExerciseExists         ErrorErrorCode = "exercise_exists"
 	ErrorErrorCodeExerciseHasHistory     ErrorErrorCode = "exercise_has_history"
 	ErrorErrorCodeExerciseInUse          ErrorErrorCode = "exercise_in_use"
@@ -32,6 +34,7 @@ const (
 	ErrorErrorCodeLoadLocked             ErrorErrorCode = "load_locked"
 	ErrorErrorCodeMuscleGroupExists      ErrorErrorCode = "muscle_group_exists"
 	ErrorErrorCodeMuscleGroupInUse       ErrorErrorCode = "muscle_group_in_use"
+	ErrorErrorCodeNegativeWeight         ErrorErrorCode = "negative_weight"
 	ErrorErrorCodeNotFound               ErrorErrorCode = "not_found"
 	ErrorErrorCodeNotImplemented         ErrorErrorCode = "not_implemented"
 	ErrorErrorCodePasswordChangeRequired ErrorErrorCode = "password_change_required"
@@ -40,6 +43,9 @@ const (
 	ErrorErrorCodeSessionExpired         ErrorErrorCode = "session_expired"
 	ErrorErrorCodeTrackingLocked         ErrorErrorCode = "tracking_locked"
 	ErrorErrorCodeUnauthenticated        ErrorErrorCode = "unauthenticated"
+	ErrorErrorCodeVariantExists          ErrorErrorCode = "variant_exists"
+	ErrorErrorCodeVariantHasHistory      ErrorErrorCode = "variant_has_history"
+	ErrorErrorCodeVariantInUse           ErrorErrorCode = "variant_in_use"
 	ErrorErrorCodeVariationExists        ErrorErrorCode = "variation_exists"
 	ErrorErrorCodeVariationHasHistory    ErrorErrorCode = "variation_has_history"
 	ErrorErrorCodeVariationInUse         ErrorErrorCode = "variation_in_use"
@@ -50,6 +56,10 @@ const (
 func (e ErrorErrorCode) Valid() bool {
 	switch e {
 	case ErrorErrorCodeAdminRequired:
+		return true
+	case ErrorErrorCodeDropNeedsWeightReps:
+		return true
+	case ErrorErrorCodeDropTooShort:
 		return true
 	case ErrorErrorCodeExerciseExists:
 		return true
@@ -71,6 +81,8 @@ func (e ErrorErrorCode) Valid() bool {
 		return true
 	case ErrorErrorCodeMuscleGroupInUse:
 		return true
+	case ErrorErrorCodeNegativeWeight:
+		return true
 	case ErrorErrorCodeNotFound:
 		return true
 	case ErrorErrorCodeNotImplemented:
@@ -86,6 +98,12 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeTrackingLocked:
 		return true
 	case ErrorErrorCodeUnauthenticated:
+		return true
+	case ErrorErrorCodeVariantExists:
+		return true
+	case ErrorErrorCodeVariantHasHistory:
+		return true
+	case ErrorErrorCodeVariantInUse:
 		return true
 	case ErrorErrorCodeVariationExists:
 		return true
@@ -157,6 +175,24 @@ func (e MeRole) Valid() bool {
 	}
 }
 
+// Defines values for Style.
+const (
+	StyleDrop     Style = "drop"
+	StyleStraight Style = "straight"
+)
+
+// Valid indicates whether the value is a known member of the Style enum.
+func (e Style) Valid() bool {
+	switch e {
+	case StyleDrop:
+		return true
+	case StyleStraight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Tracking.
 const (
 	TrackingDuration   Tracking = "duration"
@@ -169,6 +205,105 @@ func (e Tracking) Valid() bool {
 	case TrackingDuration:
 		return true
 	case TrackingWeightReps:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VariantConflictErrorCode.
+const (
+	VariantConflictErrorCodeAdminRequired          VariantConflictErrorCode = "admin_required"
+	VariantConflictErrorCodeDropNeedsWeightReps    VariantConflictErrorCode = "drop_needs_weight_reps"
+	VariantConflictErrorCodeDropTooShort           VariantConflictErrorCode = "drop_too_short"
+	VariantConflictErrorCodeExerciseExists         VariantConflictErrorCode = "exercise_exists"
+	VariantConflictErrorCodeExerciseHasHistory     VariantConflictErrorCode = "exercise_has_history"
+	VariantConflictErrorCodeExerciseInUse          VariantConflictErrorCode = "exercise_in_use"
+	VariantConflictErrorCodeInternal               VariantConflictErrorCode = "internal"
+	VariantConflictErrorCodeInvalidCredentials     VariantConflictErrorCode = "invalid_credentials"
+	VariantConflictErrorCodeInvalidRequest         VariantConflictErrorCode = "invalid_request"
+	VariantConflictErrorCodeLastVariation          VariantConflictErrorCode = "last_variation"
+	VariantConflictErrorCodeLoadLocked             VariantConflictErrorCode = "load_locked"
+	VariantConflictErrorCodeMuscleGroupExists      VariantConflictErrorCode = "muscle_group_exists"
+	VariantConflictErrorCodeMuscleGroupInUse       VariantConflictErrorCode = "muscle_group_in_use"
+	VariantConflictErrorCodeNegativeWeight         VariantConflictErrorCode = "negative_weight"
+	VariantConflictErrorCodeNotFound               VariantConflictErrorCode = "not_found"
+	VariantConflictErrorCodeNotImplemented         VariantConflictErrorCode = "not_implemented"
+	VariantConflictErrorCodePasswordChangeRequired VariantConflictErrorCode = "password_change_required"
+	VariantConflictErrorCodeRateLimited            VariantConflictErrorCode = "rate_limited"
+	VariantConflictErrorCodeRequestTooLarge        VariantConflictErrorCode = "request_too_large"
+	VariantConflictErrorCodeSessionExpired         VariantConflictErrorCode = "session_expired"
+	VariantConflictErrorCodeTrackingLocked         VariantConflictErrorCode = "tracking_locked"
+	VariantConflictErrorCodeUnauthenticated        VariantConflictErrorCode = "unauthenticated"
+	VariantConflictErrorCodeVariantExists          VariantConflictErrorCode = "variant_exists"
+	VariantConflictErrorCodeVariantHasHistory      VariantConflictErrorCode = "variant_has_history"
+	VariantConflictErrorCodeVariantInUse           VariantConflictErrorCode = "variant_in_use"
+	VariantConflictErrorCodeVariationExists        VariantConflictErrorCode = "variation_exists"
+	VariantConflictErrorCodeVariationHasHistory    VariantConflictErrorCode = "variation_has_history"
+	VariantConflictErrorCodeVariationInUse         VariantConflictErrorCode = "variation_in_use"
+	VariantConflictErrorCodeWeakPassword           VariantConflictErrorCode = "weak_password"
+)
+
+// Valid indicates whether the value is a known member of the VariantConflictErrorCode enum.
+func (e VariantConflictErrorCode) Valid() bool {
+	switch e {
+	case VariantConflictErrorCodeAdminRequired:
+		return true
+	case VariantConflictErrorCodeDropNeedsWeightReps:
+		return true
+	case VariantConflictErrorCodeDropTooShort:
+		return true
+	case VariantConflictErrorCodeExerciseExists:
+		return true
+	case VariantConflictErrorCodeExerciseHasHistory:
+		return true
+	case VariantConflictErrorCodeExerciseInUse:
+		return true
+	case VariantConflictErrorCodeInternal:
+		return true
+	case VariantConflictErrorCodeInvalidCredentials:
+		return true
+	case VariantConflictErrorCodeInvalidRequest:
+		return true
+	case VariantConflictErrorCodeLastVariation:
+		return true
+	case VariantConflictErrorCodeLoadLocked:
+		return true
+	case VariantConflictErrorCodeMuscleGroupExists:
+		return true
+	case VariantConflictErrorCodeMuscleGroupInUse:
+		return true
+	case VariantConflictErrorCodeNegativeWeight:
+		return true
+	case VariantConflictErrorCodeNotFound:
+		return true
+	case VariantConflictErrorCodeNotImplemented:
+		return true
+	case VariantConflictErrorCodePasswordChangeRequired:
+		return true
+	case VariantConflictErrorCodeRateLimited:
+		return true
+	case VariantConflictErrorCodeRequestTooLarge:
+		return true
+	case VariantConflictErrorCodeSessionExpired:
+		return true
+	case VariantConflictErrorCodeTrackingLocked:
+		return true
+	case VariantConflictErrorCodeUnauthenticated:
+		return true
+	case VariantConflictErrorCodeVariantExists:
+		return true
+	case VariantConflictErrorCodeVariantHasHistory:
+		return true
+	case VariantConflictErrorCodeVariantInUse:
+		return true
+	case VariantConflictErrorCodeVariationExists:
+		return true
+	case VariantConflictErrorCodeVariationHasHistory:
+		return true
+	case VariantConflictErrorCodeVariationInUse:
+		return true
+	case VariantConflictErrorCodeWeakPassword:
 		return true
 	default:
 		return false
@@ -374,11 +509,136 @@ type NameInput struct {
 	Name string `json:"name"`
 }
 
+// RoutineRef defines model for RoutineRef.
+type RoutineRef struct {
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+}
+
+// Style defines model for Style.
+type Style string
+
 // Timestamp defines model for Timestamp.
 type Timestamp = time.Time
 
 // Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
 type Tracking string
+
+// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
+// Drop: `sets` of the `steps`, each with its reps and target weight.
+type Variant struct {
+	Archived bool `json:"archived"`
+
+	// ExerciseId Opaque identifier.
+	//
+	// Examples: 42
+	ExerciseId   Id     `json:"exercise_id"`
+	ExerciseName string `json:"exercise_name"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id       Id                      `json:"id"`
+	LastDone nullable.Nullable[Date] `json:"last_done"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load                   `json:"load"`
+	Reps nullable.Nullable[int] `json:"reps"`
+
+	// SchemeKey Canonical scheme text ("3x14", "3" for 3 timed sets, "1x10>8>6").
+	SchemeKey string `json:"scheme_key"`
+	Sets      int    `json:"sets"`
+
+	// Steps Drop sets only; empty otherwise.
+	Steps []VariantStep `json:"steps"`
+	Style Style         `json:"style"`
+
+	// SupersetId The superset this variant belongs to, or null for an isolated variant.
+	SupersetId    nullable.Nullable[Id]  `json:"superset_id"`
+	TargetSeconds nullable.Nullable[int] `json:"target_seconds"`
+
+	// TargetWeight Straight weight × reps only.
+	TargetWeight nullable.Nullable[Weight] `json:"target_weight"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
+
+	// UsedBy Routines that use this variant, directly or through a superset.
+	UsedBy []RoutineRef `json:"used_by"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId   Id     `json:"variation_id"`
+	VariationName string `json:"variation_name"`
+}
+
+// VariantConflict The shared error body plus the existing variant.
+type VariantConflict struct {
+	Error struct {
+		// Code Stable, machine-readable. Clients branch on this, never on `message`.
+		Code    VariantConflictErrorCode `json:"code"`
+		Details *[]struct {
+			// Field Examples: new_password
+			Field string `json:"field"`
+			Issue string `json:"issue"`
+		} `json:"details,omitempty"`
+
+		// Message Human-readable; safe to show. Never contains internals.
+		Message string `json:"message"`
+	} `json:"error"`
+
+	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
+	// Drop: `sets` of the `steps`, each with its reps and target weight.
+	Variant Variant `json:"variant"`
+}
+
+// VariantConflictErrorCode Stable, machine-readable. Clients branch on this, never on `message`.
+type VariantConflictErrorCode string
+
+// VariantCreate A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
+// Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+type VariantCreate = VariantScheme
+
+// VariantList defines model for VariantList.
+type VariantList struct {
+	Items []Variant `json:"items"`
+}
+
+// VariantScheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
+// Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+type VariantScheme struct {
+	Reps          *int           `json:"reps,omitempty"`
+	Sets          int            `json:"sets"`
+	Steps         *[]VariantStep `json:"steps,omitempty"`
+	Style         Style          `json:"style"`
+	TargetSeconds *int           `json:"target_seconds,omitempty"`
+	TargetWeight  *int64         `json:"target_weight,omitempty"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId Id `json:"variation_id"`
+}
+
+// VariantStep defines model for VariantStep.
+type VariantStep struct {
+	Reps int `json:"reps"`
+
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	TargetWeight Weight `json:"target_weight"`
+}
+
+// VariantTargetUpdate defines model for VariantTargetUpdate.
+type VariantTargetUpdate struct {
+	StepWeights   *[]int64 `json:"step_weights,omitempty"`
+	TargetSeconds *int     `json:"target_seconds,omitempty"`
+	TargetWeight  *int64   `json:"target_weight,omitempty"`
+}
 
 // Variation defines model for Variation.
 type Variation struct {
@@ -398,6 +658,9 @@ type Variation struct {
 	Name      string `json:"name"`
 	SortOrder int    `json:"sort_order"`
 }
+
+// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+type Weight = int64
 
 // IdPath Opaque identifier.
 //
@@ -439,6 +702,12 @@ type ListMuscleGroupsParams struct {
 	IncludeDeprecated *bool `form:"include_deprecated,omitempty" json:"include_deprecated,omitempty"`
 }
 
+// ListVariantsParams defines parameters for ListVariants.
+type ListVariantsParams struct {
+	ExerciseId      Id    `form:"exercise_id" json:"exercise_id"`
+	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+}
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -465,6 +734,12 @@ type ReorderMuscleGroupsJSONRequestBody = IdList
 
 // RenameMuscleGroupJSONRequestBody defines body for RenameMuscleGroup for application/json ContentType.
 type RenameMuscleGroupJSONRequestBody = NameInput
+
+// CreateVariantJSONRequestBody defines body for CreateVariant for application/json ContentType.
+type CreateVariantJSONRequestBody = VariantCreate
+
+// UpdateVariantTargetJSONRequestBody defines body for UpdateVariantTarget for application/json ContentType.
+type UpdateVariantTargetJSONRequestBody = VariantTargetUpdate
 
 // RenameVariationJSONRequestBody defines body for RenameVariation for application/json ContentType.
 type RenameVariationJSONRequestBody = NameInput
@@ -534,6 +809,27 @@ type ServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ListVariants An exercise's variants
+	// (GET /v1/variants)
+	ListVariants(w http.ResponseWriter, r *http.Request, params ListVariantsParams)
+	// CreateVariant Add an isolated variant (get or create)
+	// (POST /v1/variants)
+	CreateVariant(w http.ResponseWriter, r *http.Request)
+	// DeleteVariant Delete an unused variant
+	// (DELETE /v1/variants/{id})
+	DeleteVariant(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetVariant One variant
+	// (GET /v1/variants/{id})
+	GetVariant(w http.ResponseWriter, r *http.Request, id IdPath)
+	// UpdateVariantTarget Change a variant's target load
+	// (PATCH /v1/variants/{id})
+	UpdateVariantTarget(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ArchiveVariant Archive a variant
+	// (POST /v1/variants/{id}/archive)
+	ArchiveVariant(w http.ResponseWriter, r *http.Request, id IdPath)
+	// UnarchiveVariant Unarchive a variant
+	// (POST /v1/variants/{id}/unarchive)
+	UnarchiveVariant(w http.ResponseWriter, r *http.Request, id IdPath)
 	// DeleteVariation Delete an unused variation
 	// (DELETE /v1/variations/{id})
 	DeleteVariation(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -1047,6 +1343,196 @@ func (siw *ServerInterfaceWrapper) RestoreMuscleGroup(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListVariants operation middleware
+func (siw *ServerInterfaceWrapper) ListVariants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVariantsParams
+
+	// ------------- Required query parameter "exercise_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "exercise_id", r.URL.Query(), &params.ExerciseId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exercise_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exercise_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_archived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_archived", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVariants(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateVariant operation middleware
+func (siw *ServerInterfaceWrapper) CreateVariant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateVariant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteVariant operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVariant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteVariant(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVariant operation middleware
+func (siw *ServerInterfaceWrapper) GetVariant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariant(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateVariantTarget operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVariantTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateVariantTarget(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveVariant operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveVariant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveVariant(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnarchiveVariant operation middleware
+func (siw *ServerInterfaceWrapper) UnarchiveVariant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnarchiveVariant(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteVariation operation middleware
 func (siw *ServerInterfaceWrapper) DeleteVariation(w http.ResponseWriter, r *http.Request) {
 
@@ -1296,6 +1782,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variations/{id}", wrapper.RenameVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/archive", wrapper.ArchiveVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/unarchive", wrapper.UnarchiveVariation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants", wrapper.ListVariants)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variants", wrapper.CreateVariant)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/variants/{id}", wrapper.DeleteVariant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}", wrapper.GetVariant)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variants/{id}", wrapper.UpdateVariantTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variants/{id}/archive", wrapper.ArchiveVariant)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variants/{id}/unarchive", wrapper.UnarchiveVariant)
 
 	return m
 }
@@ -2709,6 +3202,505 @@ func (response RestoreMuscleGroup404JSONResponse) VisitRestoreMuscleGroupRespons
 	return err
 }
 
+type ListVariantsRequestObject struct {
+	Params ListVariantsParams
+}
+
+type ListVariantsResponseObject interface {
+	VisitListVariantsResponse(w http.ResponseWriter) error
+}
+
+type ListVariants200JSONResponse VariantList
+
+func (response ListVariants200JSONResponse) VisitListVariantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVariants401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListVariants401JSONResponse) VisitListVariantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVariants403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListVariants403JSONResponse) VisitListVariantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVariants404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListVariants404JSONResponse) VisitListVariantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVariantRequestObject struct {
+	Body *CreateVariantJSONRequestBody
+}
+
+type CreateVariantResponseObject interface {
+	VisitCreateVariantResponse(w http.ResponseWriter) error
+}
+
+type CreateVariant201JSONResponse Variant
+
+func (response CreateVariant201JSONResponse) VisitCreateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVariant400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateVariant400JSONResponse) VisitCreateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVariant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateVariant401JSONResponse) VisitCreateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVariant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateVariant403JSONResponse) VisitCreateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVariant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateVariant404JSONResponse) VisitCreateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVariant409JSONResponse VariantConflict
+
+func (response CreateVariant409JSONResponse) VisitCreateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVariantRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeleteVariantResponseObject interface {
+	VisitDeleteVariantResponse(w http.ResponseWriter) error
+}
+
+type DeleteVariant204Response struct {
+}
+
+func (response DeleteVariant204Response) VisitDeleteVariantResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteVariant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteVariant401JSONResponse) VisitDeleteVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVariant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteVariant403JSONResponse) VisitDeleteVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVariant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteVariant404JSONResponse) VisitDeleteVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVariant409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeleteVariant409JSONResponse) VisitDeleteVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetVariantResponseObject interface {
+	VisitGetVariantResponse(w http.ResponseWriter) error
+}
+
+type GetVariant200JSONResponse Variant
+
+func (response GetVariant200JSONResponse) VisitGetVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetVariant401JSONResponse) VisitGetVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetVariant403JSONResponse) VisitGetVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetVariant404JSONResponse) VisitGetVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVariantTargetRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *UpdateVariantTargetJSONRequestBody
+}
+
+type UpdateVariantTargetResponseObject interface {
+	VisitUpdateVariantTargetResponse(w http.ResponseWriter) error
+}
+
+type UpdateVariantTarget200JSONResponse Variant
+
+func (response UpdateVariantTarget200JSONResponse) VisitUpdateVariantTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVariantTarget400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateVariantTarget400JSONResponse) VisitUpdateVariantTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVariantTarget401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateVariantTarget401JSONResponse) VisitUpdateVariantTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVariantTarget403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateVariantTarget403JSONResponse) VisitUpdateVariantTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVariantTarget404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateVariantTarget404JSONResponse) VisitUpdateVariantTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveVariantRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type ArchiveVariantResponseObject interface {
+	VisitArchiveVariantResponse(w http.ResponseWriter) error
+}
+
+type ArchiveVariant200JSONResponse Variant
+
+func (response ArchiveVariant200JSONResponse) VisitArchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveVariant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ArchiveVariant401JSONResponse) VisitArchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveVariant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ArchiveVariant403JSONResponse) VisitArchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveVariant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ArchiveVariant404JSONResponse) VisitArchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveVariantRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type UnarchiveVariantResponseObject interface {
+	VisitUnarchiveVariantResponse(w http.ResponseWriter) error
+}
+
+type UnarchiveVariant200JSONResponse Variant
+
+func (response UnarchiveVariant200JSONResponse) VisitUnarchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveVariant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UnarchiveVariant401JSONResponse) VisitUnarchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveVariant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UnarchiveVariant403JSONResponse) VisitUnarchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnarchiveVariant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UnarchiveVariant404JSONResponse) VisitUnarchiveVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteVariationRequestObject struct {
 	Id IdPath `json:"id"`
 }
@@ -3067,6 +4059,27 @@ type StrictServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(ctx context.Context, request RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error)
+	// ListVariants An exercise's variants
+	// (GET /v1/variants)
+	ListVariants(ctx context.Context, request ListVariantsRequestObject) (ListVariantsResponseObject, error)
+	// CreateVariant Add an isolated variant (get or create)
+	// (POST /v1/variants)
+	CreateVariant(ctx context.Context, request CreateVariantRequestObject) (CreateVariantResponseObject, error)
+	// DeleteVariant Delete an unused variant
+	// (DELETE /v1/variants/{id})
+	DeleteVariant(ctx context.Context, request DeleteVariantRequestObject) (DeleteVariantResponseObject, error)
+	// GetVariant One variant
+	// (GET /v1/variants/{id})
+	GetVariant(ctx context.Context, request GetVariantRequestObject) (GetVariantResponseObject, error)
+	// UpdateVariantTarget Change a variant's target load
+	// (PATCH /v1/variants/{id})
+	UpdateVariantTarget(ctx context.Context, request UpdateVariantTargetRequestObject) (UpdateVariantTargetResponseObject, error)
+	// ArchiveVariant Archive a variant
+	// (POST /v1/variants/{id}/archive)
+	ArchiveVariant(ctx context.Context, request ArchiveVariantRequestObject) (ArchiveVariantResponseObject, error)
+	// UnarchiveVariant Unarchive a variant
+	// (POST /v1/variants/{id}/unarchive)
+	UnarchiveVariant(ctx context.Context, request UnarchiveVariantRequestObject) (UnarchiveVariantResponseObject, error)
 	// DeleteVariation Delete an unused variation
 	// (DELETE /v1/variations/{id})
 	DeleteVariation(ctx context.Context, request DeleteVariationRequestObject) (DeleteVariationResponseObject, error)
@@ -3706,6 +4719,200 @@ func (sh *strictHandler) RestoreMuscleGroup(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMuscleGroupResponseObject); ok {
 		if err := validResponse.VisitRestoreMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVariants operation middleware
+func (sh *strictHandler) ListVariants(w http.ResponseWriter, r *http.Request, params ListVariantsParams) {
+	var request ListVariantsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListVariants(ctx, request.(ListVariantsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVariants")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVariantsResponseObject); ok {
+		if err := validResponse.VisitListVariantsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateVariant operation middleware
+func (sh *strictHandler) CreateVariant(w http.ResponseWriter, r *http.Request) {
+	var request CreateVariantRequestObject
+
+	var body CreateVariantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateVariant(ctx, request.(CreateVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateVariantResponseObject); ok {
+		if err := validResponse.VisitCreateVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVariant operation middleware
+func (sh *strictHandler) DeleteVariant(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeleteVariantRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteVariant(ctx, request.(DeleteVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteVariantResponseObject); ok {
+		if err := validResponse.VisitDeleteVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariant operation middleware
+func (sh *strictHandler) GetVariant(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetVariantRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVariant(ctx, request.(GetVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantResponseObject); ok {
+		if err := validResponse.VisitGetVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateVariantTarget operation middleware
+func (sh *strictHandler) UpdateVariantTarget(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UpdateVariantTargetRequestObject
+
+	request.Id = id
+
+	var body UpdateVariantTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateVariantTarget(ctx, request.(UpdateVariantTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateVariantTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateVariantTargetResponseObject); ok {
+		if err := validResponse.VisitUpdateVariantTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArchiveVariant operation middleware
+func (sh *strictHandler) ArchiveVariant(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request ArchiveVariantRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ArchiveVariant(ctx, request.(ArchiveVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArchiveVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArchiveVariantResponseObject); ok {
+		if err := validResponse.VisitArchiveVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnarchiveVariant operation middleware
+func (sh *strictHandler) UnarchiveVariant(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UnarchiveVariantRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnarchiveVariant(ctx, request.(UnarchiveVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnarchiveVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnarchiveVariantResponseObject); ok {
+		if err := validResponse.VisitUnarchiveVariantResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -43,7 +43,8 @@ Read the root `AGENTS.md` first. This folder holds the OpenAPI spec (`openapi.ya
 - `variations`: under an exercise: create, rename, reorder, archive and unarchive. Names are unique per exercise (`409 variation_exists`). Deleting one with variants that have logged sets is `409 variation_has_history`.
 - `variants`:
   - `POST variants` (exercise, variation, context, style, scheme, target load), returning the existing variant with `409 variant_exists` if that scheme already exists for that variation and context. Drop variants need at least two steps (`400 drop_too_short`); there is no direction rule. Drop is `weight_reps` only (`400 drop_needs_weight_reps`).
-  - `PATCH variants/{id}`: the target load only. The scheme and variation can't change; a new scheme is a new variant.
+  - `GET variants?exercise_id=` lists an exercise's variants (isolated and superset) with the routines using each.
+  - `PATCH variants/{id}`: the target load only (`target_weight`, `target_seconds`, or `step_weights` for a drop). The scheme and variation can't change; a new scheme is a new variant.
   - Archive and unarchive; deleting one with logged sets is `409 variant_has_history`.
   - `GET variants/{id}/progression` (working weight or step weights or duration per workout, the target load over time, estimated 1RM where it applies) and `GET variants/{id}/history` (paged workouts with every set).
 - `supersets`: CRUD, archive, reorder members (at least two; `400 superset_too_small`). Members may repeat an exercise with different variations or variants; the same variant can't appear twice (`400 superset_duplicate_member`). Each member is a variant whose context is this superset (created with `POST variants`).

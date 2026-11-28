@@ -422,6 +422,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An exercise's variants
+         * @description Isolated and superset variants of one exercise, each with the routines that use it. Archived ones only with `include_archived=true`.
+         */
+        get: operations["listVariants"];
+        put?: never;
+        /**
+         * Add an isolated variant (get or create)
+         * @description One variant exists per variation, context, style and scheme. If this scheme already exists for the variation (isolated),
+         *     the answer is `409 variant_exists` with that `variant`, unchanged; use it. A variant's scheme and variation never change.
+         *     Drop sets need at least two steps (`400 drop_too_short`), with no direction rule, and a `weight_reps` exercise
+         *     (`400 drop_needs_weight_reps`). Weights are never negative (`400 negative_weight`).
+         *     Superset variants are created through their superset.
+         */
+        post: operations["createVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/variants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /** One variant */
+        get: operations["getVariant"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an unused variant
+         * @description `409 variant_has_history` when it has logged sets (archive it instead); `409 variant_in_use` when a routine or superset uses it.
+         */
+        delete: operations["deleteVariant"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a variant's target load
+         * @description The target load only, in one place: every routine using this variant reads it. Straight weight × reps: `target_weight`.
+         *     Duration: `target_seconds`. Drop: `step_weights`, one per step. Never changes the scheme, another variant or a logged set.
+         */
+        patch: operations["updateVariantTarget"];
+        trace?: never;
+    };
+    "/v1/variants/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a variant */
+        post: operations["archiveVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/variants/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive a variant */
+        post: operations["unarchiveVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -439,7 +533,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -565,6 +659,78 @@ export interface components {
             tracking?: components["schemas"]["Tracking"];
             load?: components["schemas"]["Load"];
             notes?: string | null;
+        };
+        /**
+         * Format: int64
+         * @description Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+         */
+        Weight: number;
+        /** @enum {string} */
+        Style: "straight" | "drop";
+        VariantStep: {
+            reps: number;
+            target_weight: components["schemas"]["Weight"];
+        };
+        RoutineRef: {
+            id: components["schemas"]["Id"];
+            name: string;
+        };
+        /**
+         * @description Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
+         *     Drop: `sets` of the `steps`, each with its reps and target weight.
+         */
+        Variant: {
+            id: components["schemas"]["Id"];
+            exercise_id: components["schemas"]["Id"];
+            exercise_name: string;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            variation_id: components["schemas"]["Id"];
+            variation_name: string;
+            /** @description The superset this variant belongs to, or null for an isolated variant. */
+            superset_id: components["schemas"]["Id"] | null;
+            style: components["schemas"]["Style"];
+            sets: number;
+            reps: number | null;
+            /** @description Drop sets only; empty otherwise. */
+            steps: components["schemas"]["VariantStep"][];
+            /** @description Straight weight × reps only. */
+            target_weight: components["schemas"]["Weight"] | null;
+            target_seconds: number | null;
+            /** @description Canonical scheme text ("3x14", "3" for 3 timed sets, "1x10>8>6"). */
+            scheme_key: string;
+            archived: boolean;
+            /** @description Routines that use this variant, directly or through a superset. */
+            used_by: components["schemas"]["RoutineRef"][];
+            last_done: components["schemas"]["Date"] | null;
+        };
+        VariantList: {
+            items: components["schemas"]["Variant"][];
+        };
+        /**
+         * @description A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
+         *     Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+         */
+        VariantScheme: {
+            variation_id: components["schemas"]["Id"];
+            style: components["schemas"]["Style"];
+            sets: number;
+            reps?: number;
+            steps?: components["schemas"]["VariantStep"][];
+            /** Format: int64 */
+            target_weight?: number;
+            target_seconds?: number;
+        };
+        VariantCreate: components["schemas"]["VariantScheme"];
+        VariantTargetUpdate: {
+            /** Format: int64 */
+            target_weight?: number;
+            target_seconds?: number;
+            step_weights?: number[];
+        };
+        /** @description The shared error body plus the existing variant. */
+        VariantConflict: components["schemas"]["Error"] & {
+            variant: components["schemas"]["Variant"];
         };
     };
     responses: {
@@ -1340,6 +1506,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Variation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listVariants: {
+        parameters: {
+            query: {
+                exercise_id: components["schemas"]["Id"];
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The scheme already exists for this variation (`variant_exists`); `variant` is the existing one. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantConflict"];
+                };
+            };
+        };
+    };
+    getVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateVariantTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantTargetUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    archiveVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unarchiveVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
                 };
             };
             401: components["responses"]["Unauthorized"];

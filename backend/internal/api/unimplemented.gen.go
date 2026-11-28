@@ -100,6 +100,34 @@ func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupReque
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListVariants(context.Context, ListVariantsRequestObject) (ListVariantsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateVariant(context.Context, CreateVariantRequestObject) (CreateVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteVariant(context.Context, DeleteVariantRequestObject) (DeleteVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetVariant(context.Context, GetVariantRequestObject) (GetVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateVariantTarget(context.Context, UpdateVariantTargetRequestObject) (UpdateVariantTargetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ArchiveVariant(context.Context, ArchiveVariantRequestObject) (ArchiveVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnarchiveVariant(context.Context, UnarchiveVariantRequestObject) (UnarchiveVariantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) DeleteVariation(context.Context, DeleteVariationRequestObject) (DeleteVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
