@@ -227,3 +227,24 @@ export function useEntryAction() {
     onSuccess: (e, v) => putEntry(queryClient, v.workoutId, e),
   });
 }
+
+/**
+ * Answers an entry's target prompt. "update" changes the target load of the
+ * entry's own variants, so every routine using them shows the new target;
+ * logged weights never change.
+ */
+export function useDecideTarget() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: EntryRef & { decision: Schemas["Decision"] }) =>
+      unwrap(api.POST("/v1/workouts/{id}/entries/{entry_id}/target-decision", { params: entryPath(v), body: { decision: v.decision } })),
+    onSuccess: (e, v) => {
+      putEntry(queryClient, v.workoutId, e);
+      if (v.decision === "update") void queryClient.invalidateQueries({ queryKey: libKey });
+    },
+  });
+}
+
+/** True when the entry has a target prompt nobody has answered yet. */
+export const unanswered = (e: WorkoutEntry) => e.target_prompts.length > 0 && e.target_decision == null;
