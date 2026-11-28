@@ -10,7 +10,7 @@ import { formatPounds, parseDuration, parsePounds } from "@/lib/weight";
  * (timed sets) or each step's weight (drop). The change shows in every
  * routine that uses the variant; the scheme never changes.
  */
-export function TargetEditor({ variant, onDone }: { variant: Variant; onDone: () => void }) {
+export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; onDone: () => void; onSaved?: (v: Variant) => void }) {
   const timed = variant.tracking === "duration";
   const [fields, setFields] = useState<string[]>(() =>
     variant.style === "drop"
@@ -25,12 +25,14 @@ export function TargetEditor({ variant, onDone }: { variant: Variant; onDone: ()
     if (timed) {
       const s = parseDuration(fields[0]);
       if (s === null) return setProblem("Enter a time, such as 45 or 1:30.");
-      return save.mutate({ target_seconds: s }, { onSuccess: onDone });
+      return save.mutate({ target_seconds: s }, { onSuccess: (v) => (onSaved?.(v), onDone()) });
     }
     const ws = fields.map((f) => (f.trim() === "" && variant.load !== "weighted" ? 0 : parsePounds(f)));
     if (ws.some((w) => w === null)) return setProblem("Enter weights in pounds, such as 135 or 2.5.");
     const weights = ws as number[];
-    save.mutate(variant.style === "drop" ? { step_weights: weights } : { target_weight: weights[0] }, { onSuccess: onDone });
+    save.mutate(variant.style === "drop" ? { step_weights: weights } : { target_weight: weights[0] }, {
+      onSuccess: (v) => (onSaved?.(v), onDone()),
+    });
   };
   const label = (i: number) =>
     variant.style === "drop" ? `Target weight, step ${i + 1}` : timed ? "Target seconds" : "Target weight";
