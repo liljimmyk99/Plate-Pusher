@@ -3,9 +3,11 @@ package http
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 
+	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/auth"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
@@ -88,3 +90,42 @@ func mustUser(ctx context.Context) (int64, error) {
 // errUnauthenticated is answered as 401; the auth middleware makes it
 // unreachable in practice.
 var errUnauthenticated = &store.RuleError{Status: 401, Code: "unauthenticated", Message: "Missing, expired or invalid token."}
+
+// tsOf parses a stored timestamp for a response; an unparseable one is nil.
+func tsOf(s string) *time.Time {
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return nil
+	}
+	return &t
+}
+
+// dateOf turns a stored YYYY-MM-DD (or nil) into a nullable response date.
+func dateOf(s *string) nullable.Nullable[api.Date] {
+	if s == nil {
+		return nullable.NewNullNullable[api.Date]()
+	}
+	t, err := time.Parse("2006-01-02", *s)
+	if err != nil {
+		return nullable.NewNullNullable[api.Date]()
+	}
+	return nullable.NewNullableWithValue(api.Date{Time: t})
+}
+
+func fmtIDs(ids []int64) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = fmtID(id)
+	}
+	return out
+}
+
+// userAndID returns the authenticated user and the path id.
+func userAndID(ctx context.Context, rawID string) (int64, int64, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	id, err := parseID(rawID)
+	return uid, id, err
+}

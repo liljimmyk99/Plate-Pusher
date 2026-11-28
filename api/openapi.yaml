@@ -57,6 +57,8 @@ tags:
     description: The signed-in user and their role.
   - name: muscle-groups
     description: The user's muscle groups (seeded with six), deprecated rather than deleted once in use.
+  - name: exercises
+    description: The exercise library and each exercise's variations.
 
 paths:
   /healthz:
@@ -294,6 +296,260 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/exercises:
+    get:
+      tags: [exercises]
+      operationId: listExercises
+      summary: List exercises
+      description: Sorted by name. `muscle_group_id` matches the primary or a secondary group. Archived exercises only with `include_archived=true`.
+      parameters:
+        - name: muscle_group_id
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+        - name: q
+          in: query
+          description: Case-insensitive substring of the name.
+          schema: { type: string, maxLength: 80 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExerciseList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [exercises]
+      operationId: createExercise
+      summary: Add an exercise
+      description: |
+        Also creates its first variation, "Standard" unless `first_variation_name` is given, in the same transaction.
+        Names are unique per user ignoring case (`409 exercise_exists`). A deprecated muscle group can't be chosen for new data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExerciseCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/exercises/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [exercises]
+      operationId: getExercise
+      summary: One exercise with its variations
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [exercises]
+      operationId: updateExercise
+      summary: Edit an exercise
+      description: |
+        Only the fields sent change; `notes: null` clears the how-to notes. Sending muscle groups replaces them.
+        `tracking` can't change once the exercise has variants (`409 tracking_locked`), and `load` can't change once it has logged sets (`409 load_locked`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExerciseUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [exercises]
+      operationId: deleteExercise
+      summary: Delete an unused exercise
+      description: An exercise with logged sets can only be archived (`409 exercise_has_history`); one used by a routine or superset must be removed from it first (`409 exercise_in_use`).
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/exercises/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [exercises]
+      operationId: archiveExercise
+      summary: Archive an exercise
+      description: Hidden from pickers; kept in routines, history and analytics.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/exercises/{id}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [exercises]
+      operationId: unarchiveExercise
+      summary: Unarchive an exercise
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/exercises/{id}/variations:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [exercises]
+      operationId: createVariation
+      summary: Add a variation
+      description: Added at the end. Names are unique per exercise ignoring case (`409 variation_exists`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/exercises/{id}/variations/order:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    put:
+      tags: [exercises]
+      operationId: reorderVariations
+      summary: Reorder an exercise's variations
+      description: '`ids` must list every variation of the exercise (archived ones included) exactly once.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdList' }
+      responses:
+        '204':
+          description: Reordered.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/variations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    patch:
+      tags: [exercises]
+      operationId: renameVariation
+      summary: Rename a variation
+      description: Never changes a logged set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [exercises]
+      operationId: deleteVariation
+      summary: Delete an unused variation
+      description: |
+        `409 variation_has_history` when its variants have logged sets (archive it instead), `409 variation_in_use` when a routine or
+        superset uses one of its variants, and `409 last_variation` for an exercise's only variation.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/variations/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [exercises]
+      operationId: archiveVariation
+      summary: Archive a variation
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/variations/{id}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [exercises]
+      operationId: unarchiveVariation
+      summary: Unarchive a variation
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Variation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -406,6 +662,15 @@ components:
                 - internal
                 - muscle_group_exists
                 - muscle_group_in_use
+                - exercise_exists
+                - exercise_has_history
+                - exercise_in_use
+                - tracking_locked
+                - load_locked
+                - variation_exists
+                - variation_has_history
+                - variation_in_use
+                - last_variation
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -506,3 +771,94 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/MuscleGroup' }
+    Date:
+      type: string
+      format: date
+      description: A calendar date, `YYYY-MM-DD`, no time zone.
+      examples: ['2026-11-28']
+    Tracking:
+      type: string
+      enum: [weight_reps, duration]
+      description: '`weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.'
+    Load:
+      type: string
+      enum: [weighted, bodyweight, assisted]
+      description: |
+        What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+        or assistance (`assisted`, lower is better, 0 is "Unassisted").
+    Variation:
+      type: object
+      required: [id, exercise_id, name, sort_order, archived]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        exercise_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, examples: ['Incline bench'] }
+        sort_order: { type: integer }
+        archived: { type: boolean }
+    Exercise:
+      type: object
+      required: [id, name, tracking, load, notes, archived, primary_muscle_group_id, secondary_muscle_group_ids, variations, variant_count, last_done, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        notes:
+          type: [string, 'null']
+          description: How-to notes (form cues), one cue per line.
+        archived: { type: boolean }
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+        variations:
+          type: array
+          description: In order, archived ones included.
+          items: { $ref: '#/components/schemas/Variation' }
+        variant_count:
+          type: integer
+          minimum: 0
+          description: Isolated and superset variants, archived ones included.
+        last_done:
+          description: The date of the last workout it was done in, or null.
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+    ExerciseList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Exercise' }
+    ExerciseCreate:
+      type: object
+      required: [name, primary_muscle_group_id]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          maxItems: 20
+          description: No duplicates and never the primary.
+          items: { $ref: '#/components/schemas/Id' }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        notes: { type: string, maxLength: 4000 }
+        first_variation_name:
+          type: string
+          maxLength: 80
+          description: Defaults to "Standard".
+    ExerciseUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Id' }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        notes: { type: [string, 'null'], maxLength: 4000 }
