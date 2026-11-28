@@ -6,15 +6,18 @@ Read the root `AGENTS.md` first. This file adds rules specific to the Go API.
 
 - Go, SQLite in WAL mode (`modernc.org/sqlite`, no CGO), single API process
 - REST/JSON implementing the spec in `/api`. The spec is the contract; change it first.
-- `chi` router; handlers generated from the spec with `oapi-codegen` (strict server), pinned as a `tool` in `go.mod`
+- Standard library `net/http` routing (oapi-codegen's `std-http-server`, same as Penny Pincher; no chi); handlers generated from the spec with `oapi-codegen` (strict server), pinned as a `tool` in `go.mod`
 - Runs in Docker; the SQLite file lives on a mounted volume
 
 ## Suggested layout
 
 ```
-cmd/api/            main.go (wiring only); subcommands: serve, migrate, user add|set-password|revoke, backup now
+cmd/api/            main.go (wiring only); subcommands: serve, migrate, healthcheck, user add|set-password|revoke, backup now (M5)
 internal/api/       generated from /api/openapi.yaml (never edit by hand)
-internal/auth/      passwords (argon2id), sessions, middleware
+internal/auth/      passwords (argon2id), middleware, identity, device labels
+internal/ratelimit/ token buckets and the sign-in lock-out
+internal/config/    environment settings
+internal/logging/   the redacting JSON logger and security-event names
 internal/http/      handlers, routing, errors, request limits
 internal/store/     all SQL; the only package that touches the database
 internal/domain/    core types and rules: shorthand parsing, working weight, 1RM, PRs, name similarity (no HTTP, no SQL)

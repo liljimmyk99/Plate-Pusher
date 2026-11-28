@@ -1,0 +1,91 @@
+// Package http holds the server that implements the generated API interface.
+package http
+
+import (
+	"database/sql"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/auth"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
+)
+
+// Server implements api.StrictServerInterface. Operations not built yet fall
+// through to api.Unimplemented and answer 501.
+type Server struct {
+	api.Unimplemented
+
+	version  string
+	db       Pinger
+	data     *sql.DB
+	sessions store.Sessions
+	hasher   *auth.Hasher
+	lim      *limiters
+	now      func() time.Time
+	start    time.Time
+}
+
+// Deps are the router's dependencies.
+type Deps struct {
+	Version string
+	// DB is pinged by /healthz; nil skips the check.
+	DB Pinger
+	// Data is the database the store queries.
+	Data *sql.DB
+	Now  func() time.Time
+	// Hasher hashes and checks passwords; nil uses auth.NewDefaultHasher.
+	Hasher *auth.Hasher
+	// Authn (auth.Middleware) wraps every route; it must not be nil.
+	Authn func(http.Handler) http.Handler
+	// Limits are the rate limits; nil turns them off. Body caps and write
+	// deadlines always apply.
+	Limits *Limits
+}
+
+var _ api.StrictServerInterface = (*Server)(nil)
+
+// NewRouter builds the API router.
+func NewRouter(d Deps) http.Handler {
+	if d.Hasher == nil {
+		d.Hasher = auth.NewDefaultHasher()
+	}
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	lim := newLimiters(d.Limits, d.Now)
+	s := &Server{
+		version:  d.Version,
+		db:       d.DB,
+		data:     d.Data,
+		sessions: store.Sessions{DB: d.Data, Now: d.Now},
+		hasher:   d.Hasher,
+		lim:      lim,
+		now:      d.Now,
+		start:    d.Now(),
+	}
+	strict := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			if isTooLarge(err) {
+				writeTooLarge(w, r)
+				return
+			}
+			writeError(w, http.StatusBadRequest, api.ErrorErrorCodeInvalidRequest, "The request is malformed.")
+		},
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if errors.Is(err, api.ErrNotImplemented) {
+				writeError(w, http.StatusNotImplemented, api.ErrorErrorCodeNotImplemented, "This endpoint is not implemented yet.")
+				return
+			}
+			slog.Error("handler failed", "err_type", errType(err)) // never log err text: it may carry data
+			writeError(w, http.StatusInternalServerError, api.ErrorErrorCodeInternal, "Something went wrong.")
+		},
+	})
+	return lim.edge(withRequest(d.Authn(lim.perUser(api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
+		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+			writeError(w, http.StatusBadRequest, api.ErrorErrorCodeInvalidRequest, "The request is malformed.")
+		},
+	})))))
+}
