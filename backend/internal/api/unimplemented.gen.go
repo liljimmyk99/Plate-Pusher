@@ -272,6 +272,22 @@ func (Unimplemented) GetWorkout(context.Context, GetWorkoutRequestObject) (GetWo
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) AddWorkoutEntry(context.Context, AddWorkoutEntryRequestObject) (AddWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderWorkoutEntries(context.Context, ReorderWorkoutEntriesRequestObject) (ReorderWorkoutEntriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteWorkoutEntry(context.Context, DeleteWorkoutEntryRequestObject) (DeleteWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateWorkoutEntry(context.Context, UpdateWorkoutEntryRequestObject) (UpdateWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) LogSet(context.Context, LogSetRequestObject) (LogSetResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -281,6 +297,18 @@ func (Unimplemented) DeleteSet(context.Context, DeleteSetRequestObject) (DeleteS
 }
 
 func (Unimplemented) UpdateSet(context.Context, UpdateSetRequestObject) (UpdateSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) SkipWorkoutEntry(context.Context, SkipWorkoutEntryRequestObject) (SkipWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) SwapWorkoutEntry(context.Context, SwapWorkoutEntryRequestObject) (SwapWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnskipWorkoutEntry(context.Context, UnskipWorkoutEntryRequestObject) (UnskipWorkoutEntryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

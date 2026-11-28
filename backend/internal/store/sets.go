@@ -131,7 +131,11 @@ func LogSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, n
 			return e, false, err
 		}
 	}
-	if ref.status == EntrySkipped {
+	finished, err := workoutState(ctx, tx, userID, workoutID)
+	if err != nil {
+		return Entry{}, false, err
+	}
+	if ref.status == EntrySkipped && !finished {
 		return Entry{}, false, conflict("entry_skipped", "This entry was skipped. Unskip it to log sets.")
 	}
 	var variantID int64
@@ -192,6 +196,11 @@ func LogSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, n
 	setID, _ := res.LastInsertId()
 	if err := writeSegments(ctx, tx, setID, n.Segments); err != nil {
 		return Entry{}, false, err
+	}
+	if finished { // editing history: an entry with sets is done
+		if _, err := tx.ExecContext(ctx, `UPDATE workout_entries SET status = 'done' WHERE id = ?`, entryID); err != nil {
+			return Entry{}, false, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Entry{}, false, err
@@ -262,6 +271,14 @@ func DeleteSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setI
 	}
 	if ref.variantID != nil {
 		if err := renumberSets(ctx, tx, entryID, variantID); err != nil {
+			return Entry{}, err
+		}
+	}
+	if finished, err := workoutState(ctx, tx, userID, workoutID); err != nil {
+		return Entry{}, err
+	} else if finished { // editing history: an entry left without sets is skipped
+		if _, err := tx.ExecContext(ctx, `UPDATE workout_entries SET status = 'skipped'
+			WHERE id = ? AND NOT EXISTS (SELECT 1 FROM logged_sets WHERE entry_id = ?)`, entryID, entryID); err != nil {
 			return Entry{}, err
 		}
 	}

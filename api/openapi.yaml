@@ -1387,6 +1387,170 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/workouts/{id}/entries:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [workouts]
+      operationId: addWorkoutEntry
+      summary: Add an exercise or superset mid-workout
+      description: |
+        Adds an ad-hoc entry at the end: an isolated `variant_id`, a `superset_id`, or a `scheme` (an isolated variant got or
+        created for that variation and scheme). Never changes the routine. Only while the workout is in progress
+        (`409 workout_finished`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntryCreate' }
+      responses:
+        '201':
+          description: Added. The whole workout.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/{id}/entries/order:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    put:
+      tags: [workouts]
+      operationId: reorderWorkoutEntries
+      summary: Reorder a workout's entries
+      description: Every entry id once, in the new order. Never changes the routine. Only while in progress (`409 workout_finished`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdList' }
+      responses:
+        '200':
+          description: OK. The whole workout.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/{id}/entries/{entry_id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    patch:
+      tags: [workouts]
+      operationId: updateWorkoutEntry
+      summary: Change an entry's note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntryUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [workouts]
+      operationId: deleteWorkoutEntry
+      summary: Remove an ad-hoc entry
+      description: |
+        Only an entry added during the workout (`409 entry_planned`: skip a planned entry instead) with no logged sets
+        (`409 entry_has_sets`), while the workout is in progress (`409 workout_finished`).
+      responses:
+        '200':
+          description: Removed. The whole workout.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Workout' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/{id}/entries/{entry_id}/skip:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    post:
+      tags: [workouts]
+      operationId: skipWorkoutEntry
+      summary: Skip an entry
+      description: Marks it skipped. An entry with logged sets can't be skipped (`409 entry_has_sets`). Only while in progress.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/{id}/entries/{entry_id}/unskip:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    post:
+      tags: [workouts]
+      operationId: unskipWorkoutEntry
+      summary: Undo a skip
+      description: Back to pending. Only while in progress.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/{id}/entries/{entry_id}/swap:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    post:
+      tags: [workouts]
+      operationId: swapWorkoutEntry
+      summary: Swap an exercise for another
+      description: |
+        Points an isolated entry at another isolated variant (`variant_id`, or a `scheme` got or created), keeping the planned
+        variant as `swapped_from`; sets are logged against the substitute. Swapping back to the planned variant clears
+        `swapped_from`. Not for supersets (`400 invalid_request`) or entries with logged sets (`409 entry_has_sets`). Only while
+        in progress. Never changes the routine.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntrySwap' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1530,6 +1694,8 @@ components:
                 - workout_finished
                 - entry_skipped
                 - set_exists
+                - entry_has_sets
+                - entry_planned
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -2213,3 +2379,21 @@ components:
           minItems: 1
           maxItems: 10
           items: { $ref: '#/components/schemas/SegmentInput' }
+    EntryCreate:
+      type: object
+      description: Exactly one of `variant_id` (an isolated variant), `superset_id` or `scheme`.
+      properties:
+        variant_id: { $ref: '#/components/schemas/Id' }
+        superset_id: { $ref: '#/components/schemas/Id' }
+        scheme: { $ref: '#/components/schemas/VariantScheme' }
+    EntrySwap:
+      type: object
+      description: Exactly one of `variant_id` (an isolated variant) or `scheme`.
+      properties:
+        variant_id: { $ref: '#/components/schemas/Id' }
+        scheme: { $ref: '#/components/schemas/VariantScheme' }
+    EntryUpdate:
+      type: object
+      required: [notes]
+      properties:
+        notes: { type: [string, 'null'], maxLength: 4000 }

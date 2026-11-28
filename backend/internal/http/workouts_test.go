@@ -94,3 +94,39 @@ func TestSetLoggingAPI(t *testing.T) {
 		t.Fatalf("target = %d", v.TargetWeight.MustGet())
 	}
 }
+
+func TestDeviationsAPI(t *testing.T) {
+	a := newTestAPI(t)
+	v, r := newRoutineWithVariant(t, a, tokMember, "Press")
+	e := newExercise(t, a, tokMember, "Dip", map[string]any{"load": "bodyweight"})
+	var w api.Workout
+	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"routine_id": r.Id, "date": "2026-11-28"}, 201, &w)
+	entry := "/v1/workouts/" + w.Id + "/entries/" + w.Entries[0].Id
+	var got api.WorkoutEntry
+	a.jsonCall("POST", entry+"/swap", tokMember, map[string]any{"scheme": map[string]any{"variation_id": e.Variations[0].Id, "style": "straight", "sets": 3, "reps": 8, "target_weight": 0}}, 200, &got)
+	if got.SwappedFrom.MustGet().Id != v.Id || got.Variant.MustGet().ExerciseName != "Dip" {
+		t.Fatalf("swap = %+v", got)
+	}
+	a.jsonCall("POST", entry+"/skip", tokMember, nil, 200, &got)
+	a.jsonCall("POST", entry+"/unskip", tokMember, nil, 200, &got)
+	a.jsonCall("PATCH", entry, tokMember, map[string]any{"notes": "felt good"}, 200, &got)
+	if got.Status != "pending" || got.Notes.MustGet() != "felt good" {
+		t.Fatalf("entry = %+v", got)
+	}
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/entries", tokMember, map[string]any{"variant_id": v.Id}, 201, &w)
+	if len(w.Entries) != 2 || !w.Entries[1].AdHoc {
+		t.Fatalf("added = %+v", w.Entries)
+	}
+	a.jsonCall("PUT", "/v1/workouts/"+w.Id+"/entries/order", tokMember, map[string]any{"ids": []string{w.Entries[1].Id, w.Entries[0].Id}}, 200, &w)
+	wantError(t, a.call("DELETE", "/v1/workouts/"+w.Id+"/entries/"+w.Entries[1].Id, tokMember, ""), 409, "entry_planned")
+	a.jsonCall("DELETE", "/v1/workouts/"+w.Id+"/entries/"+w.Entries[0].Id, tokMember, nil, 200, &w)
+	if len(w.Entries) != 1 {
+		t.Fatalf("after delete = %d", len(w.Entries))
+	}
+	// The routine is unchanged.
+	var after api.RoutineDetail
+	a.jsonCall("GET", "/v1/routines/"+r.Id, tokMember, nil, 200, &after)
+	if !after.UpdatedAt.Equal(*r.UpdatedAt) || len(after.Items) != 1 || after.Items[0].Variant.MustGet().Id != v.Id {
+		t.Fatalf("routine changed: %+v", after)
+	}
+}
