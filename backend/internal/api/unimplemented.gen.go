@@ -160,6 +160,26 @@ func (Unimplemented) ReplaceRoutineItems(context.Context, ReplaceRoutineItemsReq
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListSessions(context.Context, ListSessionsRequestObject) (ListSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RevokeOtherSessions(context.Context, RevokeOtherSessionsRequestObject) (RevokeOtherSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RevokeSession(context.Context, RevokeSessionRequestObject) (RevokeSessionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetSettings(context.Context, GetSettingsRequestObject) (GetSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateSettings(context.Context, UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListSupersets(context.Context, ListSupersetsRequestObject) (ListSupersetsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
