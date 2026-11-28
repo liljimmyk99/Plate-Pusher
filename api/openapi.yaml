@@ -1306,6 +1306,87 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/workouts/{id}/entries/{entry_id}/sets:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    post:
+      tags: [workouts]
+      operationId: logSet
+      summary: Log a set
+      description: |
+        Saves one set as soon as it is done, with one or more segments (a drop set is one set with several segments, in the
+        order they were done; weights may rise or fall). For a superset entry, `variant_id` names the member and
+        `round_number` the round (default: that member's next round). For an isolated entry the set is logged against the
+        entry's variant. Weight × reps exercises send `reps` on every segment; duration exercises send one segment with
+        `seconds`. Weights are integers, never negative (`400 negative_weight`).
+        Retries are safe: sending the same `client_id` again returns the entry with the set already saved (`200`) and never
+        logs it twice. Logging on a skipped entry is `409 entry_skipped`. Past workouts can be edited the same way.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetCreate' }
+      responses:
+        '200':
+          description: Already saved under this `client_id`; nothing new was logged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '201':
+          description: Logged. The entry with every set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/workouts/{id}/entries/{entry_id}/sets/{set_id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+      - name: set_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      tags: [workouts]
+      operationId: updateSet
+      summary: Change a logged set
+      description: Replaces the set's segments (to fix weights or reps, or add an unplanned drop). Never changes a target load.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetUpdate' }
+      responses:
+        '200':
+          description: OK. The entry with every set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [workouts]
+      operationId: deleteSet
+      summary: Delete a logged set
+      description: The remaining sets of that variant in an isolated entry are renumbered 1, 2, ...; superset rounds keep their numbers.
+      responses:
+        '200':
+          description: Deleted. The entry with its remaining sets.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1319,6 +1400,12 @@ components:
   parameters:
     IdPath:
       name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+
+    EntryIdPath:
+      name: entry_id
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
@@ -1441,6 +1528,8 @@ components:
                 - already_onboarded
                 - workout_in_progress
                 - workout_finished
+                - entry_skipped
+                - set_exists
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -2090,3 +2179,37 @@ components:
       properties:
         workout: { $ref: '#/components/schemas/Workout' }
         totals: { $ref: '#/components/schemas/WorkoutTotals' }
+    SegmentInput:
+      type: object
+      description: Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises).
+      required: [weight]
+      properties:
+        weight: { type: integer, format: int64, description: 'Hundredths of a pound; never negative.' }
+        reps: { type: integer, minimum: 0, maximum: 999 }
+        seconds: { type: integer, minimum: 1, maximum: 86400 }
+    SetCreate:
+      type: object
+      required: [segments]
+      properties:
+        client_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: An idempotency key chosen by the client (for example a UUID). The same key on the same entry never logs twice.
+        variant_id:
+          $ref: '#/components/schemas/Id'
+        round_number: { type: integer, minimum: 1, maximum: 99 }
+        segments:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/SegmentInput' }
+    SetUpdate:
+      type: object
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/SegmentInput' }

@@ -1031,6 +1031,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workouts/{id}/entries/{entry_id}/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a set
+         * @description Saves one set as soon as it is done, with one or more segments (a drop set is one set with several segments, in the
+         *     order they were done; weights may rise or fall). For a superset entry, `variant_id` names the member and
+         *     `round_number` the round (default: that member's next round). For an isolated entry the set is logged against the
+         *     entry's variant. Weight × reps exercises send `reps` on every segment; duration exercises send one segment with
+         *     `seconds`. Weights are integers, never negative (`400 negative_weight`).
+         *     Retries are safe: sending the same `client_id` again returns the entry with the set already saved (`200`) and never
+         *     logs it twice. Logging on a skipped entry is `409 entry_skipped`. Past workouts can be edited the same way.
+         */
+        post: operations["logSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+                set_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a logged set
+         * @description The remaining sets of that variant in an isolated entry are renumbered 1, 2, ...; superset rounds keep their numbers.
+         */
+        delete: operations["deleteSet"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a logged set
+         * @description Replaces the set's segments (to fix weights or reps, or add an unplanned drop). Never changes a target load.
+         */
+        patch: operations["updateSet"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1048,7 +1105,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "entry_skipped" | "set_exists";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1440,6 +1497,26 @@ export interface components {
             workout: components["schemas"]["Workout"];
             totals: components["schemas"]["WorkoutTotals"];
         };
+        /** @description Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
+        SegmentInput: {
+            /**
+             * Format: int64
+             * @description Hundredths of a pound; never negative.
+             */
+            weight: number;
+            reps?: number;
+            seconds?: number;
+        };
+        SetCreate: {
+            /** @description An idempotency key chosen by the client (for example a UUID). The same key on the same entry never logs twice. */
+            client_id?: string;
+            variant_id?: components["schemas"]["Id"];
+            round_number?: number;
+            segments: components["schemas"]["SegmentInput"][];
+        };
+        SetUpdate: {
+            segments: components["schemas"]["SegmentInput"][];
+        };
     };
     responses: {
         /** @description No such resource for this user (`not_found`). Another user's data is never visible. */
@@ -1542,6 +1619,7 @@ export interface components {
     };
     parameters: {
         IdPath: components["schemas"]["Id"];
+        EntryIdPath: components["schemas"]["Id"];
     };
     requestBodies: never;
     headers: never;
@@ -3255,6 +3333,106 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    logSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCreate"];
+            };
+        };
+        responses: {
+            /** @description Already saved under this `client_id`; nothing new was logged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            /** @description Logged. The entry with every set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+                set_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. The entry with its remaining sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+                set_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK. The entry with every set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

@@ -272,6 +272,18 @@ func (Unimplemented) GetWorkout(context.Context, GetWorkoutRequestObject) (GetWo
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) LogSet(context.Context, LogSetRequestObject) (LogSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteSet(context.Context, DeleteSetRequestObject) (DeleteSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateSet(context.Context, UpdateSetRequestObject) (UpdateSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) FinishWorkout(context.Context, FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error) {
 	return nil, ErrNotImplemented
 }
