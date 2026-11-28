@@ -9,6 +9,14 @@ Read the root `AGENTS.md` first. This folder holds the OpenAPI spec (`openapi.ya
 - Lint from this folder with `npx @redocly/cli lint` (config in `redocly.yaml`). It must pass with no errors or warnings; an intentional exception goes in `.redocly.lint-ignore.yaml` with a comment saying why.
 - Version routes under `/v1`.
 
+## Codegen (spec → backend → clients)
+
+1. Edit `openapi.yaml` and lint it (`npx @redocly/cli lint` from this folder).
+2. Run `make generate` from the repo root. It writes `backend/internal/api/openapi.gen.go` and `unimplemented.gen.go` (oapi-codegen, pinned as a `tool` in `backend/go.mod`) and `web/src/api/schema.gen.ts` (openapi-typescript). Never edit generated files.
+3. Implement the backend: `internal/http.Server` implements the generated `StrictServerInterface`; an operation it doesn't override answers `501 not_implemented`.
+4. Update the web app against the new types.
+5. Commit the spec, the generated files and the code together. CI's freshness check (`make check-generate`) fails if generated code is stale.
+
 ## Conventions
 
 - **Weights:** integers in hundredths of a pound (`integer`, int64). Never negative (`400 negative_weight`). What a weight means comes from the exercise's `load`: the weight lifted (`weighted`), added weight (`bodyweight`, `0` = BW) or assistance (`assisted`, lower is better). Never decimals or strings, including in the JSON export.

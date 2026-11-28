@@ -1,0 +1,8 @@
+# Redocly CLI config. From this folder, run: npx @redocly/cli lint
+# recommended-strict reports every rule as an error, so warnings fail the lint too.
+extends:
+  - recommended-strict
+
+apis:
+  main:
+    root: ./openapi.yaml

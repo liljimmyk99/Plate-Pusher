@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: Plate Pusher API
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  summary: The contract between the Go backend and the React web app.
+  description: |
+    Read `/AGENTS.md` and `/api/AGENTS.md` first. This file is the single source of truth
+    for request and response shapes. Change it first, then the backend, then the clients.
+
+    ## Conventions
+
+    - **Weights** are integers in hundredths of a pound (`int64`): 135 lb is `13500`, 2.5 lb is `250`.
+      Never negative, never decimals or strings. **Durations** are integer seconds.
+    - **Dates** are calendar dates, `YYYY-MM-DD`, with no time zone.
+    - **Timestamps** (`created_at`, `last_used_at`, ...) are RFC 3339 in UTC and read-only.
+    - **IDs** are opaque strings. Clients must not parse them or assume they are numeric.
+    - **Auth:** every route except `/healthz` and `POST /v1/auth/login` needs
+      `Authorization: Bearer <session token>`, the opaque token `login` returns. Clients never parse it.
+      A missing, unknown or revoked token gets `401 unauthenticated`. A session more than 30 days
+      old gets `401 session_expired`: the user must sign in again.
+      A user whose password was set or reset by an admin with `must_change_password` gets
+      `403 password_change_required` on every route except `POST /v1/auth/password`,
+      `POST /v1/auth/logout` and `GET /v1/me`, until they choose a new password.
+      No route ever returns a password, a password hash or a token hash.
+      All data is scoped to the authenticated user; `user_id` is never accepted from the client.
+    - **Derived numbers** (volume, estimated 1RM, PRs, totals) are computed by the API and read-only.
+    - **Errors** always use the `Error` body: a stable machine-readable `code` and a human `message`.
+      A route that is in this spec but not built yet returns `501 not_implemented` with that body.
+    - **Limits** apply to every route, so they are described here rather than on each one:
+      - A request body over **1 MB** gets `413 request_too_large`. The reverse proxy may answer
+        an even larger body with a bare `413` and no `Error` body.
+      - Too many requests get `429 rate_limited` with a `Retry-After` header (whole seconds).
+        Limits are per client IP (before the token is checked) and per user.
+    - **Lists** return `{ "items": [...] }`. Lists that can grow large are paginated.
+servers:
+  - url: '{scheme}://{host}'
+    description: The self-hosted API. Locally, `http` and `localhost:8080`; deployed, `https` and the app's tailnet hostname.
+    variables:
+      scheme:
+        enum: [https, http]
+        default: https
+      host:
+        default: localhost:8080
+        description: Host and port of the API.
+security:
+  - bearerAuth: []
+
+tags:
+  - name: system
+    description: Health check. No auth.
+  - name: auth
+    description: Username and password sign-in, sign-out and password change.
+  - name: me
+    description: The signed-in user and their role.
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness and version
+      description: No auth. Also read by the admin panel.
+      security: []
+      responses:
+        '200':
+          description: The API is up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: The API is up but the database is unreachable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with a username and password
+      description: |
+        No bearer token. Returns a new session token; keep it and send it as the bearer token.
+        A wrong username and a wrong password get the same `401 invalid_credentials`.
+        Rate limited per client IP and per username (`429 rate_limited` with `Retry-After`). After 10 failed attempts in a row a username is locked for 15 minutes with the same `429`, whether or not it exists; a successful sign-in resets the count.
+        When `must_change_password` is true the client sends the user to the Change password screen.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Wrong username or password (`invalid_credentials`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: invalid_credentials
+                  message: Wrong username or password.
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out this device
+      description: Revokes the calling session only. Other devices stay signed in.
+      responses:
+        '204':
+          description: Signed out.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/auth/password:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      summary: Change your own password
+      description: |
+        Needs the current password. Revokes every other session of this user, clears
+        `must_change_password`, and returns a fresh token for this device (the old one stops working).
+        A new password under 12 characters gets `400 weak_password` with a `details` entry for `new_password`.
+        A wrong current password gets `401 invalid_credentials`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '200':
+          description: Password changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: The signed-in user
+      description: Clients use `role` to decide whether to show the admin panel, and `onboarded` to decide whether to show the split choice. Also answered while `must_change_password` is true.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: |
+        The opaque session token returned by `POST /v1/auth/login` or `POST /v1/auth/password`.
+        The backend looks up its hash on every request.
+
+  responses:
+    BadRequest:
+      description: Malformed JSON or a value that fails validation (`invalid_request`, `weak_password`). `weak_password` carries a `details` entry for the password field.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: weak_password
+              message: Use at least 12 characters.
+              details:
+                - field: new_password
+                  issue: at least 12 characters
+    Unauthorized:
+      description: |
+        Missing, unknown or revoked token (`unauthenticated`), or a session more than
+        30 days old (`session_expired`). Either way the client signs the user out.
+        `POST /v1/auth/password` also uses `invalid_credentials` for a wrong current password.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: |
+        `admin_required` (member on an admin route) or `password_change_required` (the user must
+        choose a new password first; only `auth/password`, `auth/logout` and `me` still work).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: The request body is over the size limit (`request_too_large`). Any route can return it.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: |
+        Rate limited (`rate_limited`). Wait for `Retry-After` seconds before trying again.
+        Any route can return it (see Limits above).
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: rate_limited
+              message: Too many requests. Try again in a moment.
+
+  schemas:
+    Id:
+      type: string
+      description: Opaque identifier.
+      examples: ['42']
+    Timestamp:
+      type: string
+      format: date-time
+      readOnly: true
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable, machine-readable. Clients branch on this, never on `message`.
+              enum:
+                - invalid_request
+                - weak_password
+                - unauthenticated
+                - invalid_credentials
+                - session_expired
+                - password_change_required
+                - admin_required
+                - not_found
+                - request_too_large
+                - rate_limited
+                - not_implemented
+                - internal
+            message:
+              type: string
+              description: Human-readable; safe to show. Never contains internals.
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, issue]
+                properties:
+                  field:
+                    type: string
+                    examples: ['new_password']
+                  issue: { type: string }
+
+    Health:
+      type: object
+      required: [status, version, uptime_seconds]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+          examples: ['0.1.0+9b006e3']
+        uptime_seconds: { type: integer, minimum: 0 }
+    Me:
+      type: object
+      required: [id, username, display_name, role, must_change_password, onboarded]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        username: { type: string }
+        display_name: { type: [string, 'null'] }
+        role:
+          type: string
+          enum: [admin, member]
+        must_change_password: { type: boolean }
+        onboarded:
+          type: boolean
+          description: False until the user has chosen a split at first sign-in (M1).
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 256, format: password, writeOnly: true }
+    LoginResult:
+      type: object
+      required: [token, expires_at, user, must_change_password]
+      properties:
+        token:
+          type: string
+          description: Opaque session token. Send it as the bearer token. Never parse it.
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        user: { $ref: '#/components/schemas/Me' }
+        must_change_password: { type: boolean }
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string, minLength: 1, maxLength: 256, format: password, writeOnly: true }
+        new_password:
+          type: string
+          minLength: 12
+          maxLength: 256
+          format: password
+          writeOnly: true
