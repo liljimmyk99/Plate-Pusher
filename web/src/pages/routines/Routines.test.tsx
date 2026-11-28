@@ -1,0 +1,136 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { renderApp } from "../../test/renderApp";
+import { exercise, groups, routine, routineGroup, superset, variant } from "../../test/libraryFixtures";
+
+const legs = routineGroup("rg1", "Legs", 1);
+const back = routineGroup("rg2", "Back", 2);
+const squat = exercise({ name: "Squat" });
+const curl = exercise({ name: "Curl" });
+const vSquat = variant(squat, { id: "vs", sets: 4, reps: 6, target_weight: 20500, used_by: [{ id: "ra", name: "Legs A" }, { id: "rb", name: "Legs B" }] });
+const vCurl = variant(curl, { id: "vc", sets: 3, reps: 12, target_weight: 3000 });
+const ss = superset("s1", [vCurl, variant(exercise({ name: "Pushdown" }), { id: "vp" })]);
+const legsA = routine({ id: "ra", name: "Legs A", group_id: "rg1", item_count: 2, suggested: true });
+const legsB = routine({ id: "rb", name: "Legs B", group_id: "rg1", sort_order: 2 });
+const loose = routine({ id: "rl", name: "Loose", group_id: null });
+const legsADetail = { ...legsA, items: [{ id: "i1", position: 1, variant: vSquat, superset: null }, { id: "i2", position: 2, variant: null, superset: ss }] };
+
+function render(path: string, routes: Record<string, unknown> = {}) {
+  return renderApp({
+    path,
+    routes: {
+      "GET /v1/muscle-groups": { items: groups },
+      "GET /v1/routine-groups": { items: [legs, back] },
+      "GET /v1/routines": { items: [legsA, legsB, loose] },
+      "GET /v1/routines/:id": legsADetail,
+      "GET /v1/exercises": { items: [squat, curl] },
+      "GET /v1/variants": { items: [vSquat] },
+      "GET /v1/supersets": { items: [] },
+      ...routes,
+    },
+  });
+}
+
+describe("Routines list", () => {
+  it("lists routines by group, then No group, with empty groups inviting a routine", async () => {
+    render("/routines");
+    const legsSection = await screen.findByRole("region", { name: "Legs" });
+    expect(within(legsSection).getByRole("heading", { name: "Legs · 2" })).toBeInTheDocument();
+    expect(within(legsSection).getAllByRole("button", { pressed: false }).map((b) => b.textContent)).toEqual([
+      expect.stringContaining("Legs A2 items · never doneCreated"),
+      expect.stringContaining("Legs B"),
+    ]);
+    expect(within(legsSection).getByRole("link", { name: "Add a Legs routine" })).toHaveAttribute("href", "/routines/new?group=rg1");
+    const backSection = screen.getByRole("region", { name: "Back" });
+    expect(within(backSection).getByRole("link", { name: "Create a Back Routine" })).toHaveAttribute("href", "/routines/new?group=rg2");
+    expect(screen.getByRole("region", { name: "No group" })).toHaveTextContent("Loose");
+  });
+
+  it("shows the selected routine beside the list", async () => {
+    const { user } = render("/routines");
+    await user.click(await screen.findByRole("button", { name: /^Legs A/ }));
+    const panel = await screen.findByRole("complementary", { name: "Selected routine" });
+    expect(within(panel).getByText("4 × 6 @ 205")).toBeInTheDocument();
+    expect(within(panel).getByText("Curl + Pushdown")).toBeInTheDocument();
+    expect(within(panel).getByText("Suggested")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/routines/ra");
+  });
+
+  it("deleting a group says its routines move to No group", async () => {
+    const { user, api } = render("/routines", { "DELETE /v1/routine-groups/:id": [204, null] });
+    await user.click(await screen.findByRole("button", { name: "Delete Legs" }));
+    expect(await screen.findByText("Its routines move to No group. No routine is deleted.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete group" }));
+    expect(api.called("DELETE", "/v1/routine-groups/rg1")).toHaveLength(1);
+  });
+
+  it("reorders groups and routines", async () => {
+    const { user, api } = render("/routines", { "PUT /v1/routine-groups/order": [204, null], "PUT /v1/routines/order": [204, null] });
+    await user.click(await screen.findByRole("button", { name: "Move Legs down" }));
+    expect(api.called("PUT", "/v1/routine-groups/order")[0].body).toEqual({ ids: ["rg2", "rg1"] });
+    await user.click(screen.getByRole("button", { name: "Move Legs B up" }));
+    expect(api.called("PUT", "/v1/routines/order")[0].body).toEqual({ group_id: "rg1", ids: ["rb", "ra"] });
+  });
+});
+
+describe("Routine editor", () => {
+  it("a new routine from a group's + Add is prefilled, and Save waits for an item", async () => {
+    const created = { ...legsADetail, id: "rc", name: "Legs C" };
+    const { user, api } = render("/routines/new?group=rg1", { "POST /v1/routines": [201, created] });
+    const form = await screen.findByRole("form", { name: "New routine" });
+    expect(within(form).getByLabelText("Routine name")).toHaveValue("Legs C");
+    const save = within(form).getByRole("button", { name: "Save routine" });
+    expect(save).toBeDisabled();
+    expect(within(form).getByText("No exercises yet")).toBeInTheDocument();
+
+    await user.click(within(form).getByRole("button", { name: "Add exercise" }));
+    await user.click(await screen.findByRole("button", { name: /^Squat/ }));
+    await user.click(screen.getByRole("button", { name: "Add Standard · 4 × 6" }));
+    expect(await within(form).findByRole("article", { name: "1. Squat" })).toHaveTextContent("Standard · 4 × 6 @ 205");
+    expect(within(form).getByText("Shared target · also in Legs A, Legs B")).toBeInTheDocument();
+    expect(save).toBeEnabled();
+    await user.clear(within(form).getByLabelText("Routine name"));
+    expect(save).toBeDisabled();
+    await user.type(within(form).getByLabelText("Routine name"), "Legs C");
+    await user.click(save);
+    expect(api.called("POST", "/v1/routines")[0].body).toEqual({ name: "Legs C", group_id: "rg1", items: [{ variant_id: "vs" }] });
+  });
+
+  it("edits an existing routine: rename and reorder", async () => {
+    const { user, api } = render("/routines/ra", {
+      "PATCH /v1/routines/:id": legsADetail,
+      "PUT /v1/routines/:id/items": legsADetail,
+    });
+    const form = await screen.findByRole("form", { name: "Edit routine" });
+    expect(within(form).getByRole("article", { name: "2. Curl + Pushdown" })).toHaveTextContent("A");
+    // Shared note leaves out this routine.
+    expect(within(form).getByText("Shared target · also in Legs B")).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Move Squat down" }));
+    const nameBox = within(form).getByLabelText("Routine name");
+    await user.clear(nameBox);
+    await user.type(nameBox, "Legs A · Heavy");
+    await user.click(within(form).getByRole("button", { name: "Save routine" }));
+    expect(api.called("PATCH", "/v1/routines/ra")[0].body).toMatchObject({ name: "Legs A · Heavy" });
+    expect(api.called("PUT", "/v1/routines/ra/items")[0].body).toEqual({ items: [{ superset_id: "s1" }, { variant_id: "vs" }] });
+  });
+
+  it("saving only a rename leaves the items alone", async () => {
+    const { user, api } = render("/routines/ra", { "PATCH /v1/routines/:id": legsADetail });
+    const form = await screen.findByRole("form", { name: "Edit routine" });
+    await user.type(within(form).getByLabelText("Routine name"), "!");
+    await user.click(within(form).getByRole("button", { name: "Save routine" }));
+    expect(api.called("PATCH", "/v1/routines/ra")).toHaveLength(1);
+    expect(api.called("PUT", "/v1/routines/ra/items")).toHaveLength(0);
+  });
+
+  it("edits a shared target from a routine", async () => {
+    const { user, api } = render("/routines/ra", { "PATCH /v1/variants/:id": { ...vSquat, target_weight: 21000 } });
+    const form = await screen.findByRole("form", { name: "Edit routine" });
+    await user.click(within(form).getByRole("button", { name: /Edit target for Squat/ }));
+    const w = within(form).getByRole("textbox", { name: "Target weight" });
+    await user.clear(w);
+    await user.type(w, "210");
+    await user.click(within(form).getByRole("button", { name: "Save target" }));
+    expect(api.called("PATCH", "/v1/variants/vs")[0].body).toEqual({ target_weight: 21000 });
+    await waitFor(() => expect(within(form).getByRole("article", { name: "1. Squat" })).toHaveTextContent("Standard · 4 × 6 @ 210"));
+  });
+});

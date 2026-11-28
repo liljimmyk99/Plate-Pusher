@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { AdminOnly } from "./pages/AdminOnly";
 import { ExercisePage } from "./pages/exercises/ExercisePage";
 import { ExercisesPage } from "./pages/exercises/ExercisesPage";
+import { RoutineEditor } from "./pages/routines/RoutineEditor";
+import { RoutinesPage } from "./pages/routines/RoutinesPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
@@ -20,6 +22,7 @@ export function App() {
 
 /** Sidebar screens that are built; the rest show their placeholder. */
 const SCREENS: Record<string, ReactNode> = {
+  "/routines": <RoutinesPage />,
   "/exercises": <ExercisesPage />,
 };
 
@@ -33,6 +36,8 @@ export function AppRoutes() {
           return path === "/" ? <Route key={path} index element={element} /> : <Route key={path} path={path} element={element} />;
         })}
         <Route path="/exercises/:id" element={<ExercisePage />} />
+        <Route path="/routines/new" element={<RoutineEditor />} />
+        <Route path="/routines/:id" element={<RoutineEditor />} />
         <Route path={SETTINGS_PATH} element={<SettingsPage />} />
         <Route
           path={ADMIN_PATH}
