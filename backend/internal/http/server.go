@@ -79,6 +79,9 @@ func NewRouter(d Deps) http.Handler {
 				writeError(w, http.StatusNotImplemented, api.ErrorErrorCodeNotImplemented, "This endpoint is not implemented yet.")
 				return
 			}
+			if writeStoreError(w, err) {
+				return
+			}
 			slog.Error("handler failed", "err_type", errType(err)) // never log err text: it may carry data
 			writeError(w, http.StatusInternalServerError, api.ErrorErrorCodeInternal, "Something went wrong.")
 		},

@@ -35,3 +35,31 @@ func (Unimplemented) ChangePassword(context.Context, ChangePasswordRequestObject
 func (Unimplemented) GetMe(context.Context, GetMeRequestObject) (GetMeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
+
+func (Unimplemented) ListMuscleGroups(context.Context, ListMuscleGroupsRequestObject) (ListMuscleGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateMuscleGroup(context.Context, CreateMuscleGroupRequestObject) (CreateMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderMuscleGroups(context.Context, ReorderMuscleGroupsRequestObject) (ReorderMuscleGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteMuscleGroup(context.Context, DeleteMuscleGroupRequestObject) (DeleteMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameMuscleGroup(context.Context, RenameMuscleGroupRequestObject) (RenameMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeprecateMuscleGroup(context.Context, DeprecateMuscleGroupRequestObject) (DeprecateMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}

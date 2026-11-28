@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -23,6 +24,8 @@ const (
 	ErrorErrorCodeInternal               ErrorErrorCode = "internal"
 	ErrorErrorCodeInvalidCredentials     ErrorErrorCode = "invalid_credentials"
 	ErrorErrorCodeInvalidRequest         ErrorErrorCode = "invalid_request"
+	ErrorErrorCodeMuscleGroupExists      ErrorErrorCode = "muscle_group_exists"
+	ErrorErrorCodeMuscleGroupInUse       ErrorErrorCode = "muscle_group_in_use"
 	ErrorErrorCodeNotFound               ErrorErrorCode = "not_found"
 	ErrorErrorCodeNotImplemented         ErrorErrorCode = "not_implemented"
 	ErrorErrorCodePasswordChangeRequired ErrorErrorCode = "password_change_required"
@@ -43,6 +46,10 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeInvalidCredentials:
 		return true
 	case ErrorErrorCodeInvalidRequest:
+		return true
+	case ErrorErrorCodeMuscleGroupExists:
+		return true
+	case ErrorErrorCodeMuscleGroupInUse:
 		return true
 	case ErrorErrorCodeNotFound:
 		return true
@@ -143,6 +150,11 @@ type HealthStatus string
 // Examples: 42
 type Id = string
 
+// IdList defines model for IdList.
+type IdList struct {
+	Ids []Id `json:"ids"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Password *string `json:"password,omitempty"`
@@ -178,14 +190,50 @@ type Me struct {
 // MeRole defines model for Me.Role.
 type MeRole string
 
+// MuscleGroup defines model for MuscleGroup.
+type MuscleGroup struct {
+	Deprecated bool `json:"deprecated"`
+
+	// ExerciseCount Exercises that use this group, as primary or secondary (archived ones included).
+	ExerciseCount int `json:"exercise_count"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id        Id     `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sort_order"`
+}
+
+// MuscleGroupList defines model for MuscleGroupList.
+type MuscleGroupList struct {
+	Items []MuscleGroup `json:"items"`
+}
+
+// NameInput defines model for NameInput.
+type NameInput struct {
+	Name string `json:"name"`
+}
+
 // Timestamp defines model for Timestamp.
 type Timestamp = time.Time
+
+// IdPath Opaque identifier.
+//
+// Examples: 42
+type IdPath = Id
 
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
 
+// Conflict defines model for Conflict.
+type Conflict = Error
+
 // Forbidden defines model for Forbidden.
 type Forbidden = Error
+
+// NotFound defines model for NotFound.
+type NotFound = Error
 
 // PayloadTooLarge defines model for PayloadTooLarge.
 type PayloadTooLarge = Error
@@ -196,11 +244,25 @@ type TooManyRequests = Error
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
+// ListMuscleGroupsParams defines parameters for ListMuscleGroups.
+type ListMuscleGroupsParams struct {
+	IncludeDeprecated *bool `form:"include_deprecated,omitempty" json:"include_deprecated,omitempty"`
+}
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
+
+// CreateMuscleGroupJSONRequestBody defines body for CreateMuscleGroup for application/json ContentType.
+type CreateMuscleGroupJSONRequestBody = NameInput
+
+// ReorderMuscleGroupsJSONRequestBody defines body for ReorderMuscleGroups for application/json ContentType.
+type ReorderMuscleGroupsJSONRequestBody = IdList
+
+// RenameMuscleGroupJSONRequestBody defines body for RenameMuscleGroup for application/json ContentType.
+type RenameMuscleGroupJSONRequestBody = NameInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -219,6 +281,27 @@ type ServerInterface interface {
 	// GetMe The signed-in user
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ListMuscleGroups List muscle groups
+	// (GET /v1/muscle-groups)
+	ListMuscleGroups(w http.ResponseWriter, r *http.Request, params ListMuscleGroupsParams)
+	// CreateMuscleGroup Add a muscle group
+	// (POST /v1/muscle-groups)
+	CreateMuscleGroup(w http.ResponseWriter, r *http.Request)
+	// ReorderMuscleGroups Reorder muscle groups
+	// (PUT /v1/muscle-groups/order)
+	ReorderMuscleGroups(w http.ResponseWriter, r *http.Request)
+	// DeleteMuscleGroup Delete an unused muscle group
+	// (DELETE /v1/muscle-groups/{id})
+	DeleteMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// RenameMuscleGroup Rename a muscle group
+	// (PATCH /v1/muscle-groups/{id})
+	RenameMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// DeprecateMuscleGroup Deprecate a muscle group
+	// (POST /v1/muscle-groups/{id}/deprecate)
+	DeprecateMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// RestoreMuscleGroup Restore a deprecated muscle group
+	// (POST /v1/muscle-groups/{id}/restore)
+	RestoreMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -291,6 +374,171 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMuscleGroups operation middleware
+func (siw *ServerInterfaceWrapper) ListMuscleGroups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMuscleGroupsParams
+
+	// ------------- Optional query parameter "include_deprecated" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deprecated", r.URL.Query(), &params.IncludeDeprecated, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deprecated"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deprecated", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMuscleGroups(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMuscleGroup operation middleware
+func (siw *ServerInterfaceWrapper) CreateMuscleGroup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMuscleGroup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderMuscleGroups operation middleware
+func (siw *ServerInterfaceWrapper) ReorderMuscleGroups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderMuscleGroups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMuscleGroup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMuscleGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMuscleGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameMuscleGroup operation middleware
+func (siw *ServerInterfaceWrapper) RenameMuscleGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameMuscleGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeprecateMuscleGroup operation middleware
+func (siw *ServerInterfaceWrapper) DeprecateMuscleGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeprecateMuscleGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreMuscleGroup operation middleware
+func (siw *ServerInterfaceWrapper) RestoreMuscleGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreMuscleGroup(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -425,13 +673,24 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/password", wrapper.ChangePassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/muscle-groups", wrapper.ListMuscleGroups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/muscle-groups", wrapper.CreateMuscleGroup)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/muscle-groups/order", wrapper.ReorderMuscleGroups)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/muscle-groups/{id}", wrapper.DeleteMuscleGroup)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/muscle-groups/{id}", wrapper.RenameMuscleGroup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/muscle-groups/{id}/deprecate", wrapper.DeprecateMuscleGroup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/muscle-groups/{id}/restore", wrapper.RestoreMuscleGroup)
 
 	return m
 }
 
 type BadRequestJSONResponse Error
 
+type ConflictJSONResponse Error
+
 type ForbiddenJSONResponse Error
+
+type NotFoundJSONResponse Error
 
 type PayloadTooLargeJSONResponse Error
 
@@ -704,6 +963,485 @@ func (response GetMe403JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type ListMuscleGroupsRequestObject struct {
+	Params ListMuscleGroupsParams
+}
+
+type ListMuscleGroupsResponseObject interface {
+	VisitListMuscleGroupsResponse(w http.ResponseWriter) error
+}
+
+type ListMuscleGroups200JSONResponse MuscleGroupList
+
+func (response ListMuscleGroups200JSONResponse) VisitListMuscleGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMuscleGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMuscleGroups401JSONResponse) VisitListMuscleGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMuscleGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMuscleGroups403JSONResponse) VisitListMuscleGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMuscleGroupRequestObject struct {
+	Body *CreateMuscleGroupJSONRequestBody
+}
+
+type CreateMuscleGroupResponseObject interface {
+	VisitCreateMuscleGroupResponse(w http.ResponseWriter) error
+}
+
+type CreateMuscleGroup201JSONResponse MuscleGroup
+
+func (response CreateMuscleGroup201JSONResponse) VisitCreateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMuscleGroup400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateMuscleGroup400JSONResponse) VisitCreateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMuscleGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateMuscleGroup401JSONResponse) VisitCreateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMuscleGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateMuscleGroup403JSONResponse) VisitCreateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMuscleGroup409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateMuscleGroup409JSONResponse) VisitCreateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderMuscleGroupsRequestObject struct {
+	Body *ReorderMuscleGroupsJSONRequestBody
+}
+
+type ReorderMuscleGroupsResponseObject interface {
+	VisitReorderMuscleGroupsResponse(w http.ResponseWriter) error
+}
+
+type ReorderMuscleGroups204Response struct {
+}
+
+func (response ReorderMuscleGroups204Response) VisitReorderMuscleGroupsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReorderMuscleGroups400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReorderMuscleGroups400JSONResponse) VisitReorderMuscleGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderMuscleGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReorderMuscleGroups401JSONResponse) VisitReorderMuscleGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderMuscleGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReorderMuscleGroups403JSONResponse) VisitReorderMuscleGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMuscleGroupRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeleteMuscleGroupResponseObject interface {
+	VisitDeleteMuscleGroupResponse(w http.ResponseWriter) error
+}
+
+type DeleteMuscleGroup204Response struct {
+}
+
+func (response DeleteMuscleGroup204Response) VisitDeleteMuscleGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteMuscleGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteMuscleGroup401JSONResponse) VisitDeleteMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMuscleGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteMuscleGroup403JSONResponse) VisitDeleteMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMuscleGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteMuscleGroup404JSONResponse) VisitDeleteMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMuscleGroup409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeleteMuscleGroup409JSONResponse) VisitDeleteMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMuscleGroupRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *RenameMuscleGroupJSONRequestBody
+}
+
+type RenameMuscleGroupResponseObject interface {
+	VisitRenameMuscleGroupResponse(w http.ResponseWriter) error
+}
+
+type RenameMuscleGroup200JSONResponse MuscleGroup
+
+func (response RenameMuscleGroup200JSONResponse) VisitRenameMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMuscleGroup400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RenameMuscleGroup400JSONResponse) VisitRenameMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMuscleGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RenameMuscleGroup401JSONResponse) VisitRenameMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMuscleGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RenameMuscleGroup403JSONResponse) VisitRenameMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMuscleGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RenameMuscleGroup404JSONResponse) VisitRenameMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameMuscleGroup409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RenameMuscleGroup409JSONResponse) VisitRenameMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeprecateMuscleGroupRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeprecateMuscleGroupResponseObject interface {
+	VisitDeprecateMuscleGroupResponse(w http.ResponseWriter) error
+}
+
+type DeprecateMuscleGroup200JSONResponse MuscleGroup
+
+func (response DeprecateMuscleGroup200JSONResponse) VisitDeprecateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeprecateMuscleGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeprecateMuscleGroup401JSONResponse) VisitDeprecateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeprecateMuscleGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeprecateMuscleGroup403JSONResponse) VisitDeprecateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeprecateMuscleGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeprecateMuscleGroup404JSONResponse) VisitDeprecateMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreMuscleGroupRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type RestoreMuscleGroupResponseObject interface {
+	VisitRestoreMuscleGroupResponse(w http.ResponseWriter) error
+}
+
+type RestoreMuscleGroup200JSONResponse MuscleGroup
+
+func (response RestoreMuscleGroup200JSONResponse) VisitRestoreMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreMuscleGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RestoreMuscleGroup401JSONResponse) VisitRestoreMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreMuscleGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RestoreMuscleGroup403JSONResponse) VisitRestoreMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreMuscleGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RestoreMuscleGroup404JSONResponse) VisitRestoreMuscleGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Liveness and version
@@ -721,6 +1459,27 @@ type StrictServerInterface interface {
 	// GetMe The signed-in user
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// ListMuscleGroups List muscle groups
+	// (GET /v1/muscle-groups)
+	ListMuscleGroups(ctx context.Context, request ListMuscleGroupsRequestObject) (ListMuscleGroupsResponseObject, error)
+	// CreateMuscleGroup Add a muscle group
+	// (POST /v1/muscle-groups)
+	CreateMuscleGroup(ctx context.Context, request CreateMuscleGroupRequestObject) (CreateMuscleGroupResponseObject, error)
+	// ReorderMuscleGroups Reorder muscle groups
+	// (PUT /v1/muscle-groups/order)
+	ReorderMuscleGroups(ctx context.Context, request ReorderMuscleGroupsRequestObject) (ReorderMuscleGroupsResponseObject, error)
+	// DeleteMuscleGroup Delete an unused muscle group
+	// (DELETE /v1/muscle-groups/{id})
+	DeleteMuscleGroup(ctx context.Context, request DeleteMuscleGroupRequestObject) (DeleteMuscleGroupResponseObject, error)
+	// RenameMuscleGroup Rename a muscle group
+	// (PATCH /v1/muscle-groups/{id})
+	RenameMuscleGroup(ctx context.Context, request RenameMuscleGroupRequestObject) (RenameMuscleGroupResponseObject, error)
+	// DeprecateMuscleGroup Deprecate a muscle group
+	// (POST /v1/muscle-groups/{id}/deprecate)
+	DeprecateMuscleGroup(ctx context.Context, request DeprecateMuscleGroupRequestObject) (DeprecateMuscleGroupResponseObject, error)
+	// RestoreMuscleGroup Restore a deprecated muscle group
+	// (POST /v1/muscle-groups/{id}/restore)
+	RestoreMuscleGroup(ctx context.Context, request RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -889,6 +1648,205 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMuscleGroups operation middleware
+func (sh *strictHandler) ListMuscleGroups(w http.ResponseWriter, r *http.Request, params ListMuscleGroupsParams) {
+	var request ListMuscleGroupsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMuscleGroups(ctx, request.(ListMuscleGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMuscleGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMuscleGroupsResponseObject); ok {
+		if err := validResponse.VisitListMuscleGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateMuscleGroup operation middleware
+func (sh *strictHandler) CreateMuscleGroup(w http.ResponseWriter, r *http.Request) {
+	var request CreateMuscleGroupRequestObject
+
+	var body CreateMuscleGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateMuscleGroup(ctx, request.(CreateMuscleGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMuscleGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateMuscleGroupResponseObject); ok {
+		if err := validResponse.VisitCreateMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderMuscleGroups operation middleware
+func (sh *strictHandler) ReorderMuscleGroups(w http.ResponseWriter, r *http.Request) {
+	var request ReorderMuscleGroupsRequestObject
+
+	var body ReorderMuscleGroupsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReorderMuscleGroups(ctx, request.(ReorderMuscleGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderMuscleGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderMuscleGroupsResponseObject); ok {
+		if err := validResponse.VisitReorderMuscleGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteMuscleGroup operation middleware
+func (sh *strictHandler) DeleteMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeleteMuscleGroupRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteMuscleGroup(ctx, request.(DeleteMuscleGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteMuscleGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteMuscleGroupResponseObject); ok {
+		if err := validResponse.VisitDeleteMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameMuscleGroup operation middleware
+func (sh *strictHandler) RenameMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request RenameMuscleGroupRequestObject
+
+	request.Id = id
+
+	var body RenameMuscleGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RenameMuscleGroup(ctx, request.(RenameMuscleGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameMuscleGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameMuscleGroupResponseObject); ok {
+		if err := validResponse.VisitRenameMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeprecateMuscleGroup operation middleware
+func (sh *strictHandler) DeprecateMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeprecateMuscleGroupRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeprecateMuscleGroup(ctx, request.(DeprecateMuscleGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeprecateMuscleGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeprecateMuscleGroupResponseObject); ok {
+		if err := validResponse.VisitDeprecateMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreMuscleGroup operation middleware
+func (sh *strictHandler) RestoreMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request RestoreMuscleGroupRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreMuscleGroup(ctx, request.(RestoreMuscleGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreMuscleGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreMuscleGroupResponseObject); ok {
+		if err := validResponse.VisitRestoreMuscleGroupResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
