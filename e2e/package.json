@@ -12,8 +12,8 @@
     "seed": "node support/seed.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.65.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "^26.6.6",
     "typescript": "~6.0.3"
   }
