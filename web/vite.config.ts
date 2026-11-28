@@ -18,6 +18,11 @@ export default defineConfig({
       },
     ],
   },
+  build: {
+    // Never inline fonts as data: URIs: the CSP allows fonts from 'self' only
+    // (deploy/plate-pusher.caddy). Other small assets keep Vite's default.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
   server: {
     // `npm run dev` proxies API calls to a locally running backend.
     proxy: {

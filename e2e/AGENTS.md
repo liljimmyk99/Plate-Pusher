@@ -13,15 +13,16 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 
 - `E2E_KEEP_STACK=1 npm test` leaves the stack running afterwards; `E2E_SKIP_STACK=1 npx playwright test …` reruns specs against it.
 - The stack is its own compose project on its own port, so it never touches the dev stack or its data.
-- `npm run seed` adds a demo admin with generic made-up routines, variations and a few months of workouts to click around in.
+- `npm run seed` (added once there is data to seed, from M1) adds a demo admin with generic made-up routines, variations and a few months of workouts to click around in.
 
 ## How it works
 
-- Same API and web images as the root `docker-compose.yml`, behind a test-only Caddy that loads the app's site block from `/deploy` (the same headers and CSP the host proxy serves), with its own local certificate. Tailscale isn't part of the stack. No auth shortcuts: every test creates a **fresh user** with the real `api user add` CLI and a generated password, and signs in through the real sign-in screen.
+- Same API and web images as the root `docker-compose.yml`, behind a test-only Caddy (`e2e/Caddyfile`) that loads the app's site block from `/deploy` (the same headers and CSP the host proxy serves), with its own local certificate. Tailscale isn't part of the stack. No auth shortcuts: every test creates a **fresh user** with the real `api user add` CLI and a generated password, and signs in through the real sign-in screen.
 - Tests drive the UI and check results through the API. They arrange data through the API where the UI isn't what's being tested.
 - **Two Playwright projects:** `desktop` (1280×800) for planning, history, analytics, import, export and settings, and `phone` (an iPhone-sized viewport with touch) for the workout screen and the phone routine flows. Logging specs run on `phone`.
 - The browser runs in a time zone whose date differs from UTC's at the moment of the run, to catch `toISOString()` date bugs.
 - One worker.
+- The stack answers on `https://localhost:18443` and on `https://plate-pusher.localhost:18443`; only the second gets HSTS (the site block never sends it for `localhost`).
 
 ## When it runs
 
@@ -34,9 +35,9 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 
 | Gate | Item | Spec |
 |---|---|---|
-| M0 | Sign in, sign out, wrong password, expired session, forced password change | `auth.spec.ts` |
-| M0 | Profile menu opens Settings and Sign out; Admin shows only for admins | `shell.spec.ts` |
-| M0 | `/healthz`, HTTPS and HSTS on the stack | `smoke.spec.ts` |
+| M0 | Sign in, sign out (revokes the session), wrong password, expired session, forced password change, change password in Settings, lock-out after 10 failures | `auth.spec.ts` |
+| M0 | Sidebar screens; profile menu opens Settings and Sign out; Admin shows only for admins; a member can't open Admin; phone navigation sheet | `shell.spec.ts` |
+| M0 | `/healthz`, HTTPS, security headers and HSTS on the stack; no CSP violations | `smoke.spec.ts` |
 | M1 | Create exercises (weighted, bodyweight, assisted, duration) with a primary and secondary muscle group and how-to notes; archive one with history, delete one without | `library.spec.ts` |
 | M1 | Variations: a new exercise gets "Standard"; add, rename and archive variations; the exercise page groups variants by variation | `variations.spec.ts` |
 | M1 | Muscle groups: deprecate one in use (hidden from pickers, kept on exercises), restore it, delete an unused one; delete refused when in use | `muscle-groups.spec.ts` |

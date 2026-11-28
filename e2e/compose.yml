@@ -1,0 +1,92 @@
+# The e2e stack (e2e/AGENTS.md): the same API and web images as the root
+# docker-compose.yml, behind a test-only Caddy that imports the app's site
+# block from /deploy. Its own compose project, port and volume, so it never
+# touches the dev stack. Started and removed by `npm test`.
+name: plate-pusher-e2e
+
+# The same lockdown as the root docker-compose.yml.
+x-hardening: &hardening
+  security_opt:
+    - "no-new-privileges:true"
+  cap_drop:
+    - ALL
+  read_only: true
+
+services:
+  api:
+    <<: *hardening
+    build: ../backend
+    volumes:
+      - api-data:/data
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 256
+    environment:
+      PORT: "8080"
+      DB_PATH: /data/plate-pusher.db
+      # Every test reaches the API from one Docker network address, so the
+      # per-IP, per-user and per-username sign-in limits are raised. The
+      # lock-out after 10 failures in a row keeps its production value
+      # (auth.spec.ts checks it).
+      RATE_LIMIT_PER_IP: "500/1000"
+      RATE_LIMIT_PER_USER: "500/1000"
+      RATE_LIMIT_LOGIN: "500/1000"
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "/api", "healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    <<: *hardening
+    build: ../web
+    tmpfs:
+      - /config:uid=10001,gid=10001,mode=0700
+      - /data:uid=10001,gid=10001,mode=0700
+    mem_limit: 128m
+    pids_limit: 128
+    expose:
+      - "8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  proxy:
+    <<: *hardening
+    image: caddy:2.11@sha256:9c1b76fb701c1f77383d3124d9f626e38bcf83bc1255ed47475d4f2420701d03
+    cap_add:
+      - NET_BIND_SERVICE
+    # No certificate volume: the internal CA is recreated with the stack.
+    tmpfs:
+      - /config
+      - /data
+    mem_limit: 256m
+    pids_limit: 256
+    environment:
+      PLATE_PUSHER_UPSTREAM: web:8080
+    ports:
+      - "127.0.0.1:18443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../deploy/plate-pusher.caddy:/etc/caddy/plate-pusher.caddy:ro
+    depends_on:
+      web:
+        condition: service_started
+
+  # Test-only and never started by `up`: `docker compose run dbtool node -e …`
+  # edits the API's database with Node's built-in SQLite, for the one thing no
+  # route can do (ageing a session past its 30 days; support/stack.ts).
+  dbtool:
+    <<: *hardening
+    profiles: ["tools"]
+    image: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+    user: "65532:65532" # the API image's nonroot user, which owns the database
+    network_mode: none
+    volumes:
+      - api-data:/data
+
+volumes:
+  api-data:

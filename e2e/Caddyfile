@@ -1,0 +1,13 @@
+# Test-only proxy for the e2e stack. It serves the app's real site block from
+# /deploy (the same headers and CSP the host proxy serves) on two local names,
+# with certificates from Caddy's internal CA:
+#   localhost               what the tests use
+#   plate-pusher.localhost  a non-localhost name, so HSTS is sent (smoke.spec.ts)
+{
+	skip_install_trust
+	admin off
+}
+
+localhost, plate-pusher.localhost {
+	import /etc/caddy/plate-pusher.caddy
+}
