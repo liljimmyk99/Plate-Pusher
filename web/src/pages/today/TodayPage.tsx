@@ -1,48 +1,166 @@
-import { Play, Plus } from "lucide-react";
-import { Link } from "react-router";
-import { errorMessage, useRoutineGroups, useRoutines, useSettings, type Routine } from "@/api";
+import { ChevronRight, Play, Plus } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import {
+  errorMessage,
+  useCurrentWorkout,
+  useRoutineGroups,
+  useRoutines,
+  useSettings,
+  useStartWorkout,
+  useWorkoutsInRange,
+  type Routine,
+  type Workout,
+} from "@/api";
 import { LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { addDays, dowLabel, localToday, weekStartOf } from "@/lib/dates";
+import { goalProgress } from "@/lib/goal";
+import { entryName, entryProgress, firstOpenEntry } from "@/lib/logging";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { routineMeta } from "../routines/routineText";
 
 const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" });
-const LOGGING_SOON = "Logging workouts arrives in the next update (M2).";
+const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** The workout in progress: the largest thing on the screen, with Resume. */
+function ResumeCard({ workout }: { workout: Workout }) {
+  const [now] = useState(() => Date.now());
+  const done = workout.entries.filter((e) => entryProgress(e).complete).length;
+  const total = workout.entries.length;
+  const next = workout.entries[firstOpenEntry(workout)];
+  const minutes = workout.started_at ? Math.max(0, Math.round((now - new Date(workout.started_at).getTime()) / 60_000)) : 0;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <section
+      aria-label="Workout in progress"
+      className="flex flex-col gap-2.5 rounded-2xl border border-drop-border bg-drop p-4 text-foreground"
+    >
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="size-2 rounded-full bg-primary" />
+        <span className="text-xs font-bold tracking-[0.06em] text-drop-foreground uppercase">{`In progress · ${minutes} min`}</span>
+      </div>
+      <h2 className="m-0 font-heading text-2xl font-bold">{workout.routine_name ?? "Empty workout"}</h2>
+      <p className="m-0 text-sm text-muted-foreground">
+        {total ? `${done} of ${total} done${next && done < total ? ` · next: ${entryName(next)}` : ""}` : "No exercises yet"}
+      </p>
+      <div className="h-1.5 overflow-hidden rounded-full bg-background/50" aria-hidden>
+        <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+      </div>
+      <Button asChild className="h-13 text-base font-bold">
+        <Link to="/workout">Resume workout</Link>
+      </Button>
+    </section>
+  );
+}
+
+/** This week: goal progress and a Monday–Sunday strip of days trained. */
+function ThisWeek({ goal }: { goal: number | undefined }) {
+  const today = localToday();
+  const monday = weekStartOf(today);
+  const sunday = addDays(monday, 6);
+  const week = useWorkoutsInRange(monday, sunday, 50);
+  const dates = new Set((week.data?.items ?? []).map((w) => w.date));
+  const count = week.data?.items.length ?? 0;
+  const days = DAYS.map((l, i) => ({ l, date: addDays(monday, i) }));
+  const trained = days.filter((d) => dates.has(d.date)).map((d) => DAY_NAMES[days.indexOf(d)]);
+  return (
+    <SectionCard
+      title="This week"
+      description={goal ? `Goal: ${goal} ${goal === 1 ? "workout" : "workouts"} a week. Streaks, volume and reps arrive with analytics.` : undefined}
+    >
+      {week.isError ? (
+        <LoadError message={errorMessage(week.error)} onRetry={() => void week.refetch()} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-6">
+          <p className="m-0 font-heading text-2xl font-bold text-primary tabular-nums" aria-label={`${count} of ${goal ?? "?"} workouts this week`}>
+            {goal ? goalProgress({ workouts: count, goal }) : count}
+          </p>
+          <div
+            role="img"
+            aria-label={trained.length ? `Trained ${trained.join(", ")}` : "No days trained yet this week"}
+            className="flex min-w-48 flex-1 gap-1"
+          >
+            {days.map((d, i) => (
+              <span key={d.date} className="flex flex-1 flex-col items-center gap-1">
+                <span
+                  className={cn(
+                    "h-1.5 w-full rounded-full",
+                    dates.has(d.date) ? "bg-primary" : d.date === today ? "bg-planned-border" : "bg-accent",
+                  )}
+                />
+                <span className="text-[10px] text-muted-foreground" title={DAY_NAMES[i]}>
+                  {d.l}
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+/** The last finished workout, linking to it in History. */
+function LastWorkout() {
+  const last = useWorkoutsInRange(undefined, undefined, 1).data?.items[0];
+  if (!last) return null;
+  const day = `${dowLabel(last.date).slice(0, 1)}${dowLabel(last.date).slice(1).toLowerCase()}`;
+  const text = `${last.routine_name ?? "Empty workout"} · ${day} · ${last.set_count} sets`;
+  return (
+    <Link
+      to={`/history/${last.id}`}
+      aria-label={`Last workout: ${text}`}
+      className="flex min-h-13 items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2 text-foreground no-underline"
+    >
+      <span className="flex flex-1 flex-col">
+        <span className="text-xs text-muted-foreground">Last workout</span>
+        <span className="text-sm font-semibold">{text}</span>
+      </span>
+      <ChevronRight aria-hidden className="text-muted-foreground" />
+    </Link>
+  );
+}
 
 /**
- * Today (use case 18), without stats until M2/M3: Start from a routine (the
- * user's order, one marked Suggested by the API: the one gone longest
- * without being done, never-done first) and Start Empty Workout.
+ * Today (use case 18): the workout in progress (Resume), this week (goal
+ * progress and days trained), Start from a routine (the user's order, one
+ * marked Suggested by the API: the one gone longest without being done,
+ * never-done first), Start Empty Workout, and the last workout.
  */
 export function TodayPage() {
+  const navigate = useNavigate();
   const routines = useRoutines();
   const groups = useRoutineGroups();
   const settings = useSettings();
+  const current = useCurrentWorkout();
+  const start = useStartWorkout();
   const list = routines.data ?? [];
+  const busy = Boolean(current.data);
   const groupName = (r: Routine) => groups.data?.find((g) => g.id === r.group_id)?.name;
+  const begin = (routineId?: string) =>
+    start.mutate(
+      { routine_id: routineId, date: localToday() },
+      {
+        onSuccess: () => void navigate("/workout"),
+        onError: (err) => toast.error(errorMessage(err)),
+      },
+    );
+  const inProgress = busy ? "Finish or discard the workout in progress first." : undefined;
   return (
     <Page
       title="Today"
       eyebrow={longDate.format(new Date())}
-      actions={
-        <Button variant="outline" disabled title={LOGGING_SOON}>
-          <Plus aria-hidden /> Start Empty Workout
-        </Button>
-      }
     >
-      <SectionCard
-        title="This week"
-        description={
-          settings.data?.weekly_goal
-            ? `Your goal is ${settings.data.weekly_goal} ${settings.data.weekly_goal === 1 ? "workout" : "workouts"} a week. Progress, streaks, volume and reps show here once you log workouts.`
-            : "Progress, streaks, volume and reps show here once you log workouts."
-        }
-      />
-      <SectionCard title="Start from a routine" description={LOGGING_SOON}>
+      {current.data && <ResumeCard workout={current.data} />}
+      <ThisWeek goal={settings.data?.weekly_goal} />
+      <SectionCard title="Start from a routine" description={inProgress}>
         {routines.isError ? (
           <LoadError message={errorMessage(routines.error)} onRetry={() => void routines.refetch()} />
         ) : routines.isPending ? (
@@ -71,7 +189,13 @@ export function TodayPage() {
                   </span>
                   <span className="text-[13px] text-muted-foreground">{[groupName(r), routineMeta(r)].filter(Boolean).join(" · ")}</span>
                 </Link>
-                <Button variant={r.suggested ? "default" : "outline"} disabled title={LOGGING_SOON} aria-label={`Start ${r.name}`}>
+                <Button
+                  variant={r.suggested ? "default" : "outline"}
+                  disabled={busy || start.isPending}
+                  title={inProgress}
+                  aria-label={`Start ${r.name}`}
+                  onClick={() => begin(r.id)}
+                >
                   <Play aria-hidden /> Start
                 </Button>
               </li>
@@ -79,6 +203,16 @@ export function TodayPage() {
           </ul>
         )}
       </SectionCard>
+      <Button
+        variant="outline"
+        className="h-12 border-dashed border-planned-border bg-transparent"
+        disabled={busy || start.isPending}
+        title={inProgress}
+        onClick={() => begin()}
+      >
+        <Plus aria-hidden /> Start Empty Workout
+      </Button>
+      <LastWorkout />
     </Page>
   );
 }

@@ -108,3 +108,34 @@ func TestEditAndDeletePastWorkout(t *testing.T) {
 		t.Fatalf("last done after delete = %v", *r.LastDone)
 	}
 }
+
+func TestSuggestedFollowsFinishedWorkouts(t *testing.T) {
+	f := newWorkoutFixture(t)
+	other := mustRoutine(t, f.h, f.u, NewRoutine{Name: "Arms B", Items: []ItemInput{item(f.v2)}})
+	suggested := func() int64 {
+		t.Helper()
+		rs, err := ListRoutines(f.ctx, f.h.db, f.u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rs {
+			if r.Suggested {
+				return r.ID
+			}
+		}
+		return 0
+	}
+	if suggested() != f.routine.ID {
+		t.Fatal("never-done routines: the first in order is suggested")
+	}
+	w := f.start(t, true, "2026-11-20")
+	if suggested() != f.routine.ID {
+		t.Fatal("a workout in progress doesn't count as done")
+	}
+	if _, _, err := FinishWorkout(f.ctx, f.h.db, f.u, w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if suggested() != other.ID {
+		t.Fatal("after finishing, the never-done routine is suggested")
+	}
+}
