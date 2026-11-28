@@ -48,6 +48,11 @@ export function newPassword(): string {
 
 export interface AccountOptions {
   role?: "admin" | "member";
+  /**
+   * Whether the account has chosen its split already (default true: most
+   * specs start on Today). false leaves first sign-in to the onboarding screen.
+   */
+  onboarded?: boolean;
   /** `--must-change`: they choose their own password at first sign-in. */
   mustChange?: boolean;
   name?: string;
@@ -73,7 +78,25 @@ export function addUser(account: Pick<TestAccount, "username" | "password">, opt
 export function createAccount(label = "user", opts: AccountOptions = {}): TestAccount {
   const account: TestAccount = { username: newUsername(label), password: newPassword(), name: opts.name };
   addUser(account, opts);
+  if (opts.onboarded !== false && !opts.mustChange) onboardSync(account);
   return account;
+}
+
+/** `curl` against the stack, synchronously (createAccount is synchronous). */
+function curlJson(method: string, path: string, body: unknown, token?: string): unknown {
+  const args = ["-sk", "-X", method, `${BASE_URL}${path}`, "-H", "Content-Type: application/json", "--data-binary", "@-"];
+  if (token) args.push("-H", `Authorization: Bearer ${token}`);
+  const out = execFileSync("curl", args, { encoding: "utf8", input: JSON.stringify(body) });
+  return out ? JSON.parse(out) : null;
+}
+
+/** Skips first sign-in's split choice (Custom: no groups) through the API. */
+export function onboardSync(account: Pick<TestAccount, "username" | "password">, split = "custom"): void {
+  const res = curlJson("POST", "/v1/auth/login", { username: account.username, password: account.password }) as { token?: string };
+  if (!res?.token) throw new Error(`sign-in as ${account.username} failed while onboarding`);
+  const me = curlJson("POST", "/v1/onboarding", { split, weekly_goal: 3 }, res.token) as { onboarded?: boolean };
+  curlJson("POST", "/v1/auth/logout", {}, res.token);
+  if (!me?.onboarded) throw new Error(`onboarding ${account.username} failed: ${JSON.stringify(me)}`);
 }
 
 /** `POST /v1/auth/login`, as is: the response, for checking refusals. */
@@ -114,7 +137,13 @@ export function ageSession(sessionToken: string, days: number): void {
 
 /** The API as whoever holds a session token, for checking what the UI did. */
 export class Api {
-  private constructor(private readonly ctx: APIRequestContext) {}
+  private readonly ctx: APIRequestContext;
+
+  // A plain field, not a parameter property: `npm run seed` runs this file
+  // with Node's type stripping, which doesn't support those.
+  private constructor(ctx: APIRequestContext) {
+    this.ctx = ctx;
+  }
 
   /** Signs in with the account's password: its own session, like another device. */
   static async as(account: Pick<TestAccount, "username" | "password">): Promise<Api> {
@@ -134,6 +163,18 @@ export class Api {
 
   async get(path: string) {
     return this.ctx.get(path);
+  }
+
+  /**
+   * Sends a JSON request and returns the parsed body. Fails on any status
+   * other than `expect` (default: any 2xx).
+   */
+  async json<T = any>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", path: string, data?: unknown, expect?: number): Promise<T> {
+    const res = await this.ctx.fetch(path, { method, data });
+    const ok = expect ? res.status() === expect : res.ok();
+    if (!ok) throw new Error(`${method} ${path} = ${res.status()}: ${await res.text()}`);
+    const text = await res.text();
+    return (text ? JSON.parse(text) : null) as T;
   }
 
   async dispose() {

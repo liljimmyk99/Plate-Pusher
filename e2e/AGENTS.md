@@ -13,11 +13,11 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 
 - `E2E_KEEP_STACK=1 npm test` leaves the stack running afterwards; `E2E_SKIP_STACK=1 npx playwright test …` reruns specs against it.
 - The stack is its own compose project on its own port, so it never touches the dev stack or its data.
-- `npm run seed` (added once there is data to seed, from M1) adds a demo admin with generic made-up routines, variations and a few months of workouts to click around in.
+- `npm run seed` adds a demo admin to the running stack with generic made-up exercises, variations, variants, a superset and routines (workouts join in M2), and saves its generated password to a file in the temp folder.
 
 ## How it works
 
-- Same API and web images as the root `docker-compose.yml`, behind a test-only Caddy (`e2e/Caddyfile`) that loads the app's site block from `/deploy` (the same headers and CSP the host proxy serves), with its own local certificate. Tailscale isn't part of the stack. No auth shortcuts: every test creates a **fresh user** with the real `api user add` CLI and a generated password, and signs in through the real sign-in screen.
+- Same API and web images as the root `docker-compose.yml`, behind a test-only Caddy (`e2e/Caddyfile`) that loads the app's site block from `/deploy` (the same headers and CSP the host proxy serves), with its own local certificate. Tailscale isn't part of the stack. No auth shortcuts: every test creates a **fresh user** with the real `api user add` CLI and a generated password, and signs in through the real sign-in screen. New accounts choose the Custom split through the API (`onboardSync`, using `curl`) so specs start on Today; `onboarding.spec.ts` passes `onboarded: false` to test the screen itself.
 - Tests drive the UI and check results through the API. They arrange data through the API where the UI isn't what's being tested.
 - **Two Playwright projects:** `desktop` (1280×800) for planning, history, analytics, import, export and settings, and `phone` (an iPhone-sized viewport with touch) for the workout screen and the phone routine flows. Logging specs run on `phone`.
 - The browser runs in a time zone whose date differs from UTC's at the moment of the run, to catch `toISOString()` date bugs.

@@ -106,7 +106,13 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
       return unwrap(api.PUT("/v1/routines/{id}/items", { params: { path: { id: routine.id } }, body: { items: body } }));
     return routine;
   });
-  const remove = useLibMutation(() => unwrap(api.DELETE("/v1/routines/{id}", { params: { path: { id: routine!.id } } })));
+  // Leave before the library refreshes: refetching the deleted routine would
+  // 404 and unmount this form before an onSuccess callback could navigate.
+  const remove = useLibMutation(async () => {
+    await unwrap(api.DELETE("/v1/routines/{id}", { params: { path: { id: routine!.id } } }));
+    toast(`${routine!.name} deleted`);
+    navigate("/routines");
+  });
   const copy = useLibMutation((client, from: string) => unwrap(client.GET("/v1/routines/{id}", { params: { path: { id: from } } })));
 
   const canSave = name.trim() !== "" && items.length > 0;
@@ -222,7 +228,7 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
-                  onClick={() => remove.mutate(undefined, { onSuccess: () => (toast(`${routine.name} deleted`), navigate("/routines")) })}
+                  onClick={() => remove.mutate(undefined)}
                 >
                   Delete routine
                 </AlertDialogAction>

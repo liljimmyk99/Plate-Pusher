@@ -128,6 +128,8 @@ describe("Routine editor", () => {
     const { user, api } = render("/routines/ra", { "PATCH /v1/variants/:id": { ...vSquat, target_weight: 21000 } });
     const form = await screen.findByRole("form", { name: "Edit routine" });
     await user.click(within(form).getByRole("button", { name: /Edit target for Squat/ }));
+    // Forms can't nest: in a browser a nested form's save never reached the API.
+    expect(form.querySelector("form")).toBeNull();
     const w = within(form).getByRole("textbox", { name: "Target weight" });
     await user.clear(w);
     await user.type(w, "210");

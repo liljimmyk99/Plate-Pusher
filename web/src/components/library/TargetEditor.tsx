@@ -37,13 +37,18 @@ export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; o
   const label = (i: number) =>
     variant.style === "drop" ? `Target weight, step ${i + 1}` : timed ? "Target seconds" : "Target weight";
   return (
-    <form
+    // Not a <form>: the routine editor shows this inside its own form, and
+    // forms can't nest. Enter in a field saves, as a form would.
+    <div
+      role="group"
       className="flex flex-col gap-2"
       aria-label={`Target for ${variant.exercise_name}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        setProblem(null);
-        submit();
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          setProblem(null);
+          submit();
+        }
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -61,13 +66,21 @@ export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; o
       </div>
       {(problem || save.isError) && <ErrorAlert>{problem ?? errorMessage(save.error)}</ErrorAlert>}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={save.isPending}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={save.isPending}
+          onClick={() => {
+            setProblem(null);
+            submit();
+          }}
+        >
           Save target
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
       </div>
-    </form>
+    </div>
   );
 }
