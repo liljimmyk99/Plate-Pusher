@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { addDays, localToday, weekStartOf } from "@/lib/dates";
 import { exercise, routine, routineGroup, variant } from "../../test/libraryFixtures";
 import { renderApp } from "../../test/renderApp";
@@ -56,14 +56,15 @@ describe("Today", () => {
     expect(within(items[0]).getByText("Legs · 1 item · never done")).toBeInTheDocument();
     await user.click(within(items[1]).getByRole("button", { name: "Start Legs B" }));
     expect(api.called("POST", "/v1/workouts")[0].body).toEqual({ routine_id: "b", date: localToday() });
-    expect(await screen.findByRole("heading", { name: "Legs B" })).toBeInTheDocument(); // the workout screen
+    // The workout screen. It re-asks the server on arrival, so query afresh rather than hold one node.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Legs B" })).toBeInTheDocument(), { timeout: 3000 });
   });
 
   it("starts an empty workout with the device's local date", async () => {
     const { user, api } = render([]);
     await user.click(await screen.findByRole("button", { name: "Start Empty Workout" }));
     expect(api.called("POST", "/v1/workouts")[0].body).toEqual({ date: localToday() });
-    expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("No exercises yet")).toBeInTheDocument(), { timeout: 3000 });
   });
 
   it("shows the workout in progress with Resume, and blocks starting another", async () => {

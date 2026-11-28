@@ -58,10 +58,14 @@ function Frame({ children }: { children: ReactNode }) {
  */
 export function WorkoutPage() {
   const current = useCurrentWorkout();
+  const { refetch } = current;
   useEffect(() => {
     document.title = "Workout · Plate Pusher";
-  }, []);
-  if (current.isPending) {
+    // Always ask the server on arrival, replacing any older answer still in
+    // flight (one sent before a workout was started elsewhere, say).
+    void refetch({ cancelRefetch: true });
+  }, [refetch]);
+  if (current.isPending || (!current.data && current.isFetching)) {
     return (
       <Frame>
         <div className="p-4">
