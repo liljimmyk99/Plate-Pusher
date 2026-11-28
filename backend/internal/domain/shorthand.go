@@ -53,7 +53,9 @@ func (sc *scanner) peek() rune {
 	return sc.s[sc.pos]
 }
 
-func (sc *scanner) fail(issue string) *ShorthandError { return &ShorthandError{Pos: sc.pos + 1, Issue: issue} }
+func (sc *scanner) fail(issue string) *ShorthandError {
+	return &ShorthandError{Pos: sc.pos + 1, Issue: issue}
+}
 
 func (sc *scanner) eat(r rune) bool {
 	sc.ws()
