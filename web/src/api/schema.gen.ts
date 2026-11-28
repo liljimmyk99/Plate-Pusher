@@ -942,6 +942,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a workout
+         * @description From a routine (`routine_id`): one entry per routine item, in order, each pointing at the item's variant or superset,
+         *     so it is prefilled from that variant's scheme and target load. Without `routine_id`: an empty workout ("Empty workout").
+         *     `date` is the user's local calendar date. Only one workout can be in progress: starting another is
+         *     `409 workout_in_progress`. Starting never changes the routine.
+         */
+        post: operations["startWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workout in progress
+         * @description The workout in progress with every logged set, or `workout` null. Any device resumes it from here.
+         */
+        get: operations["getCurrentWorkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /** One workout with every set */
+        get: operations["getWorkout"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard or delete a workout
+         * @description Discards the workout in progress, or deletes a past one, with all its sets. Never changes a routine or a target load.
+         */
+        delete: operations["deleteWorkout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish the workout in progress
+         * @description Sets `finished_at` and returns the summary. Pending entries with logged sets become `done`; pending entries without any
+         *     become `skipped`. Finishing a workout that is already finished is `409 workout_finished`.
+         */
+        post: operations["finishWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -959,7 +1048,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1282,6 +1371,74 @@ export interface components {
         };
         SessionList: {
             items: components["schemas"]["SessionInfo"][];
+        };
+        WorkoutStart: {
+            routine_id?: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+        };
+        /** @description One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
+        SetSegment: {
+            weight: components["schemas"]["Weight"];
+            reps: number | null;
+            seconds: number | null;
+        };
+        /** @description A set as it was done. A drop set is one set with several segments, in the order they were done. */
+        LoggedSet: {
+            id: components["schemas"]["Id"];
+            variant_id: components["schemas"]["Id"];
+            set_number: number;
+            /** @description The round, for a superset entry; null otherwise. */
+            round_number: number | null;
+            /** @description The client's idempotency key, if it sent one. */
+            client_id: string | null;
+            segments: components["schemas"]["SetSegment"][];
+        };
+        /**
+         * @description One planned or ad-hoc entry: exactly one of `variant` (isolated) and `superset`. `sets` are every set logged for it, in
+         *     order (by round, then member, for a superset). `last_sets` are the sets of the last finished workout that did the same
+         *     variant (or superset), for "last time".
+         */
+        WorkoutEntry: {
+            id: components["schemas"]["Id"];
+            position: number;
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            /** @description Added during the workout rather than planned in the routine. */
+            ad_hoc: boolean;
+            variant: components["schemas"]["Variant"] | null;
+            superset: components["schemas"]["Superset"] | null;
+            /** @description The planned variant, when this entry was swapped for another. */
+            swapped_from: components["schemas"]["Variant"] | null;
+            notes: string | null;
+            sets: components["schemas"]["LoggedSet"][];
+            last_sets: components["schemas"]["LoggedSet"][];
+        };
+        Workout: {
+            id: components["schemas"]["Id"];
+            /** @description The routine it was started from, or null for an empty workout (or a since-deleted routine). */
+            routine_id: components["schemas"]["Id"] | null;
+            /** @description The routine's name when the workout was logged; null for an empty workout. */
+            routine_name: string | null;
+            date: components["schemas"]["Date"];
+            started_at: components["schemas"]["Timestamp"];
+            /** @description Null while in progress. */
+            finished_at: components["schemas"]["Timestamp"] | null;
+            notes: string | null;
+            entries: components["schemas"]["WorkoutEntry"][];
+        };
+        CurrentWorkout: {
+            workout: components["schemas"]["Workout"] | null;
+        };
+        WorkoutTotals: {
+            entries_done: number;
+            entries_skipped: number;
+            sets: number;
+            /** @description Reps summed over every segment (duration sets add none). */
+            reps: number;
+        };
+        WorkoutSummary: {
+            workout: components["schemas"]["Workout"];
+            totals: components["schemas"]["WorkoutTotals"];
         };
     };
     responses: {
@@ -2974,6 +3131,130 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    startWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutStart"];
+            };
+        };
+        responses: {
+            /** @description Started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCurrentWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentWorkout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    finishWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }
