@@ -15,6 +15,7 @@ import { variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { EntryView } from "./EntryView";
+import { SupersetView } from "./SupersetView";
 import { useDraftStore } from "./useDrafts";
 
 /** A clock that ticks once a second while mounted. */
@@ -145,7 +146,12 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         ) : entry.variant ? (
           <EntryView workoutId={workout.id} entry={entry} drafts={drafts(entry, entry.variant)} weightStep={weightStep} />
         ) : (
-          <p className="m-0 text-muted-foreground">{entryName(entry)}</p>
+          <SupersetView
+            key={entry.id}
+            entry={entry}
+            weightStep={weightStep}
+            drafts={(variantId, round) => drafts(entry, entry.superset!.members.find((m) => m.variant.id === variantId)!.variant, { round })}
+          />
         )}
 
         {next && (

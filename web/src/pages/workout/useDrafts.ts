@@ -16,7 +16,7 @@ import { toast } from "@/lib/toast";
 export type Drafts = {
   rows: DraftRow[];
   change: (rowKey: string, segments: DraftSegment[]) => void;
-  done: (row: DraftRow, extra?: { roundNumber?: number }) => void;
+  done: (row: DraftRow) => void;
   undo: (set: LoggedSet) => void;
   addSet: () => void;
   removeSet: () => void;
@@ -39,10 +39,17 @@ export function useDraftStore(workoutId: string, weightStep: number) {
   const deleteSet = useDeleteSet();
 
   const drafts = useCallback(
-    (entry: WorkoutEntry, variant: Variant, opts: { superset?: boolean } = {}): Drafts => {
-      const key = `${entry.id}:${variant.id}`;
-      const logged = entry.sets.filter((s) => s.variant_id === variant.id);
-      const first = () => (initial.current[key] ??= initialRows(variant, logged.length));
+    (entry: WorkoutEntry, variant: Variant, opts: { round?: number } = {}): Drafts => {
+      // A superset member is drafted one round at a time: one row per round.
+      const round = opts.round;
+      const key = round ? `${entry.id}:${variant.id}:r${round}` : `${entry.id}:${variant.id}`;
+      const logged = entry.sets.filter((s) => s.variant_id === variant.id && (!round || s.round_number === round));
+      const first = () =>
+        (initial.current[key] ??= round
+          ? logged.length
+            ? []
+            : [{ key: newRowKey(), segments: planSegments(variant), status: "pending" as const }]
+          : initialRows(variant, logged.length));
       const rows = store[key] ?? first();
       const update = (fn: (rows: DraftRow[]) => DraftRow[]) => setStore((prev) => ({ ...prev, [key]: fn(prev[key] ?? first()) }));
       const patch = (rowKey: string, p: Partial<DraftRow>) => update((rs) => rs.map((r) => (r.key === rowKey ? { ...r, ...p } : r)));
@@ -50,7 +57,7 @@ export function useDraftStore(workoutId: string, weightStep: number) {
       return {
         rows,
         change: (rowKey, segments) => patch(rowKey, { segments, edited: true, status: "pending", error: undefined }),
-        done: (row, extra = {}) => {
+        done: (row) => {
           const segments = rowToSegments(row, variant);
           if (typeof segments === "string") return patch(row.key, { status: "failed", error: segments });
           const clientId = row.clientId ?? newClientId();
@@ -64,7 +71,7 @@ export function useDraftStore(workoutId: string, weightStep: number) {
               body: {
                 client_id: clientId,
                 segments,
-                ...(opts.superset ? { variant_id: variant.id, round_number: extra.roundNumber } : {}),
+                ...(round ? { variant_id: variant.id, round_number: round } : {}),
               },
             })
             .then(

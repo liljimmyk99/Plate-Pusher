@@ -144,3 +144,20 @@ export function elapsedLabel(startedAt: string | undefined, now: number): string
   const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
   return `${h > 0 ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
 }
+
+/**
+ * A superset entry's rounds: the planned number (the most sets any member
+ * plans), any extra rounds already logged, and the first round still missing
+ * a member's set.
+ */
+export function supersetRounds(e: WorkoutEntry): { total: number; done: boolean[]; current: number } {
+  const members = e.superset?.members ?? [];
+  const planned = Math.max(0, ...members.map((m) => m.variant.sets));
+  const loggedMax = Math.max(0, ...e.sets.map((s) => s.round_number ?? 0));
+  const total = Math.max(planned, loggedMax, 1);
+  const done = Array.from({ length: total }, (_, i) =>
+    members.every((m) => e.sets.some((s) => s.variant_id === m.variant.id && s.round_number === i + 1)),
+  );
+  const open = done.findIndex((d) => !d);
+  return { total, done, current: open >= 0 ? open + 1 : total };
+}
