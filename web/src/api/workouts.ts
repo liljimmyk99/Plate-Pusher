@@ -172,3 +172,58 @@ export function newClientId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID().slice(0, 36);
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
+
+/** Mid-workout deviations (use case 7). None of them changes the routine. */
+export function useAddEntry() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { workoutId: string; body: EntryCreate }) =>
+      unwrap(api.POST("/v1/workouts/{id}/entries", { params: { path: { id: v.workoutId } }, body: v.body })),
+    onSuccess: (w) => putWorkout(queryClient, w),
+  });
+}
+
+export function useReorderEntries() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { workoutId: string; ids: string[] }) =>
+      unwrap(api.PUT("/v1/workouts/{id}/entries/order", { params: { path: { id: v.workoutId } }, body: { ids: v.ids } })),
+    onSuccess: (w) => putWorkout(queryClient, w),
+  });
+}
+
+export function useRemoveEntry() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: EntryRef) => unwrap(api.DELETE("/v1/workouts/{id}/entries/{entry_id}", { params: entryPath(v) })),
+    onSuccess: (w) => putWorkout(queryClient, w),
+  });
+}
+
+/** Skip, undo a skip, swap, or set a note: each answers with the entry. */
+export function useEntryAction() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      v: EntryRef &
+        ({ action: "skip" } | { action: "unskip" } | { action: "swap"; body: EntrySwap } | { action: "note"; notes: string | null }),
+    ) => {
+      const params = entryPath(v);
+      switch (v.action) {
+        case "skip":
+          return unwrap(api.POST("/v1/workouts/{id}/entries/{entry_id}/skip", { params }));
+        case "unskip":
+          return unwrap(api.POST("/v1/workouts/{id}/entries/{entry_id}/unskip", { params }));
+        case "swap":
+          return unwrap(api.POST("/v1/workouts/{id}/entries/{entry_id}/swap", { params, body: v.body }));
+        case "note":
+          return unwrap(api.PATCH("/v1/workouts/{id}/entries/{entry_id}", { params, body: { notes: v.notes } }));
+      }
+    },
+    onSuccess: (e, v) => putEntry(queryClient, v.workoutId, e),
+  });
+}

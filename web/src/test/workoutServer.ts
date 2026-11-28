@@ -1,4 +1,4 @@
-import type { LoggedSet, Workout, WorkoutEntry } from "../api";
+import type { LoggedSet, Variant, Workout, WorkoutEntry } from "../api";
 import type { FakeRequest } from "./fakeApi";
 
 type SetBody = { client_id?: string; variant_id?: string; round_number?: number; segments: { weight: number; reps?: number; seconds?: number }[] };
@@ -8,7 +8,7 @@ type SetBody = { client_id?: string; variant_id?: string; round_number?: number;
  * and expands sets on a copy of `initial`, honouring client ids. `failNext`
  * makes the next set save answer 503 once.
  */
-export function workoutServer(initial: Workout) {
+export function workoutServer(initial: Workout, variants: Variant[] = []) {
   const state = { workout: structuredClone(initial) as Workout, failNext: false, seq: 100 };
   const findEntry = (id: string) => state.workout.entries.find((e) => e.id === id)!;
   const addSet = (e: WorkoutEntry, body: SetBody): LoggedSet => {
@@ -51,6 +51,30 @@ export function workoutServer(initial: Workout) {
       if (!m) return [400, { error: { code: "invalid_shorthand", message: "Can't read that shorthand: at position 1: expected a number." } }];
       for (let i = 0; i < Number(m[1]); i++) addSet(e, { segments: [{ weight: Number(m[3]) * 100, reps: Number(m[2]) }] });
       return [201, e];
+    },
+    "POST /v1/workouts/:id/entries/:entry/skip": (req: FakeRequest) => Object.assign(findEntry(req.params.entry), { status: "skipped" }),
+    "POST /v1/workouts/:id/entries/:entry/unskip": (req: FakeRequest) => Object.assign(findEntry(req.params.entry), { status: "pending" }),
+    "PATCH /v1/workouts/:id/entries/:entry": (req: FakeRequest) =>
+      Object.assign(findEntry(req.params.entry), { notes: (req.body as { notes: string | null }).notes }),
+    "POST /v1/workouts/:id/entries/:entry/swap": (req: FakeRequest) => {
+      const e = findEntry(req.params.entry);
+      const next = variants.find((v) => v.id === (req.body as { variant_id: string }).variant_id)!;
+      return Object.assign(e, { swapped_from: e.swapped_from ?? e.variant, variant: next });
+    },
+    "POST /v1/workouts/:id/entries": (req: FakeRequest) => {
+      const body = req.body as { variant_id?: string };
+      const v = variants.find((x) => x.id === body.variant_id) ?? null;
+      const n = state.workout.entries.length + 1;
+      state.workout.entries.push({
+        id: `added${n}`, position: n, status: "pending", ad_hoc: true, variant: v, superset: null, swapped_from: null,
+        notes: null, sets: [], last_sets: [], target_prompts: [], target_decision: null,
+      });
+      return [201, state.workout];
+    },
+    "PUT /v1/workouts/:id/entries/order": (req: FakeRequest) => {
+      const ids = (req.body as { ids: string[] }).ids;
+      state.workout.entries = ids.map((id, i) => ({ ...findEntry(id), position: i + 1 }));
+      return state.workout;
     },
     "POST /v1/workouts/:id/finish": () => {
       state.workout.finished_at = new Date().toISOString();
