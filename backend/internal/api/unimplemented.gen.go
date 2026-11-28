@@ -104,6 +104,10 @@ func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupReque
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) CompleteOnboarding(context.Context, CompleteOnboardingRequestObject) (CompleteOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListRoutineGroups(context.Context, ListRoutineGroupsRequestObject) (ListRoutineGroupsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

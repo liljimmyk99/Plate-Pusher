@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage, isSessionError, useMe, ApiError } from "../api";
 import { useSession, useSessionState } from "./context";
 import { ChangePasswordScreen } from "./ChangePasswordScreen";
+import { OnboardingScreen } from "./OnboardingScreen";
 import { SignInScreen } from "./SignInScreen";
 import { Splash, StatusActions, StatusMessage, StatusScreen } from "./StatusScreen";
 
@@ -33,6 +34,8 @@ function CheckedSession({ mustChange, children }: { mustChange: boolean; childre
     if (mustChange || me.data.must_change_password) {
       return <ChangePasswordScreen onChanged={() => void queryClient.invalidateQueries()} />;
     }
+    // First sign-in: choose a split before anything else (use case 14).
+    if (!me.data.onboarded) return <OnboardingScreen />;
     return <>{children}</>;
   }
   // A session error is already signing us out; keep the splash up until it does.

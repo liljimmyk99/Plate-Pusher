@@ -65,6 +65,8 @@ tags:
     description: "Reusable ordered groups of two or more members, done back to back in rounds."
   - name: routines
     description: "Routine groups (a folder per split day) and the routines in them."
+  - name: onboarding
+    description: "First sign-in: choose a split and a weekly goal."
 
 paths:
   /healthz:
@@ -1109,6 +1111,32 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/onboarding:
+    post:
+      tags: [onboarding]
+      operationId: completeOnboarding
+      summary: Choose a split and weekly goal at first sign-in
+      description: |
+        Creates an empty routine group for each day of the split and sets `onboarded` and `weekly_goal`, in one transaction.
+        The split itself is not stored or enforced. `custom` creates no groups (Skip is `custom` with the default goal).
+        Groups: `body_part` Legs, Chest, Back, Shoulders, Arms; `push_pull_legs` Push, Pull, Legs; `upper_lower` Upper, Lower;
+        `full_body` Full Body A, Full Body B. A second call is `409 already_onboarded`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OnboardingRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1241,6 +1269,7 @@ components:
                 - superset_has_history
                 - superset_in_use
                 - routine_group_exists
+                - already_onboarded
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -1735,3 +1764,12 @@ components:
           type: array
           description: Supersets with a member of this exercise, archived ones included.
           items: { $ref: '#/components/schemas/Superset' }
+    Split:
+      type: string
+      enum: [body_part, push_pull_legs, upper_lower, full_body, custom]
+    OnboardingRequest:
+      type: object
+      required: [split]
+      properties:
+        split: { $ref: '#/components/schemas/Split' }
+        weekly_goal: { type: integer, minimum: 1, maximum: 7, default: 3 }
