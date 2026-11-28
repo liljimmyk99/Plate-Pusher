@@ -57,7 +57,8 @@ describe("Routines list", () => {
 
   it("deleting a group says its routines move to No group", async () => {
     const { user, api } = render("/routines", { "DELETE /v1/routine-groups/:id": [204, null] });
-    await user.click(await screen.findByRole("button", { name: "Delete Legs" }));
+    await user.click(await screen.findByRole("button", { name: "Legs group actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete group" }));
     expect(await screen.findByText("Its routines move to No group. No routine is deleted.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete group" }));
     expect(api.called("DELETE", "/v1/routine-groups/rg1")).toHaveLength(1);
@@ -65,7 +66,8 @@ describe("Routines list", () => {
 
   it("reorders groups and routines", async () => {
     const { user, api } = render("/routines", { "PUT /v1/routine-groups/order": [204, null], "PUT /v1/routines/order": [204, null] });
-    await user.click(await screen.findByRole("button", { name: "Move Legs down" }));
+    await user.click(await screen.findByRole("button", { name: "Legs group actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move down" }));
     expect(api.called("PUT", "/v1/routine-groups/order")[0].body).toEqual({ ids: ["rg2", "rg1"] });
     await user.click(screen.getByRole("button", { name: "Move Legs B up" }));
     expect(api.called("PUT", "/v1/routines/order")[0].body).toEqual({ group_id: "rg1", ids: ["rb", "ra"] });

@@ -5,6 +5,7 @@ import { ExercisePage } from "./pages/exercises/ExercisePage";
 import { ExercisesPage } from "./pages/exercises/ExercisesPage";
 import { RoutineEditor } from "./pages/routines/RoutineEditor";
 import { RoutinesPage } from "./pages/routines/RoutinesPage";
+import { TodayPage } from "./pages/today/TodayPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
@@ -22,6 +23,7 @@ export function App() {
 
 /** Sidebar screens that are built; the rest show their placeholder. */
 const SCREENS: Record<string, ReactNode> = {
+  "/": <TodayPage />,
   "/routines": <RoutinesPage />,
   "/exercises": <ExercisesPage />,
 };

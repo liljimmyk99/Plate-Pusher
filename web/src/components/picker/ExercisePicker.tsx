@@ -8,6 +8,11 @@ import { NewExerciseForm } from "./NewExerciseForm";
 import type { PickResult, PickTarget } from "./pick";
 import { VariationPicker } from "./VariationPicker";
 
+function variationCount(e: Exercise): string {
+  const n = e.variations.filter((v) => !v.archived).length;
+  return `${n} ${n === 1 ? "variation" : "variations"}`;
+}
+
 /**
  * Add exercise: search, muscle-group chips and the library; choosing an
  * exercise opens the VariationPicker. "Can't find it? + New exercise"
@@ -56,7 +61,7 @@ export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPic
                 className="flex min-h-12 items-center justify-between gap-2 rounded-lg bg-muted px-3 text-left text-sm font-medium hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
               >
                 <span>{e.name}</span>
-                <span className="text-xs text-muted-foreground">{`${e.variations.filter((v) => !v.archived).length} variations`}</span>
+                <span className="text-xs text-muted-foreground">{variationCount(e)}</span>
               </button>
             ))}
           </div>

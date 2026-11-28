@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { errorMessage, unwrap, useLibMutation, useRoutine, useRoutineGroups, useRoutines, type Routine, type RoutineGroup } from "@/api";
@@ -16,6 +16,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -170,20 +177,24 @@ function GroupSection({
         <div className="flex flex-wrap items-center gap-1">
           <h2 className="m-0 flex-1 text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">{`${title} · ${routines.length}`}</h2>
           {group && (
-            <>
-              <Button size="icon-sm" variant="ghost" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => moveGroup.mutate(-1)}>
-                <ArrowUp aria-hidden />
-              </Button>
-              <Button size="icon-sm" variant="ghost" aria-label={`Move ${title} down`} disabled={index === groups.length - 1} onClick={() => moveGroup.mutate(1)}>
-                <ArrowDown aria-hidden />
-              </Button>
-              <Button size="sm" variant="ghost" aria-label={`Rename ${title}`} onClick={() => setRenaming(title)}>
-                Rename
-              </Button>
-              <Button size="sm" variant="ghost" aria-label={`Delete ${title}`} onClick={() => setDeleting(true)}>
-                Delete
-              </Button>
-            </>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon-sm" variant="ghost" aria-label={`${title} group actions`}>
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setRenaming(title)}>Rename</DropdownMenuItem>
+                <DropdownMenuItem disabled={index === 0} onSelect={() => moveGroup.mutate(-1)}>
+                  Move up
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={index === groups.length - 1} onSelect={() => moveGroup.mutate(1)}>
+                  Move down
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setDeleting(true)}>Delete group</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <Button size="sm" variant="link" asChild>
             <Link to={addHref} aria-label={`Add a ${title} routine`}>
