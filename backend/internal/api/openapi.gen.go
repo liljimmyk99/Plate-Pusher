@@ -435,6 +435,17 @@ type ExerciseList struct {
 	Items []Exercise `json:"items"`
 }
 
+// ExercisePage defines model for ExercisePage.
+type ExercisePage struct {
+	Exercise Exercise `json:"exercise"`
+
+	// Supersets Supersets with a member of this exercise, archived ones included.
+	Supersets []Superset `json:"supersets"`
+
+	// Variants By variation order, isolated before superset variants, straight before drop.
+	Variants []Variant `json:"variants"`
+}
+
 // ExerciseUpdate defines model for ExerciseUpdate.
 type ExerciseUpdate struct {
 	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
@@ -1030,6 +1041,9 @@ type ServerInterface interface {
 	// ArchiveExercise Archive an exercise
 	// (POST /v1/exercises/{id}/archive)
 	ArchiveExercise(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetExercisePage Everything the exercise page needs
+	// (GET /v1/exercises/{id}/page)
+	GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath)
 	// UnarchiveExercise Unarchive an exercise
 	// (POST /v1/exercises/{id}/unarchive)
 	UnarchiveExercise(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -1394,6 +1408,32 @@ func (siw *ServerInterfaceWrapper) ArchiveExercise(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ArchiveExercise(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExercisePage operation middleware
+func (siw *ServerInterfaceWrapper) GetExercisePage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExercisePage(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2596,6 +2636,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/routines/{id}", wrapper.UpdateRoutine)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/routines/{id}/items", wrapper.ReplaceRoutineItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/routines/{id}/duplicate", wrapper.DuplicateRoutine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises/{id}/page", wrapper.GetExercisePage)
 
 	return m
 }
@@ -3240,6 +3281,70 @@ func (response ArchiveExercise403JSONResponse) VisitArchiveExerciseResponse(w ht
 type ArchiveExercise404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ArchiveExercise404JSONResponse) VisitArchiveExerciseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExercisePageRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetExercisePageResponseObject interface {
+	VisitGetExercisePageResponse(w http.ResponseWriter) error
+}
+
+type GetExercisePage200JSONResponse ExercisePage
+
+func (response GetExercisePage200JSONResponse) VisitGetExercisePageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExercisePage401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetExercisePage401JSONResponse) VisitGetExercisePageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExercisePage403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetExercisePage403JSONResponse) VisitGetExercisePageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExercisePage404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetExercisePage404JSONResponse) VisitGetExercisePageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6263,6 +6368,9 @@ type StrictServerInterface interface {
 	// ArchiveExercise Archive an exercise
 	// (POST /v1/exercises/{id}/archive)
 	ArchiveExercise(ctx context.Context, request ArchiveExerciseRequestObject) (ArchiveExerciseResponseObject, error)
+	// GetExercisePage Everything the exercise page needs
+	// (GET /v1/exercises/{id}/page)
+	GetExercisePage(ctx context.Context, request GetExercisePageRequestObject) (GetExercisePageResponseObject, error)
 	// UnarchiveExercise Unarchive an exercise
 	// (POST /v1/exercises/{id}/unarchive)
 	UnarchiveExercise(ctx context.Context, request UnarchiveExerciseRequestObject) (UnarchiveExerciseResponseObject, error)
@@ -6704,6 +6812,32 @@ func (sh *strictHandler) ArchiveExercise(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ArchiveExerciseResponseObject); ok {
 		if err := validResponse.VisitArchiveExerciseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetExercisePage operation middleware
+func (sh *strictHandler) GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetExercisePageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetExercisePage(ctx, request.(GetExercisePageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetExercisePage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetExercisePageResponseObject); ok {
+		if err := validResponse.VisitGetExercisePageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

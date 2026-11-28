@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { errorMessage, unwrap, useExercise, useLibMutation, useMuscleGroups, type Exercise, type Variation } from "@/api";
+import { errorMessage, unwrap, useExercisePage, useLibMutation, useMuscleGroups, type Exercise, type ExercisePageData, type Variation } from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
@@ -31,13 +31,24 @@ import { VariationVariants } from "./VariationVariants";
  */
 export function ExercisePage() {
   const { id } = useParams();
-  const exercise = useExercise(id);
-  if (exercise.isError) return <Page title="Exercise"><LoadError message={errorMessage(exercise.error)} onRetry={() => void exercise.refetch()} /></Page>;
-  if (!exercise.data) return <Page title="Exercise"><LoadingSection label="exercise" /></Page>;
-  return <ExerciseView exercise={exercise.data} />;
+  const page = useExercisePage(id);
+  if (page.isError)
+    return (
+      <Page title="Exercise">
+        <LoadError message={errorMessage(page.error)} onRetry={() => void page.refetch()} />
+      </Page>
+    );
+  if (!page.data)
+    return (
+      <Page title="Exercise">
+        <LoadingSection label="exercise" />
+      </Page>
+    );
+  return <ExerciseView page={page.data} />;
 }
 
-function ExerciseView({ exercise }: { exercise: Exercise }) {
+function ExerciseView({ page }: { page: ExercisePageData }) {
+  const exercise = page.exercise;
   const groups = useMuscleGroups(true).data ?? [];
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -122,7 +133,7 @@ function ExerciseView({ exercise }: { exercise: Exercise }) {
         {variations.map((v, i) => (
           <VariationGroup
             key={v.id}
-            exercise={exercise}
+            page={page}
             variation={v}
             first={i === 0}
             last={i === variations.length - 1}
@@ -130,7 +141,7 @@ function ExerciseView({ exercise }: { exercise: Exercise }) {
           />
         ))}
         <AddVariation exercise={exercise} />
-        <VariationVariants.Supersets exercise={exercise} showArchived={showArchived} />
+        <VariationVariants.Supersets page={page} showArchived={showArchived} />
       </section>
     </Page>
   );
@@ -189,18 +200,19 @@ function HowTo({ exercise }: { exercise: Exercise }) {
 
 /** One variation: its name with Rename, Move up/down and Archive, then its variants. */
 function VariationGroup({
-  exercise,
+  page,
   variation,
   first,
   last,
   showArchived,
 }: {
-  exercise: Exercise;
+  page: ExercisePageData;
   variation: Variation;
   first: boolean;
   last: boolean;
   showArchived: boolean;
 }) {
+  const exercise = page.exercise;
   const [name, setName] = useState<string | null>(null);
   const rename = useLibMutation((api, n: string) =>
     unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: variation.id } }, body: { name: n } })),
@@ -251,7 +263,7 @@ function VariationGroup({
           </Button>
         </div>
       )}
-      <VariationVariants exercise={exercise} variation={variation} showArchived={showArchived} />
+      <VariationVariants page={page} variation={variation} showArchived={showArchived} />
     </div>
   );
 }

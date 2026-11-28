@@ -1088,6 +1088,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/exercises/{id}/page:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [exercises]
+      operationId: getExercisePage
+      summary: Everything the exercise page needs
+      description: |
+        The exercise (with its variations), every variant of it (isolated and in supersets, archived ones included,
+        each with the routines using it) and the supersets it is in. The overview (estimated 1RM, weekly totals, PRs) and
+        per-variant trends join in M3.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExercisePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1701,3 +1722,16 @@ components:
           type: array
           maxItems: 500
           items: { $ref: '#/components/schemas/Id' }
+    ExercisePage:
+      type: object
+      required: [exercise, variants, supersets]
+      properties:
+        exercise: { $ref: '#/components/schemas/Exercise' }
+        variants:
+          type: array
+          description: By variation order, isolated before superset variants, straight before drop.
+          items: { $ref: '#/components/schemas/Variant' }
+        supersets:
+          type: array
+          description: Supersets with a member of this exercise, archived ones included.
+          items: { $ref: '#/components/schemas/Superset' }

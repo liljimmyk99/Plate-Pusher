@@ -451,3 +451,30 @@ func DeleteExercise(ctx context.Context, db *sql.DB, userID, id int64) error {
 	return tx.Commit()
 }
 
+
+// ExercisePage is what the exercise page shows (use case 16; the M3
+// overview and trends join it later).
+type ExercisePage struct {
+	Exercise  Exercise
+	Variants  []Variant
+	Supersets []Superset
+}
+
+// GetExercisePage loads an exercise, all its variants (archived included)
+// and the supersets it is in, in a fixed number of queries.
+func GetExercisePage(ctx context.Context, db *sql.DB, userID, id int64) (ExercisePage, error) {
+	e, err := GetExercise(ctx, db, userID, id)
+	if err != nil {
+		return ExercisePage{}, err
+	}
+	vs, err := loadVariants(ctx, db, userID, `AND v.exercise_id = ?`, id)
+	if err != nil {
+		return ExercisePage{}, err
+	}
+	ss, err := loadSupersets(ctx, db, userID,
+		`AND EXISTS (SELECT 1 FROM superset_members m JOIN variants v ON v.id = m.variant_id WHERE m.superset_id = s.id AND v.exercise_id = ?)`, id)
+	if err != nil {
+		return ExercisePage{}, err
+	}
+	return ExercisePage{Exercise: e, Variants: vs, Supersets: ss}, nil
+}

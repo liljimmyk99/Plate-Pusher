@@ -15,6 +15,7 @@ export type MuscleGroup = Schemas["MuscleGroup"];
 export type Exercise = Schemas["Exercise"];
 export type Variation = Schemas["Variation"];
 export type Variant = Schemas["Variant"];
+export type ExercisePageData = Schemas["ExercisePage"];
 export type VariantScheme = Schemas["VariantScheme"];
 export type Superset = Schemas["Superset"];
 export type RoutineGroup = Schemas["RoutineGroup"];
@@ -49,6 +50,15 @@ export function useExercise(id: string | undefined) {
     queryKey: [...libKey, "exercise", id],
     enabled: Boolean(id),
     queryFn: ({ signal }) => unwrap(api.GET("/v1/exercises/{id}", { params: { path: { id: id! } }, signal })),
+  });
+}
+
+export function useExercisePage(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...libKey, "exercise-page", id],
+    enabled: Boolean(id),
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/exercises/{id}/page", { params: { path: { id: id! } }, signal })),
   });
 }
 
