@@ -1,0 +1,48 @@
+# The milestone testing gate (root AGENTS.md §9, e2e/AGENTS.md): Playwright on
+# the Docker stack. Not run on pull requests, which must stay under 2 minutes.
+name: E2E
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: End-to-end (Playwright on the Docker stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # Builds and starts e2e/compose.yml (API, web, Caddy), runs every spec, tears it down.
+      - name: Playwright
+        run: npm test
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose -f compose.yml logs --no-color
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 14

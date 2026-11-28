@@ -1,0 +1,74 @@
+# Plate Pusher: the API and the web app. There is no proxy in this stack: on the
+# Mac mini the shared host reverse proxy fronts it (deploy/, root AGENTS.md §10),
+# and both containers publish ports on 127.0.0.1 only.
+#
+#   web  http://127.0.0.1:8180  the SPA; also forwards /v1 and /healthz to the API
+#   api  http://127.0.0.1:8181  the API directly (health checks, debugging)
+#
+# Every container is locked down (docs/security.md): no privilege escalation,
+# no Linux capabilities, a read-only root filesystem with tmpfs or volumes only
+# where it must write, and memory and process limits.
+name: plate-pusher
+
+x-hardening: &hardening
+  security_opt:
+    - "no-new-privileges:true"
+  cap_drop:
+    - ALL
+  read_only: true
+
+# Logs rotate: at most 5 files of 10 MB per container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  api:
+    <<: *hardening
+    logging: *logging
+    build: ./backend
+    mem_limit: 512m
+    pids_limit: 256
+    volumes:
+      - api-data:/data # SQLite file lives here
+    tmpfs:
+      - /tmp
+    environment:
+      PORT: "8080"
+      DB_PATH: ${DB_PATH:-/data/plate-pusher.db}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-}
+      RATE_LIMIT_PER_USER: ${RATE_LIMIT_PER_USER:-}
+      RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-8181}:8080"
+    healthcheck:
+      test: ["CMD", "/api", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    <<: *hardening
+    logging: *logging
+    build:
+      context: ./web
+    # Caddy as the image's non-root user (uid 10001), on :8080. It keeps
+    # nothing, so its config and data dirs are memory-only.
+    tmpfs:
+      - /config:uid=10001,gid=10001,mode=0700
+      - /data:uid=10001,gid=10001,mode=0700
+    mem_limit: 128m
+    pids_limit: 128
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8180}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  api-data:

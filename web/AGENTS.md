@@ -18,7 +18,7 @@ Read the root `AGENTS.md` first. This file adds rules specific to the React web 
 
 ## Theme: Forge
 
-The app is dark only. Tokens live in `src/index.css` as shadcn CSS variables; components use the variables, never raw hex.
+The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS variables (with a few of our own: alerts, links, drop-set and superset badges); `src/index.css` maps them to Tailwind. Components use the variables, never raw hex. `tokens.contrast.test.ts` checks every promised pair.
 
 ```css
 :root {
@@ -43,9 +43,9 @@ The app is dark only. Tokens live in `src/index.css` as shadcn CSS variables; co
 ```
 
 - **Roles:** the primary (accent) colour means *act* (main buttons, Done, progress, streaks, PR badges); blue means *information* (targets, the target prompt, chart lines, links, focus). Drop sets use soft orange (`--chart-3`) badges, supersets blue badges, planned or empty states dashed borders.
-- **Fonts** are self-hosted (CSP: no new font origin). Numbers use `font-variant-numeric: tabular-nums`.
+- **Fonts** are self-hosted with `@fontsource-variable/*` (CSP: no new font origin). Numbers use `font-variant-numeric: tabular-nums`.
 - **Dark only.** There is no light theme and no theme setting; don't add `.light` tokens or a `prefers-color-scheme` switch.
-- **Accent colour** (Settings): Orange (default), Blue `#3B82F6`, Green `#22C55E`, Red `#EF4444`, or a custom 6-digit hex. Stored in `localStorage`. Applying it sets `--primary`, `--chart-1` and `--primary-foreground`, picking black or white by WCAG contrast. A custom colour under 3:1 against the background is lightened for text and chart use. With Red, destructive actions switch to an outlined style; with Blue, the info colour switches to teal, so roles stay distinct. Set the variables from script on `document.documentElement` (no inline `<style>`; CSP).
+- **Accent colour** (Settings): Orange (default), Blue `#3B82F6`, Green `#22C55E`, Red `#EF4444`, or a custom 6-digit hex. Stored in `localStorage`. Applying it sets `--primary`, `--chart-1` and `--primary-foreground`, picking black or white by WCAG contrast. A custom colour under 3:1 against the background is lightened for text and chart use. With Red, destructive actions switch to an outlined style; with Blue, the info colour switches to teal, so roles stay distinct. Set the variables from script on `document.documentElement` (no inline `<style>`; CSP). `src/theme/accent.ts` does this at start-up from the `prefs` key; the Settings UI arrives in M1.
 
 ## Rules
 
@@ -66,7 +66,7 @@ The app is dark only. Tokens live in `src/index.css` as shadcn CSS variables; co
 
 ## Screens
 
-- **Sign in / Change password:** same as Penny Pincher.
+- **Sign in / Change password:** same as Penny Pincher. The forced change is its own screen; the voluntary change is the Change password section in Settings.
 - **Choose your split (first sign-in only):** shown before anything else while `onboarded` is false. Five cards (Body-part, Push / Pull / Legs, Upper / Lower, Full body, Custom), each listing the routine groups it creates, then the weekly goal (a stepper, default 3). "Skip" is Custom with the default goal. One screen, no wizard.
 - **Today (landing):** the workout in progress (Resume, with progress and the next entry), this week (goal progress such as "2 of 3", a Monday–Sunday strip of days trained, weekly streak, volume and reps), Start from a routine (the user's order, one marked **Suggested**), **Start Empty Workout**, and the last workout (with a PR badge when it set one). On a phone, Resume is the largest element.
 - **Workout (logging, phone-first):**

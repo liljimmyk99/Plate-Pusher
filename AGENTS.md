@@ -34,7 +34,7 @@ docker-compose.yml
 
 - Backend: Go, SQLite (WAL mode, single API container, DB file on a Docker volume)
 - API: REST/JSON, described by OpenAPI in `/api`. Change the spec first, then backend, then clients.
-- Web: React + TypeScript, built with Vite and tested with Vitest and Testing Library. UI components are **shadcn/ui** (copied into `web/src/components/ui/` and owned by us, on Tailwind CSS v4), themed with the **Forge** tokens (§10). Details in `web/AGENTS.md`.
+- Web: React + TypeScript, built with Vite and tested with Vitest and Testing Library. UI components are **shadcn/ui** (copied into `web/src/components/ui/` and owned by us, on Tailwind CSS v4), themed with the **Forge** tokens (§10). Fonts are self-hosted from the `@fontsource-variable` packages (Inter, Space Grotesk, JetBrains Mono). The web container (Caddy) serves the built app and forwards `/v1` and `/healthz` to the API, so the app is one origin. Details in `web/AGENTS.md`.
 - Auth: the app's own username and password sign-in, the same design as Penny Pincher (§10). The API checks the password (argon2id) and issues an opaque session token sent as a bearer token. No external identity provider.
 - Deployment: Docker Compose (API and web) on the owner's Mac mini (Ubuntu Server), reached only over Tailscale. The app has its own tailnet hostname and certificate, and sits behind the Mac mini's shared host reverse proxy (§10).
 

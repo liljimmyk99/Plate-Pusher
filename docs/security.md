@@ -1,0 +1,86 @@
+# Security
+
+Policy: root `AGENTS.md` §4 (tenancy), §8 (non-functional requirements) and §10 (decisions). This page lists the security measures in the project, where each lives, what is still planned, and the risks we accept. Auth is the same design as Penny Pincher's.
+
+A change that adds, removes or weakens a measure updates this page in the same change (root §9).
+
+## Threat model in one paragraph
+
+Plate Pusher holds personal workout data for a handful of admin-created users on one self-hosted Mac mini reached only over Tailscale. The main threats are someone on the tailnet (or a compromised device on it) reading or changing a user's data, one user seeing another's data, stolen sessions or passwords, workout data leaking into logs, and the server being taken over through a vulnerable dependency. The design doesn't try to protect a running server from someone who already has root on it.
+
+## Measures in place
+
+### Authentication and access control
+
+| Measure | Where |
+|---|---|
+| Sign-in is the app's own username and password. Passwords are hashed with **argon2id** (64 MiB, 3 passes; parameters stored in each hash); at most 4 hashes run at once. Minimum 12 characters (`400 weak_password`). No route returns a password or hash, and none is logged. | `backend/internal/auth/password.go` |
+| Every API request needs a session token in `Authorization: Bearer`, checked against the `sessions` table on every request. The only exceptions are `GET /healthz` and `POST /v1/auth/login`. | `backend/internal/auth/middleware.go`, `backend/internal/store/sessions.go` |
+| **Sessions:** login issues a random 256-bit token; only its SHA-256 is stored. Sign-out, a password change or reset delete session rows, so access stops at once. Each session stores a short device label derived from the user agent ("iPhone · Safari"); the raw user agent is never stored or logged. | `backend/internal/store/sessions.go`, `backend/internal/auth/device.go` |
+| **Session lifetime:** 30 days from sign-in, not extended by use; then `401 session_expired`. An hourly job deletes expired rows. | `backend/internal/store/sessions.go`, `backend/cmd/api/main.go` |
+| **Login protection:** a wrong password and an unknown username get the same `401 invalid_credentials`, and an unknown username still costs one argon2id hash (dummy hash), so neither the response nor its timing reveals which usernames exist. Hash comparison is constant-time. Logins are rate limited per client IP and per username (`429 rate_limited` with `Retry-After`). After 10 failed sign-ins in a row a username is locked for 15 minutes. Failures are logged as `auth_failure` with the client IP and, for a known user, the user id; never the username or password. Trade-off: anyone who can reach the app can lock a known username for 15 minutes. | `backend/internal/http/auth.go`, `backend/internal/http/limits.go`, `backend/internal/ratelimit` |
+| **Accounts:** no sign-up. Accounts are created only by an admin with `api user add` (and the admin panel from M4). `api user set-password` resets a password and signs that user out everywhere. Passwords are prompted for (or read from stdin), never taken from a flag. A user with `must_change_password` can only change it, read `/v1/me` and sign out (`403 password_change_required`). | `backend/cmd/api/user.go`, `backend/internal/auth/middleware.go` |
+| **Roles:** `/v1/admin/*` requires `admin`, checked on the server (`403 admin_required`). The web hides Admin from members and shows them "Page not found". | `backend/internal/auth/middleware.go`, `web/src/pages/AdminOnly.tsx` |
+| Routes not built yet return `501 not_implemented`, but only after authentication. | `backend/internal/http/server.go` |
+| **Tailscale is the network layer only.** The API never reads `Tailscale-User-*` headers; Funnel stays off. | `backend/internal/auth/middleware.go` (tested) |
+| **Web tokens:** kept in `localStorage`, read and written only by `web/src/auth/api.ts`, removed on sign-out and on any `401`. The strict CSP and React's escaping protect it from scripts. | `web/src/auth/api.ts` |
+| **No CSRF exposure:** auth is a bearer header, not a cookie. No CORS headers are sent. | — |
+
+### Tenancy
+
+| Measure | Where |
+|---|---|
+| Every table has `user_id`; every query filters on the authenticated user's id from the verified token, never from the request. Composite foreign keys `(id, user_id)` arrive with the M1 tables. | `backend/internal/store`, `backend/migrations` |
+
+### Input handling
+
+| Measure | Where |
+|---|---|
+| Every SQL value is a `?` parameter; only constant fragments are ever joined. | `backend/internal/store` |
+| Request types are generated from the OpenAPI spec, so malformed bodies are refused with `400` before handlers run. | `api/openapi.yaml`, `backend/internal/api` |
+| **Body caps:** every request body is wrapped in `http.MaxBytesReader` (1 MB); over the cap is `413 request_too_large`. The proxy caps `/v1/*` at 12 MiB as a backstop. | `backend/internal/http/limits.go`, `deploy/plate-pusher.caddy` |
+| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, which only the e2e stack sets. | `backend/internal/http/limits.go`, `backend/internal/config` |
+| Slow clients: `ReadHeaderTimeout` 5 s, read and idle timeouts 2 min, a 30 s write deadline per response. | `backend/cmd/api/main.go`, `backend/internal/http/limits.go` |
+
+### Transport and headers
+
+| Measure | Where |
+|---|---|
+| HTTPS only, on the app's own tailnet hostname, with HSTS for one year (not for `localhost`). | `deploy/plate-pusher.caddy` |
+| The `api` and `web` containers publish ports on `127.0.0.1` only; nothing listens on a public interface. | `docker-compose.yml` |
+| **Content-Security-Policy:** `'self'` only for scripts, styles, fonts and connections; no inline script, no `eval`, `frame-ancestors 'none'`. Fonts are self-hosted, so no font origin is allowed. Dependencies that would inject a `<style>` element are rewritten to constructed stylesheets. | `deploy/plate-pusher.caddy`, `web/plugins/cspSafeStyles.ts`, `web/src/lib/cspStyleSingleton.ts` |
+| `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
+| The e2e stack serves through exactly this site block and checks HTTPS and HSTS. | `e2e/compose.yml`, `e2e/tests/smoke.spec.ts` |
+
+### Containers
+
+| Measure | Where |
+|---|---|
+| Every container: `no-new-privileges`, all capabilities dropped, read-only root filesystem, memory and pid limits, rotated logs. The API runs as distroless `nonroot`; the web Caddy as uid 10001. | `docker-compose.yml`, `*/Dockerfile` |
+| Base images are pinned by digest. | `*/Dockerfile` |
+
+### Secrets and logging
+
+| Measure | Where |
+|---|---|
+| Secrets live in `.env`, which is git-ignored. | `.gitignore`, `.env.example` |
+| Logs are JSON through a **redacting handler** that blanks any attribute whose key looks like a password, token, secret, weight, reps, note or name. Handlers log only error types and ids, never workout contents. | `backend/internal/logging` |
+| The proxy's access log drops query strings, `Authorization`, cookies and the Referer. | `deploy/plate-pusher.caddy` |
+
+### Dependencies
+
+| Measure | Where |
+|---|---|
+| Dependabot opens weekly grouped update PRs for Go, npm (`web`, `e2e`), Docker images and Actions. | `.github/dependabot.yml` |
+
+## Planned (M5 · Hardening & deploy)
+
+- `govulncheck`, `npm audit` and Trivy image scanning in CI.
+- Nightly `VACUUM INTO` backups and a tested restore.
+- Tailscale Services (or a sidecar) and the host proxy's TLS wiring (root §10).
+- E2E checks for every header, body limits and rate limits (`security.spec.ts`).
+
+## Accepted risks
+
+- A known username can be locked out for 15 minutes by anyone who can reach the app (bounded by the per-IP limit; the app is tailnet-only).
+- The session token sits in `localStorage`, readable by any script on the page; the CSP is what prevents such a script.

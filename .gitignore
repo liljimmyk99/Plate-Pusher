@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+secrets/
+node_modules/
+dist/
+coverage/
+*.db
+*.db-wal
+*.db-shm
+# local API binary and dev database
+.local/
+# Playwright
+e2e/test-results/
+e2e/playwright-report/
+e2e/.auth/

@@ -1,0 +1,63 @@
+# Plate Pusher's site block body for the Mac mini's shared host reverse proxy
+# (root AGENTS.md §10). The host Caddyfile wraps it in a site address:
+#
+#   plate-pusher.<tailnet>.ts.net {
+#   	import /srv/plate-pusher/deploy/plate-pusher.caddy
+#   }
+#
+# The e2e stack imports this same file (e2e/Caddyfile), so the headers and CSP
+# tested there are the ones served. How the host proxy sits with Tailscale's
+# TLS is still open (root §10) and is settled at the start of M5.
+#
+# PLATE_PUSHER_UPSTREAM is the web container's published port; the web
+# container forwards /v1 and /healthz to the API itself.
+
+# Access log: one JSON line per request. Query strings are cut from the URI,
+# credentials and the Referer are dropped, so no token or workout data is kept.
+log {
+	output stdout
+	format filter {
+		wrap json
+		request>uri regexp \?.*$ ""
+		request>headers>Authorization delete
+		request>headers>Cookie delete
+		request>headers>Referer delete
+		resp_headers>Set-Cookie delete
+	}
+}
+
+# HSTS: browsers refuse plain HTTP to the host for a year. Not sent for
+# localhost, where browsers would apply it to every local server.
+@hsts not host localhost
+header @hsts Strict-Transport-Security "max-age=31536000"
+
+# Browser security headers on every response (docs/security.md). Deferred, so
+# they win over the upstream's own headers.
+#   script-src   our bundle only (no inline script, no eval)
+#   connect-src  the API, which is the same origin
+#   style-src    our CSS only; font-src our self-hosted fonts only
+header {
+	defer
+	Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	X-Frame-Options "DENY"
+	X-Content-Type-Options "nosniff"
+	Referrer-Policy "strict-origin-when-cross-origin"
+	Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	Cross-Origin-Opener-Policy "same-origin"
+	-Server
+	-Via
+}
+
+# Workout data must not be kept in the browser's or any shared cache.
+@api path /v1/* /healthz
+header @api {
+	defer
+	Cache-Control "no-store"
+}
+
+# A backstop for the API's own body cap, which answers with the JSON error body.
+request_body @api {
+	max_size 12MiB
+}
+
+reverse_proxy {$PLATE_PUSHER_UPSTREAM:127.0.0.1:8180}
