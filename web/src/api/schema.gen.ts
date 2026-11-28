@@ -836,6 +836,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose a split and weekly goal at first sign-in
+         * @description Creates an empty routine group for each day of the split and sets `onboarded` and `weekly_goal`, in one transaction.
+         *     The split itself is not stored or enforced. `custom` creates no groups (Skip is `custom` with the default goal).
+         *     Groups: `body_part` Legs, Chest, Back, Shoulders, Arms; `push_pull_legs` Push, Pull, Legs; `upper_lower` Upper, Lower;
+         *     `full_body` Full Body A, Full Body B. A second call is `409 already_onboarded`.
+         */
+        post: operations["completeOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -853,7 +876,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1152,6 +1175,13 @@ export interface components {
             variants: components["schemas"]["Variant"][];
             /** @description Supersets with a member of this exercise, archived ones included. */
             supersets: components["schemas"]["Superset"][];
+        };
+        /** @enum {string} */
+        Split: "body_part" | "push_pull_legs" | "upper_lower" | "full_body" | "custom";
+        OnboardingRequest: {
+            split: components["schemas"]["Split"];
+            /** @default 3 */
+            weekly_goal: number;
         };
     };
     responses: {
@@ -2702,6 +2732,34 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    completeOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

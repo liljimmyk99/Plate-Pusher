@@ -22,6 +22,7 @@ import (
 // Defines values for ErrorErrorCode.
 const (
 	ErrorErrorCodeAdminRequired           ErrorErrorCode = "admin_required"
+	ErrorErrorCodeAlreadyOnboarded        ErrorErrorCode = "already_onboarded"
 	ErrorErrorCodeDropNeedsWeightReps     ErrorErrorCode = "drop_needs_weight_reps"
 	ErrorErrorCodeDropTooShort            ErrorErrorCode = "drop_too_short"
 	ErrorErrorCodeExerciseExists          ErrorErrorCode = "exercise_exists"
@@ -61,6 +62,8 @@ const (
 func (e ErrorErrorCode) Valid() bool {
 	switch e {
 	case ErrorErrorCodeAdminRequired:
+		return true
+	case ErrorErrorCodeAlreadyOnboarded:
 		return true
 	case ErrorErrorCodeDropNeedsWeightReps:
 		return true
@@ -190,6 +193,33 @@ func (e MeRole) Valid() bool {
 	}
 }
 
+// Defines values for Split.
+const (
+	SplitBodyPart     Split = "body_part"
+	SplitCustom       Split = "custom"
+	SplitFullBody     Split = "full_body"
+	SplitPushPullLegs Split = "push_pull_legs"
+	SplitUpperLower   Split = "upper_lower"
+)
+
+// Valid indicates whether the value is a known member of the Split enum.
+func (e Split) Valid() bool {
+	switch e {
+	case SplitBodyPart:
+		return true
+	case SplitCustom:
+		return true
+	case SplitFullBody:
+		return true
+	case SplitPushPullLegs:
+		return true
+	case SplitUpperLower:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Style.
 const (
 	StyleDrop     Style = "drop"
@@ -229,6 +259,7 @@ func (e Tracking) Valid() bool {
 // Defines values for VariantConflictErrorCode.
 const (
 	VariantConflictErrorCodeAdminRequired           VariantConflictErrorCode = "admin_required"
+	VariantConflictErrorCodeAlreadyOnboarded        VariantConflictErrorCode = "already_onboarded"
 	VariantConflictErrorCodeDropNeedsWeightReps     VariantConflictErrorCode = "drop_needs_weight_reps"
 	VariantConflictErrorCodeDropTooShort            VariantConflictErrorCode = "drop_too_short"
 	VariantConflictErrorCodeExerciseExists          VariantConflictErrorCode = "exercise_exists"
@@ -268,6 +299,8 @@ const (
 func (e VariantConflictErrorCode) Valid() bool {
 	switch e {
 	case VariantConflictErrorCodeAdminRequired:
+		return true
+	case VariantConflictErrorCodeAlreadyOnboarded:
 		return true
 	case VariantConflictErrorCodeDropNeedsWeightReps:
 		return true
@@ -550,6 +583,12 @@ type NameInput struct {
 	Name string `json:"name"`
 }
 
+// OnboardingRequest defines model for OnboardingRequest.
+type OnboardingRequest struct {
+	Split      Split `json:"split"`
+	WeeklyGoal *int  `json:"weekly_goal,omitempty"`
+}
+
 // Routine defines model for Routine.
 type Routine struct {
 	CreatedAt *Timestamp `json:"created_at,omitempty"`
@@ -687,6 +726,9 @@ type RoutineUpdate struct {
 	Name    *string                   `json:"name,omitempty"`
 	Notes   nullable.Nullable[string] `json:"notes,omitempty"`
 }
+
+// Split defines model for Split.
+type Split string
 
 // Style defines model for Style.
 type Style string
@@ -967,6 +1009,9 @@ type ReorderMuscleGroupsJSONRequestBody = IdList
 // RenameMuscleGroupJSONRequestBody defines body for RenameMuscleGroup for application/json ContentType.
 type RenameMuscleGroupJSONRequestBody = NameInput
 
+// CompleteOnboardingJSONRequestBody defines body for CompleteOnboarding for application/json ContentType.
+type CompleteOnboardingJSONRequestBody = OnboardingRequest
+
 // CreateRoutineGroupJSONRequestBody defines body for CreateRoutineGroup for application/json ContentType.
 type CreateRoutineGroupJSONRequestBody = NameInput
 
@@ -1077,6 +1122,9 @@ type ServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// CompleteOnboarding Choose a split and weekly goal at first sign-in
+	// (POST /v1/onboarding)
+	CompleteOnboarding(w http.ResponseWriter, r *http.Request)
 	// ListRoutineGroups List routine groups
 	// (GET /v1/routine-groups)
 	ListRoutineGroups(w http.ResponseWriter, r *http.Request)
@@ -1691,6 +1739,20 @@ func (siw *ServerInterfaceWrapper) RestoreMuscleGroup(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreMuscleGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteOnboarding(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2637,6 +2699,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/routines/{id}/items", wrapper.ReplaceRoutineItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/routines/{id}/duplicate", wrapper.DuplicateRoutine)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises/{id}/page", wrapper.GetExercisePage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/onboarding", wrapper.CompleteOnboarding)
 
 	return m
 }
@@ -4110,6 +4173,84 @@ func (response RestoreMuscleGroup404JSONResponse) VisitRestoreMuscleGroupRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteOnboardingRequestObject struct {
+	Body *CompleteOnboardingJSONRequestBody
+}
+
+type CompleteOnboardingResponseObject interface {
+	VisitCompleteOnboardingResponse(w http.ResponseWriter) error
+}
+
+type CompleteOnboarding200JSONResponse Me
+
+func (response CompleteOnboarding200JSONResponse) VisitCompleteOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteOnboarding400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CompleteOnboarding400JSONResponse) VisitCompleteOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteOnboarding401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CompleteOnboarding401JSONResponse) VisitCompleteOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteOnboarding403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CompleteOnboarding403JSONResponse) VisitCompleteOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteOnboarding409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CompleteOnboarding409JSONResponse) VisitCompleteOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6404,6 +6545,9 @@ type StrictServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(ctx context.Context, request RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error)
+	// CompleteOnboarding Choose a split and weekly goal at first sign-in
+	// (POST /v1/onboarding)
+	CompleteOnboarding(ctx context.Context, request CompleteOnboardingRequestObject) (CompleteOnboardingResponseObject, error)
 	// ListRoutineGroups List routine groups
 	// (GET /v1/routine-groups)
 	ListRoutineGroups(ctx context.Context, request ListRoutineGroupsRequestObject) (ListRoutineGroupsResponseObject, error)
@@ -7153,6 +7297,37 @@ func (sh *strictHandler) RestoreMuscleGroup(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMuscleGroupResponseObject); ok {
 		if err := validResponse.VisitRestoreMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteOnboarding operation middleware
+func (sh *strictHandler) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
+	var request CompleteOnboardingRequestObject
+
+	var body CompleteOnboardingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CompleteOnboarding(ctx, request.(CompleteOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteOnboardingResponseObject); ok {
+		if err := validResponse.VisitCompleteOnboardingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
