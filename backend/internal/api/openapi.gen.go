@@ -40,6 +40,7 @@ const (
 	ErrorErrorCodePasswordChangeRequired  ErrorErrorCode = "password_change_required"
 	ErrorErrorCodeRateLimited             ErrorErrorCode = "rate_limited"
 	ErrorErrorCodeRequestTooLarge         ErrorErrorCode = "request_too_large"
+	ErrorErrorCodeRoutineGroupExists      ErrorErrorCode = "routine_group_exists"
 	ErrorErrorCodeSessionExpired          ErrorErrorCode = "session_expired"
 	ErrorErrorCodeSupersetDuplicateMember ErrorErrorCode = "superset_duplicate_member"
 	ErrorErrorCodeSupersetHasHistory      ErrorErrorCode = "superset_has_history"
@@ -96,6 +97,8 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeRateLimited:
 		return true
 	case ErrorErrorCodeRequestTooLarge:
+		return true
+	case ErrorErrorCodeRoutineGroupExists:
 		return true
 	case ErrorErrorCodeSessionExpired:
 		return true
@@ -244,6 +247,7 @@ const (
 	VariantConflictErrorCodePasswordChangeRequired  VariantConflictErrorCode = "password_change_required"
 	VariantConflictErrorCodeRateLimited             VariantConflictErrorCode = "rate_limited"
 	VariantConflictErrorCodeRequestTooLarge         VariantConflictErrorCode = "request_too_large"
+	VariantConflictErrorCodeRoutineGroupExists      VariantConflictErrorCode = "routine_group_exists"
 	VariantConflictErrorCodeSessionExpired          VariantConflictErrorCode = "session_expired"
 	VariantConflictErrorCodeSupersetDuplicateMember VariantConflictErrorCode = "superset_duplicate_member"
 	VariantConflictErrorCodeSupersetHasHistory      VariantConflictErrorCode = "superset_has_history"
@@ -300,6 +304,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeRateLimited:
 		return true
 	case VariantConflictErrorCodeRequestTooLarge:
+		return true
+	case VariantConflictErrorCodeRoutineGroupExists:
 		return true
 	case VariantConflictErrorCodeSessionExpired:
 		return true
@@ -533,6 +539,128 @@ type NameInput struct {
 	Name string `json:"name"`
 }
 
+// Routine defines model for Routine.
+type Routine struct {
+	CreatedAt *Timestamp `json:"created_at,omitempty"`
+
+	// GroupId Its routine group, or null for No group.
+	GroupId nullable.Nullable[Id] `json:"group_id"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id        Id                        `json:"id"`
+	ItemCount int                       `json:"item_count"`
+	LastDone  nullable.Nullable[Date]   `json:"last_done"`
+	Name      string                    `json:"name"`
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+
+	// Suggested True on at most one routine (Today's Suggested).
+	Suggested bool       `json:"suggested"`
+	UpdatedAt *Timestamp `json:"updated_at,omitempty"`
+}
+
+// RoutineCreate defines model for RoutineCreate.
+type RoutineCreate struct {
+	// CopyFrom Opaque identifier.
+	//
+	// Examples: 42
+	CopyFrom *Id `json:"copy_from,omitempty"`
+
+	// GroupId Opaque identifier.
+	//
+	// Examples: 42
+	GroupId *Id                 `json:"group_id,omitempty"`
+	Items   *[]RoutineItemInput `json:"items,omitempty"`
+	Name    string              `json:"name"`
+	Notes   *string             `json:"notes,omitempty"`
+}
+
+// RoutineDetail defines model for RoutineDetail.
+type RoutineDetail struct {
+	CreatedAt *Timestamp `json:"created_at,omitempty"`
+
+	// GroupId Its routine group, or null for No group.
+	GroupId nullable.Nullable[Id] `json:"group_id"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id        Id                        `json:"id"`
+	ItemCount int                       `json:"item_count"`
+	Items     []RoutineItem             `json:"items"`
+	LastDone  nullable.Nullable[Date]   `json:"last_done"`
+	Name      string                    `json:"name"`
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+
+	// Suggested True on at most one routine (Today's Suggested).
+	Suggested bool       `json:"suggested"`
+	UpdatedAt *Timestamp `json:"updated_at,omitempty"`
+}
+
+// RoutineDuplicate defines model for RoutineDuplicate.
+type RoutineDuplicate struct {
+	GroupId nullable.Nullable[Id] `json:"group_id,omitempty"`
+	Name    string                `json:"name"`
+}
+
+// RoutineGroup defines model for RoutineGroup.
+type RoutineGroup struct {
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id        Id     `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sort_order"`
+}
+
+// RoutineGroupList defines model for RoutineGroupList.
+type RoutineGroupList struct {
+	Items []RoutineGroup `json:"items"`
+}
+
+// RoutineItem Exactly one of `variant` (isolated) and `superset` is set.
+type RoutineItem struct {
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id       Id                          `json:"id"`
+	Position int                         `json:"position"`
+	Superset nullable.Nullable[Superset] `json:"superset"`
+	Variant  nullable.Nullable[Variant]  `json:"variant"`
+}
+
+// RoutineItemInput Exactly one of `variant_id` (an isolated variant) or `superset_id`.
+type RoutineItemInput struct {
+	// SupersetId Opaque identifier.
+	//
+	// Examples: 42
+	SupersetId *Id `json:"superset_id,omitempty"`
+
+	// VariantId Opaque identifier.
+	//
+	// Examples: 42
+	VariantId *Id `json:"variant_id,omitempty"`
+}
+
+// RoutineItemsUpdate defines model for RoutineItemsUpdate.
+type RoutineItemsUpdate struct {
+	Items []RoutineItemInput `json:"items"`
+}
+
+// RoutineList defines model for RoutineList.
+type RoutineList struct {
+	Items []Routine `json:"items"`
+}
+
+// RoutineOrder defines model for RoutineOrder.
+type RoutineOrder struct {
+	GroupId nullable.Nullable[Id] `json:"group_id"`
+	Ids     []Id                  `json:"ids"`
+}
+
 // RoutineRef defines model for RoutineRef.
 type RoutineRef struct {
 	// Id Opaque identifier.
@@ -540,6 +668,13 @@ type RoutineRef struct {
 	// Examples: 42
 	Id   Id     `json:"id"`
 	Name string `json:"name"`
+}
+
+// RoutineUpdate defines model for RoutineUpdate.
+type RoutineUpdate struct {
+	GroupId nullable.Nullable[Id]     `json:"group_id,omitempty"`
+	Name    *string                   `json:"name,omitempty"`
+	Notes   nullable.Nullable[string] `json:"notes,omitempty"`
 }
 
 // Style defines model for Style.
@@ -821,6 +956,30 @@ type ReorderMuscleGroupsJSONRequestBody = IdList
 // RenameMuscleGroupJSONRequestBody defines body for RenameMuscleGroup for application/json ContentType.
 type RenameMuscleGroupJSONRequestBody = NameInput
 
+// CreateRoutineGroupJSONRequestBody defines body for CreateRoutineGroup for application/json ContentType.
+type CreateRoutineGroupJSONRequestBody = NameInput
+
+// ReorderRoutineGroupsJSONRequestBody defines body for ReorderRoutineGroups for application/json ContentType.
+type ReorderRoutineGroupsJSONRequestBody = IdList
+
+// RenameRoutineGroupJSONRequestBody defines body for RenameRoutineGroup for application/json ContentType.
+type RenameRoutineGroupJSONRequestBody = NameInput
+
+// CreateRoutineJSONRequestBody defines body for CreateRoutine for application/json ContentType.
+type CreateRoutineJSONRequestBody = RoutineCreate
+
+// ReorderRoutinesJSONRequestBody defines body for ReorderRoutines for application/json ContentType.
+type ReorderRoutinesJSONRequestBody = RoutineOrder
+
+// UpdateRoutineJSONRequestBody defines body for UpdateRoutine for application/json ContentType.
+type UpdateRoutineJSONRequestBody = RoutineUpdate
+
+// DuplicateRoutineJSONRequestBody defines body for DuplicateRoutine for application/json ContentType.
+type DuplicateRoutineJSONRequestBody = RoutineDuplicate
+
+// ReplaceRoutineItemsJSONRequestBody defines body for ReplaceRoutineItems for application/json ContentType.
+type ReplaceRoutineItemsJSONRequestBody = RoutineItemsUpdate
+
 // CreateSupersetJSONRequestBody defines body for CreateSuperset for application/json ContentType.
 type CreateSupersetJSONRequestBody = SupersetCreate
 
@@ -904,6 +1063,45 @@ type ServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ListRoutineGroups List routine groups
+	// (GET /v1/routine-groups)
+	ListRoutineGroups(w http.ResponseWriter, r *http.Request)
+	// CreateRoutineGroup Add a routine group
+	// (POST /v1/routine-groups)
+	CreateRoutineGroup(w http.ResponseWriter, r *http.Request)
+	// ReorderRoutineGroups Reorder routine groups
+	// (PUT /v1/routine-groups/order)
+	ReorderRoutineGroups(w http.ResponseWriter, r *http.Request)
+	// DeleteRoutineGroup Delete a routine group
+	// (DELETE /v1/routine-groups/{id})
+	DeleteRoutineGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// RenameRoutineGroup Rename a routine group
+	// (PATCH /v1/routine-groups/{id})
+	RenameRoutineGroup(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ListRoutines List routines
+	// (GET /v1/routines)
+	ListRoutines(w http.ResponseWriter, r *http.Request)
+	// CreateRoutine Create a routine
+	// (POST /v1/routines)
+	CreateRoutine(w http.ResponseWriter, r *http.Request)
+	// ReorderRoutines Reorder the routines in one group
+	// (PUT /v1/routines/order)
+	ReorderRoutines(w http.ResponseWriter, r *http.Request)
+	// DeleteRoutine Delete a routine
+	// (DELETE /v1/routines/{id})
+	DeleteRoutine(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetRoutine One routine with its items
+	// (GET /v1/routines/{id})
+	GetRoutine(w http.ResponseWriter, r *http.Request, id IdPath)
+	// UpdateRoutine Rename, edit notes or move a routine
+	// (PATCH /v1/routines/{id})
+	UpdateRoutine(w http.ResponseWriter, r *http.Request, id IdPath)
+	// DuplicateRoutine Duplicate a routine
+	// (POST /v1/routines/{id}/duplicate)
+	DuplicateRoutine(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ReplaceRoutineItems Replace a routine's items
+	// (PUT /v1/routines/{id}/items)
+	ReplaceRoutineItems(w http.ResponseWriter, r *http.Request, id IdPath)
 	// ListSupersets List supersets
 	// (GET /v1/supersets)
 	ListSupersets(w http.ResponseWriter, r *http.Request, params ListSupersetsParams)
@@ -1453,6 +1651,272 @@ func (siw *ServerInterfaceWrapper) RestoreMuscleGroup(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreMuscleGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRoutineGroups operation middleware
+func (siw *ServerInterfaceWrapper) ListRoutineGroups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoutineGroups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRoutineGroup operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoutineGroup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoutineGroup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderRoutineGroups operation middleware
+func (siw *ServerInterfaceWrapper) ReorderRoutineGroups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderRoutineGroups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRoutineGroup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRoutineGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRoutineGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameRoutineGroup operation middleware
+func (siw *ServerInterfaceWrapper) RenameRoutineGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameRoutineGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRoutines operation middleware
+func (siw *ServerInterfaceWrapper) ListRoutines(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoutines(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRoutine operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoutine(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoutine(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderRoutines operation middleware
+func (siw *ServerInterfaceWrapper) ReorderRoutines(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderRoutines(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRoutine operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRoutine(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoutine operation middleware
+func (siw *ServerInterfaceWrapper) GetRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoutine(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRoutine operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRoutine(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DuplicateRoutine operation middleware
+func (siw *ServerInterfaceWrapper) DuplicateRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DuplicateRoutine(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceRoutineItems operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRoutineItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRoutineItems(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2119,6 +2583,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/supersets/{id}/members", wrapper.ReplaceSupersetMembers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/supersets/{id}/archive", wrapper.ArchiveSuperset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/supersets/{id}/unarchive", wrapper.UnarchiveSuperset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/routine-groups", wrapper.ListRoutineGroups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/routine-groups", wrapper.CreateRoutineGroup)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/routine-groups/order", wrapper.ReorderRoutineGroups)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/routine-groups/{id}", wrapper.DeleteRoutineGroup)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/routine-groups/{id}", wrapper.RenameRoutineGroup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/routines", wrapper.ListRoutines)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/routines", wrapper.CreateRoutine)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/routines/order", wrapper.ReorderRoutines)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/routines/{id}", wrapper.DeleteRoutine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/routines/{id}", wrapper.GetRoutine)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/routines/{id}", wrapper.UpdateRoutine)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/routines/{id}/items", wrapper.ReplaceRoutineItems)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/routines/{id}/duplicate", wrapper.DuplicateRoutine)
 
 	return m
 }
@@ -3532,6 +4009,900 @@ func (response RestoreMuscleGroup404JSONResponse) VisitRestoreMuscleGroupRespons
 	return err
 }
 
+type ListRoutineGroupsRequestObject struct {
+}
+
+type ListRoutineGroupsResponseObject interface {
+	VisitListRoutineGroupsResponse(w http.ResponseWriter) error
+}
+
+type ListRoutineGroups200JSONResponse RoutineGroupList
+
+func (response ListRoutineGroups200JSONResponse) VisitListRoutineGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutineGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListRoutineGroups401JSONResponse) VisitListRoutineGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutineGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListRoutineGroups403JSONResponse) VisitListRoutineGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutineGroupRequestObject struct {
+	Body *CreateRoutineGroupJSONRequestBody
+}
+
+type CreateRoutineGroupResponseObject interface {
+	VisitCreateRoutineGroupResponse(w http.ResponseWriter) error
+}
+
+type CreateRoutineGroup201JSONResponse RoutineGroup
+
+func (response CreateRoutineGroup201JSONResponse) VisitCreateRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutineGroup400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateRoutineGroup400JSONResponse) VisitCreateRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutineGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateRoutineGroup401JSONResponse) VisitCreateRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutineGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateRoutineGroup403JSONResponse) VisitCreateRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutineGroup409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateRoutineGroup409JSONResponse) VisitCreateRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutineGroupsRequestObject struct {
+	Body *ReorderRoutineGroupsJSONRequestBody
+}
+
+type ReorderRoutineGroupsResponseObject interface {
+	VisitReorderRoutineGroupsResponse(w http.ResponseWriter) error
+}
+
+type ReorderRoutineGroups204Response struct {
+}
+
+func (response ReorderRoutineGroups204Response) VisitReorderRoutineGroupsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReorderRoutineGroups400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReorderRoutineGroups400JSONResponse) VisitReorderRoutineGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutineGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReorderRoutineGroups401JSONResponse) VisitReorderRoutineGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutineGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReorderRoutineGroups403JSONResponse) VisitReorderRoutineGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutineGroupRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeleteRoutineGroupResponseObject interface {
+	VisitDeleteRoutineGroupResponse(w http.ResponseWriter) error
+}
+
+type DeleteRoutineGroup204Response struct {
+}
+
+func (response DeleteRoutineGroup204Response) VisitDeleteRoutineGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRoutineGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteRoutineGroup401JSONResponse) VisitDeleteRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutineGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteRoutineGroup403JSONResponse) VisitDeleteRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutineGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteRoutineGroup404JSONResponse) VisitDeleteRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameRoutineGroupRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *RenameRoutineGroupJSONRequestBody
+}
+
+type RenameRoutineGroupResponseObject interface {
+	VisitRenameRoutineGroupResponse(w http.ResponseWriter) error
+}
+
+type RenameRoutineGroup200JSONResponse RoutineGroup
+
+func (response RenameRoutineGroup200JSONResponse) VisitRenameRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameRoutineGroup400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RenameRoutineGroup400JSONResponse) VisitRenameRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameRoutineGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RenameRoutineGroup401JSONResponse) VisitRenameRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameRoutineGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RenameRoutineGroup403JSONResponse) VisitRenameRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameRoutineGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RenameRoutineGroup404JSONResponse) VisitRenameRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameRoutineGroup409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RenameRoutineGroup409JSONResponse) VisitRenameRoutineGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutinesRequestObject struct {
+}
+
+type ListRoutinesResponseObject interface {
+	VisitListRoutinesResponse(w http.ResponseWriter) error
+}
+
+type ListRoutines200JSONResponse RoutineList
+
+func (response ListRoutines200JSONResponse) VisitListRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutines401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListRoutines401JSONResponse) VisitListRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutines403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListRoutines403JSONResponse) VisitListRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutineRequestObject struct {
+	Body *CreateRoutineJSONRequestBody
+}
+
+type CreateRoutineResponseObject interface {
+	VisitCreateRoutineResponse(w http.ResponseWriter) error
+}
+
+type CreateRoutine201JSONResponse RoutineDetail
+
+func (response CreateRoutine201JSONResponse) VisitCreateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutine400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateRoutine400JSONResponse) VisitCreateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutine401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateRoutine401JSONResponse) VisitCreateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutine403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateRoutine403JSONResponse) VisitCreateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutine404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateRoutine404JSONResponse) VisitCreateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutinesRequestObject struct {
+	Body *ReorderRoutinesJSONRequestBody
+}
+
+type ReorderRoutinesResponseObject interface {
+	VisitReorderRoutinesResponse(w http.ResponseWriter) error
+}
+
+type ReorderRoutines204Response struct {
+}
+
+func (response ReorderRoutines204Response) VisitReorderRoutinesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReorderRoutines400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReorderRoutines400JSONResponse) VisitReorderRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutines401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReorderRoutines401JSONResponse) VisitReorderRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutines403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReorderRoutines403JSONResponse) VisitReorderRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutines404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReorderRoutines404JSONResponse) VisitReorderRoutinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutineRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeleteRoutineResponseObject interface {
+	VisitDeleteRoutineResponse(w http.ResponseWriter) error
+}
+
+type DeleteRoutine204Response struct {
+}
+
+func (response DeleteRoutine204Response) VisitDeleteRoutineResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRoutine401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteRoutine401JSONResponse) VisitDeleteRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutine403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteRoutine403JSONResponse) VisitDeleteRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutine404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteRoutine404JSONResponse) VisitDeleteRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutineRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetRoutineResponseObject interface {
+	VisitGetRoutineResponse(w http.ResponseWriter) error
+}
+
+type GetRoutine200JSONResponse RoutineDetail
+
+func (response GetRoutine200JSONResponse) VisitGetRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutine401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRoutine401JSONResponse) VisitGetRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutine403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetRoutine403JSONResponse) VisitGetRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutine404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRoutine404JSONResponse) VisitGetRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutineRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *UpdateRoutineJSONRequestBody
+}
+
+type UpdateRoutineResponseObject interface {
+	VisitUpdateRoutineResponse(w http.ResponseWriter) error
+}
+
+type UpdateRoutine200JSONResponse RoutineDetail
+
+func (response UpdateRoutine200JSONResponse) VisitUpdateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutine400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateRoutine400JSONResponse) VisitUpdateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutine401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateRoutine401JSONResponse) VisitUpdateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutine403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateRoutine403JSONResponse) VisitUpdateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutine404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateRoutine404JSONResponse) VisitUpdateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateRoutineRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *DuplicateRoutineJSONRequestBody
+}
+
+type DuplicateRoutineResponseObject interface {
+	VisitDuplicateRoutineResponse(w http.ResponseWriter) error
+}
+
+type DuplicateRoutine201JSONResponse RoutineDetail
+
+func (response DuplicateRoutine201JSONResponse) VisitDuplicateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateRoutine400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DuplicateRoutine400JSONResponse) VisitDuplicateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateRoutine401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DuplicateRoutine401JSONResponse) VisitDuplicateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateRoutine403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DuplicateRoutine403JSONResponse) VisitDuplicateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateRoutine404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DuplicateRoutine404JSONResponse) VisitDuplicateRoutineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRoutineItemsRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *ReplaceRoutineItemsJSONRequestBody
+}
+
+type ReplaceRoutineItemsResponseObject interface {
+	VisitReplaceRoutineItemsResponse(w http.ResponseWriter) error
+}
+
+type ReplaceRoutineItems200JSONResponse RoutineDetail
+
+func (response ReplaceRoutineItems200JSONResponse) VisitReplaceRoutineItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRoutineItems400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReplaceRoutineItems400JSONResponse) VisitReplaceRoutineItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRoutineItems401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReplaceRoutineItems401JSONResponse) VisitReplaceRoutineItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRoutineItems403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReplaceRoutineItems403JSONResponse) VisitReplaceRoutineItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRoutineItems404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReplaceRoutineItems404JSONResponse) VisitReplaceRoutineItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSupersetsRequestObject struct {
 	Params ListSupersetsParams
 }
@@ -4925,6 +6296,45 @@ type StrictServerInterface interface {
 	// RestoreMuscleGroup Restore a deprecated muscle group
 	// (POST /v1/muscle-groups/{id}/restore)
 	RestoreMuscleGroup(ctx context.Context, request RestoreMuscleGroupRequestObject) (RestoreMuscleGroupResponseObject, error)
+	// ListRoutineGroups List routine groups
+	// (GET /v1/routine-groups)
+	ListRoutineGroups(ctx context.Context, request ListRoutineGroupsRequestObject) (ListRoutineGroupsResponseObject, error)
+	// CreateRoutineGroup Add a routine group
+	// (POST /v1/routine-groups)
+	CreateRoutineGroup(ctx context.Context, request CreateRoutineGroupRequestObject) (CreateRoutineGroupResponseObject, error)
+	// ReorderRoutineGroups Reorder routine groups
+	// (PUT /v1/routine-groups/order)
+	ReorderRoutineGroups(ctx context.Context, request ReorderRoutineGroupsRequestObject) (ReorderRoutineGroupsResponseObject, error)
+	// DeleteRoutineGroup Delete a routine group
+	// (DELETE /v1/routine-groups/{id})
+	DeleteRoutineGroup(ctx context.Context, request DeleteRoutineGroupRequestObject) (DeleteRoutineGroupResponseObject, error)
+	// RenameRoutineGroup Rename a routine group
+	// (PATCH /v1/routine-groups/{id})
+	RenameRoutineGroup(ctx context.Context, request RenameRoutineGroupRequestObject) (RenameRoutineGroupResponseObject, error)
+	// ListRoutines List routines
+	// (GET /v1/routines)
+	ListRoutines(ctx context.Context, request ListRoutinesRequestObject) (ListRoutinesResponseObject, error)
+	// CreateRoutine Create a routine
+	// (POST /v1/routines)
+	CreateRoutine(ctx context.Context, request CreateRoutineRequestObject) (CreateRoutineResponseObject, error)
+	// ReorderRoutines Reorder the routines in one group
+	// (PUT /v1/routines/order)
+	ReorderRoutines(ctx context.Context, request ReorderRoutinesRequestObject) (ReorderRoutinesResponseObject, error)
+	// DeleteRoutine Delete a routine
+	// (DELETE /v1/routines/{id})
+	DeleteRoutine(ctx context.Context, request DeleteRoutineRequestObject) (DeleteRoutineResponseObject, error)
+	// GetRoutine One routine with its items
+	// (GET /v1/routines/{id})
+	GetRoutine(ctx context.Context, request GetRoutineRequestObject) (GetRoutineResponseObject, error)
+	// UpdateRoutine Rename, edit notes or move a routine
+	// (PATCH /v1/routines/{id})
+	UpdateRoutine(ctx context.Context, request UpdateRoutineRequestObject) (UpdateRoutineResponseObject, error)
+	// DuplicateRoutine Duplicate a routine
+	// (POST /v1/routines/{id}/duplicate)
+	DuplicateRoutine(ctx context.Context, request DuplicateRoutineRequestObject) (DuplicateRoutineResponseObject, error)
+	// ReplaceRoutineItems Replace a routine's items
+	// (PUT /v1/routines/{id}/items)
+	ReplaceRoutineItems(ctx context.Context, request ReplaceRoutineItemsRequestObject) (ReplaceRoutineItemsResponseObject, error)
 	// ListSupersets List supersets
 	// (GET /v1/supersets)
 	ListSupersets(ctx context.Context, request ListSupersetsRequestObject) (ListSupersetsResponseObject, error)
@@ -5609,6 +7019,388 @@ func (sh *strictHandler) RestoreMuscleGroup(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMuscleGroupResponseObject); ok {
 		if err := validResponse.VisitRestoreMuscleGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoutineGroups operation middleware
+func (sh *strictHandler) ListRoutineGroups(w http.ResponseWriter, r *http.Request) {
+	var request ListRoutineGroupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRoutineGroups(ctx, request.(ListRoutineGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoutineGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoutineGroupsResponseObject); ok {
+		if err := validResponse.VisitListRoutineGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRoutineGroup operation middleware
+func (sh *strictHandler) CreateRoutineGroup(w http.ResponseWriter, r *http.Request) {
+	var request CreateRoutineGroupRequestObject
+
+	var body CreateRoutineGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateRoutineGroup(ctx, request.(CreateRoutineGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRoutineGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRoutineGroupResponseObject); ok {
+		if err := validResponse.VisitCreateRoutineGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderRoutineGroups operation middleware
+func (sh *strictHandler) ReorderRoutineGroups(w http.ResponseWriter, r *http.Request) {
+	var request ReorderRoutineGroupsRequestObject
+
+	var body ReorderRoutineGroupsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReorderRoutineGroups(ctx, request.(ReorderRoutineGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderRoutineGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderRoutineGroupsResponseObject); ok {
+		if err := validResponse.VisitReorderRoutineGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRoutineGroup operation middleware
+func (sh *strictHandler) DeleteRoutineGroup(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeleteRoutineGroupRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteRoutineGroup(ctx, request.(DeleteRoutineGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRoutineGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRoutineGroupResponseObject); ok {
+		if err := validResponse.VisitDeleteRoutineGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameRoutineGroup operation middleware
+func (sh *strictHandler) RenameRoutineGroup(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request RenameRoutineGroupRequestObject
+
+	request.Id = id
+
+	var body RenameRoutineGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RenameRoutineGroup(ctx, request.(RenameRoutineGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameRoutineGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameRoutineGroupResponseObject); ok {
+		if err := validResponse.VisitRenameRoutineGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoutines operation middleware
+func (sh *strictHandler) ListRoutines(w http.ResponseWriter, r *http.Request) {
+	var request ListRoutinesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRoutines(ctx, request.(ListRoutinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoutines")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoutinesResponseObject); ok {
+		if err := validResponse.VisitListRoutinesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRoutine operation middleware
+func (sh *strictHandler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
+	var request CreateRoutineRequestObject
+
+	var body CreateRoutineJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateRoutine(ctx, request.(CreateRoutineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRoutine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRoutineResponseObject); ok {
+		if err := validResponse.VisitCreateRoutineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderRoutines operation middleware
+func (sh *strictHandler) ReorderRoutines(w http.ResponseWriter, r *http.Request) {
+	var request ReorderRoutinesRequestObject
+
+	var body ReorderRoutinesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReorderRoutines(ctx, request.(ReorderRoutinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderRoutines")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderRoutinesResponseObject); ok {
+		if err := validResponse.VisitReorderRoutinesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRoutine operation middleware
+func (sh *strictHandler) DeleteRoutine(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeleteRoutineRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteRoutine(ctx, request.(DeleteRoutineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRoutine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRoutineResponseObject); ok {
+		if err := validResponse.VisitDeleteRoutineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRoutine operation middleware
+func (sh *strictHandler) GetRoutine(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetRoutineRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRoutine(ctx, request.(GetRoutineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoutine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRoutineResponseObject); ok {
+		if err := validResponse.VisitGetRoutineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRoutine operation middleware
+func (sh *strictHandler) UpdateRoutine(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UpdateRoutineRequestObject
+
+	request.Id = id
+
+	var body UpdateRoutineJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateRoutine(ctx, request.(UpdateRoutineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRoutine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRoutineResponseObject); ok {
+		if err := validResponse.VisitUpdateRoutineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DuplicateRoutine operation middleware
+func (sh *strictHandler) DuplicateRoutine(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DuplicateRoutineRequestObject
+
+	request.Id = id
+
+	var body DuplicateRoutineJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DuplicateRoutine(ctx, request.(DuplicateRoutineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DuplicateRoutine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DuplicateRoutineResponseObject); ok {
+		if err := validResponse.VisitDuplicateRoutineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceRoutineItems operation middleware
+func (sh *strictHandler) ReplaceRoutineItems(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request ReplaceRoutineItemsRequestObject
+
+	request.Id = id
+
+	var body ReplaceRoutineItemsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceRoutineItems(ctx, request.(ReplaceRoutineItemsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceRoutineItems")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceRoutineItemsResponseObject); ok {
+		if err := validResponse.VisitReplaceRoutineItemsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

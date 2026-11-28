@@ -100,6 +100,58 @@ func (Unimplemented) RestoreMuscleGroup(context.Context, RestoreMuscleGroupReque
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListRoutineGroups(context.Context, ListRoutineGroupsRequestObject) (ListRoutineGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateRoutineGroup(context.Context, CreateRoutineGroupRequestObject) (CreateRoutineGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderRoutineGroups(context.Context, ReorderRoutineGroupsRequestObject) (ReorderRoutineGroupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteRoutineGroup(context.Context, DeleteRoutineGroupRequestObject) (DeleteRoutineGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RenameRoutineGroup(context.Context, RenameRoutineGroupRequestObject) (RenameRoutineGroupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListRoutines(context.Context, ListRoutinesRequestObject) (ListRoutinesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateRoutine(context.Context, CreateRoutineRequestObject) (CreateRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderRoutines(context.Context, ReorderRoutinesRequestObject) (ReorderRoutinesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteRoutine(context.Context, DeleteRoutineRequestObject) (DeleteRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetRoutine(context.Context, GetRoutineRequestObject) (GetRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateRoutine(context.Context, UpdateRoutineRequestObject) (UpdateRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DuplicateRoutine(context.Context, DuplicateRoutineRequestObject) (DuplicateRoutineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReplaceRoutineItems(context.Context, ReplaceRoutineItemsRequestObject) (ReplaceRoutineItemsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListSupersets(context.Context, ListSupersetsRequestObject) (ListSupersetsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
