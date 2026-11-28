@@ -60,7 +60,12 @@ function ExerciseView({ page }: { page: ExercisePageData }) {
   const archive = useLibMutation((api, archived: boolean) =>
     unwrap(api.POST(archived ? "/v1/exercises/{id}/archive" : "/v1/exercises/{id}/unarchive", { params: { path: { id: exercise.id } } })),
   );
-  const remove = useLibMutation((api) => unwrap(api.DELETE("/v1/exercises/{id}", { params: { path: { id: exercise.id } } })));
+  // Leave before the library refreshes (refetching the deleted exercise would 404 first).
+  const remove = useLibMutation(async (api) => {
+    await unwrap(api.DELETE("/v1/exercises/{id}", { params: { path: { id: exercise.id } } }));
+    toast(`${exercise.name} deleted`);
+    navigate("/exercises");
+  });
 
   const variations = exercise.variations.filter((v) => showArchived || !v.archived);
   return (
@@ -102,13 +107,7 @@ function ExerciseView({ page }: { page: ExercisePageData }) {
             <AlertDialogAction
               variant="destructive"
               onClick={() =>
-                remove.mutate(undefined, {
-                  onSuccess: () => {
-                    toast(`${exercise.name} deleted`);
-                    navigate("/exercises");
-                  },
-                  onError: (err) => toast.error(errorMessage(err)),
-                })
+                remove.mutate(undefined, { onError: (err) => toast.error(errorMessage(err)) })
               }
             >
               Delete
