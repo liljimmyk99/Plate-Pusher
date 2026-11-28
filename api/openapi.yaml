@@ -1582,6 +1582,45 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/workouts/{id}/entries/{entry_id}/sets/expand:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    post:
+      tags: [workouts]
+      operationId: expandShorthand
+      summary: Log sets from shorthand
+      description: |
+        Parses shorthand and logs the sets on an isolated entry, so every client shares one parser:
+        `3x10 @135` (three sets), `3x10 BW` or `3x10 BW+25` (bodyweight exercises), `3x60s` (duration), `10@135` (one set),
+        and one drop set as `10@135 > 8@115 > 6@95`, `10 @135>115>95` (same reps) or `@135 10>8>6` (same weight), in any
+        direction. Case-insensitive; weights take up to two decimals and an optional `lb`/`lbs`. Unreadable input is
+        `400 invalid_shorthand`, with the 1-based position of the problem in `details`. Weights in the wrong form for the
+        exercise (`BW` on a weighted one, seconds on a weight × reps one) are `400 invalid_shorthand` too.
+        With `client_id`, the sets are saved as `<client_id>-1`, `<client_id>-2`, ...; a retry returns the entry unchanged (`200`).
+        Superset entries log round by round instead (`400 invalid_request`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShorthandInput' }
+      responses:
+        '200':
+          description: Already saved under this `client_id`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '201':
+          description: Logged. The entry with every set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1728,6 +1767,7 @@ components:
                 - entry_has_sets
                 - entry_planned
                 - no_target_prompt
+                - invalid_shorthand
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -2474,3 +2514,9 @@ components:
       required: [decision]
       properties:
         decision: { $ref: '#/components/schemas/Decision' }
+    ShorthandInput:
+      type: object
+      required: [shorthand]
+      properties:
+        shorthand: { type: string, minLength: 1, maxLength: 200, examples: ['3x10 @135', '10@135 > 8@115 > 6@95'] }
+        client_id: { type: string, minLength: 1, maxLength: 56 }

@@ -1,0 +1,261 @@
+package domain
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Shorthand for logging (root AGENTS.md §6, use case 6; backend/AGENTS.md):
+//
+//	3x10 @135       three sets of 10 at 135
+//	3x10 BW         three sets of 10 at bodyweight; 3x10 BW+25 adds 25
+//	3x60s           three sets of 60 seconds (3x60s @25 adds weight)
+//	10@135          one set of 10 at 135
+//	10@135 > 8@115 > 6@95   one drop set, one segment per step, any direction
+//	10 @135>115>95  a drop with the same reps each step
+//	@135 10>8>6     a drop with the same weight each step
+//
+// Case-insensitive with flexible spaces; "x" or "×"; weights may carry up to
+// two decimals and an optional lb/lbs unit, and convert to hundredths exactly.
+
+// ShorthandError is input the parser can't read: Pos is the 1-based
+// character position of the problem.
+type ShorthandError struct {
+	Pos   int
+	Issue string
+}
+
+func (e *ShorthandError) Error() string { return fmt.Sprintf("at position %d: %s", e.Pos, e.Issue) }
+
+// Expanded is what shorthand expands into: sets, each with its segments.
+// Bodyweight is true when the input said BW.
+type Expanded struct {
+	Sets       [][]Seg
+	Bodyweight bool
+	Duration   bool
+}
+
+type scanner struct {
+	s   []rune
+	pos int
+}
+
+func (sc *scanner) ws() {
+	for sc.pos < len(sc.s) && (sc.s[sc.pos] == ' ' || sc.s[sc.pos] == '\t') {
+		sc.pos++
+	}
+}
+
+func (sc *scanner) peek() rune {
+	if sc.pos >= len(sc.s) {
+		return 0
+	}
+	return sc.s[sc.pos]
+}
+
+func (sc *scanner) fail(issue string) *ShorthandError { return &ShorthandError{Pos: sc.pos + 1, Issue: issue} }
+
+func (sc *scanner) eat(r rune) bool {
+	sc.ws()
+	if sc.peek() == r {
+		sc.pos++
+		return true
+	}
+	return false
+}
+
+func (sc *scanner) word(w string) bool {
+	sc.ws()
+	rs := []rune(w)
+	if sc.pos+len(rs) > len(sc.s) || string(sc.s[sc.pos:sc.pos+len(rs)]) != w {
+		return false
+	}
+	sc.pos += len(rs)
+	return true
+}
+
+func isDigit(r rune) bool { return r >= '0' && r <= '9' }
+
+// integer reads a whole number of at most 6 digits.
+func (sc *scanner) integer(what string) (int64, *ShorthandError) {
+	sc.ws()
+	start := sc.pos
+	var n int64
+	for isDigit(sc.peek()) {
+		if sc.pos-start >= 6 {
+			return 0, sc.fail(what + " is too large")
+		}
+		n = n*10 + int64(sc.peek()-'0')
+		sc.pos++
+	}
+	if sc.pos == start {
+		return 0, sc.fail("expected " + what)
+	}
+	return n, nil
+}
+
+// weight reads a number with up to two decimals, and an optional unit, as
+// hundredths of a pound.
+func (sc *scanner) weight() (int64, *ShorthandError) {
+	whole, err := sc.integer("a weight")
+	if err != nil {
+		return 0, err
+	}
+	w := whole * 100
+	if sc.peek() == '.' {
+		sc.pos++
+		scale := int64(10)
+		digits := 0
+		for isDigit(sc.peek()) {
+			if digits == 2 {
+				return 0, sc.fail("use at most two decimals")
+			}
+			w += int64(sc.peek()-'0') * scale
+			scale /= 10
+			digits++
+			sc.pos++
+		}
+		if digits == 0 {
+			return 0, sc.fail("expected digits after the decimal point")
+		}
+	}
+	if !sc.word("lbs") {
+		sc.word("lb")
+	}
+	return w, nil
+}
+
+func (sc *scanner) end() *ShorthandError {
+	sc.ws()
+	if sc.pos < len(sc.s) {
+		return sc.fail(fmt.Sprintf("unexpected %q", string(sc.s[sc.pos])))
+	}
+	return nil
+}
+
+func repsSeg(reps, weight int64) Seg { r := reps; return Seg{Weight: weight, Reps: &r} }
+
+// ParseShorthand expands shorthand into sets.
+func ParseShorthand(input string) (Expanded, *ShorthandError) {
+	sc := &scanner{s: []rune(strings.ToLower(input))}
+	sc.ws()
+	if sc.pos == len(sc.s) {
+		return Expanded{}, sc.fail("enter sets like 3x10 @135")
+	}
+	if sc.eat('@') { // @W R>R>R
+		w, err := sc.weight()
+		if err != nil {
+			return Expanded{}, err
+		}
+		var set []Seg
+		for {
+			r, err := sc.integer("reps")
+			if err != nil {
+				return Expanded{}, err
+			}
+			set = append(set, repsSeg(r, w))
+			if !sc.eat('>') {
+				break
+			}
+		}
+		if len(set) < 2 {
+			return Expanded{}, sc.fail("a drop set needs at least two steps, like @135 10>8>6")
+		}
+		return Expanded{Sets: [][]Seg{set}}, sc.end()
+	}
+	first, err := sc.integer("a number")
+	if err != nil {
+		return Expanded{}, err
+	}
+	switch {
+	case sc.eat('x') || sc.eat('×'):
+		return sc.setsTail(first)
+	case sc.eat('@'):
+		return sc.dropTail(first)
+	default:
+		sc.ws()
+		return Expanded{}, sc.fail("expected x (as in 3x10) or @ (as in 10@135)")
+	}
+}
+
+// setsTail parses what follows "N x": "R @W", "R BW[+W]" or "Ds [@W]".
+func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
+	if n < 1 || n > MaxSets {
+		return Expanded{}, &ShorthandError{Pos: 1, Issue: "sets must be between 1 and 99"}
+	}
+	v, err := sc.integer("reps or seconds")
+	if err != nil {
+		return Expanded{}, err
+	}
+	out := Expanded{}
+	sc.ws()
+	if sc.peek() == 's' {
+		sc.pos++
+		var w int64
+		if sc.eat('@') {
+			if w, err = sc.weight(); err != nil {
+				return Expanded{}, err
+			}
+		}
+		secs := v
+		out.Duration = true
+		for i := int64(0); i < n; i++ {
+			s := secs
+			out.Sets = append(out.Sets, []Seg{{Weight: w, Seconds: &s}})
+		}
+		return out, sc.end()
+	}
+	var w int64
+	switch {
+	case sc.eat('@'):
+		if w, err = sc.weight(); err != nil {
+			return Expanded{}, err
+		}
+	case sc.word("bw"):
+		out.Bodyweight = true
+		if sc.eat('+') {
+			if w, err = sc.weight(); err != nil {
+				return Expanded{}, err
+			}
+		}
+	default:
+		sc.ws()
+		return Expanded{}, sc.fail("add a weight, like @135 or BW")
+	}
+	for i := int64(0); i < n; i++ {
+		out.Sets = append(out.Sets, []Seg{repsSeg(v, w)})
+	}
+	return out, sc.end()
+}
+
+// dropTail parses what follows "R @": "W" (one set), then "> R@W" steps or
+// "> W" steps with the same reps.
+func (sc *scanner) dropTail(reps int64) (Expanded, *ShorthandError) {
+	w, err := sc.weight()
+	if err != nil {
+		return Expanded{}, err
+	}
+	set := []Seg{repsSeg(reps, w)}
+	for sc.eat('>') {
+		start := sc.pos
+		n, err := sc.weight()
+		if err != nil {
+			return Expanded{}, err
+		}
+		if sc.eat('@') { // R@W: the number read was reps
+			if n%100 != 0 {
+				sc.pos = start
+				sc.ws()
+				return Expanded{}, sc.fail("reps are whole numbers")
+			}
+			sw, err := sc.weight()
+			if err != nil {
+				return Expanded{}, err
+			}
+			set = append(set, repsSeg(n/100, sw))
+		} else { // W: same reps as the first step
+			set = append(set, repsSeg(reps, n))
+		}
+	}
+	return Expanded{Sets: [][]Seg{set}}, sc.end()
+}

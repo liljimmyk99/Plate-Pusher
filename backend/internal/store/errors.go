@@ -39,6 +39,8 @@ type RuleError struct {
 	Status  int
 	Code    string
 	Message string
+	// Field and Issue, when set, become the error's details entry.
+	Field, Issue string
 }
 
 func (e *RuleError) Error() string { return e.Code }

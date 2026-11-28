@@ -62,7 +62,16 @@ func writeStoreError(w http.ResponseWriter, err error) bool {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(validationError(ve))
 	case errors.As(err, &re):
-		writeError(w, re.Status, api.ErrorErrorCode(re.Code), re.Message)
+		e := newError(api.ErrorErrorCode(re.Code), re.Message)
+		if re.Field != "" {
+			e.Error.Details = &[]struct {
+				Field string `json:"field"`
+				Issue string `json:"issue"`
+			}{{Field: re.Field, Issue: re.Issue}}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(re.Status)
+		_ = json.NewEncoder(w).Encode(e)
 	default:
 		return false
 	}
