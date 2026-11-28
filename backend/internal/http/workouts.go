@@ -35,6 +35,18 @@ func toEntry(e store.Entry) api.WorkoutEntry {
 		Variant: nullable.NewNullNullable[api.Variant](), Superset: nullable.NewNullNullable[api.Superset](),
 		SwappedFrom: nullable.NewNullNullable[api.Variant](), Notes: nullableOf(e.Notes),
 		Sets: toSets(e.Sets), LastSets: toSets(e.LastSets),
+		TargetPrompts: make([]api.TargetPrompt, len(e.Prompts)), TargetDecision: nullable.NewNullNullable[api.Decision](),
+	}
+	for i, p := range e.Prompts {
+		out.TargetPrompts[i] = api.TargetPrompt{
+			VariantId: fmtID(p.VariantID), ExerciseName: p.ExerciseName, VariationName: p.VariationName, Style: api.Style(p.Style),
+			CurrentWeight: nullableOf(p.CurrentWeight), LoggedWeight: nullableOf(p.LoggedWeight),
+			CurrentSeconds: nullableInt(p.CurrentSeconds), LoggedSeconds: nullableInt(p.LoggedSeconds),
+			CurrentSteps: nullableSlice(p.CurrentSteps), LoggedSteps: nullableSlice(p.LoggedSteps),
+		}
+	}
+	if e.TargetDecision != nil {
+		out.TargetDecision.Set(api.Decision(*e.TargetDecision))
 	}
 	if e.Variant != nil {
 		out.Variant.Set(toVariant(*e.Variant))
@@ -142,5 +154,29 @@ func (s *Server) FinishWorkout(ctx context.Context, req api.FinishWorkoutRequest
 	if err != nil {
 		return nil, err
 	}
-	return api.FinishWorkout200JSONResponse{Workout: toWorkout(w), Totals: toTotals(t)}, nil
+	un := store.Unanswered(w)
+	prompts := make([]api.WorkoutEntry, len(un))
+	for i, e := range un {
+		prompts[i] = toEntry(e)
+	}
+	return api.FinishWorkout200JSONResponse{Workout: toWorkout(w), Totals: toTotals(t), UnansweredPrompts: prompts}, nil
+}
+
+func nullableSlice(v []int64) nullable.Nullable[[]int64] {
+	if v == nil {
+		return nullable.NewNullNullable[[]int64]()
+	}
+	return nullable.NewNullableWithValue(v)
+}
+
+func (s *Server) DecideTarget(ctx context.Context, req api.DecideTargetRequestObject) (api.DecideTargetResponseObject, error) {
+	uid, wid, eid, err := entryPath(ctx, req.Id, req.EntryId)
+	if err != nil {
+		return nil, err
+	}
+	e, err := store.DecideTarget(ctx, s.data, uid, wid, eid, string(req.Body.Decision))
+	if err != nil {
+		return nil, err
+	}
+	return api.DecideTarget200JSONResponse(toEntry(e)), nil
 }
