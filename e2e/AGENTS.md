@@ -38,7 +38,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M0 | Sign in, sign out (revokes the session), wrong password, expired session, forced password change, change password in Settings, lock-out after 10 failures | `auth.spec.ts` |
 | M0 | Sidebar screens; profile menu opens Settings and Sign out; Admin shows only for admins; a member can't open Admin; phone navigation sheet | `shell.spec.ts` |
 | M0 | `/healthz`, HTTPS, security headers and HSTS on the stack; no CSP violations | `smoke.spec.ts` |
-| M1 | Create exercises (weighted, bodyweight, assisted, duration) with a primary and secondary muscle group and how-to notes; archive one with history, delete one without | `library.spec.ts` |
+| M1 | Create exercises (weighted, bodyweight, assisted, duration) with a primary and secondary muscle group and how-to notes; archive one, delete one without history | `library.spec.ts` |
 | M1 | Variations: a new exercise gets "Standard"; add, rename and archive variations; the exercise page groups variants by variation | `variations.spec.ts` |
 | M1 | Muscle groups: deprecate one in use (hidden from pickers, kept on exercises), restore it, delete an unused one; delete refused when in use | `muscle-groups.spec.ts` |
 | M1 | First sign-in: each split creates its routine groups; Skip creates none; the weekly goal is saved | `onboarding.spec.ts` |
@@ -52,6 +52,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M2 | Log a full routine on `phone` with one-tap Done; the weight stepper follows the weight step setting | `logging.spec.ts` |
 | M2 | Shorthand (straight and every drop form, including rising steps), a planned drop set, an unplanned drop, superset rounds with a drop-set member | `logging.spec.ts` |
 | M2 | Skip, swap, add, Start Empty Workout | `deviations.spec.ts` |
+| M2 | An exercise, variation, variant and superset with logged sets can't be deleted (409), only archived; `load` is locked after history (moved from M1) | `history.spec.ts` |
 | M2 | Target prompt (straight and drop): Update changes the target, Keep doesn't; the logged weights are kept either way | `target-prompts.spec.ts` |
 | M2 | Reload mid-workout resumes it; a failed set save shows Retry | `logging.spec.ts` |
 | M2 | Editing a target or routine afterwards leaves past workouts unchanged; logging doesn't change a routine's modified date | `history.spec.ts` |

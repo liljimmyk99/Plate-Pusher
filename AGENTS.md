@@ -276,6 +276,8 @@ Rules:
 - **Assisted exercises** (decided 2026-11-26): for `assisted` exercises lower is better everywhere. The working weight is the **least** assistance across the entry's sets; target prompts compare that; PRs are "least assistance" and "most reps at an assistance"; progression charts plot assistance with "lower is better" labelled; no estimated 1RM; no volume.
 - **Tracking detail** (decided 2026-11-26): every set is stored; shorthand expands into sets; a drop set is one set with several segments.
 - **Exercise types in v1** (decided 2026-11-26): `weight_reps` (with load `weighted`, `bodyweight` or `assisted`) and `duration` (sets × time). Nothing else.
+- **History checks before M2** (decided 2026-11-28): M1 has no log tables, so the "has logged sets" checks (exercises, variations, variants, supersets; `load` locking) live in one store helper that answers "no history" until M2 adds `workouts`, `logged_sets` and `set_segments` and gives it a real body (plus the trigger safety net). The M1 endpoints already return the `409 *_has_history` and `409 load_locked` codes. The "archive one with history" gate item moves to M2.
+- **Milestone delivery** (decided 2026-11-28): each milestone is built on its own branch (`m1-library`, …) from `master`, with one sub-PR per issue merged into it, then one PR into `master` once the milestone's gate passes.
 
 ### Open (deferred to the design phase)
 
