@@ -14,6 +14,7 @@ import { savedKeepAwake, savedWeightStep } from "@/lib/loggingPrefs";
 import { variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { AddEntryDialogs, EntryMenu, WorkoutMenu, type AddMode } from "./Deviations";
 import { EntryView } from "./EntryView";
 import { SupersetView } from "./SupersetView";
 import { useDraftStore } from "./useDrafts";
@@ -91,6 +92,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
   const drafts = useDraftStore(workout.id, weightStep);
   const [index, setIndex] = useState(() => firstOpenEntry(workout));
   const [listOpen, setListOpen] = useState(false);
+  const [addMode, setAddMode] = useState<AddMode>(null);
   const finish = useFinishWorkout();
 
   const entries = workout.entries;
@@ -113,7 +115,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
   return (
     <Frame>
       <header className="flex items-center gap-2 border-b border-sidebar-border px-3 pt-3 pb-2.5">
-        <div className="size-11" aria-hidden />
+        <WorkoutMenu workout={workout} onAdd={setAddMode} />
         <div className="min-w-0 flex-1 text-center">
           <h1 className="m-0 truncate font-heading text-[17px] font-semibold">{title}</h1>
           <p className="m-0 text-xs text-muted-foreground tabular-nums">
@@ -139,17 +141,33 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
 
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-[18px]">
         {!entry ? (
-          <div className="flex flex-col gap-2 rounded-xl border border-dashed border-planned-border p-5">
+          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-planned-border p-5">
             <p className="m-0 font-semibold">No exercises yet</p>
             <p className="m-0 text-sm text-muted-foreground">Add an exercise or a superset to start logging.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button className="h-12" onClick={() => setAddMode("exercise")}>
+                + Add exercise
+              </Button>
+              <Button variant="outline" className="h-12" onClick={() => setAddMode("superset")}>
+                + Add superset
+              </Button>
+            </div>
           </div>
         ) : entry.variant ? (
-          <EntryView workoutId={workout.id} entry={entry} drafts={drafts(entry, entry.variant)} weightStep={weightStep} />
+          <EntryView
+            key={`${entry.id}:${entry.variant.id}`}
+            workoutId={workout.id}
+            entry={entry}
+            drafts={drafts(entry, entry.variant)}
+            weightStep={weightStep}
+            menu={<EntryMenu workoutId={workout.id} entry={entry} />}
+          />
         ) : (
           <SupersetView
             key={entry.id}
             entry={entry}
             weightStep={weightStep}
+            menu={<EntryMenu workoutId={workout.id} entry={entry} />}
             drafts={(variantId, round) => drafts(entry, entry.superset!.members.find((m) => m.variant.id === variantId)!.variant, { round })}
           />
         )}
@@ -184,6 +202,16 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
           <ChevronRight aria-hidden />
         </Button>
       </footer>
+
+      <AddEntryDialogs
+        workout={workout}
+        mode={addMode}
+        onClose={() => setAddMode(null)}
+        onAdded={(n) => {
+          setAddMode(null);
+          setIndex(n);
+        }}
+      />
 
       <Sheet open={listOpen} onOpenChange={setListOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
