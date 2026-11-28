@@ -61,6 +61,8 @@ tags:
     description: The exercise library and each exercise's variations.
   - name: variants
     description: "The plan for each way of doing an exercise: one per variation, context, style and scheme, each with its own target load."
+  - name: supersets
+    description: "Reusable ordered groups of two or more members, done back to back in rounds."
 
 paths:
   /healthz:
@@ -691,6 +693,156 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/supersets:
+    get:
+      tags: [supersets]
+      operationId: listSupersets
+      summary: List supersets
+      description: Newest first, each with its members in order and the routines that use it. Archived ones only with `include_archived=true`.
+      parameters:
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupersetList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [supersets]
+      operationId: createSuperset
+      summary: Create a superset
+      description: |
+        At least two members (`400 superset_too_small`). Each member is a scheme for any variation, including the same exercise
+        more than once with different variations or schemes; the server creates a variant whose context is this superset for each.
+        The same variant twice is `400 superset_duplicate_member`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupersetCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Superset' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/supersets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [supersets]
+      operationId: getSuperset
+      summary: One superset
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Superset' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [supersets]
+      operationId: renameSuperset
+      summary: Rename a superset
+      description: '`name: null` clears the name.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupersetUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Superset' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [supersets]
+      operationId: deleteSuperset
+      summary: Delete an unused superset
+      description: '`409 superset_has_history` when it has logged sets (archive it instead); `409 superset_in_use` when a routine uses it. Deletes its member variants too.'
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/supersets/{id}/members:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    put:
+      tags: [supersets]
+      operationId: replaceSupersetMembers
+      summary: Replace or reorder a superset's members
+      description: |
+        The full ordered list. Keep a member by its `variant_id` (one of this superset's variants), or send a `scheme` to add one.
+        A removed member's variant is kept with its history. At least two members; no variant twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupersetMembersUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Superset' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/supersets/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [supersets]
+      operationId: archiveSuperset
+      summary: Archive a superset
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Superset' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/supersets/{id}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [supersets]
+      operationId: unarchiveSuperset
+      summary: Unarchive a superset
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Superset' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -818,6 +970,10 @@ components:
                 - drop_too_short
                 - drop_needs_weight_reps
                 - negative_weight
+                - superset_too_small
+                - superset_duplicate_member
+                - superset_has_history
+                - superset_in_use
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -1118,3 +1274,58 @@ components:
           required: [variant]
           properties:
             variant: { $ref: '#/components/schemas/Variant' }
+    SupersetMember:
+      type: object
+      required: [position, variant]
+      properties:
+        position: { type: integer, minimum: 1, description: '1 is A, 2 is B, and so on.' }
+        variant: { $ref: '#/components/schemas/Variant' }
+    Superset:
+      type: object
+      required: [id, name, archived, members, used_by, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: [string, 'null'] }
+        archived: { type: boolean }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/SupersetMember' }
+        used_by:
+          type: array
+          items: { $ref: '#/components/schemas/RoutineRef' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+    SupersetList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Superset' }
+    SupersetMemberInput:
+      type: object
+      description: Exactly one of `variant_id` (an existing member of this superset) or `scheme` (get or create in this superset).
+      properties:
+        variant_id: { $ref: '#/components/schemas/Id' }
+        scheme: { $ref: '#/components/schemas/VariantScheme' }
+    SupersetCreate:
+      type: object
+      required: [members]
+      properties:
+        name: { type: string, maxLength: 80 }
+        members:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/SupersetMemberInput' }
+    SupersetUpdate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: [string, 'null'], maxLength: 80 }
+    SupersetMembersUpdate:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/SupersetMemberInput' }
