@@ -19,6 +19,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for Decision.
+const (
+	DecisionKeep   Decision = "keep"
+	DecisionUpdate Decision = "update"
+)
+
+// Valid indicates whether the value is a known member of the Decision enum.
+func (e Decision) Valid() bool {
+	switch e {
+	case DecisionKeep:
+		return true
+	case DecisionUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorErrorCode.
 const (
 	ErrorErrorCodeAdminRequired           ErrorErrorCode = "admin_required"
@@ -39,6 +57,7 @@ const (
 	ErrorErrorCodeMuscleGroupExists       ErrorErrorCode = "muscle_group_exists"
 	ErrorErrorCodeMuscleGroupInUse        ErrorErrorCode = "muscle_group_in_use"
 	ErrorErrorCodeNegativeWeight          ErrorErrorCode = "negative_weight"
+	ErrorErrorCodeNoTargetPrompt          ErrorErrorCode = "no_target_prompt"
 	ErrorErrorCodeNotFound                ErrorErrorCode = "not_found"
 	ErrorErrorCodeNotImplemented          ErrorErrorCode = "not_implemented"
 	ErrorErrorCodePasswordChangeRequired  ErrorErrorCode = "password_change_required"
@@ -102,6 +121,8 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeMuscleGroupInUse:
 		return true
 	case ErrorErrorCodeNegativeWeight:
+		return true
+	case ErrorErrorCodeNoTargetPrompt:
 		return true
 	case ErrorErrorCodeNotFound:
 		return true
@@ -294,6 +315,7 @@ const (
 	VariantConflictErrorCodeMuscleGroupExists       VariantConflictErrorCode = "muscle_group_exists"
 	VariantConflictErrorCodeMuscleGroupInUse        VariantConflictErrorCode = "muscle_group_in_use"
 	VariantConflictErrorCodeNegativeWeight          VariantConflictErrorCode = "negative_weight"
+	VariantConflictErrorCodeNoTargetPrompt          VariantConflictErrorCode = "no_target_prompt"
 	VariantConflictErrorCodeNotFound                VariantConflictErrorCode = "not_found"
 	VariantConflictErrorCodeNotImplemented          VariantConflictErrorCode = "not_implemented"
 	VariantConflictErrorCodePasswordChangeRequired  VariantConflictErrorCode = "password_change_required"
@@ -357,6 +379,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeMuscleGroupInUse:
 		return true
 	case VariantConflictErrorCodeNegativeWeight:
+		return true
+	case VariantConflictErrorCodeNoTargetPrompt:
 		return true
 	case VariantConflictErrorCodeNotFound:
 		return true
@@ -445,6 +469,9 @@ type CurrentWorkout struct {
 //
 // Examples: 2026-11-28
 type Date = openapi_types.Date
+
+// Decision defines model for Decision.
+type Decision string
 
 // EntryCreate Exactly one of `variant_id` (an isolated variant), `superset_id` or `scheme`.
 type EntryCreate struct {
@@ -973,6 +1000,31 @@ type SupersetUpdate struct {
 	Name nullable.Nullable[string] `json:"name"`
 }
 
+// TargetDecision defines model for TargetDecision.
+type TargetDecision struct {
+	Decision Decision `json:"decision"`
+}
+
+// TargetPrompt A variant whose logged load differs from its target. Straight weight × reps: `current_weight` and `logged_weight` (the
+// working weight). Straight duration: `current_seconds` and `logged_seconds`. Drop: `current_steps` and `logged_steps`
+// (the first logged set's step weights). The other fields are null.
+type TargetPrompt struct {
+	CurrentSeconds nullable.Nullable[int]     `json:"current_seconds"`
+	CurrentSteps   nullable.Nullable[[]int64] `json:"current_steps"`
+	CurrentWeight  nullable.Nullable[int64]   `json:"current_weight"`
+	ExerciseName   string                     `json:"exercise_name"`
+	LoggedSeconds  nullable.Nullable[int]     `json:"logged_seconds"`
+	LoggedSteps    nullable.Nullable[[]int64] `json:"logged_steps"`
+	LoggedWeight   nullable.Nullable[int64]   `json:"logged_weight"`
+	Style          Style                      `json:"style"`
+
+	// VariantId Opaque identifier.
+	//
+	// Examples: 42
+	VariantId     Id     `json:"variant_id"`
+	VariationName string `json:"variation_name"`
+}
+
 // Timestamp defines model for Timestamp.
 type Timestamp = time.Time
 
@@ -1159,7 +1211,14 @@ type WorkoutEntry struct {
 
 	// SwappedFrom The planned variant, when this entry was swapped for another.
 	SwappedFrom nullable.Nullable[Variant] `json:"swapped_from"`
-	Variant     nullable.Nullable[Variant] `json:"variant"`
+
+	// TargetDecision The answer to the prompt, or null while unanswered. Logging another set mid-workout clears it.
+	TargetDecision nullable.Nullable[Decision] `json:"target_decision"`
+
+	// TargetPrompts Variants of this entry whose logged load differs from their target (one for an isolated entry, one per differing
+	// member for a superset). Empty when everything matched. Recomputed whenever sets change.
+	TargetPrompts []TargetPrompt             `json:"target_prompts"`
+	Variant       nullable.Nullable[Variant] `json:"variant"`
 }
 
 // WorkoutEntryStatus defines model for WorkoutEntry.Status.
@@ -1180,8 +1239,11 @@ type WorkoutStart struct {
 
 // WorkoutSummary defines model for WorkoutSummary.
 type WorkoutSummary struct {
-	Totals  WorkoutTotals `json:"totals"`
-	Workout Workout       `json:"workout"`
+	Totals WorkoutTotals `json:"totals"`
+
+	// UnansweredPrompts Entries with target prompts not yet answered, in workout order; answer them with `target-decision`.
+	UnansweredPrompts []WorkoutEntry `json:"unanswered_prompts"`
+	Workout           Workout        `json:"workout"`
 }
 
 // WorkoutTotals defines model for WorkoutTotals.
@@ -1345,6 +1407,9 @@ type UpdateSetJSONRequestBody = SetUpdate
 
 // SwapWorkoutEntryJSONRequestBody defines body for SwapWorkoutEntry for application/json ContentType.
 type SwapWorkoutEntryJSONRequestBody = EntrySwap
+
+// DecideTargetJSONRequestBody defines body for DecideTarget for application/json ContentType.
+type DecideTargetJSONRequestBody = TargetDecision
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1567,6 +1632,9 @@ type ServerInterface interface {
 	// SwapWorkoutEntry Swap an exercise for another
 	// (POST /v1/workouts/{id}/entries/{entry_id}/swap)
 	SwapWorkoutEntry(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath)
+	// DecideTarget Answer an entry's target prompt
+	// (POST /v1/workouts/{id}/entries/{entry_id}/target-decision)
+	DecideTarget(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath)
 	// UnskipWorkoutEntry Undo a skip
 	// (POST /v1/workouts/{id}/entries/{entry_id}/unskip)
 	UnskipWorkoutEntry(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath)
@@ -3354,6 +3422,41 @@ func (siw *ServerInterfaceWrapper) SwapWorkoutEntry(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// DecideTarget operation middleware
+func (siw *ServerInterfaceWrapper) DecideTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entry_id" -------------
+	var entryId EntryIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entry_id", r.PathValue("entry_id"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entry_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideTarget(w, r, id, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnskipWorkoutEntry operation middleware
 func (siw *ServerInterfaceWrapper) UnskipWorkoutEntry(w http.ResponseWriter, r *http.Request) {
 
@@ -3610,6 +3713,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/skip", wrapper.SkipWorkoutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/unskip", wrapper.UnskipWorkoutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/swap", wrapper.SwapWorkoutEntry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/target-decision", wrapper.DecideTarget)
 
 	return m
 }
@@ -8672,6 +8776,100 @@ func (response SwapWorkoutEntry409JSONResponse) VisitSwapWorkoutEntryResponse(w 
 	return err
 }
 
+type DecideTargetRequestObject struct {
+	Id      IdPath      `json:"id"`
+	EntryId EntryIdPath `json:"entry_id"`
+	Body    *DecideTargetJSONRequestBody
+}
+
+type DecideTargetResponseObject interface {
+	VisitDecideTargetResponse(w http.ResponseWriter) error
+}
+
+type DecideTarget200JSONResponse WorkoutEntry
+
+func (response DecideTarget200JSONResponse) VisitDecideTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTarget400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DecideTarget400JSONResponse) VisitDecideTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTarget401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DecideTarget401JSONResponse) VisitDecideTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTarget403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DecideTarget403JSONResponse) VisitDecideTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTarget404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DecideTarget404JSONResponse) VisitDecideTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTarget409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DecideTarget409JSONResponse) VisitDecideTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UnskipWorkoutEntryRequestObject struct {
 	Id      IdPath      `json:"id"`
 	EntryId EntryIdPath `json:"entry_id"`
@@ -9050,6 +9248,9 @@ type StrictServerInterface interface {
 	// SwapWorkoutEntry Swap an exercise for another
 	// (POST /v1/workouts/{id}/entries/{entry_id}/swap)
 	SwapWorkoutEntry(ctx context.Context, request SwapWorkoutEntryRequestObject) (SwapWorkoutEntryResponseObject, error)
+	// DecideTarget Answer an entry's target prompt
+	// (POST /v1/workouts/{id}/entries/{entry_id}/target-decision)
+	DecideTarget(ctx context.Context, request DecideTargetRequestObject) (DecideTargetResponseObject, error)
 	// UnskipWorkoutEntry Undo a skip
 	// (POST /v1/workouts/{id}/entries/{entry_id}/unskip)
 	UnskipWorkoutEntry(ctx context.Context, request UnskipWorkoutEntryRequestObject) (UnskipWorkoutEntryResponseObject, error)
@@ -11175,6 +11376,40 @@ func (sh *strictHandler) SwapWorkoutEntry(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SwapWorkoutEntryResponseObject); ok {
 		if err := validResponse.VisitSwapWorkoutEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideTarget operation middleware
+func (sh *strictHandler) DecideTarget(w http.ResponseWriter, r *http.Request, id IdPath, entryId EntryIdPath) {
+	var request DecideTargetRequestObject
+
+	request.Id = id
+	request.EntryId = entryId
+
+	var body DecideTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecideTarget(ctx, request.(DecideTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideTargetResponseObject); ok {
+		if err := validResponse.VisitDecideTargetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -308,6 +308,10 @@ func (Unimplemented) SwapWorkoutEntry(context.Context, SwapWorkoutEntryRequestOb
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) DecideTarget(context.Context, DecideTargetRequestObject) (DecideTargetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UnskipWorkoutEntry(context.Context, UnskipWorkoutEntryRequestObject) (UnskipWorkoutEntryResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -1021,7 +1021,7 @@ export interface paths {
         put?: never;
         /**
          * Finish the workout in progress
-         * @description Sets `finished_at` and returns the summary. Pending entries with logged sets become `done`; pending entries without any
+         * @description Sets `finished_at` and returns the summary, including the target prompts not answered yet. Pending entries with logged sets become `done`; pending entries without any
          *     become `skipped`. Finishing a workout that is already finished is `409 workout_finished`.
          */
         post: operations["finishWorkout"];
@@ -1231,6 +1231,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workouts/{id}/entries/{entry_id}/target-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an entry's target prompt
+         * @description `update` changes the target load of the entry's own variants (the isolated variant, the substitute for a swapped entry,
+         *     or each superset member with a prompt): a straight variant's target becomes the working weight (heaviest first-segment
+         *     weight, least assistance for an assisted exercise) or the longest duration; a drop variant's step weights become the
+         *     first logged set's. `keep` changes nothing. Either way the logged weights are kept and the scheme never changes.
+         *     `409 no_target_prompt` when the entry has nothing to ask.
+         */
+        post: operations["decideTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1248,7 +1275,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1612,6 +1639,13 @@ export interface components {
             notes: string | null;
             sets: components["schemas"]["LoggedSet"][];
             last_sets: components["schemas"]["LoggedSet"][];
+            /**
+             * @description Variants of this entry whose logged load differs from their target (one for an isolated entry, one per differing
+             *     member for a superset). Empty when everything matched. Recomputed whenever sets change.
+             */
+            target_prompts: components["schemas"]["TargetPrompt"][];
+            /** @description The answer to the prompt, or null while unanswered. Logging another set mid-workout clears it. */
+            target_decision: components["schemas"]["Decision"] | null;
         };
         Workout: {
             id: components["schemas"]["Id"];
@@ -1639,6 +1673,8 @@ export interface components {
         WorkoutSummary: {
             workout: components["schemas"]["Workout"];
             totals: components["schemas"]["WorkoutTotals"];
+            /** @description Entries with target prompts not yet answered, in workout order; answer them with `target-decision`. */
+            unanswered_prompts: components["schemas"]["WorkoutEntry"][];
         };
         /** @description Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
         SegmentInput: {
@@ -1673,6 +1709,30 @@ export interface components {
         };
         EntryUpdate: {
             notes: string | null;
+        };
+        /**
+         * @description A variant whose logged load differs from its target. Straight weight × reps: `current_weight` and `logged_weight` (the
+         *     working weight). Straight duration: `current_seconds` and `logged_seconds`. Drop: `current_steps` and `logged_steps`
+         *     (the first logged set's step weights). The other fields are null.
+         */
+        TargetPrompt: {
+            variant_id: components["schemas"]["Id"];
+            exercise_name: string;
+            variation_name: string;
+            style: components["schemas"]["Style"];
+            /** Format: int64 */
+            current_weight: number | null;
+            /** Format: int64 */
+            logged_weight: number | null;
+            current_seconds: number | null;
+            logged_seconds: number | null;
+            current_steps: number[] | null;
+            logged_steps: number[] | null;
+        };
+        /** @enum {string} */
+        Decision: "update" | "keep";
+        TargetDecision: {
+            decision: components["schemas"]["Decision"];
         };
     };
     responses: {
@@ -3779,6 +3839,38 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EntrySwap"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    decideTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetDecision"];
             };
         };
         responses: {

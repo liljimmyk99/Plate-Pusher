@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
 // Entry statuses (root AGENTS.md §5).
@@ -46,6 +48,53 @@ type Entry struct {
 	TargetDecision *string
 	Sets           []LoggedSet
 	LastSets       []LoggedSet
+	Prompts        []EntryPrompt
+}
+
+// EntryPrompt is a target prompt for one of an entry's variants.
+type EntryPrompt struct {
+	VariantID     int64
+	ExerciseName  string
+	VariationName string
+	domain.Prompt
+}
+
+// Unanswered reports a prompt still waiting for an answer.
+func (e Entry) Unanswered() bool { return len(e.Prompts) > 0 && e.TargetDecision == nil }
+
+// entryPrompts compares each of the entry's variants with what was logged.
+func entryPrompts(e Entry) []EntryPrompt {
+	var variants []Variant
+	switch {
+	case e.Variant != nil:
+		variants = []Variant{*e.Variant}
+	case e.Superset != nil:
+		for _, m := range e.Superset.Members {
+			variants = append(variants, m.Variant)
+		}
+	}
+	out := []EntryPrompt{}
+	for _, v := range variants {
+		var sets [][]domain.Seg
+		for _, s := range e.Sets {
+			if s.VariantID != v.ID {
+				continue
+			}
+			segs := make([]domain.Seg, len(s.Segments))
+			for i, g := range s.Segments {
+				segs[i] = domain.Seg{Weight: g.Weight, Reps: g.Reps, Seconds: g.Seconds}
+			}
+			sets = append(sets, segs)
+		}
+		plan := domain.Plan{Style: v.Style, Tracking: v.Tracking, Load: v.Load, Weight: v.TargetWeight, Seconds: v.TargetSeconds}
+		for _, st := range v.Steps {
+			plan.Steps = append(plan.Steps, st.Weight)
+		}
+		if p := domain.TargetPrompt(plan, sets); p != nil {
+			out = append(out, EntryPrompt{VariantID: v.ID, ExerciseName: v.ExerciseName, VariationName: v.VariationName, Prompt: *p})
+		}
+	}
+	return out
 }
 
 // Workout is a logged session with its entries and sets.
@@ -159,13 +208,13 @@ func GetWorkout(ctx context.Context, q queryer, userID, id int64) (Workout, erro
 		return Workout{}, err
 	}
 	w.RoutineID, w.RoutineName, w.FinishedAt, w.Notes = nullInt(rid), nullStr(rname), nullStr(fin), nullStr(notes)
-	w.Entries, err = loadEntries(ctx, q, userID, w.ID, w.FinishedAt == nil)
+	w.Entries, err = loadEntries(ctx, q, userID, w.ID)
 	return w, err
 }
 
 // loadEntries returns a workout's entries with their plan, sets and "last
 // time" sets, in a fixed number of queries.
-func loadEntries(ctx context.Context, q queryer, userID, workoutID int64, inProgress bool) ([]Entry, error) {
+func loadEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]Entry, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT id, position, status, ad_hoc, variant_id, superset_id, swapped_from_variant_id, notes, target_decision
 		   FROM workout_entries WHERE workout_id = ? AND user_id = ? ORDER BY position`, workoutID, userID)
@@ -256,6 +305,9 @@ func loadEntries(ctx context.Context, q queryer, userID, workoutID int64, inProg
 	}
 	if err := fillLastSets(ctx, q, userID, workoutID, out); err != nil {
 		return nil, err
+	}
+	for i := range out {
+		out[i].Prompts = entryPrompts(out[i])
 	}
 	return out, nil
 }
@@ -414,4 +466,67 @@ func DeleteWorkout(ctx context.Context, db *sql.DB, userID, id int64) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// Unanswered returns the entries with target prompts still to answer.
+func Unanswered(w Workout) []Entry {
+	out := []Entry{}
+	for _, e := range w.Entries {
+		if e.Unanswered() {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// DecideTarget answers an entry's target prompt. "update" sets each
+// prompted variant's target load to what was logged; "keep" changes
+// nothing. Logged sets and schemes are never touched.
+func DecideTarget(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, decision string) (Entry, error) {
+	if decision != "update" && decision != "keep" {
+		return Entry{}, invalid("decision", "must be update or keep")
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return Entry{}, err
+	}
+	defer tx.Rollback()
+	e, err := GetEntry(ctx, tx, userID, workoutID, entryID)
+	if err != nil {
+		return Entry{}, err
+	}
+	if len(e.Prompts) == 0 {
+		return Entry{}, conflict("no_target_prompt", "This entry matches its target; there is nothing to update.")
+	}
+	if decision == "update" {
+		now := nowTS()
+		for _, p := range e.Prompts {
+			switch {
+			case p.Style == domain.StyleDrop:
+				for i, w := range p.LoggedSteps {
+					if _, err := tx.ExecContext(ctx, `UPDATE variant_steps SET target_weight = ? WHERE variant_id = ? AND position = ?`, w, p.VariantID, i+1); err != nil {
+						return Entry{}, err
+					}
+				}
+			case p.LoggedSeconds != nil:
+				if _, err := tx.ExecContext(ctx, `UPDATE variants SET target_seconds = ? WHERE id = ? AND user_id = ?`, *p.LoggedSeconds, p.VariantID, userID); err != nil {
+					return Entry{}, err
+				}
+			default:
+				if _, err := tx.ExecContext(ctx, `UPDATE variants SET target_weight = ? WHERE id = ? AND user_id = ?`, *p.LoggedWeight, p.VariantID, userID); err != nil {
+					return Entry{}, err
+				}
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE variants SET updated_at = ? WHERE id = ?`, now, p.VariantID); err != nil {
+				return Entry{}, err
+			}
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE workout_entries SET target_decision = ? WHERE id = ?`, decision, entryID); err != nil {
+		return Entry{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Entry{}, err
+	}
+	return GetEntry(ctx, db, userID, workoutID, entryID)
 }

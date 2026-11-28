@@ -130,3 +130,31 @@ func TestDeviationsAPI(t *testing.T) {
 		t.Fatalf("routine changed: %+v", after)
 	}
 }
+
+func TestTargetDecisionAPI(t *testing.T) {
+	a := newTestAPI(t)
+	v, r := newRoutineWithVariant(t, a, tokMember, "Squat")
+	var w api.Workout
+	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"routine_id": r.Id, "date": "2026-11-28"}, 201, &w)
+	entry := "/v1/workouts/" + w.Id + "/entries/" + w.Entries[0].Id
+	var e api.WorkoutEntry
+	a.jsonCall("POST", entry+"/sets", tokMember, map[string]any{"segments": []any{map[string]any{"weight": 10000, "reps": 10}}}, 201, &e)
+	if len(e.TargetPrompts) != 1 || e.TargetPrompts[0].LoggedWeight.MustGet() != 10000 || !e.TargetDecision.IsNull() || !e.TargetPrompts[0].CurrentSteps.IsNull() {
+		t.Fatalf("prompt = %+v", e.TargetPrompts)
+	}
+	var sum api.WorkoutSummary
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/finish", tokMember, nil, 200, &sum)
+	if len(sum.UnansweredPrompts) != 1 || sum.Totals.Sets != 1 || sum.Totals.Reps != 10 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	wantError(t, a.call("POST", entry+"/target-decision", tokMember, `{"decision":"maybe"}`), 400, api.ErrorErrorCodeInvalidRequest)
+	a.jsonCall("POST", entry+"/target-decision", tokMember, map[string]any{"decision": "update"}, 200, &e)
+	if e.TargetDecision.MustGet() != "update" {
+		t.Fatalf("decision = %+v", e.TargetDecision)
+	}
+	a.jsonCall("GET", "/v1/variants/"+v.Id, tokMember, nil, 200, &v)
+	if v.TargetWeight.MustGet() != 10000 {
+		t.Fatalf("target = %d", v.TargetWeight.MustGet())
+	}
+	wantError(t, a.call("POST", entry+"/target-decision", tokMember, `{"decision":"update"}`), 409, "no_target_prompt")
+}

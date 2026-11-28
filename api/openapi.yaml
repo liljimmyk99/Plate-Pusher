@@ -1293,7 +1293,7 @@ paths:
       operationId: finishWorkout
       summary: Finish the workout in progress
       description: |
-        Sets `finished_at` and returns the summary. Pending entries with logged sets become `done`; pending entries without any
+        Sets `finished_at` and returns the summary, including the target prompts not answered yet. Pending entries with logged sets become `done`; pending entries without any
         become `skipped`. Finishing a workout that is already finished is `409 workout_finished`.
       responses:
         '200':
@@ -1551,6 +1551,37 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/workouts/{id}/entries/{entry_id}/target-decision:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/EntryIdPath'
+    post:
+      tags: [workouts]
+      operationId: decideTarget
+      summary: Answer an entry's target prompt
+      description: |
+        `update` changes the target load of the entry's own variants (the isolated variant, the substitute for a swapped entry,
+        or each superset member with a prompt): a straight variant's target becomes the working weight (heaviest first-segment
+        weight, least assistance for an assisted exercise) or the longest duration; a drop variant's step weights become the
+        first logged set's. `keep` changes nothing. Either way the logged weights are kept and the scheme never changes.
+        `409 no_target_prompt` when the entry has nothing to ask.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TargetDecision' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1696,6 +1727,7 @@ components:
                 - set_exists
                 - entry_has_sets
                 - entry_planned
+                - no_target_prompt
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -2266,7 +2298,7 @@ components:
         One planned or ad-hoc entry: exactly one of `variant` (isolated) and `superset`. `sets` are every set logged for it, in
         order (by round, then member, for a superset). `last_sets` are the sets of the last finished workout that did the same
         variant (or superset), for "last time".
-      required: [id, position, status, ad_hoc, variant, superset, swapped_from, notes, sets, last_sets]
+      required: [id, position, status, ad_hoc, variant, superset, swapped_from, notes, sets, last_sets, target_prompts, target_decision]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         position: { type: integer, minimum: 1 }
@@ -2296,6 +2328,17 @@ components:
         last_sets:
           type: array
           items: { $ref: '#/components/schemas/LoggedSet' }
+        target_prompts:
+          type: array
+          description: |
+            Variants of this entry whose logged load differs from their target (one for an isolated entry, one per differing
+            member for a superset). Empty when everything matched. Recomputed whenever sets change.
+          items: { $ref: '#/components/schemas/TargetPrompt' }
+        target_decision:
+          description: The answer to the prompt, or null while unanswered. Logging another set mid-workout clears it.
+          oneOf:
+            - $ref: '#/components/schemas/Decision'
+            - type: 'null'
     Workout:
       type: object
       required: [id, routine_id, routine_name, date, started_at, finished_at, notes, entries]
@@ -2341,10 +2384,14 @@ components:
           description: Reps summed over every segment (duration sets add none).
     WorkoutSummary:
       type: object
-      required: [workout, totals]
+      required: [workout, totals, unanswered_prompts]
       properties:
         workout: { $ref: '#/components/schemas/Workout' }
         totals: { $ref: '#/components/schemas/WorkoutTotals' }
+        unanswered_prompts:
+          type: array
+          description: Entries with target prompts not yet answered, in workout order; answer them with `target-decision`.
+          items: { $ref: '#/components/schemas/WorkoutEntry' }
     SegmentInput:
       type: object
       description: Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises).
@@ -2397,3 +2444,33 @@ components:
       required: [notes]
       properties:
         notes: { type: [string, 'null'], maxLength: 4000 }
+    TargetPrompt:
+      type: object
+      description: |
+        A variant whose logged load differs from its target. Straight weight × reps: `current_weight` and `logged_weight` (the
+        working weight). Straight duration: `current_seconds` and `logged_seconds`. Drop: `current_steps` and `logged_steps`
+        (the first logged set's step weights). The other fields are null.
+      required: [variant_id, exercise_name, variation_name, style, current_weight, logged_weight, current_seconds, logged_seconds, current_steps, logged_steps]
+      properties:
+        variant_id: { $ref: '#/components/schemas/Id' }
+        exercise_name: { type: string }
+        variation_name: { type: string }
+        style: { $ref: '#/components/schemas/Style' }
+        current_weight: { type: [integer, 'null'], format: int64 }
+        logged_weight: { type: [integer, 'null'], format: int64 }
+        current_seconds: { type: [integer, 'null'] }
+        logged_seconds: { type: [integer, 'null'] }
+        current_steps:
+          type: [array, 'null']
+          items: { type: integer, format: int64 }
+        logged_steps:
+          type: [array, 'null']
+          items: { type: integer, format: int64 }
+    Decision:
+      type: string
+      enum: [update, keep]
+    TargetDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { $ref: '#/components/schemas/Decision' }

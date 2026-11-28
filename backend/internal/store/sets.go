@@ -39,11 +39,10 @@ func getEntryRef(ctx context.Context, q queryer, userID, workoutID, entryID int6
 
 // GetEntry returns one entry of a workout with its plan and sets.
 func GetEntry(ctx context.Context, q queryer, userID, workoutID, entryID int64) (Entry, error) {
-	finished, err := workoutState(ctx, q, userID, workoutID)
-	if err != nil {
+	if _, err := workoutState(ctx, q, userID, workoutID); err != nil {
 		return Entry{}, err
 	}
-	entries, err := loadEntries(ctx, q, userID, workoutID, !finished)
+	entries, err := loadEntries(ctx, q, userID, workoutID)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -197,6 +196,9 @@ func LogSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, n
 	if err := writeSegments(ctx, tx, setID, n.Segments); err != nil {
 		return Entry{}, false, err
 	}
+	if err := clearDecision(ctx, tx, userID, workoutID, entryID); err != nil {
+		return Entry{}, false, err
+	}
 	if finished { // editing history: an entry with sets is done
 		if _, err := tx.ExecContext(ctx, `UPDATE workout_entries SET status = 'done' WHERE id = ?`, entryID); err != nil {
 			return Entry{}, false, err
@@ -244,6 +246,9 @@ func UpdateSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setI
 	if _, err := tx.ExecContext(ctx, `UPDATE logged_sets SET updated_at = ? WHERE id = ?`, nowTS(), setID); err != nil {
 		return Entry{}, err
 	}
+	if err := clearDecision(ctx, tx, userID, workoutID, entryID); err != nil {
+		return Entry{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Entry{}, err
 	}
@@ -273,6 +278,9 @@ func DeleteSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setI
 		if err := renumberSets(ctx, tx, entryID, variantID); err != nil {
 			return Entry{}, err
 		}
+	}
+	if err := clearDecision(ctx, tx, userID, workoutID, entryID); err != nil {
+		return Entry{}, err
 	}
 	if finished, err := workoutState(ctx, tx, userID, workoutID); err != nil {
 		return Entry{}, err
@@ -317,4 +325,14 @@ func renumberSets(ctx context.Context, tx *sql.Tx, entryID, variantID int64) err
 		}
 	}
 	return nil
+}
+
+// clearDecision forgets an entry's answer to its target prompt when its sets
+// change mid-workout, so the prompt is asked again. History edits keep it:
+// editing a past workout never prompts a target change.
+func clearDecision(ctx context.Context, tx *sql.Tx, userID, workoutID, entryID int64) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE workout_entries SET target_decision = NULL WHERE id = ? AND user_id = ?
+		    AND EXISTS (SELECT 1 FROM workouts WHERE id = ? AND finished_at IS NULL)`, entryID, userID, workoutID)
+	return err
 }
