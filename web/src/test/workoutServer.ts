@@ -9,7 +9,12 @@ type SetBody = { client_id?: string; variant_id?: string; round_number?: number;
  * makes the next set save answer 503 once.
  */
 export function workoutServer(initial: Workout, variants: Variant[] = []) {
-  const state = { workout: structuredClone(initial) as Workout, failNext: false, seq: 100 };
+  const state = {
+    workout: structuredClone(initial) as Workout,
+    failNext: false,
+    seq: 100,
+    decisions: [] as { entry: string; decision: string }[],
+  };
   const findEntry = (id: string) => state.workout.entries.find((e) => e.id === id)!;
   const addSet = (e: WorkoutEntry, body: SetBody): LoggedSet => {
     const variantId = body.variant_id ?? e.variant!.id;
@@ -76,9 +81,20 @@ export function workoutServer(initial: Workout, variants: Variant[] = []) {
       state.workout.entries = ids.map((id, i) => ({ ...findEntry(id), position: i + 1 }));
       return state.workout;
     },
+    "POST /v1/workouts/:id/entries/:entry/target-decision": (req: FakeRequest) => {
+      const e = findEntry(req.params.entry);
+      const decision = (req.body as { decision: "update" | "keep" }).decision;
+      state.decisions.push({ entry: e.id, decision });
+      return Object.assign(e, { target_decision: decision, target_prompts: decision === "update" ? [] : e.target_prompts });
+    },
+    "DELETE /v1/workouts/:id": () => {
+      state.workout.finished_at = "discarded";
+      return undefined;
+    },
     "POST /v1/workouts/:id/finish": () => {
       state.workout.finished_at = new Date().toISOString();
-      return { workout: state.workout, totals: { entries_done: 1, entries_skipped: 0, sets: 1, reps: 10 }, unanswered_prompts: [] };
+      const open = state.workout.entries.filter((e) => e.target_prompts.length > 0 && !e.target_decision);
+      return { workout: state.workout, totals: { entries_done: 1, entries_skipped: 0, sets: 1, reps: 10 }, unanswered_prompts: open };
     },
   };
   return { state, routes };

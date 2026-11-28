@@ -9,6 +9,7 @@ import { TodayPage } from "./pages/today/TodayPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
+import { SummaryPage } from "./pages/workout/SummaryPage";
 import { WorkoutPage } from "./pages/workout/WorkoutPage";
 import { AppShell } from "./shell/AppShell";
 import { ADMIN_PATH, NAV_ITEMS, SETTINGS_PATH } from "./shell/navigation";
@@ -35,6 +36,7 @@ export function AppRoutes() {
     <Routes>
       {/* The workout screen is full-screen, without the sidebar (web/AGENTS.md). */}
       <Route path="/workout" element={<WorkoutPage />} />
+      <Route path="/workout/:id/summary" element={<SummaryPage />} />
       <Route element={<AppShell />}>
         {NAV_ITEMS.map(({ path, label, description }) => {
           const element = SCREENS[path] ?? <PlaceholderPage title={label} description={description} />;

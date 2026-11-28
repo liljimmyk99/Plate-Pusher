@@ -1,11 +1,22 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { errorMessage, useCurrentWorkout, useFinishWorkout, type Workout, type WorkoutEntry } from "@/api";
+import { errorMessage, unanswered, useCurrentWorkout, useDeleteWorkout, useFinishWorkout, type Workout, type WorkoutEntry } from "@/api";
 import { LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -17,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { AddEntryDialogs, EntryMenu, WorkoutMenu, type AddMode } from "./Deviations";
 import { EntryView } from "./EntryView";
 import { SupersetView } from "./SupersetView";
+import { TargetPromptCard } from "./TargetPromptCard";
 import { useDraftStore } from "./useDrafts";
 
 /** A clock that ticks once a second while mounted. */
@@ -94,6 +106,8 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
   const [listOpen, setListOpen] = useState(false);
   const [addMode, setAddMode] = useState<AddMode>(null);
   const finish = useFinishWorkout();
+  const discard = useDeleteWorkout();
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   const entries = workout.entries;
   const i = Math.min(index, Math.max(entries.length - 1, 0));
@@ -102,20 +116,32 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
   const pct = entries.length ? Math.round((doneCount / entries.length) * 100) : 0;
   const title = workout.routine_name ?? "Empty workout";
   const next = entries[i + 1];
+  // The prompt for the most recent finished entry with a different load:
+  // shown inline above the current entry, never as a blocking dialog.
+  const prompted = entries.filter((e) => unanswered(e) && entryProgress(e).complete);
+  const prompt = prompted.find((e) => e.id === entry?.id) ?? prompted.at(-1);
 
   const onFinish = () =>
     finish.mutate(workout.id, {
-      onSuccess: () => {
-        toast("Workout saved.");
-        void navigate("/");
-      },
+      onSuccess: () => void navigate(`/workout/${workout.id}/summary`),
       onError: (err) => toast.error(errorMessage(err)),
     });
 
   return (
     <Frame>
       <header className="flex items-center gap-2 border-b border-sidebar-border px-3 pt-3 pb-2.5">
-        <WorkoutMenu workout={workout} onAdd={setAddMode} />
+        <WorkoutMenu
+          workout={workout}
+          onAdd={setAddMode}
+          extra={
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setDiscardOpen(true)}>
+                Discard workout
+              </DropdownMenuItem>
+            </>
+          }
+        />
         <div className="min-w-0 flex-1 text-center">
           <h1 className="m-0 truncate font-heading text-[17px] font-semibold">{title}</h1>
           <p className="m-0 text-xs text-muted-foreground tabular-nums">
@@ -140,6 +166,14 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
       </div>
 
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-[18px]">
+        {prompt && (
+          <TargetPromptCard
+            key={prompt.id}
+            workoutId={workout.id}
+            entry={prompt}
+            eyebrow={prompt.id === entry?.id ? undefined : `Last entry · ${entryName(prompt)}`}
+          />
+        )}
         {!entry ? (
           <div className="flex flex-col gap-3 rounded-xl border border-dashed border-planned-border p-5">
             <p className="m-0 font-semibold">No exercises yet</p>
@@ -202,6 +236,34 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
           <ChevronRight aria-hidden />
         </Button>
       </footer>
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this workout?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`Every set logged in ${title} is deleted. This can't be undone. Routines and targets don't change.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep logging</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() =>
+                discard.mutate(workout.id, {
+                  onSuccess: () => {
+                    toast("Workout discarded.");
+                    void navigate("/");
+                  },
+                  onError: (err) => toast.error(errorMessage(err)),
+                })
+              }
+            >
+              Discard workout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AddEntryDialogs
         workout={workout}
