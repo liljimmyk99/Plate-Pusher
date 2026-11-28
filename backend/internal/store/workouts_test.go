@@ -8,10 +8,10 @@ import (
 
 type workoutFixture struct {
 	*variantFixture
-	v1, v2   Variant
-	ss       Superset
-	routine  RoutineDetail
-	ctx      context.Context
+	v1, v2  Variant
+	ss      Superset
+	routine RoutineDetail
+	ctx     context.Context
 }
 
 func newWorkoutFixture(t *testing.T) *workoutFixture {
