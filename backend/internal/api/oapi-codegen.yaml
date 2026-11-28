@@ -9,3 +9,7 @@ output-options:
   # Nullable fields become nullable.Nullable[T], so a PATCH can tell
   # "field omitted" from "field sent as null" (null clears it; see the spec).
   nullable-type: true
+compatibility:
+  # Enum constants are always TypeName + Value (ErrorErrorCodeUnauthenticated),
+  # so adding a schema never renames existing constants.
+  always-prefix-enum-values: true

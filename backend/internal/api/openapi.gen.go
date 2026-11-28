@@ -19,46 +19,46 @@ import (
 
 // Defines values for ErrorErrorCode.
 const (
-	AdminRequired          ErrorErrorCode = "admin_required"
-	Internal               ErrorErrorCode = "internal"
-	InvalidCredentials     ErrorErrorCode = "invalid_credentials"
-	InvalidRequest         ErrorErrorCode = "invalid_request"
-	NotFound               ErrorErrorCode = "not_found"
-	NotImplemented         ErrorErrorCode = "not_implemented"
-	PasswordChangeRequired ErrorErrorCode = "password_change_required"
-	RateLimited            ErrorErrorCode = "rate_limited"
-	RequestTooLarge        ErrorErrorCode = "request_too_large"
-	SessionExpired         ErrorErrorCode = "session_expired"
-	Unauthenticated        ErrorErrorCode = "unauthenticated"
-	WeakPassword           ErrorErrorCode = "weak_password"
+	ErrorErrorCodeAdminRequired          ErrorErrorCode = "admin_required"
+	ErrorErrorCodeInternal               ErrorErrorCode = "internal"
+	ErrorErrorCodeInvalidCredentials     ErrorErrorCode = "invalid_credentials"
+	ErrorErrorCodeInvalidRequest         ErrorErrorCode = "invalid_request"
+	ErrorErrorCodeNotFound               ErrorErrorCode = "not_found"
+	ErrorErrorCodeNotImplemented         ErrorErrorCode = "not_implemented"
+	ErrorErrorCodePasswordChangeRequired ErrorErrorCode = "password_change_required"
+	ErrorErrorCodeRateLimited            ErrorErrorCode = "rate_limited"
+	ErrorErrorCodeRequestTooLarge        ErrorErrorCode = "request_too_large"
+	ErrorErrorCodeSessionExpired         ErrorErrorCode = "session_expired"
+	ErrorErrorCodeUnauthenticated        ErrorErrorCode = "unauthenticated"
+	ErrorErrorCodeWeakPassword           ErrorErrorCode = "weak_password"
 )
 
 // Valid indicates whether the value is a known member of the ErrorErrorCode enum.
 func (e ErrorErrorCode) Valid() bool {
 	switch e {
-	case AdminRequired:
+	case ErrorErrorCodeAdminRequired:
 		return true
-	case Internal:
+	case ErrorErrorCodeInternal:
 		return true
-	case InvalidCredentials:
+	case ErrorErrorCodeInvalidCredentials:
 		return true
-	case InvalidRequest:
+	case ErrorErrorCodeInvalidRequest:
 		return true
-	case NotFound:
+	case ErrorErrorCodeNotFound:
 		return true
-	case NotImplemented:
+	case ErrorErrorCodeNotImplemented:
 		return true
-	case PasswordChangeRequired:
+	case ErrorErrorCodePasswordChangeRequired:
 		return true
-	case RateLimited:
+	case ErrorErrorCodeRateLimited:
 		return true
-	case RequestTooLarge:
+	case ErrorErrorCodeRequestTooLarge:
 		return true
-	case SessionExpired:
+	case ErrorErrorCodeSessionExpired:
 		return true
-	case Unauthenticated:
+	case ErrorErrorCodeUnauthenticated:
 		return true
-	case WeakPassword:
+	case ErrorErrorCodeWeakPassword:
 		return true
 	default:
 		return false
@@ -67,16 +67,16 @@ func (e ErrorErrorCode) Valid() bool {
 
 // Defines values for HealthStatus.
 const (
-	Degraded HealthStatus = "degraded"
-	Ok       HealthStatus = "ok"
+	HealthStatusDegraded HealthStatus = "degraded"
+	HealthStatusOk       HealthStatus = "ok"
 )
 
 // Valid indicates whether the value is a known member of the HealthStatus enum.
 func (e HealthStatus) Valid() bool {
 	switch e {
-	case Degraded:
+	case HealthStatusDegraded:
 		return true
-	case Ok:
+	case HealthStatusOk:
 		return true
 	default:
 		return false
@@ -85,16 +85,16 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for MeRole.
 const (
-	Admin  MeRole = "admin"
-	Member MeRole = "member"
+	MeRoleAdmin  MeRole = "admin"
+	MeRoleMember MeRole = "member"
 )
 
 // Valid indicates whether the value is a known member of the MeRole enum.
 func (e MeRole) Valid() bool {
 	switch e {
-	case Admin:
+	case MeRoleAdmin:
 		return true
-	case Member:
+	case MeRoleMember:
 		return true
 	default:
 		return false
