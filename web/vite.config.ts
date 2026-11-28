@@ -24,10 +24,11 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
   },
   server: {
-    // `npm run dev` proxies API calls to a locally running backend.
+    // `npm run dev` proxies API calls to a locally running backend
+    // (API_PROXY_TARGET overrides it; scripts/web.sh sets it from API_PORT).
     proxy: {
-      "/v1": "http://localhost:8080",
-      "/healthz": "http://localhost:8080",
+      "/v1": process.env.API_PROXY_TARGET ?? "http://localhost:8080",
+      "/healthz": process.env.API_PROXY_TARGET ?? "http://localhost:8080",
     },
   },
   test: {

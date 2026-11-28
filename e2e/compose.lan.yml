@@ -1,0 +1,15 @@
+# Layered on compose.yml by `scripts/web.sh --lan` only (docs/demo-data.md):
+# publishes the proxy on every interface, so phones and other computers on
+# the local network can reach the demo stack, and serves the LAN names too.
+# The e2e suite never uses it.
+services:
+  proxy:
+    ports: !override
+      - "0.0.0.0:18443:443"
+    environment:
+      # Comma-separated Caddy site addresses, e.g. "10.0.0.5, my-mac.local".
+      PLATE_PUSHER_LAN_SITES: ${PLATE_PUSHER_LAN_SITES:?set by scripts/web.sh --lan}
+      # The LAN IP, for clients that connect by IP and so send no SNI.
+      PLATE_PUSHER_LAN_DEFAULT_SNI: ${PLATE_PUSHER_LAN_DEFAULT_SNI:-localhost}
+    volumes:
+      - ./Caddyfile.lan:/etc/caddy/Caddyfile:ro

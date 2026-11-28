@@ -25,6 +25,7 @@ Delivered as a responsive web app backed by one self-hosted API. A native iOS ap
 /api        OpenAPI spec — the contract all clients build against
 /e2e        Playwright end-to-end suite on the Docker stack (milestone testing gates)
 /docs       supporting notes (running locally, Tailscale, backups, security)
+/scripts    web.sh: run the app locally with a seeded demo account (docs/demo-data.md)
 /deploy     the app's site block for the host reverse proxy, Tailscale Service config, backup notes
 AGENTS.md   this file (each folder adds a short AGENTS.md with local rules)
 docker-compose.yml

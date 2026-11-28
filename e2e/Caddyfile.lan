@@ -1,0 +1,19 @@
+# The e2e proxy with LAN names (compose.lan.yml, `scripts/web.sh --lan`): the
+# same local names as Caddyfile, plus this machine's LAN addresses, all with
+# certificates from Caddy's internal CA and the app's real site block.
+{
+	skip_install_trust
+	admin off
+	# Browsers send no server name (SNI) when the address is an IP, so the
+	# certificate for this one is used for such connections.
+	default_sni {$PLATE_PUSHER_LAN_DEFAULT_SNI:localhost}
+}
+
+localhost, plate-pusher.localhost {
+	import /etc/caddy/plate-pusher.caddy
+}
+
+{$PLATE_PUSHER_LAN_SITES} {
+	tls internal
+	import /etc/caddy/plate-pusher.caddy
+}

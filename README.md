@@ -12,8 +12,17 @@ Requirements, scope and decisions live in [AGENTS.md](AGENTS.md); each folder ha
 | `web/` | React app (Vite, shadcn/ui, the Forge theme) |
 | `api/` | OpenAPI spec, the contract both sides generate code from |
 | `e2e/` | Playwright suite on the Docker stack (milestone gates) |
-| `docs/` | Running locally, first admin, security |
+| `docs/` | Running locally, demo data, first admin, security |
+| `scripts/` | `web.sh`: run the app locally with a demo account |
 | `deploy/` | The site block for the Mac mini's host reverse proxy |
+
+## Try it with demo data
+
+```bash
+scripts/web.sh
+```
+
+Then open http://localhost:5173 and sign in as `demo` / `demo-password-123` (made-up, local only). More in [docs/demo-data.md](docs/demo-data.md).
 
 ## Quick start
 
