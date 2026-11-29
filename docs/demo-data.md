@@ -64,7 +64,7 @@ An admin called "Demo Lifter" who chose **Push / Pull / Legs** at first sign-in 
 - **A superset,** "Arm finisher": Incline bench curls with Tricep Pushdowns.
 - **Routines** in the Push, Pull and Legs groups (two each), one with no group ("Conditioning"), and an empty "Extras" group. Some variants are shared by two routines, so changing a target in one shows in the other.
 
-There are no workouts yet; logging, history and analytics join the demo data as their milestones land (M2, M3). Good places to look: Routines, an exercise page such as Bench Press or Bicep Curl, and Settings.
+It also logs about three weeks of finished workouts (Push A, Pull A and Legs A in turn, as planned), so History and Today have something to show; analytics join in M3. Good places to look: Today, History, Routines, an exercise page such as Bench Press or Bicep Curl, and Settings.
 
 ## Resetting and re-running
 

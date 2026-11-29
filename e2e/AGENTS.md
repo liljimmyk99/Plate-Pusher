@@ -13,7 +13,7 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 
 - `E2E_KEEP_STACK=1 npm test` leaves the stack running afterwards; `E2E_SKIP_STACK=1 npx playwright test …` reruns specs against it.
 - The stack is its own compose project on its own port, so it never touches the dev stack or its data.
-- `npm run seed` adds a demo admin (`demo` / `demo-password-123`, made up) to the running stack with generic exercises, variations, variants, a superset and routines (workouts join in M2). It leaves an account that already has data alone. `scripts/web.sh` runs the same seed, against a native API with `E2E_BASE_URL` (docs/demo-data.md). Keep it generic and extend it as milestones add data.
+- `npm run seed` adds a demo admin (`demo` / `demo-password-123`, made up) to the running stack with generic exercises, variations, variants, a superset, routines and a few weeks of finished workouts. It leaves an account that already has data alone. `scripts/web.sh` runs the same seed, against a native API with `E2E_BASE_URL` (docs/demo-data.md). Keep it generic and extend it as milestones add data.
 - `compose.lan.yml` and `Caddyfile.lan` exist only for `scripts/web.sh --lan` (the stack reachable from the local network). The suite never uses them; keep `Caddyfile.lan`'s local block in step with `Caddyfile`.
 
 ## How it works
@@ -58,6 +58,9 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M2 | Reload mid-workout resumes it; a failed set save shows Retry | `logging.spec.ts` |
 | M2 | Editing a target or routine afterwards leaves past workouts unchanged; logging doesn't change a routine's modified date | `history.spec.ts` |
 | M2 | Today: Resume, the Suggested routine (oldest last done, never-done first), Start Empty Workout | `today.spec.ts` |
+| M2 | History by week with goal progress and the routine filter; open a workout, edit a set (target unchanged), delete it | `history.spec.ts` |
+| M2 | Unanswered target prompts are listed on the finish summary | `target-prompts.spec.ts` |
+| M2 | Start Empty Workout and add exercises as you go; logged as an Empty workout, no routine created | `deviations.spec.ts` |
 | M3 | Weekly reps and volume, muscle-group volume (primary group only), PRs and progression match a seeded fixture | `analytics.spec.ts` |
 | M3 | Exercise page: every variant listed and grouped (by variation, drop, in supersets) with its own trend; overview across variants; comparing two variants | `exercise-page.spec.ts` |
 | M3 | Weekly-goal and muscle-group streaks (primary group only), including a week below goal and the current week | `analytics.spec.ts` |

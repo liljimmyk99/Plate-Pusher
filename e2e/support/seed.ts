@@ -1,6 +1,6 @@
 /**
  * `npm run seed`: a demo admin with generic, made-up library data to click
- * around in (docs/demo-data.md). Workouts join in M2.
+ * around in (docs/demo-data.md), with a few weeks of finished workouts.
  *
  * By default it seeds the running e2e stack (`npm run stack:up` first) and
  * creates the account with the API's `user add` CLI in the container.
@@ -16,6 +16,7 @@
  */
 import { drop, groupIds, makeExercise, makeGroup, makeRoutine, makeSuperset, makeVariant, makeVariation, straight } from "./library.ts";
 import { addUser, Api, BASE_URL } from "./stack.ts";
+import { finishWorkout, logSet, startWorkout } from "./workouts.ts";
 
 const account = {
   username: process.env.SEED_USERNAME || "demo",
@@ -103,12 +104,45 @@ async function seed(api: Api) {
     { variationId: pushdown.variations[0].id, scheme: straight(3, 12, 50) },
   ], "Arm finisher");
 
-  await makeRoutine(api, "Push A · Heavy", [{ variant_id: v.bench.id }, { variant_id: v.press.id }, { variant_id: v.dip.id }], groups.Push);
+  const pushA = await makeRoutine(api, "Push A · Heavy", [{ variant_id: v.bench.id }, { variant_id: v.press.id }, { variant_id: v.dip.id }], groups.Push);
   await makeRoutine(api, "Push B · Volume", [{ variant_id: v.inclineBench.id }, { variant_id: v.bench3x12.id }, { variant_id: v.raise.id }, { superset_id: arms.id }], groups.Push);
-  await makeRoutine(api, "Pull A", [{ variant_id: v.row.id }, { variant_id: v.pullup.id }, { variant_id: v.curl14.id }], groups.Pull);
+  const pullA = await makeRoutine(api, "Pull A", [{ variant_id: v.row.id }, { variant_id: v.pullup.id }, { variant_id: v.curl14.id }], groups.Pull);
   await makeRoutine(api, "Pull B", [{ variant_id: v.widePulldown.id }, { variant_id: v.pulldown.id }, { variant_id: v.curl10.id }], groups.Pull);
-  await makeRoutine(api, "Legs A · Heavy", [{ variant_id: v.squat.id }, { variant_id: v.rdl.id }, { variant_id: v.plank.id }], groups.Legs);
+  const legsA = await makeRoutine(api, "Legs A · Heavy", [{ variant_id: v.squat.id }, { variant_id: v.rdl.id }, { variant_id: v.plank.id }], groups.Legs);
   await makeRoutine(api, "Legs B · Volume", [{ variant_id: v.legPress.id }, { variant_id: v.rdl.id }], groups.Legs);
   await makeRoutine(api, "Conditioning", [{ variant_id: v.bike.id }, { variant_id: v.plank.id }]);
   await makeGroup(api, "Extras");
+
+  // A few weeks of finished workouts, logged as planned with small changes.
+  const day = (offset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const plan = [
+    [pushA, 20],
+    [pullA, 18],
+    [legsA, 16],
+    [pushA, 13],
+    [pullA, 11],
+    [legsA, 9],
+    [pushA, 6],
+    [pullA, 4],
+  ] as const;
+  for (const [routine, offset] of plan) {
+    const w = await startWorkout(api, day(offset), routine.id);
+    for (const e of w.entries) {
+      if (!e.variant) continue;
+      const v = e.variant;
+      for (let n = 0; n < v.sets; n++) {
+        const segments = v.style === "drop"
+          ? v.steps.map((s: { reps: number; target_weight: number }) => ({ weight: s.target_weight, reps: s.reps }))
+          : v.tracking === "duration"
+            ? [{ weight: 0, seconds: v.target_seconds }]
+            : [{ weight: v.target_weight, reps: Math.max(1, v.reps - (n === v.sets - 1 ? 1 : 0)) }];
+        await logSet(api, w.id, e.id, segments);
+      }
+    }
+    await finishWorkout(api, w.id);
+  }
 }
