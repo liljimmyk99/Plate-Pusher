@@ -258,7 +258,8 @@ func (s *Server) GetExercisePage(ctx context.Context, req api.GetExercisePageReq
 	if err != nil {
 		return nil, err
 	}
-	out := api.ExercisePage{Exercise: toExercise(p.Exercise), Variants: make([]api.Variant, len(p.Variants)), Supersets: make([]api.Superset, len(p.Supersets))}
+	out := api.ExercisePage{Exercise: toExercise(p.Exercise), Variants: make([]api.Variant, len(p.Variants)), Supersets: make([]api.Superset, len(p.Supersets)),
+		Overview: toOverview(p.Overview), VariantStats: toVariantStats(p.VariantStats)}
 	for i, v := range p.Variants {
 		out.Variants[i] = toVariant(v)
 	}

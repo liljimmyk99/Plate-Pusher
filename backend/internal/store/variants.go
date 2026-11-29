@@ -231,6 +231,9 @@ func getOrCreateVariant(ctx context.Context, tx *sql.Tx, userID int64, spec Vari
 			return 0, false, err
 		}
 	}
+	if err := recordTarget(ctx, tx, id); err != nil {
+		return 0, false, err
+	}
 	return id, false, nil
 }
 
@@ -305,6 +308,9 @@ func UpdateVariantTarget(ctx context.Context, db *sql.DB, userID, id int64, p Ta
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE variants SET updated_at = ? WHERE id = ?`, nowTS(), id); err != nil {
+		return Variant{}, err
+	}
+	if err := recordTarget(ctx, tx, id); err != nil {
 		return Variant{}, err
 	}
 	if err := tx.Commit(); err != nil {

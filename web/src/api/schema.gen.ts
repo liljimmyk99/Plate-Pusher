@@ -824,8 +824,9 @@ export interface paths {
         /**
          * Everything the exercise page needs
          * @description The exercise (with its variations), every variant of it (isolated and in supersets, archived ones included,
-         *     each with the routines using it) and the supersets it is in. The overview (estimated 1RM, weekly totals, PRs) and
-         *     per-variant trends join in M3.
+         *     each with the routines using it) and the supersets it is in, plus the `overview` across all variants and
+         *     `variant_stats` (each variant's best and trend). Numbers follow the rules of `getVariantProgression` and
+         *     `getWeeklyAnalytics`.
          */
         get: operations["getExercisePage"];
         put?: never;
@@ -1299,6 +1300,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/variants/{id}/progression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A variant's progression over time
+         * @description One point per finished workout with a set of this variant, oldest first (at most the last 200):
+         *     - `working_weight`: the heaviest first-segment weight across its sets (the **least** assistance for an assisted
+         *       exercise; `lower_is_better` is then true), null for a duration exercise.
+         *     - `step_weights`: for a drop variant, the first logged set's segment weights in order.
+         *     - `seconds`: the longest duration, for a duration exercise.
+         *     - `e1rm`: the best estimated 1RM of any segment (Epley, `weight × (30 + reps) / 30` in hundredths of a pound with
+         *       integer division, truncated), only for segments of 1–12 reps with weight above 0; null for assisted exercises.
+         *     - `target_*`: the target load in effect when that workout started (the variant's first target if the workout is
+         *       older than the variant), so a client can draw the target as a step line.
+         */
+        get: operations["getVariantProgression"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/variants/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Every workout a variant was done in, with its sets
+         * @description Finished workouts with a set of this variant, newest first, each with that variant's sets. Paged with `cursor`.
+         */
+        get: operations["getVariantHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analytics/weekly": {
         parameters: {
             query?: never;
@@ -1636,6 +1689,9 @@ export interface components {
             ids: components["schemas"]["Id"][];
         };
         ExercisePage: {
+            overview: components["schemas"]["ExerciseOverview"];
+            /** @description One per variant with history; variants missing here are planned (no history yet). */
+            variant_stats: components["schemas"]["VariantStats"][];
             exercise: components["schemas"]["Exercise"];
             /** @description By variation order, isolated before superset variants, straight before drop. */
             variants: components["schemas"]["Variant"][];
@@ -1868,6 +1924,69 @@ export interface components {
             weeks: components["schemas"]["WeekTotals"][];
             /** @description Finished workouts in the range, oldest first. */
             workouts: components["schemas"]["WorkoutVolume"][];
+        };
+        E1rmPoint: {
+            workout_id: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+            e1rm: components["schemas"]["Weight"];
+        };
+        ExerciseWeek: {
+            week_start: components["schemas"]["Date"];
+            sets: number;
+            reps: number;
+            volume: components["schemas"]["Volume"];
+        };
+        ExerciseOverview: {
+            /** @description The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises. */
+            e1rm_series: components["schemas"]["E1rmPoint"][];
+            /** @description This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks). */
+            weekly: components["schemas"]["ExerciseWeek"][];
+            last_done: components["schemas"]["Date"] | null;
+        };
+        TrendPoint: {
+            date: components["schemas"]["Date"];
+            /**
+             * Format: int64
+             * @description The working weight (hundredths of a pound; a drop variant's heaviest first step), or the longest duration in seconds.
+             */
+            value: number;
+        };
+        VariantStats: {
+            variant_id: components["schemas"]["Id"];
+            /** @description The best working weight ever (the least assistance for assisted); null for duration. */
+            best_weight: components["schemas"]["Weight"] | null;
+            best_seconds: number | null;
+            best_e1rm: components["schemas"]["Weight"] | null;
+            /** @description The working weight or duration of the last 12 workouts, oldest first. */
+            trend: components["schemas"]["TrendPoint"][];
+        };
+        ProgressionPoint: {
+            workout_id: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+            working_weight: components["schemas"]["Weight"] | null;
+            /** @description Drop variants only. */
+            step_weights: components["schemas"]["Weight"][] | null;
+            seconds: number | null;
+            e1rm: components["schemas"]["Weight"] | null;
+            target_weight: components["schemas"]["Weight"] | null;
+            target_steps: components["schemas"]["Weight"][] | null;
+            target_seconds: number | null;
+        };
+        VariantProgression: {
+            variant: components["schemas"]["Variant"];
+            /** @description True for assisted exercises (less assistance is better). */
+            lower_is_better: boolean;
+            points: components["schemas"]["ProgressionPoint"][];
+        };
+        VariantWorkout: {
+            workout_id: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+            routine_name: string | null;
+            sets: components["schemas"]["LoggedSet"][];
+        };
+        VariantHistory: {
+            items: components["schemas"]["VariantWorkout"][];
+            next_cursor: string | null;
         };
     };
     responses: {
@@ -4125,6 +4244,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getVariantProgression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantProgression"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getVariantHistory: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantHistory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getWeeklyAnalytics: {
