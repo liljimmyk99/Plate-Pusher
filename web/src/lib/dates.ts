@@ -35,3 +35,62 @@ export function lastDoneLabel(date: string | null | undefined, today = localToda
   if (days < 14) return `done ${days} days ago`;
   return `done ${short.format(parseDate(date))}`;
 }
+
+/** The Monday on or before a calendar date, as YYYY-MM-DD. */
+export function weekStartOf(date: string): string {
+  const d = parseDate(date);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localToday(d);
+}
+
+/** Adds days to a calendar date. */
+export function addDays(date: string, days: number): string {
+  const d = parseDate(date);
+  d.setDate(d.getDate() + days);
+  return localToday(d);
+}
+
+const monthDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const dow = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+const longDay = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** "This week", "Last week", or "Nov 16–22" / "Dec 29–Jan 4". */
+export function weekLabel(start: string, end: string, today = localToday()): string {
+  const thisWeek = weekStartOf(today);
+  if (start === thisWeek) return "This week";
+  if (start === addDays(thisWeek, -7)) return "Last week";
+  const s = parseDate(start);
+  const e = parseDate(end);
+  return s.getMonth() === e.getMonth() ? `${monthDay.format(s)}–${e.getDate()}` : `${monthDay.format(s)}–${monthDay.format(e)}`;
+}
+
+/** "WED" for a calendar date. */
+export function dowLabel(date: string): string {
+  return dow.format(parseDate(date)).toUpperCase();
+}
+
+/** The day of the month of a calendar date. */
+export function dayOfMonth(date: string): number {
+  return parseDate(date).getDate();
+}
+
+/** "Wednesday, Nov 25, 2026". */
+export function longDateLabel(date: string): string {
+  return longDay.format(parseDate(date));
+}
+
+/** A timestamp's local time: "6:05 PM". */
+export function timeLabel(timestamp: string | null | undefined): string {
+  if (!timestamp) return "";
+  const t = new Date(timestamp);
+  return Number.isNaN(t.getTime()) ? "" : clock.format(t);
+}
+
+/** Whole minutes between two timestamps: "52 min" (empty if unknown). */
+export function durationLabel(start: string | null | undefined, end: string | null | undefined): string {
+  if (!start || !end) return "";
+  const ms = new Date(end).getTime() - new Date(start).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  return `${Math.max(1, Math.round(ms / 60_000))} min`;
+}

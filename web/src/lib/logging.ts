@@ -1,0 +1,163 @@
+/**
+ * Pure helpers for the workout screen: draft set rows prefilled from a
+ * variant's scheme and target load, how logged sets read, and how far an
+ * entry has got. Weights stay integer hundredths of a pound throughout.
+ */
+import type { LoggedSet, SegmentInput, Variant, Workout, WorkoutEntry } from "@/api";
+import { formatDuration, formatPounds, formatWeight, type LoadType } from "./weight";
+
+/** One segment of a set being edited: weight as typed, reps or seconds as typed. */
+export type DraftSegment = { weight: string; amount: string };
+
+/** A set row that isn't saved yet: pending, saving, or failed with a message. */
+export type DraftRow = {
+  key: string;
+  segments: DraftSegment[];
+  status: "pending" | "saving" | "failed";
+  error?: string;
+  /** The idempotency key, fixed once the row is first sent so a retry never logs twice. */
+  clientId?: string;
+  /** True once the user changed a value; untouched rows follow the last set done. */
+  edited?: boolean;
+};
+
+let rowSeq = 0;
+export const newRowKey = () => `row-${++rowSeq}`;
+
+const timed = (v: Pick<Variant, "tracking">) => v.tracking === "duration";
+
+/** The segments a variant plans for one set: one, or each drop step. */
+export function planSegments(v: Variant): DraftSegment[] {
+  if (v.style === "drop") return v.steps.map((s) => ({ weight: formatPounds(s.target_weight), amount: String(s.reps) }));
+  if (timed(v)) return [{ weight: "0", amount: String(v.target_seconds ?? 60) }];
+  return [{ weight: formatPounds(v.target_weight ?? 0), amount: String(v.reps ?? 10) }];
+}
+
+/** Draft rows for the sets still to do: the scheme's sets minus those logged. */
+export function initialRows(v: Variant, loggedCount: number): DraftRow[] {
+  const n = Math.max(v.sets - loggedCount, 0);
+  return Array.from({ length: n }, () => ({ key: newRowKey(), segments: planSegments(v), status: "pending" as const }));
+}
+
+/** A segment that drops below the last one: the weight step lighter (never below 0), same reps. */
+export function dropSegment(last: DraftSegment, stepHundredths: number): DraftSegment {
+  const w = parseWeightText(last.weight) ?? 0;
+  return { weight: formatPounds(Math.max(w - stepHundredths, 0)), amount: last.amount };
+}
+
+const WEIGHT_RE = /^(\d{1,5})(?:\.(\d{1,2}))?$/;
+
+/** "135" → 13500, "" → 0; null when unreadable. Never via floats. */
+export function parseWeightText(text: string): number | null {
+  const t = text.trim();
+  if (t === "") return 0;
+  const m = WEIGHT_RE.exec(t);
+  if (!m) return null;
+  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+}
+
+/** Steps a weight text by `delta` hundredths, never below 0. */
+export function stepWeightText(text: string, delta: number): string {
+  const w = parseWeightText(text) ?? 0;
+  return formatPounds(Math.max(w + delta, 0));
+}
+
+/** Turns a draft row into segments for the API, or a message saying what to fix. */
+export function rowToSegments(row: DraftRow, v: Pick<Variant, "tracking">): SegmentInput[] | string {
+  const out: SegmentInput[] = [];
+  for (const s of row.segments) {
+    const weight = parseWeightText(s.weight);
+    if (weight === null) return "Enter a weight in pounds, such as 135 or 2.5.";
+    const amount = Number(s.amount.trim());
+    if (!/^\d{1,5}$/.test(s.amount.trim())) return timed(v) ? "Enter the seconds, such as 60." : "Enter the reps, such as 10.";
+    if (timed(v)) {
+      if (amount < 1) return "Enter the seconds, such as 60.";
+      out.push({ weight, seconds: amount });
+    } else {
+      out.push({ weight, reps: amount });
+    }
+  }
+  return out;
+}
+
+/** The draft segments of a logged set (to put an undone set back as a row). */
+export function setToSegments(s: LoggedSet): DraftSegment[] {
+  return s.segments.map((g) => ({ weight: formatPounds(g.weight), amount: String(g.reps ?? g.seconds ?? "") }));
+}
+
+/** One segment as text: "135 × 10", "BW + 25 × 8", "60s", "25 × 60s". */
+export function segmentLabel(g: LoggedSet["segments"][number], load: LoadType): string {
+  if (g.seconds != null) return g.weight > 0 ? `${formatWeight(g.weight, load)} × ${formatDuration(g.seconds)}` : formatDuration(g.seconds);
+  return `${formatWeight(g.weight, load)} × ${g.reps ?? 0}`;
+}
+
+/** A logged set: "135 × 10", or a drop as "12@140 > 10@120 > 8@100". */
+export function setLabel(s: LoggedSet, load: LoadType): string {
+  if (s.segments.length > 1) {
+    return s.segments.map((g) => `${g.reps ?? formatDuration(g.seconds ?? 0)}@${formatWeight(g.weight, load)}`).join(" > ");
+  }
+  return s.segments[0] ? segmentLabel(s.segments[0], load) : "";
+}
+
+/** "Last: 135 × 10, 10, 9" (one weight), or each set in full; empty with no last time. */
+export function lastTimeLabel(sets: LoggedSet[], load: LoadType): string {
+  if (sets.length === 0) return "";
+  const single = sets.every((s) => s.segments.length === 1 && s.segments[0].reps != null);
+  const weights = new Set(sets.map((s) => s.segments[0]?.weight));
+  if (single && weights.size === 1) {
+    return `Last: ${formatWeight(sets[0].segments[0].weight, load)} × ${sets.map((s) => s.segments[0].reps).join(", ")}`;
+  }
+  return `Last: ${sets.map((s) => setLabel(s, load)).join(", ")}`;
+}
+
+/** How many sets the entry plans (rounds × members for a superset) and how many are logged. */
+export function entryProgress(e: WorkoutEntry): { planned: number; logged: number; complete: boolean } {
+  const planned = e.variant ? e.variant.sets : (e.superset?.members ?? []).reduce((n, m) => n + m.variant.sets, 0);
+  const logged = e.sets.length;
+  return { planned, logged, complete: e.status !== "pending" || (planned > 0 && logged >= planned) };
+}
+
+/** The entry to open on resume: the first pending one not yet complete, else the last. */
+export function firstOpenEntry(w: Workout): number {
+  const i = w.entries.findIndex((e) => e.status === "pending" && !entryProgress(e).complete);
+  return i >= 0 ? i : Math.max(w.entries.length - 1, 0);
+}
+
+/** The entry's name: the exercise, or "Curl + Pushdown" for a superset. */
+export function entryName(e: WorkoutEntry): string {
+  if (e.variant) return e.variant.exercise_name;
+  return e.superset?.name ?? (e.superset?.members ?? []).map((m) => m.variant.exercise_name).join(" + ");
+}
+
+/** The variation, when it says something ("Incline bench"); empty for "Standard". */
+export function variationNote(v: Pick<Variant, "variation_name">): string {
+  return v.variation_name.toLowerCase() === "standard" ? "" : v.variation_name;
+}
+
+/** Minutes and seconds since a timestamp: "18:24". */
+export function elapsedLabel(startedAt: string | undefined, now: number): string {
+  if (!startedAt) return "";
+  const secs = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000));
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+  return `${h > 0 ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
+}
+
+/**
+ * A superset entry's rounds: the planned number (the most sets any member
+ * plans), any extra rounds already logged, and the first round still missing
+ * a member's set.
+ */
+export function supersetRounds(e: WorkoutEntry): { total: number; done: boolean[]; current: number } {
+  const members = e.superset?.members ?? [];
+  const planned = Math.max(0, ...members.map((m) => m.variant.sets));
+  const loggedMax = Math.max(0, ...e.sets.map((s) => s.round_number ?? 0));
+  const total = Math.max(planned, loggedMax, 1);
+  const done = Array.from({ length: total }, (_, i) =>
+    members.every((m) => e.sets.some((s) => s.variant_id === m.variant.id && s.round_number === i + 1)),
+  );
+  const open = done.findIndex((d) => !d);
+  return { total, done, current: open >= 0 ? open + 1 : total };
+}

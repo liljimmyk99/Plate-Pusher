@@ -29,7 +29,7 @@ type Exercise struct {
 	SecondaryGroupIDs []int64
 	Variations        []Variation
 	VariantCount      int64
-	LastDone          *string // YYYY-MM-DD; always nil until M2 adds workouts
+	LastDone          *string // YYYY-MM-DD of the last finished workout with a logged set
 	CreatedAt         string
 }
 
@@ -73,7 +73,10 @@ func validLoad(l string) bool {
 // filter decides) with a fixed number of queries, never one per exercise.
 func loadExercises(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Exercise, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT e.id, e.name, e.tracking, e.load, e.notes, e.archived, e.created_at
+		`SELECT e.id, e.name, e.tracking, e.load, e.notes, e.archived, e.created_at,
+		        (SELECT max(w.date) FROM variants v JOIN logged_sets s ON s.variant_id = v.id
+		           JOIN workout_entries we ON we.id = s.entry_id JOIN workouts w ON w.id = we.workout_id
+		          WHERE v.exercise_id = e.id AND w.finished_at IS NOT NULL)
 		   FROM exercises e WHERE e.user_id = ? `+where+` ORDER BY e.name COLLATE NOCASE, e.id`,
 		append([]any{userID}, args...)...)
 	if err != nil {
@@ -83,12 +86,12 @@ func loadExercises(ctx context.Context, q queryer, userID int64, where string, a
 	idx := map[int64]int{}
 	for rows.Next() {
 		var e Exercise
-		var notes sql.NullString
-		if err := rows.Scan(&e.ID, &e.Name, &e.Tracking, &e.Load, &notes, &e.Archived, &e.CreatedAt); err != nil {
+		var notes, last sql.NullString
+		if err := rows.Scan(&e.ID, &e.Name, &e.Tracking, &e.Load, &notes, &e.Archived, &e.CreatedAt, &last); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		e.Notes = nullStr(notes)
+		e.Notes, e.LastDone = nullStr(notes), nullStr(last)
 		e.SecondaryGroupIDs = []int64{}
 		e.Variations = []Variation{}
 		idx[e.ID] = len(out)

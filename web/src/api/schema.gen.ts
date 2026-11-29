@@ -942,6 +942,363 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of finished workouts
+         * @description Finished workouts, newest first (by date, then started), paged with `cursor`. Filter by a date range (`from`, `to`,
+         *     inclusive) and a routine (`routine_id`, or `none` for empty workouts). `weeks` gives every Monday-to-Sunday week
+         *     that has a listed workout, with how many workouts were finished that week (all of them, not just the filtered ones)
+         *     against the current weekly goal.
+         */
+        get: operations["listWorkouts"];
+        put?: never;
+        /**
+         * Start a workout
+         * @description From a routine (`routine_id`): one entry per routine item, in order, each pointing at the item's variant or superset,
+         *     so it is prefilled from that variant's scheme and target load. Without `routine_id`: an empty workout ("Empty workout").
+         *     `date` is the user's local calendar date. Only one workout can be in progress: starting another is
+         *     `409 workout_in_progress`. Starting never changes the routine.
+         */
+        post: operations["startWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workout in progress
+         * @description The workout in progress with every logged set, or `workout` null. Any device resumes it from here.
+         */
+        get: operations["getCurrentWorkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /** One workout with every set */
+        get: operations["getWorkout"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard or delete a workout
+         * @description Discards the workout in progress, or deletes a past one, with all its sets. Never changes a routine or a target load.
+         */
+        delete: operations["deleteWorkout"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a workout's date or notes
+         * @description Fixes a past (or the current) workout. Never changes a target load or a routine; sets are edited through their own routes.
+         */
+        patch: operations["updateWorkout"];
+        trace?: never;
+    };
+    "/v1/workouts/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish the workout in progress
+         * @description Sets `finished_at` and returns the summary, including the target prompts not answered yet. Pending entries with logged sets become `done`; pending entries without any
+         *     become `skipped`. Finishing a workout that is already finished is `409 workout_finished`.
+         */
+        post: operations["finishWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a set
+         * @description Saves one set as soon as it is done, with one or more segments (a drop set is one set with several segments, in the
+         *     order they were done; weights may rise or fall). For a superset entry, `variant_id` names the member and
+         *     `round_number` the round (default: that member's next round). For an isolated entry the set is logged against the
+         *     entry's variant. Weight × reps exercises send `reps` on every segment; duration exercises send one segment with
+         *     `seconds`. Weights are integers, never negative (`400 negative_weight`).
+         *     Retries are safe: sending the same `client_id` again returns the entry with the set already saved (`200`) and never
+         *     logs it twice. Logging on a skipped entry is `409 entry_skipped`. Past workouts can be edited the same way.
+         */
+        post: operations["logSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+                set_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a logged set
+         * @description The remaining sets of that variant in an isolated entry are renumbered 1, 2, ...; superset rounds keep their numbers.
+         */
+        delete: operations["deleteSet"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a logged set
+         * @description Replaces the set's segments (to fix weights or reps, or add an unplanned drop). Never changes a target load.
+         */
+        patch: operations["updateSet"];
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an exercise or superset mid-workout
+         * @description Adds an ad-hoc entry at the end: an isolated `variant_id`, a `superset_id`, or a `scheme` (an isolated variant got or
+         *     created for that variation and scheme). Never changes the routine. Only while the workout is in progress
+         *     (`409 workout_finished`).
+         */
+        post: operations["addWorkoutEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder a workout's entries
+         * @description Every entry id once, in the new order. Never changes the routine. Only while in progress (`409 workout_finished`).
+         */
+        put: operations["reorderWorkoutEntries"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an ad-hoc entry
+         * @description Only an entry added during the workout (`409 entry_planned`: skip a planned entry instead) with no logged sets
+         *     (`409 entry_has_sets`), while the workout is in progress (`409 workout_finished`).
+         */
+        delete: operations["deleteWorkoutEntry"];
+        options?: never;
+        head?: never;
+        /** Change an entry's note */
+        patch: operations["updateWorkoutEntry"];
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip an entry
+         * @description Marks it skipped. An entry with logged sets can't be skipped (`409 entry_has_sets`). Only while in progress.
+         */
+        post: operations["skipWorkoutEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/unskip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a skip
+         * @description Back to pending. Only while in progress.
+         */
+        post: operations["unskipWorkoutEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap an exercise for another
+         * @description Points an isolated entry at another isolated variant (`variant_id`, or a `scheme` got or created), keeping the planned
+         *     variant as `swapped_from`; sets are logged against the substitute. Swapping back to the planned variant clears
+         *     `swapped_from`. Not for supersets (`400 invalid_request`) or entries with logged sets (`409 entry_has_sets`). Only while
+         *     in progress. Never changes the routine.
+         */
+        post: operations["swapWorkoutEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/target-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an entry's target prompt
+         * @description `update` changes the target load of the entry's own variants (the isolated variant, the substitute for a swapped entry,
+         *     or each superset member with a prompt): a straight variant's target becomes the working weight (heaviest first-segment
+         *     weight, least assistance for an assisted exercise) or the longest duration; a drop variant's step weights become the
+         *     first logged set's. `keep` changes nothing. Either way the logged weights are kept and the scheme never changes.
+         *     `409 no_target_prompt` when the entry has nothing to ask.
+         */
+        post: operations["decideTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/entries/{entry_id}/sets/expand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log sets from shorthand
+         * @description Parses shorthand and logs the sets on an isolated entry, so every client shares one parser:
+         *     `3x10 @135` (three sets), `3x10 BW` or `3x10 BW+25` (bodyweight exercises), `3x60s` (duration), `10@135` (one set),
+         *     and one drop set as `10@135 > 8@115 > 6@95`, `10 @135>115>95` (same reps) or `@135 10>8>6` (same weight), in any
+         *     direction. Case-insensitive; weights take up to two decimals and an optional `lb`/`lbs`. Unreadable input is
+         *     `400 invalid_shorthand`, with the 1-based position of the problem in `details`. Weights in the wrong form for the
+         *     exercise (`BW` on a weighted one, seconds on a weight × reps one) are `400 invalid_shorthand` too.
+         *     With `client_id`, the sets are saved as `<client_id>-1`, `<client_id>-2`, ...; a retry returns the entry unchanged (`200`).
+         *     Superset entries log round by round instead (`400 invalid_request`).
+         */
+        post: operations["expandShorthand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -959,7 +1316,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1283,6 +1640,180 @@ export interface components {
         SessionList: {
             items: components["schemas"]["SessionInfo"][];
         };
+        WorkoutStart: {
+            routine_id?: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+        };
+        /** @description One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
+        SetSegment: {
+            weight: components["schemas"]["Weight"];
+            reps: number | null;
+            seconds: number | null;
+        };
+        /** @description A set as it was done. A drop set is one set with several segments, in the order they were done. */
+        LoggedSet: {
+            id: components["schemas"]["Id"];
+            variant_id: components["schemas"]["Id"];
+            set_number: number;
+            /** @description The round, for a superset entry; null otherwise. */
+            round_number: number | null;
+            /** @description The client's idempotency key, if it sent one. */
+            client_id: string | null;
+            segments: components["schemas"]["SetSegment"][];
+        };
+        /**
+         * @description One planned or ad-hoc entry: exactly one of `variant` (isolated) and `superset`. `sets` are every set logged for it, in
+         *     order (by round, then member, for a superset). `last_sets` are the sets of the last finished workout that did the same
+         *     variant (or superset), for "last time".
+         */
+        WorkoutEntry: {
+            id: components["schemas"]["Id"];
+            position: number;
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            /** @description Added during the workout rather than planned in the routine. */
+            ad_hoc: boolean;
+            variant: components["schemas"]["Variant"] | null;
+            superset: components["schemas"]["Superset"] | null;
+            /** @description The planned variant, when this entry was swapped for another. */
+            swapped_from: components["schemas"]["Variant"] | null;
+            notes: string | null;
+            sets: components["schemas"]["LoggedSet"][];
+            last_sets: components["schemas"]["LoggedSet"][];
+            /**
+             * @description Variants of this entry whose logged load differs from their target (one for an isolated entry, one per differing
+             *     member for a superset). Empty when everything matched. Recomputed whenever sets change.
+             */
+            target_prompts: components["schemas"]["TargetPrompt"][];
+            /** @description The answer to the prompt, or null while unanswered. Logging another set mid-workout clears it. */
+            target_decision: components["schemas"]["Decision"] | null;
+        };
+        Workout: {
+            id: components["schemas"]["Id"];
+            /** @description The routine it was started from, or null for an empty workout (or a since-deleted routine). */
+            routine_id: components["schemas"]["Id"] | null;
+            /** @description The routine's name when the workout was logged; null for an empty workout. */
+            routine_name: string | null;
+            date: components["schemas"]["Date"];
+            started_at: components["schemas"]["Timestamp"];
+            /** @description Null while in progress. */
+            finished_at: components["schemas"]["Timestamp"] | null;
+            notes: string | null;
+            entries: components["schemas"]["WorkoutEntry"][];
+        };
+        CurrentWorkout: {
+            workout: components["schemas"]["Workout"] | null;
+        };
+        WorkoutTotals: {
+            entries_done: number;
+            entries_skipped: number;
+            sets: number;
+            /** @description Reps summed over every segment (duration sets add none). */
+            reps: number;
+        };
+        WorkoutSummary: {
+            workout: components["schemas"]["Workout"];
+            totals: components["schemas"]["WorkoutTotals"];
+            /** @description Entries with target prompts not yet answered, in workout order; answer them with `target-decision`. */
+            unanswered_prompts: components["schemas"]["WorkoutEntry"][];
+        };
+        /** @description Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
+        SegmentInput: {
+            /**
+             * Format: int64
+             * @description Hundredths of a pound; never negative.
+             */
+            weight: number;
+            reps?: number;
+            seconds?: number;
+        };
+        SetCreate: {
+            /** @description An idempotency key chosen by the client (for example a UUID). The same key on the same entry never logs twice. */
+            client_id?: string;
+            variant_id?: components["schemas"]["Id"];
+            round_number?: number;
+            segments: components["schemas"]["SegmentInput"][];
+        };
+        SetUpdate: {
+            segments: components["schemas"]["SegmentInput"][];
+        };
+        /** @description Exactly one of `variant_id` (an isolated variant), `superset_id` or `scheme`. */
+        EntryCreate: {
+            variant_id?: components["schemas"]["Id"];
+            superset_id?: components["schemas"]["Id"];
+            scheme?: components["schemas"]["VariantScheme"];
+        };
+        /** @description Exactly one of `variant_id` (an isolated variant) or `scheme`. */
+        EntrySwap: {
+            variant_id?: components["schemas"]["Id"];
+            scheme?: components["schemas"]["VariantScheme"];
+        };
+        EntryUpdate: {
+            notes: string | null;
+        };
+        /**
+         * @description A variant whose logged load differs from its target. Straight weight × reps: `current_weight` and `logged_weight` (the
+         *     working weight). Straight duration: `current_seconds` and `logged_seconds`. Drop: `current_steps` and `logged_steps`
+         *     (the first logged set's step weights). The other fields are null.
+         */
+        TargetPrompt: {
+            variant_id: components["schemas"]["Id"];
+            exercise_name: string;
+            variation_name: string;
+            style: components["schemas"]["Style"];
+            /** Format: int64 */
+            current_weight: number | null;
+            /** Format: int64 */
+            logged_weight: number | null;
+            current_seconds: number | null;
+            logged_seconds: number | null;
+            current_steps: number[] | null;
+            logged_steps: number[] | null;
+        };
+        /** @enum {string} */
+        Decision: "update" | "keep";
+        TargetDecision: {
+            decision: components["schemas"]["Decision"];
+        };
+        ShorthandInput: {
+            /**
+             * @example 3x10 @135
+             * @example 10@135 > 8@115 > 6@95
+             */
+            shorthand: string;
+            client_id?: string;
+        };
+        WorkoutListItem: {
+            id: components["schemas"]["Id"];
+            routine_id: components["schemas"]["Id"] | null;
+            /** @description Null for an empty workout (shown as "Empty workout"). */
+            routine_name: string | null;
+            date: components["schemas"]["Date"];
+            started_at: components["schemas"]["Timestamp"];
+            finished_at: components["schemas"]["Timestamp"];
+            /** @description Entries done (not skipped). */
+            entry_count: number;
+            set_count: number;
+            week_start: components["schemas"]["Date"];
+        };
+        WeekProgress: {
+            week_start: components["schemas"]["Date"];
+            week_end: components["schemas"]["Date"];
+            /** @description Finished workouts that week, whatever the filters. */
+            workouts: number;
+            goal: number;
+        };
+        WorkoutPage: {
+            items: components["schemas"]["WorkoutListItem"][];
+            /** @description The weeks of `items`, newest first. */
+            weeks: components["schemas"]["WeekProgress"][];
+            /** @description Pass as `cursor` for older workouts; null at the end. */
+            next_cursor: string | null;
+        };
+        WorkoutUpdate: {
+            date?: components["schemas"]["Date"];
+            notes?: string | null;
+        };
     };
     responses: {
         /** @description No such resource for this user (`not_found`). Another user's data is never visible. */
@@ -1385,6 +1916,7 @@ export interface components {
     };
     parameters: {
         IdPath: components["schemas"]["Id"];
+        EntryIdPath: components["schemas"]["Id"];
     };
     requestBodies: never;
     headers: never;
@@ -2974,6 +3506,570 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkouts: {
+        parameters: {
+            query?: {
+                from?: components["schemas"]["Date"];
+                to?: components["schemas"]["Date"];
+                /** @description A routine id, or `none` for empty workouts (logged without a routine). */
+                routine_id?: string;
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    startWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutStart"];
+            };
+        };
+        responses: {
+            /** @description Started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCurrentWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentWorkout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    finishWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    logSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCreate"];
+            };
+        };
+        responses: {
+            /** @description Already saved under this `client_id`; nothing new was logged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            /** @description Logged. The entry with every set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+                set_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. The entry with its remaining sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+                set_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK. The entry with every set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addWorkoutEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Added. The whole workout. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    reorderWorkoutEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdList"];
+            };
+        };
+        responses: {
+            /** @description OK. The whole workout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteWorkoutEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. The whole workout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateWorkoutEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    skipWorkoutEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unskipWorkoutEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    swapWorkoutEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntrySwap"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    decideTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    expandShorthand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                entry_id: components["parameters"]["EntryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShorthandInput"];
+            };
+        };
+        responses: {
+            /** @description Already saved under this `client_id`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            /** @description Logged. The entry with every set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

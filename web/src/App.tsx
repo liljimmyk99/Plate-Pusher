@@ -6,9 +6,12 @@ import { ExercisesPage } from "./pages/exercises/ExercisesPage";
 import { RoutineEditor } from "./pages/routines/RoutineEditor";
 import { RoutinesPage } from "./pages/routines/RoutinesPage";
 import { TodayPage } from "./pages/today/TodayPage";
+import { HistoryDetailPage, HistoryPage } from "./pages/history/HistoryPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
+import { SummaryPage } from "./pages/workout/SummaryPage";
+import { WorkoutPage } from "./pages/workout/WorkoutPage";
 import { AppShell } from "./shell/AppShell";
 import { ADMIN_PATH, NAV_ITEMS, SETTINGS_PATH } from "./shell/navigation";
 
@@ -26,18 +29,23 @@ const SCREENS: Record<string, ReactNode> = {
   "/": <TodayPage />,
   "/routines": <RoutinesPage />,
   "/exercises": <ExercisesPage />,
+  "/history": <HistoryPage />,
 };
 
 /** Every route, inside the app shell. Tests render this in a MemoryRouter. */
 export function AppRoutes() {
   return (
     <Routes>
+      {/* The workout screen is full-screen, without the sidebar (web/AGENTS.md). */}
+      <Route path="/workout" element={<WorkoutPage />} />
+      <Route path="/workout/:id/summary" element={<SummaryPage />} />
       <Route element={<AppShell />}>
         {NAV_ITEMS.map(({ path, label, description }) => {
           const element = SCREENS[path] ?? <PlaceholderPage title={label} description={description} />;
           return path === "/" ? <Route key={path} index element={element} /> : <Route key={path} path={path} element={element} />;
         })}
         <Route path="/exercises/:id" element={<ExercisePage />} />
+        <Route path="/history/:id" element={<HistoryDetailPage />} />
         <Route path="/routines/new" element={<RoutineEditor />} />
         <Route path="/routines/:id" element={<RoutineEditor />} />
         <Route path={SETTINGS_PATH} element={<SettingsPage />} />

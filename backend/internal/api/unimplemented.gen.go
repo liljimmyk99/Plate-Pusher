@@ -255,3 +255,79 @@ func (Unimplemented) ArchiveVariation(context.Context, ArchiveVariationRequestOb
 func (Unimplemented) UnarchiveVariation(context.Context, UnarchiveVariationRequestObject) (UnarchiveVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
+
+func (Unimplemented) ListWorkouts(context.Context, ListWorkoutsRequestObject) (ListWorkoutsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) StartWorkout(context.Context, StartWorkoutRequestObject) (StartWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetCurrentWorkout(context.Context, GetCurrentWorkoutRequestObject) (GetCurrentWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteWorkout(context.Context, DeleteWorkoutRequestObject) (DeleteWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetWorkout(context.Context, GetWorkoutRequestObject) (GetWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateWorkout(context.Context, UpdateWorkoutRequestObject) (UpdateWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) AddWorkoutEntry(context.Context, AddWorkoutEntryRequestObject) (AddWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ReorderWorkoutEntries(context.Context, ReorderWorkoutEntriesRequestObject) (ReorderWorkoutEntriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteWorkoutEntry(context.Context, DeleteWorkoutEntryRequestObject) (DeleteWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateWorkoutEntry(context.Context, UpdateWorkoutEntryRequestObject) (UpdateWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) LogSet(context.Context, LogSetRequestObject) (LogSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ExpandShorthand(context.Context, ExpandShorthandRequestObject) (ExpandShorthandResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteSet(context.Context, DeleteSetRequestObject) (DeleteSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateSet(context.Context, UpdateSetRequestObject) (UpdateSetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) SkipWorkoutEntry(context.Context, SkipWorkoutEntryRequestObject) (SkipWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) SwapWorkoutEntry(context.Context, SwapWorkoutEntryRequestObject) (SwapWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DecideTarget(context.Context, DecideTargetRequestObject) (DecideTargetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UnskipWorkoutEntry(context.Context, UnskipWorkoutEntryRequestObject) (UnskipWorkoutEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) FinishWorkout(context.Context, FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}

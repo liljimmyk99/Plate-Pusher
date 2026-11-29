@@ -22,7 +22,7 @@ type Routine struct {
 	SortOrder int64
 	Notes     *string
 	ItemCount int64
-	LastDone  *string // always nil until M2
+	LastDone  *string
 	CreatedAt string
 	UpdatedAt string
 	Suggested bool
@@ -68,9 +68,9 @@ type RoutinePatch struct {
 
 var errRoutineGroupExists = conflict("routine_group_exists", "A routine group with this name already exists.")
 
-// lastDoneSQL is a routine's last workout date. M1 has no workouts; M2
-// replaces it with a subquery on workouts (r is the routines alias).
-const lastDoneSQL = `NULL`
+// lastDoneSQL is a routine's last finished workout date (r is the routines
+// alias). A workout in progress doesn't count until it is finished.
+const lastDoneSQL = `(SELECT max(w.date) FROM workouts w WHERE w.routine_id = r.id AND w.finished_at IS NOT NULL)`
 
 // ---- Routine groups ----
 
