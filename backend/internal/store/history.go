@@ -28,6 +28,7 @@ type WorkoutRow struct {
 	EntryCount  int64
 	SetCount    int64
 	WeekStart   string
+	PRCount     int64
 }
 
 // WeekProgress is a Monday-to-Sunday week: workouts finished against the goal.
@@ -125,6 +126,17 @@ func ListWorkouts(ctx context.Context, db *sql.DB, userID int64, f HistoryFilter
 	}
 	if len(page.Items) == 0 {
 		return page, nil
+	}
+	ids := make([]int64, len(page.Items))
+	for i, it := range page.Items {
+		ids[i] = it.ID
+	}
+	counts, err := prCounts(ctx, db, userID, ids)
+	if err != nil {
+		return HistoryPage{}, err
+	}
+	for i := range page.Items {
+		page.Items[i].PRCount = counts[page.Items[i].ID]
 	}
 	goal, err := WeeklyGoal(ctx, db, userID)
 	if err != nil {

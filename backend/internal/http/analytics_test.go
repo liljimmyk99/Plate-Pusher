@@ -71,3 +71,37 @@ func TestVariantProgressionHistoryAndPageAPI(t *testing.T) {
 		t.Fatalf("page = %+v", pg)
 	}
 }
+
+func TestRecordsAndSummaryAPI(t *testing.T) {
+	a := newTestAPI(t)
+	_, r := newRoutineWithVariant(t, a, tokMember, "Row")
+	finishedWorkout(t, a, tokMember, r.Id, "2026-11-10", seg(9000, 10))
+	sum := finishedWorkout(t, a, tokMember, r.Id, "2026-11-12", seg(9500, 10))
+	if len(sum.NewPrs) != 4 || sum.NewPrs[0].Scope != api.PersonalRecordScopeExercise || sum.NewPrs[0].Kind != api.PersonalRecordKindHeaviest ||
+		sum.NewPrs[0].Value != 9500 || sum.NewPrs[0].Previous != 9000 || !sum.NewPrs[0].VariantId.IsNull() || sum.NewPrs[2].VariantLabel.MustGet() != "Standard · 3x10" {
+		t.Fatalf("new prs = %+v", sum.NewPrs)
+	}
+	var again api.WorkoutSummary
+	a.jsonCall("GET", "/v1/workouts/"+sum.Workout.Id+"/summary", tokMember, nil, 200, &again)
+	if len(again.NewPrs) != 4 || again.Totals.Volume != 95000 {
+		t.Fatalf("summary again = %+v", again)
+	}
+	var recs api.RecordList
+	a.jsonCall("GET", "/v1/analytics/records?limit=2", tokMember, nil, 200, &recs)
+	if len(recs.Items) != 2 || recs.Items[0].WorkoutId != sum.Workout.Id {
+		t.Fatalf("records = %+v", recs)
+	}
+	var page api.WorkoutPage
+	a.jsonCall("GET", "/v1/workouts", tokMember, nil, 200, &page)
+	if page.Items[0].PrCount != 4 || page.Items[1].PrCount != 0 {
+		t.Fatalf("pr counts = %+v", page.Items)
+	}
+	a.jsonCall("GET", "/v1/analytics/records", tokAdmin, nil, 200, &recs)
+	if len(recs.Items) != 0 {
+		t.Fatal("another user's PRs are visible")
+	}
+	wantError(t, a.call("GET", "/v1/workouts/"+sum.Workout.Id+"/summary", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	var w api.Workout
+	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"date": "2026-11-13"}, 201, &w)
+	wantError(t, a.call("GET", "/v1/workouts/"+w.Id+"/summary", tokMember, ""), 409, "workout_not_finished")
+}
