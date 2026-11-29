@@ -1,23 +1,24 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorMessage, summaryKey, unanswered, useWorkout, type WorkoutSummary } from "@/api";
+import { errorMessage, unanswered, useWorkout, useWorkoutSummary } from "@/api";
+import { PRList } from "@/components/analytics/PRList";
 import { LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
+import { formatVolume } from "@/lib/analytics";
 import { entryName, setLabel } from "@/lib/logging";
 import { TargetPromptCard } from "./TargetPromptCard";
 
 /**
- * The finish summary (use case 6, 9): totals, then every target prompt not
- * answered during the workout, each with Update / Keep. New PRs join in M3.
+ * The finish summary (use cases 6, 9, 11): totals with volume, the PRs this
+ * workout set, then every target prompt not answered during the workout,
+ * each with Update / Keep. It survives a reload (the summary is fetched).
  */
 export function SummaryPage() {
   const { id = "" } = useParams();
   const workout = useWorkout(id);
-  // The totals come from the finish call; after a reload only the workout is left.
-  const summary = useQueryClient().getQueryData<WorkoutSummary>(summaryKey(id));
+  const summary = useWorkoutSummary(id).data;
   useEffect(() => {
     document.title = "Workout done · Plate Pusher";
   }, []);
@@ -37,12 +38,13 @@ export function SummaryPage() {
       ) : (
         <>
           {totals && (
-            <dl aria-label="Totals" className="m-0 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <dl aria-label="Totals" className="m-0 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {[
                 ["Entries done", totals.entries_done],
                 ["Skipped", totals.entries_skipped],
                 ["Sets", totals.sets],
                 ["Reps", totals.reps],
+                ["Volume", formatVolume(totals.volume)],
               ].map(([label, value]) => (
                 <div key={label} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -50,6 +52,14 @@ export function SummaryPage() {
                 </div>
               ))}
             </dl>
+          )}
+          {summary && summary.new_prs.length > 0 && (
+            <section aria-labelledby="new-prs" className="flex flex-col gap-3">
+              <h2 id="new-prs" className="m-0 text-lg font-semibold text-primary">
+                {summary.new_prs.length === 1 ? "1 new PR" : `${summary.new_prs.length} new PRs`}
+              </h2>
+              <PRList prs={summary.new_prs} label="New PRs" showDate={false} />
+            </section>
           )}
           {open.length > 0 && (
             <section aria-labelledby="prompts" className="flex flex-col gap-3">

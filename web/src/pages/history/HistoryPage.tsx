@@ -60,7 +60,13 @@ function Filters({ filter, onChange }: { filter: HistoryFilter; onChange: (f: Hi
 
 function Row({ w, selected, href, onSelect }: { w: WorkoutListItem; selected: boolean; href: string; onSelect?: () => void }) {
   const name = w.routine_name ?? "Empty workout";
-  const meta = [durationLabel(w.started_at, w.finished_at), `${w.set_count} ${w.set_count === 1 ? "set" : "sets"}`].filter(Boolean).join(" · ");
+  const meta = [
+    durationLabel(w.started_at, w.finished_at),
+    `${w.set_count} ${w.set_count === 1 ? "set" : "sets"}`,
+    w.pr_count > 0 && `${w.pr_count} ${w.pr_count === 1 ? "PR" : "PRs"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <li>
       <Link
