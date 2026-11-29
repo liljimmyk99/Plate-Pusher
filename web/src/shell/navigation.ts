@@ -38,7 +38,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: "/analytics",
     label: "Analytics",
     Icon: ChartLine,
-    description: "Volume, personal records, progression and streaks. Coming in M3.",
+    description: "Volume, personal records, progression and streaks.",
   },
   {
     path: "/import",

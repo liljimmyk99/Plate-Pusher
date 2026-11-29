@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import type { ReactNode } from "react";
 import { AdminOnly } from "./pages/AdminOnly";
+import { AnalyticsPage } from "./pages/analytics/AnalyticsPage";
 import { ExercisePage } from "./pages/exercises/ExercisePage";
 import { ExercisesPage } from "./pages/exercises/ExercisesPage";
 import { RoutineEditor } from "./pages/routines/RoutineEditor";
@@ -30,6 +31,7 @@ const SCREENS: Record<string, ReactNode> = {
   "/routines": <RoutinesPage />,
   "/exercises": <ExercisesPage />,
   "/history": <HistoryPage />,
+  "/analytics": <AnalyticsPage />,
 };
 
 /** Every route, inside the app shell. Tests render this in a MemoryRouter. */

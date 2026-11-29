@@ -1,0 +1,321 @@
+import { ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import {
+  errorMessage,
+  useExercisePage,
+  useExercises,
+  useFrequency,
+  useRecords,
+  useVariantProgression,
+  useWeekly,
+  type Frequency,
+  type WeeklyAnalytics,
+} from "@/api";
+import { PRList } from "@/components/analytics/PRList";
+import { BarChart, LineChart } from "@/components/charts";
+import { LoadError } from "@/components/LoadError";
+import { LoadingSection } from "@/components/LoadingSection";
+import { SectionCard } from "@/components/SectionCard";
+import { Segmented } from "@/components/Segmented";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { average, changeLabel, formatCount, formatVolume, formatVolumeShort, monthDay } from "@/lib/analytics";
+import { addDays, localToday, weekStartOf } from "@/lib/dates";
+import { readPrefs, writePrefs } from "@/lib/prefs";
+import { schemeLabel } from "@/lib/scheme";
+import { formatDuration, formatPounds, formatWeight } from "@/lib/weight";
+import { Page } from "../Page";
+
+/** How many weeks the charts cover, ending with this one. */
+const WEEKS = 12;
+
+function Tile({ label, value, detail }: { label: string; value: string; detail?: string | null }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1 rounded-xl border bg-card p-4">
+      <span className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</span>
+      <span className="font-heading text-2xl font-bold tabular-nums">{value}</span>
+      {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+    </div>
+  );
+}
+
+const weeksLabel = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
+
+/** The four tiles: streak, this week, volume and reps against the 4-week average. */
+function Tiles({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
+  const weeks = weekly.weeks;
+  const cur = weeks.at(-1);
+  const prior = weeks.slice(-5, -1);
+  const vsAvg = (v: number, avg: number) => {
+    const c = changeLabel(v, avg);
+    return c ? (c === "Same as" ? "Same as the 4-week average" : `${c} vs the 4-week average`) : "No earlier weeks to compare";
+  };
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Tile label="Weekly goal streak" value={weeksLabel(freq.goal_streak)} detail={`Goal: ${freq.goal} ${freq.goal === 1 ? "workout" : "workouts"} a week`} />
+      <Tile
+        label="This week"
+        value={`${freq.this_week.workouts} / ${freq.goal}`}
+        detail={`${freq.this_week.days_trained} ${freq.this_week.days_trained === 1 ? "day" : "days"} trained`}
+      />
+      <Tile label="Volume this week" value={formatVolume(cur?.volume ?? 0)} detail={vsAvg(cur?.volume ?? 0, average(prior.map((w) => w.volume)))} />
+      <Tile label="Reps this week" value={formatCount(cur?.reps ?? 0)} detail={vsAvg(cur?.reps ?? 0, average(prior.map((w) => w.reps)))} />
+    </div>
+  );
+}
+
+/** Muscle groups this week: volume by primary group, and each group's streak. */
+function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
+  const groups = weekly.weeks.at(-1)?.muscle_groups ?? [];
+  return (
+    <SectionCard title="Muscle groups" description="This week's volume by primary muscle group, and weekly streaks.">
+      <BarChart
+        horizontal
+        title="Volume by muscle group this week"
+        labelHeader="Muscle group"
+        valueHeader="Volume"
+        bars={groups.map((g) => ({ key: g.muscle_group_id, label: g.name, value: g.volume }))}
+        formatValue={formatVolume}
+      />
+      <ul aria-label="Muscle-group streaks" className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0">
+        {freq.muscle_group_streaks.map((m) => (
+          <li
+            key={m.muscle_group_id}
+            className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm"
+            aria-label={`${m.name}: ${weeksLabel(m.streak)} streak${m.trained_this_week ? ", trained this week" : ""}`}
+          >
+            <span className="font-semibold">{m.name}</span>
+            <span className={m.streak > 0 ? "font-bold text-primary tabular-nums" : "text-muted-foreground tabular-nums"}>{`${m.streak} wk`}</span>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
+}
+
+type Mode = "e1rm" | "working";
+const PREF = "analyticsChart";
+
+function loadChartPref(): { exerciseId?: string; mode: Mode } {
+  const p = readPrefs()[PREF] as { exerciseId?: unknown; mode?: unknown } | undefined;
+  return {
+    exerciseId: typeof p?.exerciseId === "string" ? p.exerciseId : undefined,
+    mode: p?.mode === "working" ? "working" : "e1rm",
+  };
+}
+
+/**
+ * Progression of one exercise: its best estimated 1RM per workout across
+ * every variant, or one variant's working weight with its target as a step
+ * line. The last choice is remembered on this device.
+ */
+function Progression() {
+  const exercises = useExercises();
+  const [pref, setPref] = useState(loadChartPref);
+  const [variantId, setVariantId] = useState<string | undefined>();
+  const list = exercises.data ?? [];
+  const exerciseId = pref.exerciseId && list.some((e) => e.id === pref.exerciseId) ? pref.exerciseId : list[0]?.id;
+  const page = useExercisePage(exerciseId);
+  const done = (page.data?.variants ?? []).filter((v) => page.data?.variant_stats.some((s) => s.variant_id === v.id));
+  const chosen = done.find((v) => v.id === variantId) ?? done[0];
+  const prog = useVariantProgression(pref.mode === "working" ? chosen?.id : undefined);
+  const update = (next: Partial<{ exerciseId: string; mode: Mode }>) => {
+    const p = { ...pref, ...next };
+    setPref(p);
+    writePrefs({ [PREF]: p });
+  };
+  const exercise = page.data?.exercise;
+  const assisted = exercise?.load === "assisted";
+  const duration = exercise?.tracking === "duration";
+  return (
+    <SectionCard
+      title="Progression"
+      description="Estimated 1RM compares every variant of an exercise; working weight follows one variant against its target."
+      action={
+        exerciseId && (
+          <Link to={`/exercises/${exerciseId}`} className="inline-flex items-center gap-1 text-sm text-info">
+            Open exercise <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        )
+      }
+    >
+      {exercises.isError ? (
+        <LoadError message={errorMessage(exercises.error)} onRetry={() => void exercises.refetch()} />
+      ) : list.length === 0 ? (
+        <p className="m-0 text-muted-foreground">{exercises.isPending ? "Loading…" : "No exercises yet."}</p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="progression-exercise" className="text-sm font-semibold">
+                Exercise
+              </label>
+              <Select value={exerciseId} onValueChange={(id) => { setVariantId(undefined); update({ exerciseId: id }); }}>
+                <SelectTrigger id="progression-exercise" className="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {list.map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {e.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Segmented
+              label="Measure"
+              value={pref.mode}
+              options={[
+                { value: "e1rm", label: "Est. 1RM" },
+                { value: "working", label: duration ? "Duration" : "Working weight" },
+              ]}
+              onChange={(mode) => update({ mode })}
+            />
+            {pref.mode === "working" && done.length > 1 && (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="progression-variant" className="text-sm font-semibold">
+                  Variant
+                </label>
+                <Select value={chosen?.id} onValueChange={setVariantId}>
+                  <SelectTrigger id="progression-variant" className="w-56">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {done.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {`${v.variation_name} · ${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+          {page.isError ? (
+            <LoadError message={errorMessage(page.error)} onRetry={() => void page.refetch()} />
+          ) : !page.data ? (
+            <LoadingSection label="progression" />
+          ) : pref.mode === "e1rm" ? (
+            <LineChart
+              title={`${exercise?.name}: best estimated 1RM per workout`}
+              labels={page.data.overview.e1rm_series.map((p) => p.date)}
+              series={[{ key: "e1rm", label: "Est. 1RM", color: 2, values: page.data.overview.e1rm_series.map((p) => p.e1rm) }]}
+              formatValue={formatPounds}
+              formatLabel={monthDay}
+              note={assisted ? "No estimated 1RM for assisted exercises" : duration ? "No estimated 1RM for timed exercises" : undefined}
+            />
+          ) : !chosen ? (
+            <p className="m-0 text-muted-foreground">No workouts of this exercise yet.</p>
+          ) : !prog.data ? (
+            prog.isError ? <LoadError message={errorMessage(prog.error)} onRetry={() => void prog.refetch()} /> : <LoadingSection label="progression" />
+          ) : (
+            <LineChart
+              title={`${exercise?.name} · ${chosen.variation_name} ${schemeLabel(chosen)}: ${duration ? "duration" : "working weight"} per workout`}
+              labels={prog.data.points.map((p) => p.date)}
+              series={[
+                {
+                  key: "working",
+                  label: duration ? "Duration" : assisted ? "Assistance" : "Working weight",
+                  color: 1,
+                  values: prog.data.points.map((p) => (duration ? p.seconds : p.working_weight) ?? null),
+                },
+                {
+                  key: "target",
+                  label: "Target",
+                  color: 2,
+                  step: true,
+                  values: prog.data.points.map((p) => (duration ? p.target_seconds : (p.target_weight ?? p.target_steps?.[0])) ?? null),
+                },
+              ]}
+              formatValue={(v) => (duration ? formatDuration(v) : formatWeight(v, exercise?.load ?? "weighted"))}
+              formatLabel={monthDay}
+              note={prog.data.lower_is_better ? "Lower is better" : undefined}
+            />
+          )}
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+/**
+ * Analytics (use case 11), desktop-first and stacking on a phone: tiles,
+ * workouts per week against the goal, weekly volume and reps, muscle groups
+ * this week with their streaks, recent PRs and a progression chart.
+ */
+export function AnalyticsPage() {
+  const today = localToday();
+  const monday = weekStartOf(today);
+  const weekly = useWeekly(addDays(monday, -7 * (WEEKS - 1)), addDays(monday, 6));
+  const freq = useFrequency(today, WEEKS);
+  const records = useRecords(10);
+  const failed = weekly.isError ? weekly : freq.isError ? freq : null;
+  // With nothing logged in the range, the weekly lines say "No data yet" instead of sitting on zero.
+  const trained = (weekly.data?.weeks ?? []).some((w) => w.sets > 0);
+  return (
+    <Page title="Analytics">
+      {failed ? (
+        <LoadError message={errorMessage(failed.error)} onRetry={() => void failed.refetch()} />
+      ) : !weekly.data || !freq.data ? (
+        <LoadingSection label="analytics" />
+      ) : (
+        <>
+          <Tiles freq={freq.data} weekly={weekly.data} />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <SectionCard title="Workouts per week" description={`The last ${WEEKS} weeks against your goal; this week is lighter.`}>
+              <BarChart
+                title="Workouts per week"
+                valueHeader="Workouts"
+                bars={freq.data.weeks.map((w, i, all) => ({
+                  key: w.week_start,
+                  label: w.week_start,
+                  value: w.workouts,
+                  muted: i === all.length - 1,
+                }))}
+                formatValue={String}
+                formatLabel={monthDay}
+                reference={{ value: freq.data.goal, label: `Goal: ${freq.data.goal} a week` }}
+              />
+            </SectionCard>
+            <SectionCard title="Weekly volume and reps" description="Bodyweight counts added weight only; assisted and timed sets add no volume.">
+              <div className="flex flex-col gap-6">
+                <LineChart
+                  title="Volume per week"
+                  labels={trained ? weekly.data.weeks.map((w) => w.week_start) : []}
+                  series={[{ key: "volume", label: "Volume (lb)", color: 1, values: weekly.data.weeks.map((w) => w.volume) }]}
+                  formatValue={formatVolumeShort}
+                  formatLabel={monthDay}
+                  zero
+                  height={180}
+                />
+                <LineChart
+                  title="Reps per week"
+                  labels={trained ? weekly.data.weeks.map((w) => w.week_start) : []}
+                  series={[{ key: "reps", label: "Reps", color: 2, values: weekly.data.weeks.map((w) => w.reps) }]}
+                  formatValue={formatCount}
+                  formatLabel={monthDay}
+                  zero
+                  height={180}
+                />
+              </div>
+            </SectionCard>
+            <MuscleGroups freq={freq.data} weekly={weekly.data} />
+            <SectionCard title="Recent PRs">
+              {records.isError ? (
+                <LoadError message={errorMessage(records.error)} onRetry={() => void records.refetch()} />
+              ) : !records.data ? (
+                <LoadingSection label="PRs" />
+              ) : records.data.length === 0 ? (
+                <p className="m-0 text-muted-foreground">No PRs yet. Beat a previous best and it shows here.</p>
+              ) : (
+                <PRList prs={records.data} label="Recent PRs" />
+              )}
+            </SectionCard>
+          </div>
+          <Progression />
+        </>
+      )}
+    </Page>
+  );
+}
