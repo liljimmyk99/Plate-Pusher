@@ -1735,6 +1735,37 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/analytics/frequency:
+    get:
+      tags: [analytics]
+      operationId: getFrequency
+      summary: Workouts per week and weekly streaks
+      description: |
+        Weeks run Monday to Sunday by workout date; `today` is the client's local date and decides the current week.
+        - `weeks`: the last `weeks` weeks ending with the current one, oldest first, with finished workouts and days trained.
+        - `goal_streak`: consecutive weeks with at least the weekly goal of finished workouts. The current week counts once
+          it reaches the goal; until then it neither counts nor breaks the streak. The current goal applies to every week.
+        - `muscle_group_streaks`: per muscle group, consecutive weeks with at least one logged set of an exercise whose
+          **primary** group it is, with the same rule for the current week. Every group that isn't deprecated is listed,
+          plus deprecated ones with a streak, in muscle-group order.
+      parameters:
+        - name: today
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: weeks
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 104, default: 12 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Frequency' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/analytics/records:
     get:
       tags: [analytics]
@@ -3004,3 +3035,38 @@ components:
         sets: { type: integer, minimum: 0 }
         reps: { type: integer, minimum: 0 }
         volume: { $ref: '#/components/schemas/Volume' }
+    FrequencyWeek:
+      type: object
+      required: [week_start, week_end, workouts, days_trained]
+      properties:
+        week_start: { $ref: '#/components/schemas/Date' }
+        week_end: { $ref: '#/components/schemas/Date' }
+        workouts: { type: integer, minimum: 0 }
+        days_trained: { type: integer, minimum: 0, maximum: 7 }
+    MuscleGroupStreak:
+      type: object
+      required: [muscle_group_id, name, deprecated, streak, trained_this_week, last_trained]
+      properties:
+        muscle_group_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        deprecated: { type: boolean }
+        streak: { type: integer, minimum: 0, description: Consecutive weeks. }
+        trained_this_week: { type: boolean }
+        last_trained:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+    Frequency:
+      type: object
+      required: [goal, goal_streak, this_week, weeks, muscle_group_streaks]
+      properties:
+        goal: { type: integer, minimum: 1, maximum: 7 }
+        goal_streak: { type: integer, minimum: 0, description: Consecutive weeks meeting the goal. }
+        this_week: { $ref: '#/components/schemas/FrequencyWeek' }
+        weeks:
+          type: array
+          description: Oldest first, ending with the current week.
+          items: { $ref: '#/components/schemas/FrequencyWeek' }
+        muscle_group_streaks:
+          type: array
+          items: { $ref: '#/components/schemas/MuscleGroupStreak' }

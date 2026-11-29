@@ -139,3 +139,36 @@ func (s *Server) ListRecords(ctx context.Context, req api.ListRecordsRequestObje
 	}
 	return api.ListRecords200JSONResponse(api.RecordList{Items: toPRs(ps)}), nil
 }
+
+func toFrequencyWeek(w store.FrequencyWeek) api.FrequencyWeek {
+	return api.FrequencyWeek{WeekStart: dateOfStr(w.Start), WeekEnd: dateOfStr(w.End), Workouts: int(w.Workouts), DaysTrained: int(w.DaysTrained)}
+}
+
+func (s *Server) GetFrequency(ctx context.Context, req api.GetFrequencyRequestObject) (api.GetFrequencyResponseObject, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n := 0
+	if req.Params.Weeks != nil {
+		n = *req.Params.Weeks
+	}
+	f, err := store.GetFrequency(ctx, s.data, uid, fmtDate(req.Params.Today), n)
+	if err != nil {
+		return nil, err
+	}
+	out := api.Frequency{Goal: int(f.Goal), GoalStreak: int(f.GoalStreak), ThisWeek: toFrequencyWeek(f.ThisWeek),
+		Weeks: make([]api.FrequencyWeek, len(f.Weeks)), MuscleGroupStreaks: make([]api.MuscleGroupStreak, len(f.MuscleGroupStreaks))}
+	for i, w := range f.Weeks {
+		out.Weeks[i] = toFrequencyWeek(w)
+	}
+	for i, m := range f.MuscleGroupStreaks {
+		lt := nullable.NewNullNullable[api.Date]()
+		if m.LastTrained != nil {
+			lt.Set(dateOfStr(*m.LastTrained))
+		}
+		out.MuscleGroupStreaks[i] = api.MuscleGroupStreak{MuscleGroupId: fmtID(m.ID), Name: m.Name, Deprecated: m.Deprecated,
+			Streak: int(m.Streak), TrainedThisWeek: m.TrainedThisWeek, LastTrained: lt}
+	}
+	return api.GetFrequency200JSONResponse(out), nil
+}

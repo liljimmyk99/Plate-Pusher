@@ -718,6 +718,35 @@ type ExerciseWeek struct {
 	WeekStart Date `json:"week_start"`
 }
 
+// Frequency defines model for Frequency.
+type Frequency struct {
+	Goal int `json:"goal"`
+
+	// GoalStreak Consecutive weeks meeting the goal.
+	GoalStreak         int                 `json:"goal_streak"`
+	MuscleGroupStreaks []MuscleGroupStreak `json:"muscle_group_streaks"`
+	ThisWeek           FrequencyWeek       `json:"this_week"`
+
+	// Weeks Oldest first, ending with the current week.
+	Weeks []FrequencyWeek `json:"weeks"`
+}
+
+// FrequencyWeek defines model for FrequencyWeek.
+type FrequencyWeek struct {
+	DaysTrained int `json:"days_trained"`
+
+	// WeekEnd A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	WeekEnd Date `json:"week_end"`
+
+	// WeekStart A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	WeekStart Date `json:"week_start"`
+	Workouts  int  `json:"workouts"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status        HealthStatus `json:"status"`
@@ -818,6 +847,22 @@ type MuscleGroup struct {
 // MuscleGroupList defines model for MuscleGroupList.
 type MuscleGroupList struct {
 	Items []MuscleGroup `json:"items"`
+}
+
+// MuscleGroupStreak defines model for MuscleGroupStreak.
+type MuscleGroupStreak struct {
+	Deprecated  bool                    `json:"deprecated"`
+	LastTrained nullable.Nullable[Date] `json:"last_trained"`
+
+	// MuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	MuscleGroupId Id     `json:"muscle_group_id"`
+	Name          string `json:"name"`
+
+	// Streak Consecutive weeks.
+	Streak          int  `json:"streak"`
+	TrainedThisWeek bool `json:"trained_this_week"`
 }
 
 // MuscleGroupWeek defines model for MuscleGroupWeek.
@@ -1672,6 +1717,12 @@ type TooManyRequests = Error
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
+// GetFrequencyParams defines parameters for GetFrequency.
+type GetFrequencyParams struct {
+	Today Date `form:"today" json:"today"`
+	Weeks *int `form:"weeks,omitempty" json:"weeks,omitempty"`
+}
+
 // ListRecordsParams defines parameters for ListRecords.
 type ListRecordsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1838,6 +1889,9 @@ type ServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetFrequency Workouts per week and weekly streaks
+	// (GET /v1/analytics/frequency)
+	GetFrequency(w http.ResponseWriter, r *http.Request, params GetFrequencyParams)
 	// ListRecords Recent personal records
 	// (GET /v1/analytics/records)
 	ListRecords(w http.ResponseWriter, r *http.Request, params ListRecordsParams)
@@ -2103,6 +2157,52 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFrequency operation middleware
+func (siw *ServerInterfaceWrapper) GetFrequency(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFrequencyParams
+
+	// ------------- Required query parameter "today" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "today", r.URL.Query(), &params.Today, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "today"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "today", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "weeks" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weeks", r.URL.Query(), &params.Weeks, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weeks"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weeks", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFrequency(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4497,6 +4597,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/sets/expand", wrapper.ExpandShorthand)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}/progression", wrapper.GetVariantProgression)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}/history", wrapper.GetVariantHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/frequency", wrapper.GetFrequency)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/records", wrapper.ListRecords)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workouts/{id}/summary", wrapper.GetWorkoutSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/weekly", wrapper.GetWeeklyAnalytics)
@@ -4556,6 +4657,70 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFrequencyRequestObject struct {
+	Params GetFrequencyParams
+}
+
+type GetFrequencyResponseObject interface {
+	VisitGetFrequencyResponse(w http.ResponseWriter) error
+}
+
+type GetFrequency200JSONResponse Frequency
+
+func (response GetFrequency200JSONResponse) VisitGetFrequencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFrequency400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetFrequency400JSONResponse) VisitGetFrequencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFrequency401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetFrequency401JSONResponse) VisitGetFrequencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFrequency403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetFrequency403JSONResponse) VisitGetFrequencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10418,6 +10583,9 @@ type StrictServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetFrequency Workouts per week and weekly streaks
+	// (GET /v1/analytics/frequency)
+	GetFrequency(ctx context.Context, request GetFrequencyRequestObject) (GetFrequencyResponseObject, error)
 	// ListRecords Recent personal records
 	// (GET /v1/analytics/records)
 	ListRecords(ctx context.Context, request ListRecordsRequestObject) (ListRecordsResponseObject, error)
@@ -10725,6 +10893,32 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFrequency operation middleware
+func (sh *strictHandler) GetFrequency(w http.ResponseWriter, r *http.Request, params GetFrequencyParams) {
+	var request GetFrequencyRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetFrequency(ctx, request.(GetFrequencyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFrequency")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFrequencyResponseObject); ok {
+		if err := validResponse.VisitGetFrequencyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

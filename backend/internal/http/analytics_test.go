@@ -108,3 +108,23 @@ func TestRecordsAndSummaryAPI(t *testing.T) {
 	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"date": "2026-11-13"}, 201, &w)
 	wantError(t, a.call("GET", "/v1/workouts/"+w.Id+"/summary", tokMember, ""), 409, "workout_not_finished")
 }
+
+func TestFrequencyAPI(t *testing.T) {
+	a := newTestAPI(t)
+	_, r := newRoutineWithVariant(t, a, tokMember, "Row")
+	a.jsonCall("PATCH", "/v1/settings", tokMember, map[string]any{"weekly_goal": 1}, 200, nil)
+	finishedWorkout(t, a, tokMember, r.Id, "2026-11-17", seg(9000, 10))
+	finishedWorkout(t, a, tokMember, r.Id, "2026-11-24", seg(9000, 10))
+	var f api.Frequency
+	a.jsonCall("GET", "/v1/analytics/frequency?today=2026-11-25&weeks=3", tokMember, nil, 200, &f)
+	if f.Goal != 1 || f.GoalStreak != 2 || len(f.Weeks) != 3 || f.ThisWeek.Workouts != 1 || f.ThisWeek.DaysTrained != 1 ||
+		len(f.MuscleGroupStreaks) != 6 || f.MuscleGroupStreaks[0].Streak != 2 || !f.MuscleGroupStreaks[0].TrainedThisWeek {
+		t.Fatalf("frequency = %+v", f)
+	}
+	wantError(t, a.call("GET", "/v1/analytics/frequency", tokMember, ""), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("GET", "/v1/analytics/frequency?today=2026-11-25&weeks=500", tokMember, ""), 400, api.ErrorErrorCodeInvalidRequest)
+	a.jsonCall("GET", "/v1/analytics/frequency?today=2026-11-25", tokAdmin, nil, 200, &f)
+	if f.GoalStreak != 0 || len(f.Weeks) != 12 {
+		t.Fatalf("admin = %+v", f)
+	}
+}
