@@ -142,7 +142,7 @@ func (s *Server) DeleteWorkout(ctx context.Context, req api.DeleteWorkoutRequest
 }
 
 func toTotals(t store.Totals) api.WorkoutTotals {
-	return api.WorkoutTotals{EntriesDone: int(t.EntriesDone), EntriesSkipped: int(t.EntriesSkipped), Sets: int(t.Sets), Reps: int(t.Reps)}
+	return api.WorkoutTotals{EntriesDone: int(t.EntriesDone), EntriesSkipped: int(t.EntriesSkipped), Sets: int(t.Sets), Reps: int(t.Reps), Volume: t.Volume}
 }
 
 func (s *Server) FinishWorkout(ctx context.Context, req api.FinishWorkoutRequestObject) (api.FinishWorkoutResponseObject, error) {

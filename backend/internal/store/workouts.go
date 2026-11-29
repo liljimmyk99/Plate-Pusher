@@ -111,7 +111,7 @@ type Workout struct {
 
 // Totals are a workout's summary counts.
 type Totals struct {
-	EntriesDone, EntriesSkipped, Sets, Reps int64
+	EntriesDone, EntriesSkipped, Sets, Reps, Volume int64
 }
 
 // validDate checks a YYYY-MM-DD calendar date.
@@ -433,9 +433,21 @@ func FinishWorkout(ctx context.Context, db *sql.DB, userID, id int64) (Workout, 
 	return w, TotalsOf(w), nil
 }
 
-// TotalsOf counts a workout's done and skipped entries, sets and reps.
+// TotalsOf counts a workout's done and skipped entries, sets, reps and
+// volume (the same rules as segFactsSQL).
 func TotalsOf(w Workout) Totals {
 	var t Totals
+	load := map[int64]string{}
+	for _, e := range w.Entries {
+		if e.Variant != nil {
+			load[e.Variant.ID] = e.Variant.Load
+		}
+		if e.Superset != nil {
+			for _, m := range e.Superset.Members {
+				load[m.Variant.ID] = m.Variant.Load
+			}
+		}
+	}
 	for _, e := range w.Entries {
 		switch e.Status {
 		case EntryDone:
@@ -449,6 +461,7 @@ func TotalsOf(w Workout) Totals {
 				if g.Reps != nil {
 					t.Reps += *g.Reps
 				}
+				t.Volume += segmentVolume(load[s.VariantID], g)
 			}
 		}
 	}
