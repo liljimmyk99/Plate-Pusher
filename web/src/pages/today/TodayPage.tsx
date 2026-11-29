@@ -4,10 +4,12 @@ import { Link, useNavigate } from "react-router";
 import {
   errorMessage,
   useCurrentWorkout,
+  useFrequency,
   useRoutineGroups,
   useRoutines,
   useSettings,
   useStartWorkout,
+  useWeekly,
   useWorkoutsInRange,
   type Routine,
   type Workout,
@@ -17,6 +19,7 @@ import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatCount, formatVolume } from "@/lib/analytics";
 import { addDays, dowLabel, localToday, weekStartOf } from "@/lib/dates";
 import { goalProgress } from "@/lib/goal";
 import { entryName, entryProgress, firstOpenEntry } from "@/lib/logging";
@@ -60,12 +63,19 @@ function ResumeCard({ workout }: { workout: Workout }) {
   );
 }
 
-/** This week: goal progress and a Monday–Sunday strip of days trained. */
+/**
+ * This week: goal progress, a Monday–Sunday strip of days trained, and the
+ * weekly goal streak, volume and reps (the same numbers as Analytics).
+ */
 function ThisWeek({ goal }: { goal: number | undefined }) {
   const today = localToday();
   const monday = weekStartOf(today);
   const sunday = addDays(monday, 6);
   const week = useWorkoutsInRange(monday, sunday, 50);
+  const freq = useFrequency(today, 1);
+  // Tolerates a partial body (some tests fake only part of the API).
+  const totals = useWeekly(monday, sunday).data?.weeks?.at(-1);
+  const streak = freq.data?.goal_streak;
   const items = week.data?.items ?? [];
   const dates = new Set(items.map((w) => w.date));
   const count = items.length;
@@ -74,7 +84,12 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
   return (
     <SectionCard
       title="This week"
-      description={goal ? `Goal: ${goal} ${goal === 1 ? "workout" : "workouts"} a week. Streaks, volume and reps arrive with analytics.` : undefined}
+      description={goal ? `Goal: ${goal} ${goal === 1 ? "workout" : "workouts"} a week.` : undefined}
+      action={
+        <Link to="/analytics" className="text-sm text-link">
+          Analytics
+        </Link>
+      }
     >
       {week.isError ? (
         <LoadError message={errorMessage(week.error)} onRetry={() => void week.refetch()} />
@@ -104,6 +119,18 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
           </div>
         </div>
       )}
+      <dl aria-label="This week's numbers" className="m-0 mt-4 grid grid-cols-3 gap-2.5">
+        {[
+          ["Streak", streak === undefined ? "—" : `${streak} ${streak === 1 ? "week" : "weeks"}`],
+          ["Volume", totals ? formatVolume(totals.volume) : "—"],
+          ["Reps", totals ? formatCount(totals.reps) : "—"],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-0.5 rounded-xl border bg-background px-3 py-2">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className={cn("m-0 font-heading text-lg font-bold tabular-nums", label === "Streak" && streak ? "text-primary" : undefined)}>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </SectionCard>
   );
 }
@@ -113,7 +140,8 @@ function LastWorkout() {
   const last = useWorkoutsInRange(undefined, undefined, 1).data?.items?.[0];
   if (!last) return null;
   const day = `${dowLabel(last.date).slice(0, 1)}${dowLabel(last.date).slice(1).toLowerCase()}`;
-  const text = `${last.routine_name ?? "Empty workout"} · ${day} · ${last.set_count} sets`;
+  const prs = last.pr_count > 0 ? ` · ${last.pr_count} ${last.pr_count === 1 ? "PR" : "PRs"}` : "";
+  const text = `${last.routine_name ?? "Empty workout"} · ${day} · ${last.set_count} sets${prs}`;
   return (
     <Link
       to={`/history/${last.id}`}
