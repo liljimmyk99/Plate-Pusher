@@ -61,9 +61,11 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M2 | History by week with goal progress and the routine filter; open a workout, edit a set (target unchanged), delete it | `history.spec.ts` |
 | M2 | Unanswered target prompts are listed on the finish summary | `target-prompts.spec.ts` |
 | M2 | Start Empty Workout and add exercises as you go; logged as an Empty workout, no routine created | `deviations.spec.ts` |
-| M3 | Weekly reps and volume, muscle-group volume (primary group only), PRs and progression match a seeded fixture | `analytics.spec.ts` |
-| M3 | Exercise page: every variant listed and grouped (by variation, drop, in supersets) with its own trend; overview across variants; comparing two variants | `exercise-page.spec.ts` |
-| M3 | Weekly-goal and muscle-group streaks (primary group only), including a week below goal and the current week | `analytics.spec.ts` |
+| M3 | Weekly reps and volume across load types (bodyweight counts added weight only, assisted and timed sets add no volume), muscle-group volume (primary group only, secondary never), recent PRs; Today's This week matches | `analytics.spec.ts` |
+| M3 | A new PR is called out on the finish summary, survives a reload and shows on Today's last workout | `analytics.spec.ts` |
+| M3 | Weekly-goal and muscle-group streaks (primary group only), including a week below goal and the current week (below the goal, then reaching it) | `analytics.spec.ts` |
+| M3 | Exercise page: every variant listed and grouped (by variation, drop, in supersets) with its own best and trend; overview across variants; a variant's progression with the target as a step line and its history; comparing two variants; drop steps as separate lines | `exercise-page.spec.ts` |
+| M3 | On a phone, a variant's progression opens as its own view with a way back | `exercise-page.spec.ts` |
 | M4 | Import from a Markdown table, `.xlsx` and `.csv` in the Name · Amount · Weight layout: per-set reps, summed bar weights, assistance weights, superset rows and notes shown in review; a file without dates asks for one; import and undo | `import.spec.ts` |
 | M4 | Import similar names: Import blocked until answered; "Same" merges and saves an alias that matches on the next import; "Different" creates a new exercise | `import.spec.ts` |
 | M4 | Export: CSV for a date range re-imports to the same sets; JSON contains every entity; exporting changes nothing | `export.spec.ts` |
