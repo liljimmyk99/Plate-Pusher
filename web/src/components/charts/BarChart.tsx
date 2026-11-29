@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { ChartTable } from "./ChartTable";
-import { axisFor, scaleLinear, FILL, type ChartColor } from "./scale";
+import { axisFor, axisLabelWidth, scaleLinear, FILL, type ChartColor } from "./scale";
 import { useWidth } from "./useWidth";
 
 export interface Bar {
@@ -101,7 +101,7 @@ export function BarChart({
     );
   }
 
-  const M = { top: 8, right: 8, bottom: 22, left: 36 };
+  const M = { top: 8, right: 8, bottom: 22, left: axisLabelWidth(axis.ticks.map(formatValue)) };
   const n = bars.length;
   const slot = (width - M.left - M.right) / n;
   const bw = Math.max(2, Math.min(36, slot * 0.6));

@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { ChartTable } from "./ChartTable";
-import { axisFor, scaleLinear, STROKE, FILL, SWATCH, type ChartColor } from "./scale";
+import { axisFor, axisLabelWidth, scaleLinear, STROKE, FILL, SWATCH, type ChartColor } from "./scale";
 import { useWidth } from "./useWidth";
 
 /** One line. `values` line up with the chart's `labels`; null is a gap. */
@@ -13,9 +13,11 @@ export interface LineSeries {
   /** Draw as a step line (a value holds until the next one): targets. */
   step?: boolean;
   dashed?: boolean;
+  /** Join points across gaps instead of breaking the line (comparing series with different dates). */
+  connect?: boolean;
 }
 
-const M = { top: 10, right: 12, bottom: 24, left: 52 };
+const PAD = { top: 10, right: 12, bottom: 24 };
 
 /**
  * A line chart on the design tokens (#45): several series over the same
@@ -56,6 +58,7 @@ export function LineChart({
   if (reference) all.push(reference.value);
   const empty = labels.length === 0 || series.every((s) => s.values.every((v) => v === null));
   const axis = axisFor(all, { zero });
+  const M = { ...PAD, left: axisLabelWidth(axis.ticks.map(formatValue)) };
   const n = labels.length;
   const x = n <= 1 ? () => (M.left + width - M.right) / 2 : scaleLinear(0, n - 1, M.left, width - M.right);
   const y = scaleLinear(axis.min, axis.max, height - M.bottom, M.top);
@@ -65,7 +68,7 @@ export function LineChart({
     let open = false;
     s.values.forEach((v, i) => {
       if (v === null) {
-        open = s.step ? open : false;
+        open = s.step || s.connect ? open : false;
         return;
       }
       if (!open) {
@@ -168,6 +171,8 @@ export function LineChart({
               <g pointerEvents="none" data-testid="chart-tooltip">
                 <line x1={x(active)} x2={x(active)} y1={M.top} y2={height - M.bottom} className="stroke-muted-foreground" strokeWidth={1} />
                 <Tip
+                  left={M.left}
+                  top={M.top}
                   x={x(active)}
                   width={width}
                   lines={[formatLabel(labels[active]), ...tip.map((s) => `${s.label}: ${formatValue(s.values[active] as number)}`)]}
@@ -206,12 +211,12 @@ export function LineChart({
 }
 
 /** A small value box near x, kept inside the chart. */
-function Tip({ x, width, lines }: { x: number; width: number; lines: string[] }) {
+function Tip({ x, width, lines, left: minLeft, top }: { x: number; width: number; lines: string[]; left: number; top: number }) {
   const w = Math.max(...lines.map((l) => l.length)) * 6.6 + 16;
   const h = lines.length * 16 + 8;
-  const left = Math.min(Math.max(M.left, x + 8 + w > width ? x - 8 - w : x + 8), width - w);
+  const left = Math.min(Math.max(minLeft, x + 8 + w > width ? x - 8 - w : x + 8), width - w);
   return (
-    <g transform={`translate(${left},${M.top})`}>
+    <g transform={`translate(${left},${top})`}>
       <rect width={w} height={h} rx={6} className="fill-popover stroke-border" />
       {lines.map((l, i) => (
         <text key={i} x={8} y={18 + i * 16} className={cn("text-[11px] tabular-nums", i === 0 ? "fill-muted-foreground" : "fill-popover-foreground")}>
