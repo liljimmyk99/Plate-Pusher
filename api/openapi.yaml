@@ -71,6 +71,8 @@ tags:
     description: "Settings stored on the server (the weekly goal) and signed-in devices. Accent, weight step and screen-awake are kept per device by the client."
   - name: workouts
     description: "Logged workouts: start, resume, log sets, deviate, finish, and history."
+  - name: analytics
+    description: "Derived numbers from finished workouts: reps and volume, progression, PRs, frequency and streaks. Read-only."
 
 paths:
   /healthz:
@@ -1677,6 +1679,39 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+
+  /v1/analytics/weekly:
+    get:
+      tags: [analytics]
+      operationId: getWeeklyAnalytics
+      summary: Reps and volume per week and per workout
+      description: |
+        Totals of finished workouts dated from `from` to `to` (inclusive), per Monday-to-Sunday week and per workout.
+        `weeks` lists every week that overlaps the range, oldest first, including weeks with no workouts (zeros).
+        `workouts` lists each finished workout in the range, oldest first.
+
+        **Volume** is weight × reps summed over every segment, in hundredths of a pound × reps. Bodyweight sets add
+        their reps to `reps` and only their added weight to `volume`; assisted sets add their reps and no volume;
+        duration sets add neither. The range is at most 366 weeks (`400 invalid_request` otherwise).
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeeklyAnalytics' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2469,7 +2504,7 @@ components:
             - type: 'null'
     WorkoutTotals:
       type: object
-      required: [entries_done, entries_skipped, sets, reps]
+      required: [entries_done, entries_skipped, sets, reps, volume]
       properties:
         entries_done: { type: integer, minimum: 0 }
         entries_skipped: { type: integer, minimum: 0 }
@@ -2478,6 +2513,7 @@ components:
           type: integer
           minimum: 0
           description: Reps summed over every segment (duration sets add none).
+        volume: { $ref: '#/components/schemas/Volume' }
     WorkoutSummary:
       type: object
       required: [workout, totals, unanswered_prompts]
@@ -2628,3 +2664,42 @@ components:
       properties:
         date: { $ref: '#/components/schemas/Date' }
         notes: { type: [string, 'null'], maxLength: 4000 }
+    Volume:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
+    WeekTotals:
+      type: object
+      required: [week_start, week_end, workouts, sets, reps, volume]
+      properties:
+        week_start: { $ref: '#/components/schemas/Date' }
+        week_end: { $ref: '#/components/schemas/Date' }
+        workouts: { type: integer, minimum: 0 }
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }
+    WorkoutVolume:
+      type: object
+      required: [id, date, routine_name, sets, reps, volume]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        routine_name:
+          type: [string, 'null']
+          description: Null for an empty workout.
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }
+    WeeklyAnalytics:
+      type: object
+      required: [weeks, workouts]
+      properties:
+        weeks:
+          type: array
+          description: Every week overlapping the range, oldest first.
+          items: { $ref: '#/components/schemas/WeekTotals' }
+        workouts:
+          type: array
+          description: Finished workouts in the range, oldest first.
+          items: { $ref: '#/components/schemas/WorkoutVolume' }

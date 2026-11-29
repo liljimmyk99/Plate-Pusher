@@ -1299,6 +1299,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analytics/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reps and volume per week and per workout
+         * @description Totals of finished workouts dated from `from` to `to` (inclusive), per Monday-to-Sunday week and per workout.
+         *     `weeks` lists every week that overlaps the range, oldest first, including weeks with no workouts (zeros).
+         *     `workouts` lists each finished workout in the range, oldest first.
+         *
+         *     **Volume** is weight × reps summed over every segment, in hundredths of a pound × reps. Bodyweight sets add
+         *     their reps to `reps` and only their added weight to `volume`; assisted sets add their reps and no volume;
+         *     duration sets add neither. The range is at most 366 weeks (`400 invalid_request` otherwise).
+         */
+        get: operations["getWeeklyAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1710,6 +1736,7 @@ export interface components {
             sets: number;
             /** @description Reps summed over every segment (duration sets add none). */
             reps: number;
+            volume: components["schemas"]["Volume"];
         };
         WorkoutSummary: {
             workout: components["schemas"]["Workout"];
@@ -1813,6 +1840,34 @@ export interface components {
         WorkoutUpdate: {
             date?: components["schemas"]["Date"];
             notes?: string | null;
+        };
+        /**
+         * Format: int64
+         * @description Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
+         */
+        Volume: number;
+        WeekTotals: {
+            week_start: components["schemas"]["Date"];
+            week_end: components["schemas"]["Date"];
+            workouts: number;
+            sets: number;
+            reps: number;
+            volume: components["schemas"]["Volume"];
+        };
+        WorkoutVolume: {
+            id: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+            /** @description Null for an empty workout. */
+            routine_name: string | null;
+            sets: number;
+            reps: number;
+            volume: components["schemas"]["Volume"];
+        };
+        WeeklyAnalytics: {
+            /** @description Every week overlapping the range, oldest first. */
+            weeks: components["schemas"]["WeekTotals"][];
+            /** @description Finished workouts in the range, oldest first. */
+            workouts: components["schemas"]["WorkoutVolume"][];
         };
     };
     responses: {
@@ -4070,6 +4125,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getWeeklyAnalytics: {
+        parameters: {
+            query: {
+                from: components["schemas"]["Date"];
+                to: components["schemas"]["Date"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyAnalytics"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

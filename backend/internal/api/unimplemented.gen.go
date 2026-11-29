@@ -20,6 +20,10 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetWeeklyAnalytics(context.Context, GetWeeklyAnalyticsRequestObject) (GetWeeklyAnalyticsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) Login(context.Context, LoginRequestObject) (LoginResponseObject, error) {
 	return nil, ErrNotImplemented
 }
