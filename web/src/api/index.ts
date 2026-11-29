@@ -20,3 +20,4 @@ export { createQueryClient } from "./queryClient";
 export * from "./library";
 export * from "./settings";
 export * from "./workouts";
+export * from "./analytics";
