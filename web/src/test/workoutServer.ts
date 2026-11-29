@@ -94,7 +94,7 @@ export function workoutServer(initial: Workout, variants: Variant[] = []) {
     "POST /v1/workouts/:id/finish": () => {
       state.workout.finished_at = new Date().toISOString();
       const open = state.workout.entries.filter((e) => e.target_prompts.length > 0 && !e.target_decision);
-      return { workout: state.workout, totals: { entries_done: 1, entries_skipped: 0, sets: 1, reps: 10 }, unanswered_prompts: open };
+      return { workout: state.workout, totals: { entries_done: 1, entries_skipped: 0, sets: 1, reps: 10, volume: 0 }, unanswered_prompts: open, new_prs: [] };
     },
   };
   return { state, routes };

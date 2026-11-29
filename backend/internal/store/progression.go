@@ -248,6 +248,7 @@ type ExerciseOverview struct {
 	E1RMSeries []E1RMPoint
 	Weekly     []ExerciseWeek
 	LastDone   *string
+	PRs        []PR
 }
 
 // TrendPoint is one workout on a variant card's sparkline.
@@ -309,6 +310,9 @@ func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64)
 		return ov, nil, err
 	}
 	ov.LastDone = nullStr(last)
+	if ov.PRs, err = exercisePRs(ctx, db, userID, exerciseID); err != nil {
+		return ov, nil, err
+	}
 
 	stats := []VariantStats{}
 	idx := map[int64]int{}

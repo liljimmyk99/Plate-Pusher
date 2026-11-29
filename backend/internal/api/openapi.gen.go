@@ -82,6 +82,7 @@ const (
 	ErrorErrorCodeWeakPassword            ErrorErrorCode = "weak_password"
 	ErrorErrorCodeWorkoutFinished         ErrorErrorCode = "workout_finished"
 	ErrorErrorCodeWorkoutInProgress       ErrorErrorCode = "workout_in_progress"
+	ErrorErrorCodeWorkoutNotFinished      ErrorErrorCode = "workout_not_finished"
 )
 
 // Valid indicates whether the value is a known member of the ErrorErrorCode enum.
@@ -173,6 +174,8 @@ func (e ErrorErrorCode) Valid() bool {
 		return true
 	case ErrorErrorCodeWorkoutInProgress:
 		return true
+	case ErrorErrorCodeWorkoutNotFinished:
+		return true
 	default:
 		return false
 	}
@@ -229,6 +232,45 @@ func (e MeRole) Valid() bool {
 	case MeRoleAdmin:
 		return true
 	case MeRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PersonalRecordKind.
+const (
+	PersonalRecordKindBestE1rm PersonalRecordKind = "best_e1rm"
+	PersonalRecordKindHeaviest PersonalRecordKind = "heaviest"
+	PersonalRecordKindMostReps PersonalRecordKind = "most_reps"
+)
+
+// Valid indicates whether the value is a known member of the PersonalRecordKind enum.
+func (e PersonalRecordKind) Valid() bool {
+	switch e {
+	case PersonalRecordKindBestE1rm:
+		return true
+	case PersonalRecordKindHeaviest:
+		return true
+	case PersonalRecordKindMostReps:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PersonalRecordScope.
+const (
+	PersonalRecordScopeExercise PersonalRecordScope = "exercise"
+	PersonalRecordScopeVariant  PersonalRecordScope = "variant"
+)
+
+// Valid indicates whether the value is a known member of the PersonalRecordScope enum.
+func (e PersonalRecordScope) Valid() bool {
+	switch e {
+	case PersonalRecordScopeExercise:
+		return true
+	case PersonalRecordScopeVariant:
 		return true
 	default:
 		return false
@@ -343,6 +385,7 @@ const (
 	VariantConflictErrorCodeWeakPassword            VariantConflictErrorCode = "weak_password"
 	VariantConflictErrorCodeWorkoutFinished         VariantConflictErrorCode = "workout_finished"
 	VariantConflictErrorCodeWorkoutInProgress       VariantConflictErrorCode = "workout_in_progress"
+	VariantConflictErrorCodeWorkoutNotFinished      VariantConflictErrorCode = "workout_not_finished"
 )
 
 // Valid indicates whether the value is a known member of the VariantConflictErrorCode enum.
@@ -433,6 +476,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeWorkoutFinished:
 		return true
 	case VariantConflictErrorCodeWorkoutInProgress:
+		return true
+	case VariantConflictErrorCodeWorkoutNotFinished:
 		return true
 	default:
 		return false
@@ -619,6 +664,9 @@ type ExerciseOverview struct {
 	E1rmSeries []E1rmPoint             `json:"e1rm_series"`
 	LastDone   nullable.Nullable[Date] `json:"last_done"`
 
+	// Prs The 10 most recent PRs of this exercise and its variants, newest first.
+	Prs []PersonalRecord `json:"prs"`
+
 	// Weekly This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks).
 	Weekly []ExerciseWeek `json:"weekly"`
 }
@@ -783,6 +831,52 @@ type OnboardingRequest struct {
 	WeeklyGoal *int  `json:"weekly_goal,omitempty"`
 }
 
+// PersonalRecord defines model for PersonalRecord.
+type PersonalRecord struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date Date `json:"date"`
+
+	// ExerciseId Opaque identifier.
+	//
+	// Examples: 42
+	ExerciseId   Id                 `json:"exercise_id"`
+	ExerciseName string             `json:"exercise_name"`
+	Kind         PersonalRecordKind `json:"kind"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load `json:"load"`
+
+	// Previous The best before this workout, in the same unit as `value`.
+	Previous int64               `json:"previous"`
+	Scope    PersonalRecordScope `json:"scope"`
+
+	// Value A weight (hundredths of a pound) for `heaviest` and `best_e1rm`; reps for `most_reps`.
+	Value int64 `json:"value"`
+
+	// VariantId Null for an exercise-wide PR.
+	VariantId nullable.Nullable[Id] `json:"variant_id"`
+
+	// VariantLabel The variation and scheme ("Incline · 3x12"), null for an exercise-wide PR.
+	VariantLabel nullable.Nullable[string] `json:"variant_label"`
+
+	// Weight The weight the reps were done at, for `most_reps`; null otherwise.
+	Weight nullable.Nullable[Weight] `json:"weight"`
+
+	// WorkoutId Opaque identifier.
+	//
+	// Examples: 42
+	WorkoutId Id `json:"workout_id"`
+}
+
+// PersonalRecordKind defines model for PersonalRecord.Kind.
+type PersonalRecordKind string
+
+// PersonalRecordScope defines model for PersonalRecord.Scope.
+type PersonalRecordScope string
+
 // ProgressionPoint defines model for ProgressionPoint.
 type ProgressionPoint struct {
 	// Date A calendar date, `YYYY-MM-DD`, no time zone.
@@ -803,6 +897,11 @@ type ProgressionPoint struct {
 	//
 	// Examples: 42
 	WorkoutId Id `json:"workout_id"`
+}
+
+// RecordList defines model for RecordList.
+type RecordList struct {
+	Items []PersonalRecord `json:"items"`
 }
 
 // Routine defines model for Routine.
@@ -1428,7 +1527,10 @@ type WorkoutListItem struct {
 	// Id Opaque identifier.
 	//
 	// Examples: 42
-	Id        Id                    `json:"id"`
+	Id Id `json:"id"`
+
+	// PrCount PRs set in this workout (both scopes; see `listRecords`).
+	PrCount   int                   `json:"pr_count"`
 	RoutineId nullable.Nullable[Id] `json:"routine_id"`
 
 	// RoutineName Null for an empty workout (shown as "Empty workout").
@@ -1468,7 +1570,9 @@ type WorkoutStart struct {
 
 // WorkoutSummary defines model for WorkoutSummary.
 type WorkoutSummary struct {
-	Totals WorkoutTotals `json:"totals"`
+	// NewPrs PRs this workout set (see `listRecords`), exercise-wide ones first.
+	NewPrs []PersonalRecord `json:"new_prs"`
+	Totals WorkoutTotals    `json:"totals"`
 
 	// UnansweredPrompts Entries with target prompts not yet answered, in workout order; answer them with `target-decision`.
 	UnansweredPrompts []WorkoutEntry `json:"unanswered_prompts"`
@@ -1548,6 +1652,11 @@ type TooManyRequests = Error
 
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
+
+// ListRecordsParams defines parameters for ListRecords.
+type ListRecordsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // GetWeeklyAnalyticsParams defines parameters for GetWeeklyAnalytics.
 type GetWeeklyAnalyticsParams struct {
@@ -1710,6 +1819,9 @@ type ServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListRecords Recent personal records
+	// (GET /v1/analytics/records)
+	ListRecords(w http.ResponseWriter, r *http.Request, params ListRecordsParams)
 	// GetWeeklyAnalytics Reps and volume per week and per workout
 	// (GET /v1/analytics/weekly)
 	GetWeeklyAnalytics(w http.ResponseWriter, r *http.Request, params GetWeeklyAnalyticsParams)
@@ -1953,6 +2065,9 @@ type ServerInterface interface {
 	// FinishWorkout Finish the workout in progress
 	// (POST /v1/workouts/{id}/finish)
 	FinishWorkout(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetWorkoutSummary A finished workout's summary
+	// (GET /v1/workouts/{id}/summary)
+	GetWorkoutSummary(w http.ResponseWriter, r *http.Request, id IdPath)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1969,6 +2084,39 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecords operation middleware
+func (siw *ServerInterfaceWrapper) ListRecords(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRecordsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecords(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4103,6 +4251,32 @@ func (siw *ServerInterfaceWrapper) FinishWorkout(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkoutSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkoutSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkoutSummary(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -4304,6 +4478,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/sets/expand", wrapper.ExpandShorthand)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}/progression", wrapper.GetVariantProgression)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}/history", wrapper.GetVariantHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/records", wrapper.ListRecords)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workouts/{id}/summary", wrapper.GetWorkoutSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/weekly", wrapper.GetWeeklyAnalytics)
 
 	return m
@@ -4361,6 +4537,70 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecordsRequestObject struct {
+	Params ListRecordsParams
+}
+
+type ListRecordsResponseObject interface {
+	VisitListRecordsResponse(w http.ResponseWriter) error
+}
+
+type ListRecords200JSONResponse RecordList
+
+func (response ListRecords200JSONResponse) VisitListRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecords400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListRecords400JSONResponse) VisitListRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecords401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListRecords401JSONResponse) VisitListRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecords403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListRecords403JSONResponse) VisitListRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10076,11 +10316,92 @@ func (response FinishWorkout409JSONResponse) VisitFinishWorkoutResponse(w http.R
 	return err
 }
 
+type GetWorkoutSummaryRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetWorkoutSummaryResponseObject interface {
+	VisitGetWorkoutSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetWorkoutSummary200JSONResponse WorkoutSummary
+
+func (response GetWorkoutSummary200JSONResponse) VisitGetWorkoutSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutSummary401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetWorkoutSummary401JSONResponse) VisitGetWorkoutSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutSummary403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetWorkoutSummary403JSONResponse) VisitGetWorkoutSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutSummary404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWorkoutSummary404JSONResponse) VisitGetWorkoutSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutSummary409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetWorkoutSummary409JSONResponse) VisitGetWorkoutSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListRecords Recent personal records
+	// (GET /v1/analytics/records)
+	ListRecords(ctx context.Context, request ListRecordsRequestObject) (ListRecordsResponseObject, error)
 	// GetWeeklyAnalytics Reps and volume per week and per workout
 	// (GET /v1/analytics/weekly)
 	GetWeeklyAnalytics(ctx context.Context, request GetWeeklyAnalyticsRequestObject) (GetWeeklyAnalyticsResponseObject, error)
@@ -10324,6 +10645,9 @@ type StrictServerInterface interface {
 	// FinishWorkout Finish the workout in progress
 	// (POST /v1/workouts/{id}/finish)
 	FinishWorkout(ctx context.Context, request FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error)
+	// GetWorkoutSummary A finished workout's summary
+	// (GET /v1/workouts/{id}/summary)
+	GetWorkoutSummary(ctx context.Context, request GetWorkoutSummaryRequestObject) (GetWorkoutSummaryResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -10382,6 +10706,32 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRecords operation middleware
+func (sh *strictHandler) ListRecords(w http.ResponseWriter, r *http.Request, params ListRecordsParams) {
+	var request ListRecordsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRecords(ctx, request.(ListRecordsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecords")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecordsResponseObject); ok {
+		if err := validResponse.VisitListRecordsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -12702,6 +13052,32 @@ func (sh *strictHandler) FinishWorkout(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FinishWorkoutResponseObject); ok {
 		if err := validResponse.VisitFinishWorkoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkoutSummary operation middleware
+func (sh *strictHandler) GetWorkoutSummary(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetWorkoutSummaryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkoutSummary(ctx, request.(GetWorkoutSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkoutSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkoutSummaryResponseObject); ok {
+		if err := validResponse.VisitGetWorkoutSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

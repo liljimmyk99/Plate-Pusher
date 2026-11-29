@@ -1352,6 +1352,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analytics/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent personal records
+         * @description PRs set in finished workouts, newest first. Each is per variant (`scope: variant`) or across every variant of
+         *     the exercise (`scope: exercise`):
+         *     - `heaviest`: the heaviest weight lifted for at least one rep (the **least** assistance on an assisted exercise);
+         *     - `most_reps`: the most reps in one segment at a given `weight` (or assistance);
+         *     - `best_e1rm`: the best estimated 1RM (rules in `getVariantProgression`; never for assisted exercises).
+         *
+         *     A PR needs something to beat: it is called out when a workout strictly beats every earlier workout (by date,
+         *     then start time) of the same variant or exercise, and for `most_reps` at the same weight. The first time is the
+         *     baseline, not a PR. Duration exercises have no PRs. PRs are computed from the log on every read, so editing or
+         *     deleting a workout recomputes them.
+         */
+        get: operations["listRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A finished workout's summary
+         * @description The same summary `finishWorkout` returns (totals, unanswered target prompts, new PRs), for a finished workout. `409 workout_not_finished` while it is in progress.
+         */
+        get: operations["getWorkoutSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analytics/weekly": {
         parameters: {
             query?: never;
@@ -1395,7 +1446,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1795,6 +1846,8 @@ export interface components {
             volume: components["schemas"]["Volume"];
         };
         WorkoutSummary: {
+            /** @description PRs this workout set (see `listRecords`), exercise-wide ones first. */
+            new_prs: components["schemas"]["PersonalRecord"][];
             workout: components["schemas"]["Workout"];
             totals: components["schemas"]["WorkoutTotals"];
             /** @description Entries with target prompts not yet answered, in workout order; answer them with `target-decision`. */
@@ -1867,6 +1920,8 @@ export interface components {
             client_id?: string;
         };
         WorkoutListItem: {
+            /** @description PRs set in this workout (both scopes; see `listRecords`). */
+            pr_count: number;
             id: components["schemas"]["Id"];
             routine_id: components["schemas"]["Id"] | null;
             /** @description Null for an empty workout (shown as "Empty workout"). */
@@ -1937,6 +1992,8 @@ export interface components {
             volume: components["schemas"]["Volume"];
         };
         ExerciseOverview: {
+            /** @description The 10 most recent PRs of this exercise and its variants, newest first. */
+            prs: components["schemas"]["PersonalRecord"][];
             /** @description The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises. */
             e1rm_series: components["schemas"]["E1rmPoint"][];
             /** @description This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks). */
@@ -1987,6 +2044,36 @@ export interface components {
         VariantHistory: {
             items: components["schemas"]["VariantWorkout"][];
             next_cursor: string | null;
+        };
+        PersonalRecord: {
+            /** @enum {string} */
+            kind: "heaviest" | "most_reps" | "best_e1rm";
+            /** @enum {string} */
+            scope: "variant" | "exercise";
+            exercise_id: components["schemas"]["Id"];
+            exercise_name: string;
+            load: components["schemas"]["Load"];
+            /** @description Null for an exercise-wide PR. */
+            variant_id: components["schemas"]["Id"] | null;
+            /** @description The variation and scheme ("Incline · 3x12"), null for an exercise-wide PR. */
+            variant_label: string | null;
+            workout_id: components["schemas"]["Id"];
+            date: components["schemas"]["Date"];
+            /**
+             * Format: int64
+             * @description A weight (hundredths of a pound) for `heaviest` and `best_e1rm`; reps for `most_reps`.
+             */
+            value: number;
+            /** @description The weight the reps were done at, for `most_reps`; null otherwise. */
+            weight: components["schemas"]["Weight"] | null;
+            /**
+             * Format: int64
+             * @description The best before this workout, in the same unit as `value`.
+             */
+            previous: number;
+        };
+        RecordList: {
+            items: components["schemas"]["PersonalRecord"][];
         };
     };
     responses: {
@@ -4299,6 +4386,57 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listRecords: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWorkoutSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWeeklyAnalytics: {

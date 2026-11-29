@@ -481,6 +481,36 @@ func DeleteWorkout(ctx context.Context, db *sql.DB, userID, id int64) error {
 	return nil
 }
 
+// Summary is a finished workout's summary: totals, unanswered target
+// prompts and the PRs it set.
+type Summary struct {
+	Workout    Workout
+	Totals     Totals
+	Unanswered []Entry
+	NewPRs     []PR
+}
+
+// summaryOf builds the summary of a finished workout.
+func summaryOf(ctx context.Context, db *sql.DB, userID int64, w Workout) (Summary, error) {
+	prs, err := WorkoutPRs(ctx, db, userID, w.ID)
+	if err != nil {
+		return Summary{}, err
+	}
+	return Summary{Workout: w, Totals: TotalsOf(w), Unanswered: Unanswered(w), NewPRs: prs}, nil
+}
+
+// GetSummary returns a finished workout's summary.
+func GetSummary(ctx context.Context, db *sql.DB, userID, id int64) (Summary, error) {
+	w, err := GetWorkout(ctx, db, userID, id)
+	if err != nil {
+		return Summary{}, err
+	}
+	if w.FinishedAt == nil {
+		return Summary{}, conflict("workout_not_finished", "This workout is still in progress.")
+	}
+	return summaryOf(ctx, db, userID, w)
+}
+
 // Unanswered returns the entries with target prompts still to answer.
 func Unanswered(w Workout) []Entry {
 	out := []Entry{}

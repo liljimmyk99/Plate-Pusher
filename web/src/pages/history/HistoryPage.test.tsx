@@ -20,6 +20,7 @@ const item = (over: Partial<WorkoutListItem> & { id: string; date: string; week_
   finished_at: `${over.date}T17:52:00.000Z`,
   entry_count: 3,
   set_count: 9,
+  pr_count: 0,
   ...over,
 });
 

@@ -1735,6 +1735,55 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/analytics/records:
+    get:
+      tags: [analytics]
+      operationId: listRecords
+      summary: Recent personal records
+      description: |
+        PRs set in finished workouts, newest first. Each is per variant (`scope: variant`) or across every variant of
+        the exercise (`scope: exercise`):
+        - `heaviest`: the heaviest weight lifted for at least one rep (the **least** assistance on an assisted exercise);
+        - `most_reps`: the most reps in one segment at a given `weight` (or assistance);
+        - `best_e1rm`: the best estimated 1RM (rules in `getVariantProgression`; never for assisted exercises).
+
+        A PR needs something to beat: it is called out when a workout strictly beats every earlier workout (by date,
+        then start time) of the same variant or exercise, and for `most_reps` at the same weight. The first time is the
+        baseline, not a PR. Duration exercises have no PRs. PRs are computed from the log on every read, so editing or
+        deleting a workout recomputes them.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/workouts/{id}/summary:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [workouts]
+      operationId: getWorkoutSummary
+      summary: A finished workout's summary
+      description: The same summary `finishWorkout` returns (totals, unanswered target prompts, new PRs), for a finished workout. `409 workout_not_finished` while it is in progress.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /v1/analytics/weekly:
     get:
       tags: [analytics]
@@ -1908,6 +1957,7 @@ components:
                 - already_onboarded
                 - workout_in_progress
                 - workout_finished
+                - workout_not_finished
                 - entry_skipped
                 - set_exists
                 - entry_has_sets
@@ -2576,8 +2626,12 @@ components:
         volume: { $ref: '#/components/schemas/Volume' }
     WorkoutSummary:
       type: object
-      required: [workout, totals, unanswered_prompts]
+      required: [workout, totals, unanswered_prompts, new_prs]
       properties:
+        new_prs:
+          type: array
+          description: PRs this workout set (see `listRecords`), exercise-wide ones first.
+          items: { $ref: '#/components/schemas/PersonalRecord' }
         workout: { $ref: '#/components/schemas/Workout' }
         totals: { $ref: '#/components/schemas/WorkoutTotals' }
         unanswered_prompts:
@@ -2674,8 +2728,12 @@ components:
         client_id: { type: string, minLength: 1, maxLength: 56 }
     WorkoutListItem:
       type: object
-      required: [id, routine_id, routine_name, date, started_at, finished_at, entry_count, set_count, week_start]
+      required: [id, routine_id, routine_name, date, started_at, finished_at, entry_count, set_count, week_start, pr_count]
       properties:
+        pr_count:
+          type: integer
+          minimum: 0
+          description: PRs set in this workout (both scopes; see `listRecords`).
         id: { $ref: '#/components/schemas/Id' }
         routine_id:
           oneOf:
@@ -2780,8 +2838,12 @@ components:
         volume: { $ref: '#/components/schemas/Volume' }
     ExerciseOverview:
       type: object
-      required: [e1rm_series, weekly, last_done]
+      required: [e1rm_series, weekly, last_done, prs]
       properties:
+        prs:
+          type: array
+          description: The 10 most recent PRs of this exercise and its variants, newest first.
+          items: { $ref: '#/components/schemas/PersonalRecord' }
         e1rm_series:
           type: array
           description: The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises.
@@ -2879,3 +2941,48 @@ components:
           type: array
           items: { $ref: '#/components/schemas/VariantWorkout' }
         next_cursor: { type: [string, 'null'] }
+    PersonalRecord:
+      type: object
+      required: [kind, scope, exercise_id, exercise_name, load, variant_id, variant_label, workout_id, date, value, weight, previous]
+      properties:
+        kind:
+          type: string
+          enum: [heaviest, most_reps, best_e1rm]
+        scope:
+          type: string
+          enum: [variant, exercise]
+        exercise_id: { $ref: '#/components/schemas/Id' }
+        exercise_name: { type: string }
+        load: { $ref: '#/components/schemas/Load' }
+        variant_id:
+          description: Null for an exercise-wide PR.
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        variant_label:
+          type: [string, 'null']
+          description: The variation and scheme ("Incline · 3x12"), null for an exercise-wide PR.
+        workout_id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        value:
+          type: integer
+          format: int64
+          minimum: 0
+          description: A weight (hundredths of a pound) for `heaviest` and `best_e1rm`; reps for `most_reps`.
+        weight:
+          description: The weight the reps were done at, for `most_reps`; null otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        previous:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The best before this workout, in the same unit as `value`.
+    RecordList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PersonalRecord' }
