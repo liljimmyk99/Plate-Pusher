@@ -45,6 +45,13 @@ describe("LineChart", () => {
     expect(within(rows[3]).getByRole("rowheader")).toHaveTextContent("2026-11-16");
   });
 
+  test("hides the table, caption included, inside a visually hidden wrapper", () => {
+    // Firefox draws a caption outside its table's box, so sr-only must wrap the table.
+    render(<LineChart title="Bench progression" labels={labels} series={series} formatValue={formatPounds} />);
+    const table = screen.getByRole("table", { name: "Bench progression" });
+    expect(table.parentElement).toHaveClass("sr-only");
+  });
+
   test("draws a gap for null, dots for points and a step path for targets", () => {
     const { container } = render(<LineChart title="P" labels={labels} series={series} formatValue={formatPounds} />);
     const ww = container.querySelector('[data-series="ww"] path')!.getAttribute("d")!;
