@@ -20,6 +20,10 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetFrequency(context.Context, GetFrequencyRequestObject) (GetFrequencyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListRecords(context.Context, ListRecordsRequestObject) (ListRecordsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

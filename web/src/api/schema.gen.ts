@@ -1352,6 +1352,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analytics/frequency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workouts per week and weekly streaks
+         * @description Weeks run Monday to Sunday by workout date; `today` is the client's local date and decides the current week.
+         *     - `weeks`: the last `weeks` weeks ending with the current one, oldest first, with finished workouts and days trained.
+         *     - `goal_streak`: consecutive weeks with at least the weekly goal of finished workouts. The current week counts once
+         *       it reaches the goal; until then it neither counts nor breaks the streak. The current goal applies to every week.
+         *     - `muscle_group_streaks`: per muscle group, consecutive weeks with at least one logged set of an exercise whose
+         *       **primary** group it is, with the same rule for the current week. Every group that isn't deprecated is listed,
+         *       plus deprecated ones with a streak, in muscle-group order.
+         */
+        get: operations["getFrequency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analytics/records": {
         parameters: {
             query?: never;
@@ -2089,6 +2115,30 @@ export interface components {
             sets: number;
             reps: number;
             volume: components["schemas"]["Volume"];
+        };
+        FrequencyWeek: {
+            week_start: components["schemas"]["Date"];
+            week_end: components["schemas"]["Date"];
+            workouts: number;
+            days_trained: number;
+        };
+        MuscleGroupStreak: {
+            muscle_group_id: components["schemas"]["Id"];
+            name: string;
+            deprecated: boolean;
+            /** @description Consecutive weeks. */
+            streak: number;
+            trained_this_week: boolean;
+            last_trained: components["schemas"]["Date"] | null;
+        };
+        Frequency: {
+            goal: number;
+            /** @description Consecutive weeks meeting the goal. */
+            goal_streak: number;
+            this_week: components["schemas"]["FrequencyWeek"];
+            /** @description Oldest first, ending with the current week. */
+            weeks: components["schemas"]["FrequencyWeek"][];
+            muscle_group_streaks: components["schemas"]["MuscleGroupStreak"][];
         };
     };
     responses: {
@@ -4401,6 +4451,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getFrequency: {
+        parameters: {
+            query: {
+                today: components["schemas"]["Date"];
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Frequency"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listRecords: {
