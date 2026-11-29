@@ -820,6 +820,22 @@ type MuscleGroupList struct {
 	Items []MuscleGroup `json:"items"`
 }
 
+// MuscleGroupWeek defines model for MuscleGroupWeek.
+type MuscleGroupWeek struct {
+	Deprecated bool `json:"deprecated"`
+
+	// MuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	MuscleGroupId Id     `json:"muscle_group_id"`
+	Name          string `json:"name"`
+	Reps          int    `json:"reps"`
+	Sets          int    `json:"sets"`
+
+	// Volume Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
+	Volume Volume `json:"volume"`
+}
+
 // NameInput defines model for NameInput.
 type NameInput struct {
 	Name string `json:"name"`
@@ -1425,8 +1441,11 @@ type WeekProgress struct {
 
 // WeekTotals defines model for WeekTotals.
 type WeekTotals struct {
-	Reps int `json:"reps"`
-	Sets int `json:"sets"`
+	// MuscleGroups Totals per muscle group trained that week, in muscle-group order. Each exercise counts toward its
+	// **primary** group only; secondary groups never add sets, reps or volume. Deprecated groups still appear.
+	MuscleGroups []MuscleGroupWeek `json:"muscle_groups"`
+	Reps         int               `json:"reps"`
+	Sets         int               `json:"sets"`
 
 	// Volume Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
 	Volume Volume `json:"volume"`

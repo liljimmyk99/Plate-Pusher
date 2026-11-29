@@ -1419,6 +1419,8 @@ export interface paths {
          *     **Volume** is weight × reps summed over every segment, in hundredths of a pound × reps. Bodyweight sets add
          *     their reps to `reps` and only their added weight to `volume`; assisted sets add their reps and no volume;
          *     duration sets add neither. The range is at most 366 weeks (`400 invalid_request` otherwise).
+         *
+         *     Each week also breaks its totals down by muscle group, counting every exercise toward its **primary** group only.
          */
         get: operations["getWeeklyAnalytics"];
         put?: never;
@@ -1958,6 +1960,11 @@ export interface components {
          */
         Volume: number;
         WeekTotals: {
+            /**
+             * @description Totals per muscle group trained that week, in muscle-group order. Each exercise counts toward its
+             *     **primary** group only; secondary groups never add sets, reps or volume. Deprecated groups still appear.
+             */
+            muscle_groups: components["schemas"]["MuscleGroupWeek"][];
             week_start: components["schemas"]["Date"];
             week_end: components["schemas"]["Date"];
             workouts: number;
@@ -2074,6 +2081,14 @@ export interface components {
         };
         RecordList: {
             items: components["schemas"]["PersonalRecord"][];
+        };
+        MuscleGroupWeek: {
+            muscle_group_id: components["schemas"]["Id"];
+            name: string;
+            deprecated: boolean;
+            sets: number;
+            reps: number;
+            volume: components["schemas"]["Volume"];
         };
     };
     responses: {

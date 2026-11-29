@@ -37,6 +37,16 @@ const maxRangeWeeks = 366
 type WeekTotals struct {
 	Start, End                   string
 	Workouts, Sets, Reps, Volume int64
+	MuscleGroups                 []MuscleGroupWeek
+}
+
+// MuscleGroupWeek is one muscle group's totals in a week, counting each
+// exercise toward its primary group only.
+type MuscleGroupWeek struct {
+	ID                 int64
+	Name               string
+	Deprecated         bool
+	Sets, Reps, Volume int64
 }
 
 // WorkoutVolume is one finished workout's totals.
@@ -124,13 +134,41 @@ func Weekly(ctx context.Context, db *sql.DB, userID int64, from, to string) (Wee
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
+	idx := map[string]int{}
 	for rows.Next() {
-		var w WeekTotals
+		w := WeekTotals{MuscleGroups: []MuscleGroupWeek{}}
 		if err := rows.Scan(&w.Start, &w.End, &w.Workouts, &w.Sets, &w.Reps, &w.Volume); err != nil {
+			rows.Close()
 			return out, err
 		}
+		idx[w.Start] = len(out.Weeks)
 		out.Weeks = append(out.Weeks, w)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	// Per muscle group: the primary group only.
+	rows, err = db.QueryContext(ctx, `SELECT `+weekStartSQL("f.date")+` AS ws, mg.id, mg.name, mg.deprecated,
+	        COUNT(DISTINCT f.set_id), SUM(f.rep_n), SUM(f.volume)
+	   FROM (`+segFactsSQL+`) f
+	   JOIN exercise_muscle_groups emg ON emg.exercise_id = f.exercise_id AND emg.is_primary = 1
+	   JOIN muscle_groups mg ON mg.id = emg.muscle_group_id
+	  WHERE f.date BETWEEN ? AND ?
+	  GROUP BY ws, mg.id ORDER BY ws, mg.sort_order, mg.id`, userID, from, to)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ws string
+		var m MuscleGroupWeek
+		if err := rows.Scan(&ws, &m.ID, &m.Name, &m.Deprecated, &m.Sets, &m.Reps, &m.Volume); err != nil {
+			return out, err
+		}
+		if i, ok := idx[ws]; ok {
+			out.Weeks[i].MuscleGroups = append(out.Weeks[i].MuscleGroups, m)
+		}
 	}
 	return out, rows.Err()
 }
