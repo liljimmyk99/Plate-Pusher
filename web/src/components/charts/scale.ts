@@ -50,6 +50,11 @@ export function scaleLinear(d0: number, d1: number, r0: number, r1: number): (v:
   return (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
 }
 
+/** Room for the y axis labels: about 6.5px per character at 11px, plus a gap. */
+export function axisLabelWidth(labels: string[]): number {
+  return Math.max(28, Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * 6.5) + 12);
+}
+
 /** Literal class names per chart colour, so Tailwind sees them. */
 export type ChartColor = 1 | 2 | 3 | 4 | 5;
 export const STROKE: Record<ChartColor, string> = {

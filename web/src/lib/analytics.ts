@@ -3,8 +3,8 @@
  * (hundredths of a pound, seconds, reps, volume); nothing here does float
  * arithmetic on weights beyond rounding a display value.
  */
-import type { PersonalRecord } from "@/api";
-import { formatPounds, formatWeight } from "./weight";
+import type { PersonalRecord, Variant, VariantStats } from "@/api";
+import { formatDuration, formatPounds, formatWeight } from "./weight";
 
 const thousands = new Intl.NumberFormat("en-US");
 const monthDayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -75,4 +75,12 @@ export function prSubject(pr: PersonalRecord): string {
 /** The average of the values, or 0 for none. */
 export function average(values: number[]): number {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+}
+
+/** A variant's best: "Best 140 · est. 1RM 186", or the longest duration. */
+export function bestLabel(v: Pick<Variant, "load">, s: VariantStats): string {
+  if (s.best_seconds != null) return `Best ${formatDuration(s.best_seconds)}`;
+  if (s.best_weight == null) return "";
+  const best = `Best ${formatWeight(s.best_weight, v.load)}`;
+  return s.best_e1rm != null ? `${best} · est. 1RM ${formatPounds(s.best_e1rm)}` : best;
 }

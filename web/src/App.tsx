@@ -47,6 +47,7 @@ export function AppRoutes() {
           return path === "/" ? <Route key={path} index element={element} /> : <Route key={path} path={path} element={element} />;
         })}
         <Route path="/exercises/:id" element={<ExercisePage />} />
+        <Route path="/exercises/:id/variants/:variantId" element={<ExercisePage />} />
         <Route path="/history/:id" element={<HistoryDetailPage />} />
         <Route path="/routines/new" element={<RoutineEditor />} />
         <Route path="/routines/:id" element={<RoutineEditor />} />
