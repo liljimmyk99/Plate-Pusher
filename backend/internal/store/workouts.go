@@ -533,6 +533,9 @@ func DecideTarget(ctx context.Context, db *sql.DB, userID, workoutID, entryID in
 			if _, err := tx.ExecContext(ctx, `UPDATE variants SET updated_at = ? WHERE id = ?`, now, p.VariantID); err != nil {
 				return Entry{}, err
 			}
+			if err := recordTarget(ctx, tx, p.VariantID); err != nil {
+				return Entry{}, err
+			}
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE workout_entries SET target_decision = ? WHERE id = ?`, decision, entryID); err != nil {

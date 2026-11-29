@@ -479,6 +479,22 @@ type Date = openapi_types.Date
 // Decision defines model for Decision.
 type Decision string
 
+// E1rmPoint defines model for E1rmPoint.
+type E1rmPoint struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date Date `json:"date"`
+
+	// E1rm Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	E1rm Weight `json:"e1rm"`
+
+	// WorkoutId Opaque identifier.
+	//
+	// Examples: 42
+	WorkoutId Id `json:"workout_id"`
+}
+
 // EntryCreate Exactly one of `variant_id` (an isolated variant), `superset_id` or `scheme`.
 type EntryCreate struct {
 	// Scheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
@@ -597,12 +613,26 @@ type ExerciseList struct {
 	Items []Exercise `json:"items"`
 }
 
+// ExerciseOverview defines model for ExerciseOverview.
+type ExerciseOverview struct {
+	// E1rmSeries The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises.
+	E1rmSeries []E1rmPoint             `json:"e1rm_series"`
+	LastDone   nullable.Nullable[Date] `json:"last_done"`
+
+	// Weekly This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks).
+	Weekly []ExerciseWeek `json:"weekly"`
+}
+
 // ExercisePage defines model for ExercisePage.
 type ExercisePage struct {
-	Exercise Exercise `json:"exercise"`
+	Exercise Exercise         `json:"exercise"`
+	Overview ExerciseOverview `json:"overview"`
 
 	// Supersets Supersets with a member of this exercise, archived ones included.
 	Supersets []Superset `json:"supersets"`
+
+	// VariantStats One per variant with history; variants missing here are planned (no history yet).
+	VariantStats []VariantStats `json:"variant_stats"`
 
 	// Variants By variation order, isolated before superset variants, straight before drop.
 	Variants []Variant `json:"variants"`
@@ -624,6 +654,20 @@ type ExerciseUpdate struct {
 
 	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
 	Tracking *Tracking `json:"tracking,omitempty"`
+}
+
+// ExerciseWeek defines model for ExerciseWeek.
+type ExerciseWeek struct {
+	Reps int `json:"reps"`
+	Sets int `json:"sets"`
+
+	// Volume Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
+	Volume Volume `json:"volume"`
+
+	// WeekStart A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	WeekStart Date `json:"week_start"`
 }
 
 // Health defines model for Health.
@@ -737,6 +781,28 @@ type NameInput struct {
 type OnboardingRequest struct {
 	Split      Split `json:"split"`
 	WeeklyGoal *int  `json:"weekly_goal,omitempty"`
+}
+
+// ProgressionPoint defines model for ProgressionPoint.
+type ProgressionPoint struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date    Date                      `json:"date"`
+	E1rm    nullable.Nullable[Weight] `json:"e1rm"`
+	Seconds nullable.Nullable[int]    `json:"seconds"`
+
+	// StepWeights Drop variants only.
+	StepWeights   nullable.Nullable[[]Weight] `json:"step_weights"`
+	TargetSeconds nullable.Nullable[int]      `json:"target_seconds"`
+	TargetSteps   nullable.Nullable[[]Weight] `json:"target_steps"`
+	TargetWeight  nullable.Nullable[Weight]   `json:"target_weight"`
+	WorkingWeight nullable.Nullable[Weight]   `json:"working_weight"`
+
+	// WorkoutId Opaque identifier.
+	//
+	// Examples: 42
+	WorkoutId Id `json:"workout_id"`
 }
 
 // Routine defines model for Routine.
@@ -1045,6 +1111,17 @@ type Timestamp = time.Time
 // Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
 type Tracking string
 
+// TrendPoint defines model for TrendPoint.
+type TrendPoint struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date Date `json:"date"`
+
+	// Value The working weight (hundredths of a pound; a drop variant's heaviest first step), or the longest duration in seconds.
+	Value int64 `json:"value"`
+}
+
 // Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 // Drop: `sets` of the `steps`, each with its reps and target weight.
 type Variant struct {
@@ -1122,9 +1199,26 @@ type VariantConflictErrorCode string
 // Drop: `sets` (usually 1) and `steps` (at least two, any direction).
 type VariantCreate = VariantScheme
 
+// VariantHistory defines model for VariantHistory.
+type VariantHistory struct {
+	Items      []VariantWorkout          `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+}
+
 // VariantList defines model for VariantList.
 type VariantList struct {
 	Items []Variant `json:"items"`
+}
+
+// VariantProgression defines model for VariantProgression.
+type VariantProgression struct {
+	// LowerIsBetter True for assisted exercises (less assistance is better).
+	LowerIsBetter bool               `json:"lower_is_better"`
+	Points        []ProgressionPoint `json:"points"`
+
+	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
+	// Drop: `sets` of the `steps`, each with its reps and target weight.
+	Variant Variant `json:"variant"`
 }
 
 // VariantScheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
@@ -1143,6 +1237,23 @@ type VariantScheme struct {
 	VariationId Id `json:"variation_id"`
 }
 
+// VariantStats defines model for VariantStats.
+type VariantStats struct {
+	BestE1rm    nullable.Nullable[Weight] `json:"best_e1rm"`
+	BestSeconds nullable.Nullable[int]    `json:"best_seconds"`
+
+	// BestWeight The best working weight ever (the least assistance for assisted); null for duration.
+	BestWeight nullable.Nullable[Weight] `json:"best_weight"`
+
+	// Trend The working weight or duration of the last 12 workouts, oldest first.
+	Trend []TrendPoint `json:"trend"`
+
+	// VariantId Opaque identifier.
+	//
+	// Examples: 42
+	VariantId Id `json:"variant_id"`
+}
+
 // VariantStep defines model for VariantStep.
 type VariantStep struct {
 	Reps int `json:"reps"`
@@ -1156,6 +1267,21 @@ type VariantTargetUpdate struct {
 	StepWeights   *[]int64 `json:"step_weights,omitempty"`
 	TargetSeconds *int     `json:"target_seconds,omitempty"`
 	TargetWeight  *int64   `json:"target_weight,omitempty"`
+}
+
+// VariantWorkout defines model for VariantWorkout.
+type VariantWorkout struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date        Date                      `json:"date"`
+	RoutineName nullable.Nullable[string] `json:"routine_name"`
+	Sets        []LoggedSet               `json:"sets"`
+
+	// WorkoutId Opaque identifier.
+	//
+	// Examples: 42
+	WorkoutId Id `json:"workout_id"`
 }
 
 // Variation defines model for Variation.
@@ -1454,6 +1580,13 @@ type ListVariantsParams struct {
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
 }
 
+// GetVariantHistoryParams defines parameters for GetVariantHistory.
+type GetVariantHistoryParams struct {
+	// Cursor The `next_cursor` of the previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListWorkoutsParams defines parameters for ListWorkouts.
 type ListWorkoutsParams struct {
 	From *Date `form:"from,omitempty" json:"from,omitempty"`
@@ -1742,6 +1875,12 @@ type ServerInterface interface {
 	// ArchiveVariant Archive a variant
 	// (POST /v1/variants/{id}/archive)
 	ArchiveVariant(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetVariantHistory Every workout a variant was done in, with its sets
+	// (GET /v1/variants/{id}/history)
+	GetVariantHistory(w http.ResponseWriter, r *http.Request, id IdPath, params GetVariantHistoryParams)
+	// GetVariantProgression A variant's progression over time
+	// (GET /v1/variants/{id}/progression)
+	GetVariantProgression(w http.ResponseWriter, r *http.Request, id IdPath)
 	// UnarchiveVariant Unarchive a variant
 	// (POST /v1/variants/{id}/unarchive)
 	UnarchiveVariant(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -3116,6 +3255,87 @@ func (siw *ServerInterfaceWrapper) ArchiveVariant(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetVariantHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVariantHistoryParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantHistory(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVariantProgression operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantProgression(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantProgression(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnarchiveVariant operation middleware
 func (siw *ServerInterfaceWrapper) UnarchiveVariant(w http.ResponseWriter, r *http.Request) {
 
@@ -4082,6 +4302,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/swap", wrapper.SwapWorkoutEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/target-decision", wrapper.DecideTarget)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workouts/{id}/entries/{entry_id}/sets/expand", wrapper.ExpandShorthand)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}/progression", wrapper.GetVariantProgression)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants/{id}/history", wrapper.GetVariantHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/weekly", wrapper.GetWeeklyAnalytics)
 
 	return m
@@ -7830,6 +8052,149 @@ func (response ArchiveVariant404JSONResponse) VisitArchiveVariantResponse(w http
 	return err
 }
 
+type GetVariantHistoryRequestObject struct {
+	Id     IdPath `json:"id"`
+	Params GetVariantHistoryParams
+}
+
+type GetVariantHistoryResponseObject interface {
+	VisitGetVariantHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetVariantHistory200JSONResponse VariantHistory
+
+func (response GetVariantHistory200JSONResponse) VisitGetVariantHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantHistory400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetVariantHistory400JSONResponse) VisitGetVariantHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantHistory401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetVariantHistory401JSONResponse) VisitGetVariantHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantHistory403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetVariantHistory403JSONResponse) VisitGetVariantHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantHistory404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetVariantHistory404JSONResponse) VisitGetVariantHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantProgressionRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetVariantProgressionResponseObject interface {
+	VisitGetVariantProgressionResponse(w http.ResponseWriter) error
+}
+
+type GetVariantProgression200JSONResponse VariantProgression
+
+func (response GetVariantProgression200JSONResponse) VisitGetVariantProgressionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantProgression401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetVariantProgression401JSONResponse) VisitGetVariantProgressionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantProgression403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetVariantProgression403JSONResponse) VisitGetVariantProgressionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantProgression404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetVariantProgression404JSONResponse) VisitGetVariantProgressionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UnarchiveVariantRequestObject struct {
 	Id IdPath `json:"id"`
 }
@@ -9881,6 +10246,12 @@ type StrictServerInterface interface {
 	// ArchiveVariant Archive a variant
 	// (POST /v1/variants/{id}/archive)
 	ArchiveVariant(ctx context.Context, request ArchiveVariantRequestObject) (ArchiveVariantResponseObject, error)
+	// GetVariantHistory Every workout a variant was done in, with its sets
+	// (GET /v1/variants/{id}/history)
+	GetVariantHistory(ctx context.Context, request GetVariantHistoryRequestObject) (GetVariantHistoryResponseObject, error)
+	// GetVariantProgression A variant's progression over time
+	// (GET /v1/variants/{id}/progression)
+	GetVariantProgression(ctx context.Context, request GetVariantProgressionRequestObject) (GetVariantProgressionResponseObject, error)
 	// UnarchiveVariant Unarchive a variant
 	// (POST /v1/variants/{id}/unarchive)
 	UnarchiveVariant(ctx context.Context, request UnarchiveVariantRequestObject) (UnarchiveVariantResponseObject, error)
@@ -11569,6 +11940,59 @@ func (sh *strictHandler) ArchiveVariant(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ArchiveVariantResponseObject); ok {
 		if err := validResponse.VisitArchiveVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariantHistory operation middleware
+func (sh *strictHandler) GetVariantHistory(w http.ResponseWriter, r *http.Request, id IdPath, params GetVariantHistoryParams) {
+	var request GetVariantHistoryRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVariantHistory(ctx, request.(GetVariantHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantHistoryResponseObject); ok {
+		if err := validResponse.VisitGetVariantHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariantProgression operation middleware
+func (sh *strictHandler) GetVariantProgression(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetVariantProgressionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVariantProgression(ctx, request.(GetVariantProgressionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantProgression")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantProgressionResponseObject); ok {
+		if err := validResponse.VisitGetVariantProgressionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

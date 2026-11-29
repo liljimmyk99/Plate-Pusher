@@ -1,6 +1,8 @@
 package http
 
 import (
+	"github.com/oapi-codegen/nullable"
+
 	"context"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
@@ -32,4 +34,75 @@ func (s *Server) GetWeeklyAnalytics(ctx context.Context, req api.GetWeeklyAnalyt
 		}
 	}
 	return api.GetWeeklyAnalytics200JSONResponse(out), nil
+}
+
+func dateOfStr(s string) api.Date { return api.Date{Time: mustDate(s)} }
+
+func toOverview(o store.ExerciseOverview) api.ExerciseOverview {
+	out := api.ExerciseOverview{E1rmSeries: make([]api.E1rmPoint, len(o.E1RMSeries)), Weekly: make([]api.ExerciseWeek, len(o.Weekly)),
+		LastDone: nullable.NewNullNullable[api.Date]()}
+	for i, p := range o.E1RMSeries {
+		out.E1rmSeries[i] = api.E1rmPoint{WorkoutId: fmtID(p.WorkoutID), Date: dateOfStr(p.Date), E1rm: p.E1RM}
+	}
+	for i, w := range o.Weekly {
+		out.Weekly[i] = api.ExerciseWeek{WeekStart: dateOfStr(w.Start), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume}
+	}
+	if o.LastDone != nil {
+		out.LastDone.Set(dateOfStr(*o.LastDone))
+	}
+	return out
+}
+
+func toVariantStats(ss []store.VariantStats) []api.VariantStats {
+	out := make([]api.VariantStats, len(ss))
+	for i, s := range ss {
+		trend := make([]api.TrendPoint, len(s.Trend))
+		for j, p := range s.Trend {
+			trend[j] = api.TrendPoint{Date: dateOfStr(p.Date), Value: p.Value}
+		}
+		out[i] = api.VariantStats{VariantId: fmtID(s.VariantID), BestWeight: nullableOf(s.BestWeight),
+			BestSeconds: nullableInt(s.BestSeconds), BestE1rm: nullableOf(s.BestE1RM), Trend: trend}
+	}
+	return out
+}
+
+func (s *Server) GetVariantProgression(ctx context.Context, req api.GetVariantProgressionRequestObject) (api.GetVariantProgressionResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	p, err := store.GetVariantProgression(ctx, s.data, uid, id)
+	if err != nil {
+		return nil, err
+	}
+	out := api.VariantProgression{Variant: toVariant(p.Variant), LowerIsBetter: p.LowerIsBetter, Points: make([]api.ProgressionPoint, len(p.Points))}
+	for i, pt := range p.Points {
+		out.Points[i] = api.ProgressionPoint{
+			WorkoutId: fmtID(pt.WorkoutID), Date: dateOfStr(pt.Date),
+			WorkingWeight: nullableOf(pt.WorkingWeight), StepWeights: nullableSlice(pt.StepWeights), Seconds: nullableInt(pt.Seconds),
+			E1rm: nullableOf(pt.E1RM), TargetWeight: nullableOf(pt.TargetWeight), TargetSteps: nullableSlice(pt.TargetSteps),
+			TargetSeconds: nullableInt(pt.TargetSeconds),
+		}
+	}
+	return api.GetVariantProgression200JSONResponse(out), nil
+}
+
+func (s *Server) GetVariantHistory(ctx context.Context, req api.GetVariantHistoryRequestObject) (api.GetVariantHistoryResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	limit := 0
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+	}
+	p, err := store.GetVariantHistory(ctx, s.data, uid, id, req.Params.Cursor, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := api.VariantHistory{Items: make([]api.VariantWorkout, len(p.Items)), NextCursor: nullableOf(p.NextCursor)}
+	for i, it := range p.Items {
+		out.Items[i] = api.VariantWorkout{WorkoutId: fmtID(it.WorkoutID), Date: dateOfStr(it.Date), RoutineName: nullableOf(it.RoutineName), Sets: toSets(it.Sets)}
+	}
+	return api.GetVariantHistory200JSONResponse(out), nil
 }

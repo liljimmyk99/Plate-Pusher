@@ -42,3 +42,32 @@ func TestWeeklyAnalyticsAPI(t *testing.T) {
 	wantError(t, a.call("GET", "/v1/analytics/weekly?from=2026-11-29&to=2026-11-16", tokMember, ""), 400, api.ErrorErrorCodeInvalidRequest)
 	wantError(t, a.call("GET", "/v1/analytics/weekly?from=2026-11-16", tokMember, ""), 400, api.ErrorErrorCodeInvalidRequest)
 }
+
+func TestVariantProgressionHistoryAndPageAPI(t *testing.T) {
+	a := newTestAPI(t)
+	v, r := newRoutineWithVariant(t, a, tokMember, "Row")
+	finishedWorkout(t, a, tokMember, r.Id, "2026-11-10", seg(9000, 10))
+	a.jsonCall("PATCH", "/v1/variants/"+v.Id, tokMember, map[string]any{"target_weight": 10000}, 200, nil)
+	finishedWorkout(t, a, tokMember, r.Id, "2026-11-17", seg(10000, 10))
+	var p api.VariantProgression
+	a.jsonCall("GET", "/v1/variants/"+v.Id+"/progression", tokMember, nil, 200, &p)
+	if len(p.Points) != 2 || p.LowerIsBetter || p.Points[0].TargetWeight.MustGet() != 9500 || p.Points[1].TargetWeight.MustGet() != 10000 ||
+		p.Points[1].WorkingWeight.MustGet() != 10000 || p.Points[1].E1rm.MustGet() != 13333 || !p.Points[0].StepWeights.IsNull() {
+		t.Fatalf("progression = %+v", p)
+	}
+	var h api.VariantHistory
+	a.jsonCall("GET", "/v1/variants/"+v.Id+"/history?limit=1", tokMember, nil, 200, &h)
+	if len(h.Items) != 1 || h.NextCursor.IsNull() || len(h.Items[0].Sets) != 1 || h.Items[0].RoutineName.MustGet() != "Row day" {
+		t.Fatalf("history = %+v", h)
+	}
+	wantError(t, a.call("GET", "/v1/variants/"+v.Id+"/history?cursor=nope", tokMember, ""), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("GET", "/v1/variants/"+v.Id+"/progression", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("GET", "/v1/variants/"+v.Id+"/history", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+
+	var pg api.ExercisePage
+	a.jsonCall("GET", "/v1/exercises/"+v.ExerciseId+"/page", tokMember, nil, 200, &pg)
+	if len(pg.Overview.E1rmSeries) != 2 || pg.Overview.LastDone.MustGet().Format("2006-01-02") != "2026-11-17" ||
+		len(pg.VariantStats) != 1 || pg.VariantStats[0].BestWeight.MustGet() != 10000 || len(pg.VariantStats[0].Trend) != 2 {
+		t.Fatalf("page = %+v", pg)
+	}
+}

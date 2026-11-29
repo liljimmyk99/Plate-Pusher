@@ -458,9 +458,11 @@ func DeleteExercise(ctx context.Context, db *sql.DB, userID, id int64) error {
 // ExercisePage is what the exercise page shows (use case 16; the M3
 // overview and trends join it later).
 type ExercisePage struct {
-	Exercise  Exercise
-	Variants  []Variant
-	Supersets []Superset
+	Exercise     Exercise
+	Variants     []Variant
+	Supersets    []Superset
+	Overview     ExerciseOverview
+	VariantStats []VariantStats
 }
 
 // GetExercisePage loads an exercise, all its variants (archived included)
@@ -479,5 +481,9 @@ func GetExercisePage(ctx context.Context, db *sql.DB, userID, id int64) (Exercis
 	if err != nil {
 		return ExercisePage{}, err
 	}
-	return ExercisePage{Exercise: e, Variants: vs, Supersets: ss}, nil
+	ov, stats, err := exerciseOverview(ctx, db, userID, id)
+	if err != nil {
+		return ExercisePage{}, err
+	}
+	return ExercisePage{Exercise: e, Variants: vs, Supersets: ss, Overview: ov, VariantStats: stats}, nil
 }

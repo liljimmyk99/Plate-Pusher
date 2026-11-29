@@ -240,6 +240,14 @@ func (Unimplemented) ArchiveVariant(context.Context, ArchiveVariantRequestObject
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetVariantHistory(context.Context, GetVariantHistoryRequestObject) (GetVariantHistoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetVariantProgression(context.Context, GetVariantProgressionRequestObject) (GetVariantProgressionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UnarchiveVariant(context.Context, UnarchiveVariantRequestObject) (UnarchiveVariantResponseObject, error) {
 	return nil, ErrNotImplemented
 }
