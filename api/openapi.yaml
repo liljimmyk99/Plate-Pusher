@@ -1797,6 +1797,8 @@ paths:
         **Volume** is weight × reps summed over every segment, in hundredths of a pound × reps. Bodyweight sets add
         their reps to `reps` and only their added weight to `volume`; assisted sets add their reps and no volume;
         duration sets add neither. The range is at most 366 weeks (`400 invalid_request` otherwise).
+
+        Each week also breaks its totals down by muscle group, counting every exercise toward its **primary** group only.
       parameters:
         - name: from
           in: query
@@ -2789,8 +2791,14 @@ components:
       description: Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
     WeekTotals:
       type: object
-      required: [week_start, week_end, workouts, sets, reps, volume]
+      required: [week_start, week_end, workouts, sets, reps, volume, muscle_groups]
       properties:
+        muscle_groups:
+          type: array
+          description: |
+            Totals per muscle group trained that week, in muscle-group order. Each exercise counts toward its
+            **primary** group only; secondary groups never add sets, reps or volume. Deprecated groups still appear.
+          items: { $ref: '#/components/schemas/MuscleGroupWeek' }
         week_start: { $ref: '#/components/schemas/Date' }
         week_end: { $ref: '#/components/schemas/Date' }
         workouts: { type: integer, minimum: 0 }
@@ -2986,3 +2994,13 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/PersonalRecord' }
+    MuscleGroupWeek:
+      type: object
+      required: [muscle_group_id, name, deprecated, sets, reps, volume]
+      properties:
+        muscle_group_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        deprecated: { type: boolean }
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }

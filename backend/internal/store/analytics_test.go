@@ -83,7 +83,7 @@ func TestVolumeRulesPerLoadType(t *testing.T) {
 	if len(a.Workouts) != 1 || a.Workouts[0].Volume != wantVol || a.Workouts[0].Reps != 72 || a.Workouts[0].Sets != 8 {
 		t.Fatalf("workouts = %+v", a.Workouts)
 	}
-	if len(a.Weeks) != 1 || a.Weeks[0] != (WeekTotals{Start: "2026-11-23", End: "2026-11-29", Workouts: 1, Sets: 8, Reps: 72, Volume: wantVol}) {
+	if len(a.Weeks) != 1 || fmt.Sprint(noMG(a.Weeks)[0]) != fmt.Sprint(WeekTotals{Start: "2026-11-23", End: "2026-11-29", Workouts: 1, Sets: 8, Reps: 72, Volume: wantVol}) {
 		t.Fatalf("weeks = %+v", a.Weeks)
 	}
 }
@@ -110,7 +110,7 @@ func TestWeeklyAcrossAYearBoundaryAndEmptyWeeks(t *testing.T) {
 		{Start: "2026-01-12", End: "2026-01-18"},
 		{Start: "2026-01-19", End: "2026-01-25", Workouts: 2, Sets: 1, Reps: 5, Volume: 50000},
 	}
-	if fmt.Sprint(a.Weeks) != fmt.Sprint(want) {
+	if fmt.Sprint(noMG(a.Weeks)) != fmt.Sprint(want) {
 		t.Fatalf("weeks = %+v\nwant %+v", a.Weeks, want)
 	}
 	if len(a.Workouts) != 3 || a.Workouts[2].Sets != 0 || a.Workouts[2].RoutineName != nil {
@@ -134,3 +134,50 @@ func TestWeeklyRangeAndTenancy(t *testing.T) {
 }
 
 func asValidation(err error, ve **ValidationError) bool { return errors.As(err, ve) }
+
+// noMG drops the muscle-group breakdown so weeks compare as values.
+func noMG(ws []WeekTotals) []WeekTotals {
+	out := make([]WeekTotals, len(ws))
+	for i, w := range ws {
+		w.MuscleGroups = nil
+		out[i] = w
+	}
+	return out
+}
+
+func TestMuscleGroupVolumePrimaryOnly(t *testing.T) {
+	f := newAnalyticsFixture(t)
+	g := groupIDs(t, f.h, f.u)
+	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", PrimaryGroupID: g["Back"], SecondaryGroupIDs: []int64{g["Arms"], g["Shoulders"]}})
+	rv := mustVariant(t, f.h, f.u, straight(row.Variations[0].ID, 3, 10, 10000))
+	f.workoutWith(t, "2026-11-24",
+		done{rv, []NewSet{segs(reps(10000, 10)), segs(reps(10000, 8))}},
+		done{f.bench, []NewSet{segs(reps(13500, 5))}},
+		done{f.pullup, []NewSet{segs(reps(5000, 8))}}, // Back, assisted: reps, no volume
+		done{f.plank, []NewSet{segs(secs(60))}},       // Legs: a set, no reps or volume
+	)
+	// Deprecating a group later keeps it in past weeks.
+	if _, err := SetMuscleGroupDeprecated(f.ctx, f.h.db, f.u, g["Back"], true); err != nil {
+		t.Fatal(err)
+	}
+	a, err := Weekly(f.ctx, f.h.db, f.u, "2026-11-23", "2026-11-29")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, m := range a.Weeks[0].MuscleGroups {
+		got += fmt.Sprintf("%s(dep=%v) sets=%d reps=%d vol=%d; ", m.Name, m.Deprecated, m.Sets, m.Reps, m.Volume)
+	}
+	want := "Legs(dep=false) sets=1 reps=0 vol=0; Chest(dep=false) sets=1 reps=5 vol=67500; Back(dep=true) sets=3 reps=26 vol=180000; "
+	if got != want {
+		t.Fatalf("muscle groups\n got %s\nwant %s", got, want)
+	}
+	// Arms and Shoulders are only secondary: they never add anything.
+	var vol int64
+	for _, m := range a.Weeks[0].MuscleGroups {
+		vol += m.Volume
+	}
+	if vol != a.Weeks[0].Volume {
+		t.Fatalf("groups add up to %d, week is %d", vol, a.Weeks[0].Volume)
+	}
+}

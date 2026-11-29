@@ -22,9 +22,13 @@ func (s *Server) GetWeeklyAnalytics(ctx context.Context, req api.GetWeeklyAnalyt
 	}
 	out := api.WeeklyAnalytics{Weeks: make([]api.WeekTotals, len(a.Weeks)), Workouts: make([]api.WorkoutVolume, len(a.Workouts))}
 	for i, w := range a.Weeks {
+		mgs := make([]api.MuscleGroupWeek, len(w.MuscleGroups))
+		for j, m := range w.MuscleGroups {
+			mgs[j] = api.MuscleGroupWeek{MuscleGroupId: fmtID(m.ID), Name: m.Name, Deprecated: m.Deprecated, Sets: int(m.Sets), Reps: int(m.Reps), Volume: m.Volume}
+		}
 		out.Weeks[i] = api.WeekTotals{
 			WeekStart: api.Date{Time: mustDate(w.Start)}, WeekEnd: api.Date{Time: mustDate(w.End)},
-			Workouts: int(w.Workouts), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume,
+			Workouts: int(w.Workouts), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume, MuscleGroups: mgs,
 		}
 	}
 	for i, w := range a.Workouts {

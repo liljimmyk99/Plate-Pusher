@@ -35,6 +35,9 @@ func TestWeeklyAnalyticsAPI(t *testing.T) {
 		len(out.Workouts) != 1 || out.Workouts[0].Id != sum.Workout.Id || out.Workouts[0].RoutineName.MustGet() != "Row day" {
 		t.Fatalf("weekly = %+v", out)
 	}
+	if mg := out.Weeks[1].MuscleGroups; len(mg) != 1 || mg[0].Volume != 95000 || mg[0].Deprecated || len(out.Weeks[0].MuscleGroups) != 0 {
+		t.Fatalf("muscle groups = %+v", out.Weeks)
+	}
 	a.jsonCall("GET", "/v1/analytics/weekly?from=2026-11-16&to=2026-11-29", tokAdmin, nil, 200, &out)
 	if len(out.Workouts) != 0 {
 		t.Fatal("another user's workouts are visible")
