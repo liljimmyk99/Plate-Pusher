@@ -123,7 +123,7 @@ func TestFinishSetsStatusesAndLastDone(t *testing.T) {
 	if done.FinishedAt == nil || done.Entries[0].Status != EntryDone || done.Entries[1].Status != EntrySkipped || done.Entries[2].Status != EntrySkipped {
 		t.Fatalf("finished = %+v", done)
 	}
-	if totals != (Totals{EntriesDone: 1, EntriesSkipped: 2, Sets: 2, Reps: 18}) {
+	if totals != (Totals{EntriesDone: 1, EntriesSkipped: 2, Sets: 2, Reps: 18, Volume: 9500*10 + 10000*8}) {
 		t.Fatalf("totals = %+v", totals)
 	}
 	var re *RuleError

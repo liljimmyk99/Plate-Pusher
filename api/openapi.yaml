@@ -71,6 +71,8 @@ tags:
     description: "Settings stored on the server (the weekly goal) and signed-in devices. Accent, weight step and screen-awake are kept per device by the client."
   - name: workouts
     description: "Logged workouts: start, resume, log sets, deviate, finish, and history."
+  - name: analytics
+    description: "Derived numbers from finished workouts: reps and volume, progression, PRs, frequency and streaks. Read-only."
 
 paths:
   /healthz:
@@ -1103,8 +1105,9 @@ paths:
       summary: Everything the exercise page needs
       description: |
         The exercise (with its variations), every variant of it (isolated and in supersets, archived ones included,
-        each with the routines using it) and the supersets it is in. The overview (estimated 1RM, weekly totals, PRs) and
-        per-variant trends join in M3.
+        each with the routines using it) and the supersets it is in, plus the `overview` across all variants and
+        `variant_stats` (each variant's best and trend). Numbers follow the rules of `getVariantProgression` and
+        `getWeeklyAnalytics`.
       responses:
         '200':
           description: OK
@@ -1677,6 +1680,175 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+
+  /v1/variants/{id}/progression:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [variants, analytics]
+      operationId: getVariantProgression
+      summary: A variant's progression over time
+      description: |
+        One point per finished workout with a set of this variant, oldest first (at most the last 200):
+        - `working_weight`: the heaviest first-segment weight across its sets (the **least** assistance for an assisted
+          exercise; `lower_is_better` is then true), null for a duration exercise.
+        - `step_weights`: for a drop variant, the first logged set's segment weights in order.
+        - `seconds`: the longest duration, for a duration exercise.
+        - `e1rm`: the best estimated 1RM of any segment (Epley, `weight × (30 + reps) / 30` in hundredths of a pound with
+          integer division, truncated), only for segments of 1–12 reps with weight above 0; null for assisted exercises.
+        - `target_*`: the target load in effect when that workout started (the variant's first target if the workout is
+          older than the variant), so a client can draw the target as a step line.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VariantProgression' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/variants/{id}/history:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [variants, analytics]
+      operationId: getVariantHistory
+      summary: Every workout a variant was done in, with its sets
+      description: Finished workouts with a set of this variant, newest first, each with that variant's sets. Paged with `cursor`.
+      parameters:
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page.
+          schema: { type: string, maxLength: 80 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VariantHistory' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/analytics/frequency:
+    get:
+      tags: [analytics]
+      operationId: getFrequency
+      summary: Workouts per week and weekly streaks
+      description: |
+        Weeks run Monday to Sunday by workout date; `today` is the client's local date and decides the current week.
+        - `weeks`: the last `weeks` weeks ending with the current one, oldest first, with finished workouts and days trained.
+        - `goal_streak`: consecutive weeks with at least the weekly goal of finished workouts. The current week counts once
+          it reaches the goal; until then it neither counts nor breaks the streak. The current goal applies to every week.
+        - `muscle_group_streaks`: per muscle group, consecutive weeks with at least one logged set of an exercise whose
+          **primary** group it is, with the same rule for the current week. Every group that isn't deprecated is listed,
+          plus deprecated ones with a streak, in muscle-group order.
+      parameters:
+        - name: today
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: weeks
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 104, default: 12 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Frequency' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/analytics/records:
+    get:
+      tags: [analytics]
+      operationId: listRecords
+      summary: Recent personal records
+      description: |
+        PRs set in finished workouts, newest first. Each is per variant (`scope: variant`) or across every variant of
+        the exercise (`scope: exercise`):
+        - `heaviest`: the heaviest weight lifted for at least one rep (the **least** assistance on an assisted exercise);
+        - `most_reps`: the most reps in one segment at a given `weight` (or assistance);
+        - `best_e1rm`: the best estimated 1RM (rules in `getVariantProgression`; never for assisted exercises).
+
+        A PR needs something to beat: it is called out when a workout strictly beats every earlier workout (by date,
+        then start time) of the same variant or exercise, and for `most_reps` at the same weight. The first time is the
+        baseline, not a PR. Duration exercises have no PRs. PRs are computed from the log on every read, so editing or
+        deleting a workout recomputes them.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/workouts/{id}/summary:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [workouts]
+      operationId: getWorkoutSummary
+      summary: A finished workout's summary
+      description: The same summary `finishWorkout` returns (totals, unanswered target prompts, new PRs), for a finished workout. `409 workout_not_finished` while it is in progress.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkoutSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/analytics/weekly:
+    get:
+      tags: [analytics]
+      operationId: getWeeklyAnalytics
+      summary: Reps and volume per week and per workout
+      description: |
+        Totals of finished workouts dated from `from` to `to` (inclusive), per Monday-to-Sunday week and per workout.
+        `weeks` lists every week that overlaps the range, oldest first, including weeks with no workouts (zeros).
+        `workouts` lists each finished workout in the range, oldest first.
+
+        **Volume** is weight × reps summed over every segment, in hundredths of a pound × reps. Bodyweight sets add
+        their reps to `reps` and only their added weight to `volume`; assisted sets add their reps and no volume;
+        duration sets add neither. The range is at most 366 weeks (`400 invalid_request` otherwise).
+
+        Each week also breaks its totals down by muscle group, counting every exercise toward its **primary** group only.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeeklyAnalytics' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1818,6 +1990,7 @@ components:
                 - already_onboarded
                 - workout_in_progress
                 - workout_finished
+                - workout_not_finished
                 - entry_skipped
                 - set_exists
                 - entry_has_sets
@@ -2307,8 +2480,13 @@ components:
           items: { $ref: '#/components/schemas/Id' }
     ExercisePage:
       type: object
-      required: [exercise, variants, supersets]
+      required: [exercise, variants, supersets, overview, variant_stats]
       properties:
+        overview: { $ref: '#/components/schemas/ExerciseOverview' }
+        variant_stats:
+          type: array
+          description: One per variant with history; variants missing here are planned (no history yet).
+          items: { $ref: '#/components/schemas/VariantStats' }
         exercise: { $ref: '#/components/schemas/Exercise' }
         variants:
           type: array
@@ -2469,7 +2647,7 @@ components:
             - type: 'null'
     WorkoutTotals:
       type: object
-      required: [entries_done, entries_skipped, sets, reps]
+      required: [entries_done, entries_skipped, sets, reps, volume]
       properties:
         entries_done: { type: integer, minimum: 0 }
         entries_skipped: { type: integer, minimum: 0 }
@@ -2478,10 +2656,15 @@ components:
           type: integer
           minimum: 0
           description: Reps summed over every segment (duration sets add none).
+        volume: { $ref: '#/components/schemas/Volume' }
     WorkoutSummary:
       type: object
-      required: [workout, totals, unanswered_prompts]
+      required: [workout, totals, unanswered_prompts, new_prs]
       properties:
+        new_prs:
+          type: array
+          description: PRs this workout set (see `listRecords`), exercise-wide ones first.
+          items: { $ref: '#/components/schemas/PersonalRecord' }
         workout: { $ref: '#/components/schemas/Workout' }
         totals: { $ref: '#/components/schemas/WorkoutTotals' }
         unanswered_prompts:
@@ -2578,8 +2761,12 @@ components:
         client_id: { type: string, minLength: 1, maxLength: 56 }
     WorkoutListItem:
       type: object
-      required: [id, routine_id, routine_name, date, started_at, finished_at, entry_count, set_count, week_start]
+      required: [id, routine_id, routine_name, date, started_at, finished_at, entry_count, set_count, week_start, pr_count]
       properties:
+        pr_count:
+          type: integer
+          minimum: 0
+          description: PRs set in this workout (both scopes; see `listRecords`).
         id: { $ref: '#/components/schemas/Id' }
         routine_id:
           oneOf:
@@ -2628,3 +2815,258 @@ components:
       properties:
         date: { $ref: '#/components/schemas/Date' }
         notes: { type: [string, 'null'], maxLength: 4000 }
+    Volume:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
+    WeekTotals:
+      type: object
+      required: [week_start, week_end, workouts, sets, reps, volume, muscle_groups]
+      properties:
+        muscle_groups:
+          type: array
+          description: |
+            Totals per muscle group trained that week, in muscle-group order. Each exercise counts toward its
+            **primary** group only; secondary groups never add sets, reps or volume. Deprecated groups still appear.
+          items: { $ref: '#/components/schemas/MuscleGroupWeek' }
+        week_start: { $ref: '#/components/schemas/Date' }
+        week_end: { $ref: '#/components/schemas/Date' }
+        workouts: { type: integer, minimum: 0 }
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }
+    WorkoutVolume:
+      type: object
+      required: [id, date, routine_name, sets, reps, volume]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        routine_name:
+          type: [string, 'null']
+          description: Null for an empty workout.
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }
+    WeeklyAnalytics:
+      type: object
+      required: [weeks, workouts]
+      properties:
+        weeks:
+          type: array
+          description: Every week overlapping the range, oldest first.
+          items: { $ref: '#/components/schemas/WeekTotals' }
+        workouts:
+          type: array
+          description: Finished workouts in the range, oldest first.
+          items: { $ref: '#/components/schemas/WorkoutVolume' }
+    E1rmPoint:
+      type: object
+      required: [workout_id, date, e1rm]
+      properties:
+        workout_id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        e1rm: { $ref: '#/components/schemas/Weight' }
+    ExerciseWeek:
+      type: object
+      required: [week_start, sets, reps, volume]
+      properties:
+        week_start: { $ref: '#/components/schemas/Date' }
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }
+    ExerciseOverview:
+      type: object
+      required: [e1rm_series, weekly, last_done, prs]
+      properties:
+        prs:
+          type: array
+          description: The 10 most recent PRs of this exercise and its variants, newest first.
+          items: { $ref: '#/components/schemas/PersonalRecord' }
+        e1rm_series:
+          type: array
+          description: The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises.
+          items: { $ref: '#/components/schemas/E1rmPoint' }
+        weekly:
+          type: array
+          description: This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks).
+          items: { $ref: '#/components/schemas/ExerciseWeek' }
+        last_done:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+    TrendPoint:
+      type: object
+      required: [date, value]
+      properties:
+        date: { $ref: '#/components/schemas/Date' }
+        value:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The working weight (hundredths of a pound; a drop variant's heaviest first step), or the longest duration in seconds.
+    VariantStats:
+      type: object
+      required: [variant_id, best_weight, best_seconds, best_e1rm, trend]
+      properties:
+        variant_id: { $ref: '#/components/schemas/Id' }
+        best_weight:
+          description: The best working weight ever (the least assistance for assisted); null for duration.
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        best_seconds: { type: [integer, 'null'] }
+        best_e1rm:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        trend:
+          type: array
+          description: The working weight or duration of the last 12 workouts, oldest first.
+          items: { $ref: '#/components/schemas/TrendPoint' }
+    ProgressionPoint:
+      type: object
+      required: [workout_id, date, working_weight, step_weights, seconds, e1rm, target_weight, target_steps, target_seconds]
+      properties:
+        workout_id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        working_weight:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        step_weights:
+          description: Drop variants only.
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/Weight' }
+        seconds: { type: [integer, 'null'] }
+        e1rm:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_weight:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_steps:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/Weight' }
+        target_seconds: { type: [integer, 'null'] }
+    VariantProgression:
+      type: object
+      required: [variant, lower_is_better, points]
+      properties:
+        variant: { $ref: '#/components/schemas/Variant' }
+        lower_is_better:
+          type: boolean
+          description: True for assisted exercises (less assistance is better).
+        points:
+          type: array
+          items: { $ref: '#/components/schemas/ProgressionPoint' }
+    VariantWorkout:
+      type: object
+      required: [workout_id, date, routine_name, sets]
+      properties:
+        workout_id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        routine_name: { type: [string, 'null'] }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/LoggedSet' }
+    VariantHistory:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VariantWorkout' }
+        next_cursor: { type: [string, 'null'] }
+    PersonalRecord:
+      type: object
+      required: [kind, scope, exercise_id, exercise_name, load, variant_id, variant_label, workout_id, date, value, weight, previous]
+      properties:
+        kind:
+          type: string
+          enum: [heaviest, most_reps, best_e1rm]
+        scope:
+          type: string
+          enum: [variant, exercise]
+        exercise_id: { $ref: '#/components/schemas/Id' }
+        exercise_name: { type: string }
+        load: { $ref: '#/components/schemas/Load' }
+        variant_id:
+          description: Null for an exercise-wide PR.
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        variant_label:
+          type: [string, 'null']
+          description: The variation and scheme ("Incline · 3x12"), null for an exercise-wide PR.
+        workout_id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/Date' }
+        value:
+          type: integer
+          format: int64
+          minimum: 0
+          description: A weight (hundredths of a pound) for `heaviest` and `best_e1rm`; reps for `most_reps`.
+        weight:
+          description: The weight the reps were done at, for `most_reps`; null otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        previous:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The best before this workout, in the same unit as `value`.
+    RecordList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PersonalRecord' }
+    MuscleGroupWeek:
+      type: object
+      required: [muscle_group_id, name, deprecated, sets, reps, volume]
+      properties:
+        muscle_group_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        deprecated: { type: boolean }
+        sets: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        volume: { $ref: '#/components/schemas/Volume' }
+    FrequencyWeek:
+      type: object
+      required: [week_start, week_end, workouts, days_trained]
+      properties:
+        week_start: { $ref: '#/components/schemas/Date' }
+        week_end: { $ref: '#/components/schemas/Date' }
+        workouts: { type: integer, minimum: 0 }
+        days_trained: { type: integer, minimum: 0, maximum: 7 }
+    MuscleGroupStreak:
+      type: object
+      required: [muscle_group_id, name, deprecated, streak, trained_this_week, last_trained]
+      properties:
+        muscle_group_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        deprecated: { type: boolean }
+        streak: { type: integer, minimum: 0, description: Consecutive weeks. }
+        trained_this_week: { type: boolean }
+        last_trained:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+    Frequency:
+      type: object
+      required: [goal, goal_streak, this_week, weeks, muscle_group_streaks]
+      properties:
+        goal: { type: integer, minimum: 1, maximum: 7 }
+        goal_streak: { type: integer, minimum: 0, description: Consecutive weeks meeting the goal. }
+        this_week: { $ref: '#/components/schemas/FrequencyWeek' }
+        weeks:
+          type: array
+          description: Oldest first, ending with the current week.
+          items: { $ref: '#/components/schemas/FrequencyWeek' }
+        muscle_group_streaks:
+          type: array
+          items: { $ref: '#/components/schemas/MuscleGroupStreak' }

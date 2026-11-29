@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { errorMessage, unwrap, useExercisePage, useLibMutation, useMuscleGroups, type Exercise, type ExercisePageData, type Variation } from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
@@ -21,16 +21,22 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
+import { ExerciseOverview } from "./ExerciseOverview";
+import { VariantDetail } from "./VariantDetail";
 import { VariationVariants } from "./VariationVariants";
 
 /**
- * An exercise's page (use cases 2 and 16): how-to notes, then every variant
- * grouped by variation. Trends and the overview arrive in M3.
+ * An exercise's page (use cases 2 and 16): how-to notes, the overview across
+ * every variant, then every variant grouped by variation, each with its best
+ * and trend. `/exercises/:id/variants/:variantId` opens a variant's
+ * progression and history: under the variants on desktop, as its own view on
+ * a phone.
  */
 export function ExercisePage() {
-  const { id } = useParams();
+  const { id, variantId } = useParams();
   const page = useExercisePage(id);
   if (page.isError)
     return (
@@ -44,10 +50,10 @@ export function ExercisePage() {
         <LoadingSection label="exercise" />
       </Page>
     );
-  return <ExerciseView page={page.data} />;
+  return <ExerciseView page={page.data} openId={variantId} />;
 }
 
-function ExerciseView({ page }: { page: ExercisePageData }) {
+function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: string }) {
   const exercise = page.exercise;
   const groups = useMuscleGroups(true).data ?? [];
   const navigate = useNavigate();
@@ -68,6 +74,23 @@ function ExerciseView({ page }: { page: ExercisePageData }) {
   });
 
   const variations = exercise.variations.filter((v) => showArchived || !v.archived);
+  const open = openId ? page.variants.find((v) => v.id === openId) : undefined;
+  // Move to an opened variant's detail (desktop keeps the page above it). This
+  // runs after the shell focuses the page heading on navigation, hence the timeout.
+  const openedId = open?.id;
+  useEffect(() => {
+    if (!openedId) return;
+    const t = setTimeout(() => {
+      const heading = document.getElementById("variant-detail");
+      if (!heading) return;
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView?.({ block: "start" });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [openedId]);
+  // On a phone an open variant is the whole view.
+  const rest = open ? "max-lg:hidden" : undefined;
   return (
     <Page
       title={exercise.name}
@@ -86,7 +109,7 @@ function ExerciseView({ page }: { page: ExercisePageData }) {
         </>
       }
     >
-      <nav aria-label="Breadcrumb" className="-mt-4 text-sm">
+      <nav aria-label="Breadcrumb" className={cn("-mt-4 text-sm", rest)}>
         <Link to="/exercises" className="text-link">
           Exercises
         </Link>
@@ -116,9 +139,12 @@ function ExerciseView({ page }: { page: ExercisePageData }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <HowTo exercise={exercise} />
+      <div className={cn("flex flex-col gap-6", rest)}>
+        <HowTo exercise={exercise} />
+        <ExerciseOverview page={page} />
+      </div>
 
-      <section aria-labelledby="variants-heading" className="flex flex-col gap-4">
+      <section aria-labelledby="variants-heading" className={cn("flex flex-col gap-4", rest)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="variants-heading" className="m-0 font-heading text-xl font-semibold">
             Variants
@@ -137,11 +163,13 @@ function ExerciseView({ page }: { page: ExercisePageData }) {
             first={i === 0}
             last={i === variations.length - 1}
             showArchived={showArchived}
+            openId={openId}
           />
         ))}
         <AddVariation exercise={exercise} />
-        <VariationVariants.Supersets page={page} showArchived={showArchived} />
+        <VariationVariants.Supersets page={page} showArchived={showArchived} openId={openId} />
       </section>
+      {open && <VariantDetail key={open.id} page={page} variant={open} closeHref={`/exercises/${exercise.id}`} />}
     </Page>
   );
 }
@@ -204,12 +232,14 @@ function VariationGroup({
   first,
   last,
   showArchived,
+  openId,
 }: {
   page: ExercisePageData;
   variation: Variation;
   first: boolean;
   last: boolean;
   showArchived: boolean;
+  openId?: string;
 }) {
   const exercise = page.exercise;
   const [name, setName] = useState<string | null>(null);
@@ -262,7 +292,7 @@ function VariationGroup({
           </Button>
         </div>
       )}
-      <VariationVariants page={page} variation={variation} showArchived={showArchived} />
+      <VariationVariants page={page} variation={variation} showArchived={showArchived} openId={openId} />
     </div>
   );
 }

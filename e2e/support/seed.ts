@@ -113,33 +113,31 @@ async function seed(api: Api) {
   await makeRoutine(api, "Conditioning", [{ variant_id: v.bike.id }, { variant_id: v.plank.id }]);
   await makeGroup(api, "Extras");
 
-  // A few weeks of finished workouts, logged as planned with small changes.
+  // Eight weeks of finished workouts (Push, Pull, Legs on alternate days),
+  // each time a little heavier (less assistance), so trends and PRs show (M3).
   const day = (offset: number) => {
     const d = new Date();
     d.setDate(d.getDate() - offset);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
-  const plan = [
-    [pushA, 20],
-    [pullA, 18],
-    [legsA, 16],
-    [pushA, 13],
-    [pullA, 11],
-    [legsA, 9],
-    [pushA, 6],
-    [pullA, 4],
-  ] as const;
-  for (const [routine, offset] of plan) {
+  const cycle = [pushA, pullA, legsA] as const;
+  const offsets = [55, 53, 51, 48, 46, 44, 41, 39, 37, 34, 32, 30, 27, 25, 23, 20, 18, 16, 13, 11, 9, 6, 4];
+  const times = new Map<string, number>();
+  for (const [i, offset] of offsets.entries()) {
+    const routine = cycle[i % cycle.length];
+    const k = times.get(routine.id) ?? 0;
+    times.set(routine.id, k + 1);
     const w = await startWorkout(api, day(offset), routine.id);
     for (const e of w.entries) {
       if (!e.variant) continue;
       const v = e.variant;
+      const bump = (weight: number, step: number) => (v.load === "assisted" ? Math.max(0, weight - step * k) : weight + step * k);
       for (let n = 0; n < v.sets; n++) {
         const segments = v.style === "drop"
-          ? v.steps.map((s: { reps: number; target_weight: number }) => ({ weight: s.target_weight, reps: s.reps }))
+          ? v.steps.map((s: { reps: number; target_weight: number }) => ({ weight: bump(s.target_weight, 250), reps: s.reps }))
           : v.tracking === "duration"
-            ? [{ weight: 0, seconds: v.target_seconds }]
-            : [{ weight: v.target_weight, reps: Math.max(1, v.reps - (n === v.sets - 1 ? 1 : 0)) }];
+            ? [{ weight: 0, seconds: v.target_seconds + 5 * k }]
+            : [{ weight: bump(v.target_weight, 250), reps: Math.max(1, v.reps - (n === v.sets - 1 ? 1 : 0)) }];
         await logSet(api, w.id, e.id, segments);
       }
     }

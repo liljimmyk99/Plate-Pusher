@@ -142,7 +142,15 @@ func (s *Server) DeleteWorkout(ctx context.Context, req api.DeleteWorkoutRequest
 }
 
 func toTotals(t store.Totals) api.WorkoutTotals {
-	return api.WorkoutTotals{EntriesDone: int(t.EntriesDone), EntriesSkipped: int(t.EntriesSkipped), Sets: int(t.Sets), Reps: int(t.Reps)}
+	return api.WorkoutTotals{EntriesDone: int(t.EntriesDone), EntriesSkipped: int(t.EntriesSkipped), Sets: int(t.Sets), Reps: int(t.Reps), Volume: t.Volume}
+}
+
+func toSummary(sm store.Summary) api.WorkoutSummary {
+	prompts := make([]api.WorkoutEntry, len(sm.Unanswered))
+	for i, e := range sm.Unanswered {
+		prompts[i] = toEntry(e)
+	}
+	return api.WorkoutSummary{Workout: toWorkout(sm.Workout), Totals: toTotals(sm.Totals), UnansweredPrompts: prompts, NewPrs: toPRs(sm.NewPRs)}
 }
 
 func (s *Server) FinishWorkout(ctx context.Context, req api.FinishWorkoutRequestObject) (api.FinishWorkoutResponseObject, error) {
@@ -150,16 +158,26 @@ func (s *Server) FinishWorkout(ctx context.Context, req api.FinishWorkoutRequest
 	if err != nil {
 		return nil, err
 	}
-	w, t, err := store.FinishWorkout(ctx, s.data, uid, id)
+	if _, _, err := store.FinishWorkout(ctx, s.data, uid, id); err != nil {
+		return nil, err
+	}
+	sm, err := store.GetSummary(ctx, s.data, uid, id)
 	if err != nil {
 		return nil, err
 	}
-	un := store.Unanswered(w)
-	prompts := make([]api.WorkoutEntry, len(un))
-	for i, e := range un {
-		prompts[i] = toEntry(e)
+	return api.FinishWorkout200JSONResponse(toSummary(sm)), nil
+}
+
+func (s *Server) GetWorkoutSummary(ctx context.Context, req api.GetWorkoutSummaryRequestObject) (api.GetWorkoutSummaryResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
 	}
-	return api.FinishWorkout200JSONResponse{Workout: toWorkout(w), Totals: toTotals(t), UnansweredPrompts: prompts}, nil
+	sm, err := store.GetSummary(ctx, s.data, uid, id)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetWorkoutSummary200JSONResponse(toSummary(sm)), nil
 }
 
 func nullableSlice(v []int64) nullable.Nullable[[]int64] {
@@ -207,7 +225,7 @@ func (s *Server) ListWorkouts(ctx context.Context, req api.ListWorkoutsRequestOb
 		out.Items[i] = api.WorkoutListItem{
 			Id: fmtID(r.ID), RoutineId: nullableOf(fmtIDp(r.RoutineID)), RoutineName: nullableOf(r.RoutineName),
 			Date: api.Date{Time: mustDate(r.Date)}, StartedAt: tsOf(r.StartedAt), FinishedAt: tsOf(r.FinishedAt),
-			EntryCount: int(r.EntryCount), SetCount: int(r.SetCount), WeekStart: api.Date{Time: mustDate(r.WeekStart)},
+			EntryCount: int(r.EntryCount), SetCount: int(r.SetCount), WeekStart: api.Date{Time: mustDate(r.WeekStart)}, PrCount: int(r.PRCount),
 		}
 	}
 	for i, w := range p.Weeks {

@@ -20,6 +20,18 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetFrequency(context.Context, GetFrequencyRequestObject) (GetFrequencyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListRecords(context.Context, ListRecordsRequestObject) (ListRecordsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetWeeklyAnalytics(context.Context, GetWeeklyAnalyticsRequestObject) (GetWeeklyAnalyticsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) Login(context.Context, LoginRequestObject) (LoginResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -236,6 +248,14 @@ func (Unimplemented) ArchiveVariant(context.Context, ArchiveVariantRequestObject
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetVariantHistory(context.Context, GetVariantHistoryRequestObject) (GetVariantHistoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetVariantProgression(context.Context, GetVariantProgressionRequestObject) (GetVariantProgressionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UnarchiveVariant(context.Context, UnarchiveVariantRequestObject) (UnarchiveVariantResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -329,5 +349,9 @@ func (Unimplemented) UnskipWorkoutEntry(context.Context, UnskipWorkoutEntryReque
 }
 
 func (Unimplemented) FinishWorkout(context.Context, FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetWorkoutSummary(context.Context, GetWorkoutSummaryRequestObject) (GetWorkoutSummaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }

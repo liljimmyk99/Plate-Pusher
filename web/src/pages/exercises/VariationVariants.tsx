@@ -10,15 +10,27 @@ import { withOthers } from "@/lib/library";
 
 const grid = "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]";
 
+/** A card's stats and detail link from the page. */
+function trend(page: ExercisePageData, variantId: string, openId: string | undefined) {
+  return {
+    stats: page.variant_stats.find((s) => s.variant_id === variantId),
+    detailHref: `/exercises/${page.exercise.id}/variants/${variantId}`,
+    open: openId === variantId,
+  };
+}
+
 /** A variation's isolated variants as cards, then the Add variant tile. */
 export function VariationVariants({
   page,
   variation,
   showArchived,
+  openId,
 }: {
   page: ExercisePageData;
   variation: Variation;
   showArchived: boolean;
+  /** The variant whose detail is open. */
+  openId?: string;
 }) {
   const variants = page.variants.filter(
     (v) => v.variation_id === variation.id && v.superset_id === null && (showArchived || !v.archived),
@@ -26,7 +38,7 @@ export function VariationVariants({
   return (
     <div className={grid}>
       {variants.map((v) => (
-        <VariantCard key={v.id} variant={v} />
+        <VariantCard key={v.id} variant={v} {...trend(page, v.id, openId)} />
       ))}
       <AddVariant exercise={page.exercise} variation={variation} />
     </div>
@@ -83,7 +95,7 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
 }
 
 /** In supersets: each superset member of this exercise, titled with the other members. */
-VariationVariants.Supersets = function Supersets({ page, showArchived }: { page: ExercisePageData; showArchived: boolean }) {
+VariationVariants.Supersets = function Supersets({ page, showArchived, openId }: { page: ExercisePageData; showArchived: boolean; openId?: string }) {
   const cards = page.supersets
     .filter((s) => showArchived || !s.archived)
     .flatMap((s) =>
@@ -97,7 +109,7 @@ VariationVariants.Supersets = function Supersets({ page, showArchived }: { page:
       <h3 className="m-0 mt-2 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">In supersets</h3>
       <div className={grid}>
         {cards.map(({ s, v }) => (
-          <VariantCard key={v.id} variant={v} tag={withOthers(s, v)} />
+          <VariantCard key={v.id} variant={v} tag={withOthers(s, v)} {...trend(page, v.id, openId)} />
         ))}
       </div>
     </>

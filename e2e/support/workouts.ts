@@ -34,3 +34,31 @@ export async function quickWorkout(api: Api, date: string, routineId?: string) {
   }
   return finishWorkout(api, w.id);
 }
+
+/** A calendar date n days after (or before) another, as YYYY-MM-DD. */
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The Monday on or before a date (weeks run Monday to Sunday). */
+export function mondayOf(date: string): string {
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((dow + 6) % 7));
+}
+
+/**
+ * Starts a routine, logs the given sets for each entry in order (an empty
+ * list leaves the entry to be skipped) and finishes it.
+ */
+export async function loggedWorkout(api: Api, date: string, routineId: string, setsPerEntry: Seg[][][]) {
+  const w = await startWorkout(api, date, routineId);
+  for (const [i, sets] of setsPerEntry.entries()) {
+    for (const segs of sets) await logSet(api, w.id, w.entries[i].id, segs);
+  }
+  return finishWorkout(api, w.id);
+}
+
+/** One set of reps at a weight in pounds. */
+export const reps = (lb: number, n: number): Seg[] => [{ weight: Math.round(lb * 100), reps: n }];

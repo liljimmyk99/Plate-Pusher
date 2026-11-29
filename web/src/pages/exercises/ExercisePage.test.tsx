@@ -19,7 +19,13 @@ const vDrop = variant(curl, { id: "vdrop", variation_id: "inc", style: "drop", s
 const vOld = variant(curl, { id: "vold", variation_id: "std", sets: 5, reps: 5, archived: true });
 const inSS = variant(curl, { id: "vss", variation_id: "std", sets: 3, reps: 12, target_weight: 3000 });
 const ss = superset("s1", [inSS, variant(push, { id: "vp" })]);
-const page = { exercise: curl, variants: [v314, v410, vOld, vDrop, { ...inSS, superset_id: "s1" }], supersets: [ss] };
+const page = {
+  exercise: curl,
+  variants: [v314, v410, vOld, vDrop, { ...inSS, superset_id: "s1" }],
+  supersets: [ss],
+  overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] },
+  variant_stats: [],
+};
 
 function render(routes: Record<string, unknown> = {}) {
   return renderApp({

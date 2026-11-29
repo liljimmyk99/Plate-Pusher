@@ -94,6 +94,19 @@ export function useFinishWorkout() {
   });
 }
 
+/**
+ * A finished workout's summary: totals, unanswered prompts and new PRs.
+ * Finishing fills it in; after a reload it is fetched again.
+ */
+export function useWorkoutSummary(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: summaryKey(id ?? ""),
+    enabled: Boolean(id),
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/workouts/{id}/summary", { params: { path: { id: id! } }, signal })),
+  });
+}
+
 /** Discards the workout in progress or deletes a past one. */
 export function useDeleteWorkout() {
   const api = useApi();
