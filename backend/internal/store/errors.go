@@ -41,7 +41,12 @@ type RuleError struct {
 	Message string
 	// Field and Issue, when set, become the error's details entry.
 	Field, Issue string
+	// Details are further details entries (for example every pending name).
+	Details []ErrorDetail
 }
+
+// ErrorDetail is one field-level detail of an error body.
+type ErrorDetail struct{ Field, Issue string }
 
 func (e *RuleError) Error() string { return e.Code }
 

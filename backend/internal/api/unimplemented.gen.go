@@ -84,6 +84,34 @@ func (Unimplemented) ReorderVariations(context.Context, ReorderVariationsRequest
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListImports(context.Context, ListImportsRequestObject) (ListImportsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UploadImport(context.Context, UploadImportRequestObject) (UploadImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DownloadImportTemplate(context.Context, DownloadImportTemplateRequestObject) (DownloadImportTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteImport(context.Context, DeleteImportRequestObject) (DeleteImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetImport(context.Context, GetImportRequestObject) (GetImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CommitImport(context.Context, CommitImportRequestObject) (CommitImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UndoImport(context.Context, UndoImportRequestObject) (UndoImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetMe(context.Context, GetMeRequestObject) (GetMeResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -69,6 +69,16 @@ func writeStoreError(w http.ResponseWriter, err error) bool {
 				Issue string `json:"issue"`
 			}{{Field: re.Field, Issue: re.Issue}}
 		}
+		if len(re.Details) > 0 {
+			ds := make([]struct {
+				Field string `json:"field"`
+				Issue string `json:"issue"`
+			}, len(re.Details))
+			for i, d := range re.Details {
+				ds[i].Field, ds[i].Issue = d.Field, d.Issue
+			}
+			e.Error.Details = &ds
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(re.Status)
 		_ = json.NewEncoder(w).Encode(e)

@@ -1,0 +1,176 @@
+package http
+
+import (
+	"bytes"
+	"encoding/json"
+	"mime/multipart"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/imports"
+)
+
+// upload posts a file as multipart/form-data.
+func (a *testAPI) upload(token, filename string, data []byte) *httptest.ResponseRecorder {
+	a.t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", filename)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	fw.Write(data)
+	mw.Close()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/v1/imports", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	a.h.ServeHTTP(rec, req)
+	return rec
+}
+
+const apiImportFile = `| Date | Name | Amount | Weight |
+|---|---|---|---|
+| 2025-03-14 | Bench-Press | 3x10 | 135 |
+| 2025-03-14 | Cable Fly | 3x12 | 30 |
+| 2025-03-14 | Bicep Curl + Hammer Curl | 3x12 ; 3x10 | 30 ; 25 |
+| 2025-03-14 | Cable Fly | lots | 30 |
+`
+
+func TestImportFlowOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	bench := newExercise(t, a, tokMember, "Bench Press", nil)
+	newExercise(t, a, tokMember, "Bicep Curl", nil)
+	newExercise(t, a, tokMember, "Hammer Curl", nil)
+	group := firstGroup(t, a, tokMember)
+
+	rec := a.upload(tokMember, "../log.md", []byte(apiImportFile))
+	if rec.Code != 201 {
+		t.Fatalf("upload = %d %s", rec.Code, rec.Body)
+	}
+	var rv api.ImportReview
+	json.Unmarshal(rec.Body.Bytes(), &rv)
+	if rv.Import.Status != "review" || rv.Import.FileName != "log.md" || rv.NeedsDate || len(rv.Rows) != 4 || len(rv.Names) != 4 {
+		t.Fatalf("review = %+v", rv)
+	}
+	kinds := map[string]api.ImportMatchKind{}
+	for _, n := range rv.Names {
+		kinds[n.Name] = n.Kind
+	}
+	if kinds["Bench-Press"] != "similar" || kinds["Cable Fly"] != "new" || kinds["Bicep Curl"] != "exact" {
+		t.Fatalf("kinds = %v", kinds)
+	}
+	if rv.Rows[3].Status != "problem" || rv.Rows[3].Problem.IsNull() || !strings.Contains(rv.Rows[3].Raw, "lots") {
+		t.Fatalf("problem row = %+v", rv.Rows[3])
+	}
+	if rv.Rows[0].Members[0].Sets[0].Segments[0].Weight != 13500 || rv.Rows[0].Date.IsNull() {
+		t.Fatalf("row 0 = %+v", rv.Rows[0])
+	}
+	id := rv.Import.Id
+
+	// The import is only visible to its owner.
+	wantError(t, a.call("GET", "/v1/imports/"+id, tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("POST", "/v1/imports/"+id+"/undo", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+
+	// Commit is blocked until every name is answered.
+	rec = a.call("POST", "/v1/imports/"+id+"/commit", tokMember, `{"resolutions":[]}`)
+	var e api.Error
+	json.Unmarshal(rec.Body.Bytes(), &e)
+	if rec.Code != 409 || e.Error.Code != "import_decisions_pending" || e.Error.Details == nil || len(*e.Error.Details) != 2 {
+		t.Fatalf("pending = %d %s", rec.Code, rec.Body)
+	}
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
+		{"name": "Bench-Press", "action": "same", "exercise_id": bench.Id},
+		{"name": "Cable Fly", "action": "new", "muscle_group_id": group},
+	}}, 200, &sum)
+	if sum.Status != "imported" || sum.Workouts != 1 || sum.Entries != 3 || sum.ProblemRows != 1 || sum.ExercisesCreated != 1 || sum.AliasesCreated != 1 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	var list api.ImportList
+	a.jsonCall("GET", "/v1/imports", tokMember, nil, 200, &list)
+	if len(list.Items) != 1 {
+		t.Fatal("list")
+	}
+	a.jsonCall("GET", "/v1/imports", tokAdmin, nil, 200, &list)
+	if len(list.Items) != 0 {
+		t.Fatal("another user's imports listed")
+	}
+	// The workout is in the history and carries the import's data.
+	var page api.WorkoutPage
+	a.jsonCall("GET", "/v1/workouts", tokMember, nil, 200, &page)
+	if len(page.Items) != 1 {
+		t.Fatalf("history = %+v", page)
+	}
+
+	wantError(t, a.call("DELETE", "/v1/imports/"+id, tokMember, ""), 409, "import_committed")
+	a.jsonCall("POST", "/v1/imports/"+id+"/undo", tokMember, nil, 200, &sum)
+	if sum.Status != "undone" || sum.Workouts != 0 {
+		t.Fatalf("undone = %+v", sum)
+	}
+	a.jsonCall("GET", "/v1/workouts", tokMember, nil, 200, &page)
+	if len(page.Items) != 0 {
+		t.Fatal("workouts survived undo")
+	}
+	var exs api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &exs)
+	if len(exs.Items) != 3 {
+		t.Fatalf("exercises after undo = %d", len(exs.Items))
+	}
+	a.jsonCall("DELETE", "/v1/imports/"+id, tokMember, nil, 204, nil)
+}
+
+func TestImportUploadValidation(t *testing.T) {
+	a := newTestAPI(t)
+	wantError(t, a.upload(tokMember, "notes.txt", []byte("| Name | Amount | Weight |")), 400, "unsupported_format")
+	wantError(t, a.upload(tokMember, "a.csv", []byte("Foo,Bar\n1,2\n")), 400, "invalid_import_file")
+	wantError(t, a.upload(tokMember, "a.csv", []byte("Name,Amount,Weight\n")), 400, "invalid_import_file")
+	wantError(t, a.upload(tokMember, "a.xlsx", []byte("not a zip")), 400, "invalid_import_file")
+	wantError(t, a.upload("", "a.csv", []byte("x")), 401, api.ErrorErrorCodeUnauthenticated)
+	// A file over the upload cap is 413; just under the usual 1 MB cap is fine.
+	big := []byte("Name,Amount,Weight\n" + strings.Repeat("Row,3x10,100\n", 120_000)) // ~1.5 MB
+	if rec := a.upload(tokMember, "big.csv", big); rec.Code != 201 && rec.Code != 400 {
+		t.Fatalf("1.5 MB upload = %d", rec.Code)
+	}
+	huge := bytes.Repeat([]byte("x"), 5<<20+10)
+	wantError(t, a.upload(tokMember, "huge.csv", huge), 413, api.ErrorErrorCodeRequestTooLarge)
+	// JSON bodies keep the 1 MB cap.
+	rec := a.call("POST", "/v1/imports/1/commit", tokMember, `{"resolutions":[],"routine":"`+strings.Repeat("x", 2<<20)+`"}`)
+	wantError(t, rec, 413, api.ErrorErrorCodeRequestTooLarge)
+}
+
+func TestImportCSVAndTemplate(t *testing.T) {
+	a := newTestAPI(t)
+	rec := a.call("GET", "/v1/imports/template", tokMember, "")
+	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Disposition"), "plate-pusher-import-template.xlsx") ||
+		!strings.Contains(rec.Header().Get("Content-Type"), "spreadsheetml") {
+		t.Fatalf("template = %d %v", rec.Code, rec.Header())
+	}
+	tbl, err := imports.ReadXLSX(rec.Body.Bytes())
+	if err != nil || len(tbl.Rows) != 2 {
+		t.Fatalf("template content: %v", err)
+	}
+	// The template uploads back in as a review.
+	up := a.upload(tokMember, "template.xlsx", rec.Body.Bytes())
+	if up.Code != 201 {
+		t.Fatalf("upload template = %d %s", up.Code, up.Body)
+	}
+	// A file without a Date column asks for its date.
+	up = a.upload(tokMember, "a.csv", []byte("Name,Amount,Weight\nPull Up,3x8,BW\n"))
+	var rv api.ImportReview
+	json.Unmarshal(up.Body.Bytes(), &rv)
+	if up.Code != 201 || !rv.NeedsDate {
+		t.Fatalf("needs date: %d %+v", up.Code, rv)
+	}
+	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, `{"resolutions":[{"name":"Pull Up","action":"new","muscle_group_id":"`+firstGroup(t, a, tokMember)+`"}]}`), 400, api.ErrorErrorCodeInvalidRequest)
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"date": "2025-05-01", "routine": "Pull day",
+		"resolutions": []map[string]any{{"name": "Pull Up", "action": "new", "muscle_group_id": firstGroup(t, a, tokMember)}}}, 200, &sum)
+	if sum.Workouts != 1 || sum.Sets != 3 {
+		t.Fatalf("%+v", sum)
+	}
+}
