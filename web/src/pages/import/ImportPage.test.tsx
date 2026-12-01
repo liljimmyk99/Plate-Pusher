@@ -1,0 +1,275 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import type { ImportReview, ImportRow, ImportSummary } from "@/api";
+import { describeMember } from "@/lib/importText";
+import { exercise, groups } from "@/test/libraryFixtures";
+import { renderApp } from "@/test/renderApp";
+
+const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
+  id: "i1",
+  file_name: "log.md",
+  format: "markdown",
+  status: "review",
+  created_at: "2026-11-28T10:00:00.000Z",
+  workouts: 0,
+  entries: 0,
+  sets: 0,
+  problem_rows: 0,
+  exercises_created: 0,
+  aliases_created: 0,
+  ...over,
+});
+
+const bench = exercise({ name: "Bench Press" });
+const benchRef = { id: bench.id, name: bench.name, archived: false, tracking: "weight_reps", load: "weighted", variations: bench.variations.map((v) => ({ id: v.id, name: v.name, archived: false })) } as const;
+
+const seg = (weight: number, reps: number) => ({ weight, reps, seconds: null });
+const member = (name: string, over: Record<string, unknown> = {}) => ({
+  name, notes: [], tracking: "weight_reps", style: "straight", bodyweight: false, assisted: false, blank_weight: false,
+  sets: [0, 1, 2].map(() => ({ segments: [seg(13500, 10)] })), ...over,
+});
+const row = (line: number, raw: string, name: string, over: Partial<ImportRow> = {}): ImportRow =>
+  ({ line, raw, status: "ok", problem: null, date: "2025-03-14", routine: "Pull", notes: [], members: [member(name)], ...over }) as ImportRow;
+
+function review(over: Partial<ImportReview> = {}): ImportReview {
+  return {
+    import: summary(),
+    needs_date: false,
+    rows: [
+      row(3, "| 2025-03-14 | Bench-Press | 3x10 | 135 |", "Bench-Press"),
+      row(4, "| 2025-03-14 | Cable Fly | 3x12 | 30 |", "Cable Fly"),
+      { ...row(5, "| 2025-03-14 | Row | lots | 5 |", "Row"), status: "problem", problem: "The amount \"lots\" isn't SxR", members: [] } as ImportRow,
+    ],
+    names: [
+      { name: "Bench-Press", kind: "similar", rows: 1, exercise: null, similar: [benchRef], tracking: "weight_reps", load: "weighted", warnings: [] },
+      { name: "Cable Fly", kind: "new", rows: 1, exercise: null, similar: [], tracking: "weight_reps", load: "weighted", warnings: [] },
+    ],
+    ...over,
+  } as ImportReview;
+}
+
+const baseRoutes = {
+  "GET /v1/imports": { items: [] },
+  "GET /v1/muscle-groups": { items: groups },
+  "GET /v1/exercises": { items: [bench] },
+};
+
+describe("Import: upload", () => {
+  it("uploads a file and goes to its review", async () => {
+    const { user, api } = renderApp({
+      path: "/import",
+      routes: { ...baseRoutes, "POST /v1/imports": [201, review()], "GET /v1/imports/:id": review() },
+    });
+    const input = await screen.findByLabelText("Choose a file to import");
+    await user.upload(input, new File(["| Name | Amount | Weight |"], "log.md", { type: "text/markdown" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Review import" })).toBeInTheDocument();
+    expect(api.called("POST", "/v1/imports")).toHaveLength(1);
+  });
+
+  it("shows why a file was refused", async () => {
+    const { user } = renderApp({
+      path: "/import",
+      routes: { ...baseRoutes, "POST /v1/imports": [400, { error: { code: "invalid_import_file", message: "The file needs Name, Amount and Weight columns." } }] },
+    });
+    await user.upload(await screen.findByLabelText("Choose a file to import"), new File(["x"], "bad.csv"));
+    expect(await screen.findByText("The file needs Name, Amount and Weight columns.")).toBeInTheDocument();
+  });
+
+  it("downloads the template", async () => {
+    const created = vi.fn(() => "blob:template");
+    URL.createObjectURL = created;
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const { user, api } = renderApp({
+      path: "/import",
+      routes: { ...baseRoutes, "GET /v1/imports/template": new Response(new Blob(["xlsx"]), { status: 200, headers: { "Content-Type": "application/octet-stream" } }) },
+    });
+    await user.click(await screen.findByRole("button", { name: "Download template" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(api.called("GET", "/v1/imports/template")).toHaveLength(1);
+    click.mockRestore();
+  });
+
+  it("lists past imports and undoes one after confirming", async () => {
+    let imports = [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 2, sets: 18, exercises_created: 1 })];
+    const { user, api } = renderApp({
+      path: "/import",
+      routes: {
+        ...baseRoutes,
+        "GET /v1/imports": () => ({ items: imports }),
+        "POST /v1/imports/:id/undo": () => {
+          imports = [{ ...imports[0], status: "undone", workouts: 0, sets: 0 }];
+          return imports[0];
+        },
+      },
+    });
+    const item = await screen.findByRole("listitem", { name: "old.csv" });
+    expect(within(item).getByText(/2 workouts · 18 sets · 1 new exercise/)).toBeInTheDocument();
+    await user.click(within(item).getByRole("button", { name: "Undo import old.csv" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Undo import" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(1));
+    expect(await within(await screen.findByRole("listitem", { name: "old.csv" })).findByText("Undone")).toBeInTheDocument();
+  });
+
+  it("shows an empty state", async () => {
+    renderApp({ path: "/import", routes: baseRoutes });
+    expect(await screen.findByText(/No imports yet/)).toBeInTheDocument();
+  });
+});
+
+describe("Import: review", () => {
+  function setup(r = review(), extra: Record<string, unknown> = {}) {
+    let current = r;
+    return renderApp({
+      path: "/import/i1",
+      routes: {
+        ...baseRoutes,
+        "GET /v1/imports/:id": () => current,
+        "POST /v1/imports/:id/commit": () => {
+          const done = summary({ status: "imported", workouts: 1, entries: 2, sets: 6 });
+          current = { ...current, import: done, names: [] };
+          return done;
+        },
+        ...extra,
+      },
+    });
+  }
+
+  it("shows each parsed row beside its raw line, and the summary", async () => {
+    setup();
+    const table = await screen.findByRole("table", { name: "Parsed rows" });
+    expect(within(table).getByText("| 2025-03-14 | Bench-Press | 3x10 | 135 |")).toBeInTheDocument();
+    expect(within(table).getAllByText(/3 × 10 @ 135/)).toHaveLength(2);
+    const sum = screen.getByRole("list", { name: "Import summary" });
+    expect(within(sum).getByText("1 workout")).toBeInTheDocument();
+    expect(within(sum).getByText("6 sets")).toBeInTheDocument();
+    expect(within(sum).getByText("1 similar name")).toBeInTheDocument();
+    expect(within(sum).getByText("1 new exercise")).toBeInTheDocument();
+    expect(within(sum).getByText("1 problem row")).toBeInTheDocument();
+    // The problem row keeps its raw line and the reason.
+    expect(screen.getByText("| 2025-03-14 | Row | lots | 5 |")).toBeInTheDocument();
+    expect(screen.getByText(/isn't SxR/)).toBeInTheDocument();
+  });
+
+  it("keeps Import disabled until every similar name is answered", async () => {
+    const { user, api } = setup();
+    const button = await screen.findByRole("button", { name: "Import 1 workout" });
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/1 similar name still to decide/)).toBeInTheDocument();
+
+    // Answering the similar name isn't enough while the new exercise has no muscle group.
+    await user.click(screen.getByRole("button", { name: "Same exercise" }));
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/1 new exercise still to set up/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
+    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await waitFor(() => expect(button).toBeEnabled());
+
+    await user.click(button);
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [
+        { name: "Bench-Press", action: "same", exercise_id: bench.id },
+        { name: "Cable Fly", action: "new", muscle_group_id: "g2" },
+      ],
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Import done" })).toBeInTheDocument();
+  });
+
+  it("'Different' needs a muscle group before it counts as complete", async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Different" }));
+    expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
+    await user.click(screen.getByRole("combobox", { name: "Muscle group for Bench-Press" }));
+    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await user.click(screen.getByRole("combobox", { name: "Match Cable Fly to an existing exercise" }));
+    await user.click(await screen.findByRole("option", { name: "Bench Press" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
+  });
+
+  it("asks for the workout's date when the file has none", async () => {
+    const r = review({
+      needs_date: true,
+      names: [review().names[1]],
+      rows: [row(3, "| Cable Fly | 3x12 | 30 |", "Cable Fly", { date: null, routine: null })],
+    });
+    const { user, api } = setup(r);
+    expect(await screen.findByRole("heading", { level: 2, name: "When was this workout?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
+    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    const date = screen.getByLabelText("Date");
+    await user.clear(date);
+    await user.type(date, "2026-03-02");
+    await user.type(screen.getByLabelText("Routine (optional)"), "Pull");
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toMatchObject({ date: "2026-03-02", routine: "Pull" });
+  });
+
+  it("shows a warning for a matched exercise that can't hold the rows, and lets a variation be picked", async () => {
+    const inc = { id: "inc", name: "Incline", archived: false };
+    const r = review({
+      names: [
+        {
+          name: "Bench Press", kind: "exact", rows: 1, tracking: "duration", load: "weighted", similar: [], warnings: ["tracking_mismatch"],
+          exercise: { ...benchRef, variations: [...benchRef.variations, inc] },
+        },
+      ],
+      rows: [row(3, "| Bench Press | 3x60s |", "Bench Press")],
+    });
+    const { user, api } = setup(r);
+    const item = await screen.findByRole("listitem", { name: "Bench Press" });
+    expect(within(item).getByText(/timed but the exercise isn't/)).toBeInTheDocument();
+    await user.click(within(item).getByRole("combobox", { name: "Variation for Bench Press" }));
+    await user.click(await screen.findByRole("option", { name: "Incline" }));
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({ resolutions: [{ name: "Bench Press", action: "same", variation_id: "inc" }] });
+  });
+
+  it("cancels a review", async () => {
+    const { user, api } = setup(review(), { "DELETE /v1/imports/:id": [204, null] });
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(api.called("DELETE", "/v1/imports/i1")).toHaveLength(1));
+    expect(await screen.findByRole("heading", { level: 1, name: "Import" })).toBeInTheDocument();
+  });
+
+  it("shows an imported file's result with Undo", async () => {
+    const done = review({ import: summary({ status: "imported", workouts: 2, entries: 7, sets: 20, exercises_created: 1, aliases_created: 1, problem_rows: 1 }), names: [] });
+    const { user, api } = setup(done, { "POST /v1/imports/:id/undo": summary({ status: "undone" }) });
+    const result = await screen.findByRole("list", { name: "Import result" });
+    expect(within(result).getByText("2 workouts")).toBeInTheDocument();
+    expect(within(result).getByText("1 alias saved")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo import" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/undo")).toHaveLength(1));
+  });
+
+  it("explains an import that no longer exists", async () => {
+    renderApp({ path: "/import/zzz", routes: { ...baseRoutes, "GET /v1/imports/:id": [404, { error: { code: "not_found", message: "Not found." } }] } });
+    expect(await screen.findByText("That item no longer exists. It may have been deleted.")).toBeInTheDocument();
+  });
+});
+
+describe("describeMember", () => {
+  const m = (over: Record<string, unknown>) => ({ ...member("x"), ...over }) as Parameters<typeof describeMember>[0];
+  it("reads sets as the file's grammar did", () => {
+    expect(describeMember(m({}))).toBe("3 × 10 @ 135");
+    expect(
+      describeMember(m({ sets: [{ segments: [seg(8500, 15)] }, { segments: [seg(8500, 12)] }, { segments: [seg(8500, 12)] }] })),
+    ).toBe("3 sets: 15, 12, 12 @ 85");
+    expect(
+      describeMember(m({ sets: [{ segments: [seg(8500, 5)] }, { segments: [seg(7500, 5)] }, { segments: [seg(6500, 5)] }] })),
+    ).toBe("3 × 5 @ 85 / 75 / 65");
+    expect(describeMember(m({ bodyweight: true, sets: [{ segments: [seg(2500, 8)] }, { segments: [seg(2500, 8)] }] }))).toBe("2 × 8 @ BW + 25");
+    expect(describeMember(m({ assisted: true, sets: [{ segments: [seg(500, 8)] }] }))).toBe("1 × 8 @ Assist 5");
+    expect(describeMember(m({ blank_weight: true, bodyweight: false, sets: [{ segments: [seg(0, 15)] }] }))).toBe("1 × 15");
+    expect(
+      describeMember(m({ tracking: "duration", sets: [0, 1, 2].map(() => ({ segments: [{ weight: 0, reps: null, seconds: 60 }] })) })),
+    ).toBe("3 × 60s");
+    expect(
+      describeMember(m({ style: "drop", sets: [{ segments: [seg(4000, 12), seg(3000, 10), seg(2000, 8)] }] })),
+    ).toBe("12 @ 40 → 10 @ 30 → 8 @ 20");
+  });
+});

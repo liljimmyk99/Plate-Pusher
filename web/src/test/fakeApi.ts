@@ -19,7 +19,9 @@ export function fakeApi(routes: Record<string, FakeHandler | unknown>) {
   const fetch = vi.fn(async (input: Request) => {
     const url = new URL(input.url);
     const text = await input.text();
-    const body = text ? JSON.parse(text) : undefined;
+    // A multipart upload isn't JSON: record that it was one (the form is read in the test with `uploads`).
+    const multipart = (input.headers.get("content-type") ?? "").startsWith("multipart/form-data");
+    const body = multipart ? { multipart: text } : text ? JSON.parse(text) : undefined;
     for (const r of compiled) {
       const m = r.re.exec(url.pathname);
       if (r.method !== input.method || !m) continue;

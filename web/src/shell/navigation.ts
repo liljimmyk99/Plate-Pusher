@@ -44,7 +44,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: "/import",
     label: "Import",
     Icon: Upload,
-    description: "Bring in past workouts from a Markdown table or a spreadsheet. Coming in M4.",
+    description: "Bring in past workouts from a Markdown table or a spreadsheet.",
   },
 ];
 

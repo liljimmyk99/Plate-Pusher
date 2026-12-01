@@ -87,13 +87,6 @@ describe("sidebar navigation", () => {
     expect(within(nav()).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
-  // Screens of later milestones (M4) show a placeholder until they are built.
-  it.each(["Import"])("%s has a placeholder page", (label) => {
-    renderShell({ path: `/${label.toLowerCase()}` });
-    expect(heading()).toHaveTextContent(label);
-    expect(screen.getByText("This screen isn't built yet.")).toBeInTheDocument();
-  });
-
   it("shows a not-found page for unknown addresses", () => {
     renderShell({ path: "/nowhere" });
     expect(heading()).toHaveTextContent("Page not found");
