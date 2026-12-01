@@ -885,6 +885,15 @@ type ExerciseWeek struct {
 	WeekStart Date `json:"week_start"`
 }
 
+// ExportStatus defines model for ExportStatus.
+type ExportStatus struct {
+	// BackupJson When the full JSON backup was last exported.
+	BackupJson nullable.Nullable[Timestamp] `json:"backup_json"`
+
+	// WorkoutsCsv When the workout log CSV was last exported.
+	WorkoutsCsv nullable.Nullable[Timestamp] `json:"workouts_csv"`
+}
+
 // Frequency defines model for Frequency.
 type Frequency struct {
 	Goal int `json:"goal"`
@@ -2119,6 +2128,12 @@ type ListExercisesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ExportWorkoutsCsvParams defines parameters for ExportWorkoutsCsv.
+type ExportWorkoutsCsvParams struct {
+	From *Date `form:"from,omitempty" json:"from,omitempty"`
+	To   *Date `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // UploadImportMultipartBody defines parameters for UploadImport.
 type UploadImportMultipartBody struct {
 	// File The file. Its name (extension) decides the format.
@@ -2325,6 +2340,12 @@ type ServerInterface interface {
 	// ReorderVariations Reorder an exercise's variations
 	// (PUT /v1/exercises/{id}/variations/order)
 	ReorderVariations(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetExportStatus When each export was last made
+	// (GET /v1/exports/status)
+	GetExportStatus(w http.ResponseWriter, r *http.Request)
+	// ExportWorkoutsCsv Workout log, CSV
+	// (GET /v1/exports/workouts.csv)
+	ExportWorkoutsCsv(w http.ResponseWriter, r *http.Request, params ExportWorkoutsCsvParams)
 	// ListImports Past imports
 	// (GET /v1/imports)
 	ListImports(w http.ResponseWriter, r *http.Request)
@@ -3014,6 +3035,66 @@ func (siw *ServerInterfaceWrapper) ReorderVariations(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReorderVariations(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExportStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetExportStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExportStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportWorkoutsCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportWorkoutsCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportWorkoutsCsvParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportWorkoutsCsv(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5163,6 +5244,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}", wrapper.GetImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/commit", wrapper.CommitImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/undo", wrapper.UndoImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/status", wrapper.GetExportStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/workouts.csv", wrapper.ExportWorkoutsCsv)
 
 	return m
 }
@@ -6300,6 +6383,150 @@ func (response ReorderVariations404JSONResponse) VisitReorderVariationsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExportStatusRequestObject struct {
+}
+
+type GetExportStatusResponseObject interface {
+	VisitGetExportStatusResponse(w http.ResponseWriter) error
+}
+
+type GetExportStatus200JSONResponse ExportStatus
+
+func (response GetExportStatus200JSONResponse) VisitGetExportStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExportStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetExportStatus401JSONResponse) VisitGetExportStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExportStatus403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetExportStatus403JSONResponse) VisitGetExportStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsvRequestObject struct {
+	Params ExportWorkoutsCsvParams
+}
+
+type ExportWorkoutsCsvResponseObject interface {
+	VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportWorkoutsCsv200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportWorkoutsCsv200TextcsvResponse struct {
+	Body          io.Reader
+	Headers       ExportWorkoutsCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportWorkoutsCsv200TextcsvResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportWorkoutsCsv400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExportWorkoutsCsv400JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsv401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExportWorkoutsCsv401JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsv403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExportWorkoutsCsv403JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsv429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ExportWorkoutsCsv429JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11724,6 +11951,12 @@ type StrictServerInterface interface {
 	// ReorderVariations Reorder an exercise's variations
 	// (PUT /v1/exercises/{id}/variations/order)
 	ReorderVariations(ctx context.Context, request ReorderVariationsRequestObject) (ReorderVariationsResponseObject, error)
+	// GetExportStatus When each export was last made
+	// (GET /v1/exports/status)
+	GetExportStatus(ctx context.Context, request GetExportStatusRequestObject) (GetExportStatusResponseObject, error)
+	// ExportWorkoutsCsv Workout log, CSV
+	// (GET /v1/exports/workouts.csv)
+	ExportWorkoutsCsv(ctx context.Context, request ExportWorkoutsCsvRequestObject) (ExportWorkoutsCsvResponseObject, error)
 	// ListImports Past imports
 	// (GET /v1/imports)
 	ListImports(ctx context.Context, request ListImportsRequestObject) (ListImportsResponseObject, error)
@@ -12457,6 +12690,56 @@ func (sh *strictHandler) ReorderVariations(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReorderVariationsResponseObject); ok {
 		if err := validResponse.VisitReorderVariationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetExportStatus operation middleware
+func (sh *strictHandler) GetExportStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetExportStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetExportStatus(ctx, request.(GetExportStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetExportStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetExportStatusResponseObject); ok {
+		if err := validResponse.VisitGetExportStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportWorkoutsCsv operation middleware
+func (sh *strictHandler) ExportWorkoutsCsv(w http.ResponseWriter, r *http.Request, params ExportWorkoutsCsvParams) {
+	var request ExportWorkoutsCsvRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ExportWorkoutsCsv(ctx, request.(ExportWorkoutsCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportWorkoutsCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportWorkoutsCsvResponseObject); ok {
+		if err := validResponse.VisitExportWorkoutsCsvResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

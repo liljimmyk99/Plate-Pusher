@@ -22,3 +22,4 @@ export * from "./settings";
 export * from "./workouts";
 export * from "./analytics";
 export * from "./imports";
+export * from "./exports";
