@@ -118,7 +118,7 @@ describe("Settings", () => {
       },
     });
     const section = await screen.findByRole("region", { name: "Export data" });
-    expect(await within(section).findByText("Never exported")).toBeInTheDocument();
+    await waitFor(() => expect(within(section).getByTestId("last-csv")).toHaveTextContent("Never exported"));
     await user.type(within(section).getByLabelText("From"), "2026-01-01");
     await user.type(within(section).getByLabelText("To"), "2026-03-31");
     await user.click(within(section).getByRole("button", { name: "Download CSV" }));
@@ -126,7 +126,7 @@ describe("Settings", () => {
     const call = api.called("GET", "/v1/exports/workouts.csv")[0];
     expect(call.query.get("from")).toBe("2026-01-01");
     expect(call.query.get("to")).toBe("2026-03-31");
-    expect(await within(section).findByText(/Last exported Nov 28/)).toBeInTheDocument();
+    await waitFor(() => expect(within(section).getByTestId("last-csv")).toHaveTextContent(/Last exported Nov 28/));
     click.mockRestore();
   });
 
