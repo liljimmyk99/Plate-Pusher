@@ -100,3 +100,39 @@ describe("Admin · Users", () => {
     expect(await screen.findByText("Only admins can do that.")).toBeInTheDocument();
   });
 });
+
+describe("Admin · Status", () => {
+  const status = {
+    version: "0.4.0+abc123",
+    started_at: "2026-11-28T12:00:00.000Z",
+    uptime_seconds: 3 * 3600 + 5 * 60,
+    database_size_bytes: 5 * 1024 * 1024,
+    last_backup: null,
+  };
+
+  it("shows the server's values, and 'None yet' for the backup", async () => {
+    const { user } = render({ "GET /v1/admin/status": status });
+    await user.click(await screen.findByRole("tab", { name: "Status" }));
+    const dl = await screen.findByLabelText("Server status");
+    expect(within(dl).getByText("0.4.0+abc123")).toBeInTheDocument();
+    expect(within(dl).getByText(/3h 5m \(since Nov 28\)/)).toBeInTheDocument();
+    expect(within(dl).getByText("5.0 MB")).toBeInTheDocument();
+    expect(within(dl).getByText("None yet")).toBeInTheDocument();
+  });
+
+  it("shows the last backup when there is one, and refreshes on demand", async () => {
+    let calls = 0;
+    const { user } = render({
+      "GET /v1/admin/status": () => {
+        calls++;
+        return { ...status, uptime_seconds: calls * 60, last_backup: { at: "2026-11-30T12:00:00.000Z", size_bytes: 2048 } };
+      },
+    });
+    await user.click(await screen.findByRole("tab", { name: "Status" }));
+    const dl = await screen.findByLabelText("Server status");
+    expect(within(dl).getByText("Nov 30 · 2.0 KB")).toBeInTheDocument();
+    expect(within(dl).getByText(/^1m/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(within(screen.getByLabelText("Server status")).getByText(/^2m/)).toBeInTheDocument());
+  });
+});

@@ -130,3 +130,11 @@ func LastExports(ctx context.Context, db *sql.DB, userID int64) (csv, backup *st
 	}
 	return csv, backup, nil
 }
+
+// DatabaseSize returns the size in bytes of the database's pages in use
+// (page count × page size). The write-ahead log is not counted.
+func DatabaseSize(ctx context.Context, db *sql.DB) (int64, error) {
+	var n int64
+	err := db.QueryRowContext(ctx, `SELECT (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size)`).Scan(&n)
+	return n, err
+}
