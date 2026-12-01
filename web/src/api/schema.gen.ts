@@ -1585,6 +1585,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exports/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When each export was last made
+         * @description The time of the user's last export of each kind, or null if never. Only the time and kind are recorded, never the contents.
+         */
+        get: operations["getExportStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exports/workouts.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workout log, CSV
+         * @description One row per workout entry of the user's finished workouts, in the import columns (**Date · Routine · Name · Amount · Weight · Notes**)
+         *     and the same Amount/Weight grammar, so the file imports back in. Weights are exact decimal pounds ("135", "2.5").
+         *     Sets the grammar can't express as one row (for example two sets with different reps, or an unplanned drop on one set only)
+         *     are written as separate rows. Variations are not part of the import columns (the JSON backup is the lossless copy).
+         *     `from` and `to` (inclusive) choose the date range; both default to everything. The response is streamed. Exports never change data.
+         */
+        get: operations["exportWorkoutsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2397,6 +2441,12 @@ export interface components {
             /** @description The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept. */
             routine?: string;
             resolutions: components["schemas"]["ImportResolution"][];
+        };
+        ExportStatus: {
+            /** @description When the workout log CSV was last exported. */
+            workouts_csv: components["schemas"]["Timestamp"] | null;
+            /** @description When the full JSON backup was last exported. */
+            backup_json: components["schemas"]["Timestamp"] | null;
         };
     };
     responses: {
@@ -5000,6 +5050,57 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getExportStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportWorkoutsCsv: {
+        parameters: {
+            query?: {
+                from?: components["schemas"]["Date"];
+                to?: components["schemas"]["Date"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    /** @description `attachment; filename="plate-pusher-workouts.csv"`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

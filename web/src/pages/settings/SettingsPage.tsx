@@ -8,6 +8,7 @@ import { displayName, roleLabel } from "../../shell/me";
 import { Page } from "../Page";
 import { AccentSection } from "./AccentSection";
 import { DevicesSection } from "./DevicesSection";
+import { ExportSection } from "./ExportSection";
 import { GoalSection } from "./GoalSection";
 import { LoggingSection } from "./LoggingSection";
 import { MuscleGroupsSection } from "./MuscleGroupsSection";
@@ -15,7 +16,7 @@ import { MuscleGroupsSection } from "./MuscleGroupsSection";
 /**
  * Settings (use case 15), in the order web/AGENTS.md fixes: weekly goal,
  * accent colour, logging, muscle groups, change password, signed-in
- * devices and account. Export data arrives in M4.
+ * devices, export data and account.
  */
 export function SettingsPage() {
   const me = useMe().data;
@@ -45,6 +46,8 @@ export function SettingsPage() {
       </SectionCard>
 
       <DevicesSection />
+
+      <ExportSection />
 
       <SectionCard title="Account">
         <div className="flex flex-wrap items-center justify-between gap-4">

@@ -106,8 +106,10 @@ func expensiveRoute(r *http.Request) bool {
 	return false
 }
 
-// streamingRoute: responses that can take minutes to write (export, M4). None yet.
-func streamingRoute(*http.Request) bool { return false }
+// streamingRoute: responses that can take minutes to write: the exports.
+func streamingRoute(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/exports/") && r.URL.Path != "/v1/exports/status"
+}
 
 // edge runs before authentication: it sets the connection deadlines for the
 // route, rejects oversized bodies, and applies the per-IP limit (so a flood

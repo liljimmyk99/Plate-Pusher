@@ -73,6 +73,8 @@ tags:
     description: "Logged workouts: start, resume, log sets, deviate, finish, and history."
   - name: imports
     description: "Import past workouts from a Markdown table, .xlsx or .csv: upload, review, import and undo."
+  - name: exports
+    description: "Download your data: the workout log as CSV and a full JSON backup. Read-only."
   - name: analytics
     description: "Derived numbers from finished workouts: reps and volume, progression, PRs, frequency and streaks. Read-only."
 
@@ -2007,6 +2009,54 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/exports/status:
+    get:
+      tags: [exports]
+      operationId: getExportStatus
+      summary: When each export was last made
+      description: The time of the user's last export of each kind, or null if never. Only the time and kind are recorded, never the contents.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/exports/workouts.csv:
+    get:
+      tags: [exports]
+      operationId: exportWorkoutsCsv
+      summary: Workout log, CSV
+      description: |
+        One row per workout entry of the user's finished workouts, in the import columns (**Date · Routine · Name · Amount · Weight · Notes**)
+        and the same Amount/Weight grammar, so the file imports back in. Weights are exact decimal pounds ("135", "2.5").
+        Sets the grammar can't express as one row (for example two sets with different reps, or an unplanned drop on one set only)
+        are written as separate rows. Variations are not part of the import columns (the JSON backup is the lossless copy).
+        `from` and `to` (inclusive) choose the date range; both default to everything. The response is streamed. Exports never change data.
+      parameters:
+        - name: from
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+      responses:
+        '200':
+          description: The CSV file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="plate-pusher-workouts.csv"`.'
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3420,3 +3470,17 @@ components:
           type: array
           maxItems: 2000
           items: { $ref: '#/components/schemas/ImportResolution' }
+    ExportStatus:
+      type: object
+      required: [workouts_csv, backup_json]
+      properties:
+        workouts_csv:
+          description: When the workout log CSV was last exported.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        backup_json:
+          description: When the full JSON backup was last exported.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'

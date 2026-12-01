@@ -340,3 +340,11 @@ func TestTemplateReadsBackAsTwoValidRows(t *testing.T) {
 		t.Fatal("the second example is a superset")
 	}
 }
+
+func TestFormatHundredths(t *testing.T) {
+	for in, want := range map[int64]string{0: "0", 13500: "135", 250: "2.5", 5: "0.05", 1025: "10.25", 10: "0.1", 100: "1"} {
+		if got := FormatHundredths(in); got != want {
+			t.Errorf("%d = %q, want %q", in, got, want)
+		}
+	}
+}
