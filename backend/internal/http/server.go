@@ -74,7 +74,11 @@ func NewRouter(d Deps) http.Handler {
 			}
 			writeError(w, http.StatusBadRequest, api.ErrorErrorCodeInvalidRequest, "The request is malformed.")
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			if isTooLarge(err) {
+				writeTooLarge(w, r)
+				return
+			}
 			if errors.Is(err, api.ErrNotImplemented) {
 				writeError(w, http.StatusNotImplemented, api.ErrorErrorCodeNotImplemented, "This endpoint is not implemented yet.")
 				return

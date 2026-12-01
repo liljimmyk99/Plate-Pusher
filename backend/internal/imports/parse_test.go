@@ -321,3 +321,22 @@ func TestFormatFor(t *testing.T) {
 		t.Error("txt")
 	}
 }
+
+func TestTemplateReadsBackAsTwoValidRows(t *testing.T) {
+	data, err := Template()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tbl, err := ReadXLSX(data)
+	if err != nil || !tbl.HasDates || len(tbl.Rows) != 2 {
+		t.Fatalf("%+v %v", tbl, err)
+	}
+	for _, p := range ParseRows(tbl.Rows) {
+		if p.Problem != "" || p.Date != "2025-03-14" {
+			t.Fatalf("%+v", p)
+		}
+	}
+	if !ParseRow(tbl.Rows[1]).Superset() {
+		t.Fatal("the second example is a superset")
+	}
+}

@@ -1457,6 +1457,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The import template
+         * @description A spreadsheet with the six import columns (Date, Routine, Name, Amount, Weight, Notes) and two example rows.
+         */
+        get: operations["downloadImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Past imports
+         * @description The user's imports, newest first, with what each one created. Imports in `review` are listed too.
+         */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Upload a file for review
+         * @description Uploads a Markdown table (`.md`), `.xlsx` (first sheet) or `.csv` with **Name · Amount · Weight** columns and optional
+         *     **Date**, **Routine** and **Notes**. Nothing is written to the log: the file is parsed and the review comes back
+         *     with every row as it was parsed next to its raw line, how each exercise name matched, and any problem rows.
+         *     This route accepts a body of up to **5 MB** (the usual 1 MB cap does not apply to it).
+         *     A file that isn't one of these formats is `400 unsupported_format`; one that can't be read, lacks the three columns or has
+         *     more than 5,000 rows is `400 invalid_import_file`. File contents are never logged.
+         */
+        post: operations["uploadImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * An import's review, or its result
+         * @description While in `review`, the live review (names are matched against the library as it is now). Once `imported` or `undone`,
+         *     the same rows with what the import created.
+         */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a review, or remove an undone import
+         * @description Removes an import that is in `review` or `undone`. One that is `imported` is `409 import_committed`: undo it first.
+         */
+        delete: operations["deleteImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import the reviewed file
+         * @description Creates the workouts in one transaction, each tagged with this import so it can be undone. Needs an answer for every
+         *     name that is `similar` (`same` or `new`) or `new` (create it, or map it to an existing exercise with `same`): until then
+         *     the answer is `409 import_decisions_pending`, with the names without an answer in `details` (`field` is `resolutions`,
+         *     `issue` is the name). `same` saves the file's name as an alias on that exercise, so later imports match it automatically.
+         *     A file without a Date column is one workout: `date` is then required (and `routine` optional).
+         *     Rows that are problems, or whose exercise can't hold them, are skipped and counted. Existing exercises, variants and target
+         *     loads are never changed; new variants take the working weight as their target.
+         */
+        post: operations["commitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo an import
+         * @description Deletes, in one transaction, the workouts the import created, then the supersets, variants, variations, aliases and
+         *     exercises it created that nothing else uses. The database is left as it was before the import. Only an `imported` import can be
+         *     undone (`409 import_not_undoable`).
+         */
+        post: operations["undoImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1474,7 +1602,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -2139,6 +2267,136 @@ export interface components {
             /** @description Oldest first, ending with the current week. */
             weeks: components["schemas"]["FrequencyWeek"][];
             muscle_group_streaks: components["schemas"]["MuscleGroupStreak"][];
+        };
+        /** @enum {string} */
+        ImportStatus: "review" | "imported" | "undone";
+        /** @enum {string} */
+        ImportFormat: "markdown" | "xlsx" | "csv";
+        ImportSummary: {
+            id: components["schemas"]["Id"];
+            file_name: string;
+            format: components["schemas"]["ImportFormat"];
+            status: components["schemas"]["ImportStatus"];
+            created_at: components["schemas"]["Timestamp"];
+            /** @description Workouts created (0 until imported, and after undo). */
+            workouts: number;
+            entries: number;
+            sets: number;
+            /** @description Rows that were skipped. */
+            problem_rows: number;
+            exercises_created: number;
+            aliases_created: number;
+        };
+        ImportList: {
+            items: components["schemas"]["ImportSummary"][];
+        };
+        ImportSegment: {
+            weight: components["schemas"]["Weight"];
+            reps: number | null;
+            seconds: number | null;
+        };
+        ImportSet: {
+            segments: components["schemas"]["ImportSegment"][];
+        };
+        /** @description One exercise of a row (a superset row has several). */
+        ImportMember: {
+            /** @description The cleaned name, as matched in `names`. */
+            name: string;
+            notes: string[];
+            tracking: components["schemas"]["Tracking"];
+            style: components["schemas"]["Style"];
+            /** @description The weight said BW (weights are added weight). */
+            bodyweight: boolean;
+            /** @description The weight said assist (weights are assistance). */
+            assisted: boolean;
+            /** @description No weight was given: fine on a bodyweight exercise, a skipped row otherwise. */
+            blank_weight: boolean;
+            sets: components["schemas"]["ImportSet"][];
+        };
+        /** @enum {string} */
+        ImportRowStatus: "ok" | "problem";
+        /** @description A row as it was parsed, next to the raw line. */
+        ImportRow: {
+            line: number;
+            /** @description The line as it appears in the file. */
+            raw: string;
+            status: components["schemas"]["ImportRowStatus"];
+            /** @description Why the row can't be read; the row is skipped. */
+            problem: string | null;
+            date: components["schemas"]["Date"] | null;
+            routine: string | null;
+            notes: string[];
+            members: components["schemas"]["ImportMember"][];
+        };
+        /**
+         * @description `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
+         *     and needs an answer. `new`: nothing like it exists.
+         * @enum {string}
+         */
+        ImportMatchKind: "exact" | "alias" | "similar" | "new";
+        ImportExercise: {
+            id: components["schemas"]["Id"];
+            name: string;
+            archived: boolean;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            /** @description The exercise's variations, to map the row to one. */
+            variations: components["schemas"]["ImportVariation"][];
+        };
+        ImportVariation: {
+            id: components["schemas"]["Id"];
+            name: string;
+            archived: boolean;
+        };
+        /**
+         * @description `tracking_mismatch`: the rows are weight × reps but the exercise is timed, or the reverse (the rows are skipped).
+         *     `assist_mismatch`: the rows say assist but the exercise isn't assisted. `bodyweight_mismatch`: the rows say BW but the exercise isn't bodyweight.
+         * @enum {string}
+         */
+        ImportWarning: "tracking_mismatch" | "assist_mismatch" | "bodyweight_mismatch";
+        /** @description One distinct exercise name in the file and how it matched. */
+        ImportName: {
+            name: string;
+            kind: components["schemas"]["ImportMatchKind"];
+            /** @description How many rows use it. */
+            rows: number;
+            /** @description The exercise for `exact` and `alias`; null otherwise. */
+            exercise: components["schemas"]["ImportExercise"] | null;
+            /** @description The candidates for a `similar` name, best first; empty otherwise. */
+            similar: components["schemas"]["ImportExercise"][];
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            /** @description Problems with the matched exercise (`exact`, `alias`), or with the first candidate for a `similar` name. */
+            warnings: components["schemas"]["ImportWarning"][];
+        };
+        ImportReview: {
+            import: components["schemas"]["ImportSummary"];
+            /** @description The file has no Date column (or dated headings), so it is one workout and `commit` needs its `date`. */
+            needs_date: boolean;
+            rows: components["schemas"]["ImportRow"][];
+            names: components["schemas"]["ImportName"][];
+        };
+        /**
+         * @description `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
+         *     `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+         * @enum {string}
+         */
+        ImportResolutionAction: "same" | "new";
+        ImportResolution: {
+            /** @description The name as listed in `names`. */
+            name: string;
+            action: components["schemas"]["ImportResolutionAction"];
+            exercise_id?: components["schemas"]["Id"];
+            muscle_group_id?: components["schemas"]["Id"];
+            variation_id?: components["schemas"]["Id"];
+            /** @description A variation to find or create on the exercise instead of `variation_id`. The default is the exercise's first variation. */
+            variation_name?: string;
+        };
+        ImportCommit: {
+            date?: components["schemas"]["Date"];
+            /** @description The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept. */
+            routine?: string;
+            resolutions: components["schemas"]["ImportResolution"][];
         };
     };
     responses: {
@@ -4554,6 +4812,194 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template, `.xlsx`. */
+            200: {
+                headers: {
+                    /** @description `attachment; filename="plate-pusher-import-template.xlsx"`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    uploadImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The file. Its name (extension) decides the format.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Parsed; ready for review. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCommit"];
+            };
+        };
+        responses: {
+            /** @description Imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    undoImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }
