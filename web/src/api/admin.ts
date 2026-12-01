@@ -6,6 +6,7 @@ import type { Schemas } from "./types";
 
 export type AdminUser = Schemas["AdminUser"];
 export type AdminUserCreate = Schemas["AdminUserCreate"];
+export type AdminStatus = Schemas["AdminStatus"];
 
 export const adminUsersKey = ["admin", "users"] as const;
 
@@ -38,5 +39,16 @@ export function useResetAdminUserPassword() {
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminUsersKey }),
+  });
+}
+
+export const adminStatusKey = ["admin", "status"] as const;
+
+/** The running server's version, uptime, database size and last backup. */
+export function useAdminStatus() {
+  const api = useApi();
+  return useQuery({
+    queryKey: adminStatusKey,
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/admin/status", { signal })),
   });
 }

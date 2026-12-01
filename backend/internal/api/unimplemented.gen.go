@@ -20,6 +20,10 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetAdminStatus(context.Context, GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListAdminUsers(context.Context, ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error) {
 	return nil, ErrNotImplemented
 }

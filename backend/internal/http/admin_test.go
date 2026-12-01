@@ -1,9 +1,11 @@
 package http
 
 import (
+	"database/sql"
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
@@ -110,4 +112,32 @@ func TestAdminResetsAPassword(t *testing.T) {
 	wantError(t, a.call("POST", "/v1/admin/users/"+member+"/password", tokAdmin, `{"password":"short"}`), 400, api.ErrorErrorCodeWeakPassword)
 	wantError(t, a.call("POST", "/v1/admin/users/99999/password", tokAdmin, `{"password":"long enough password"}`), 404, api.ErrorErrorCodeNotFound)
 	wantError(t, a.call("POST", "/v1/admin/users/abc/password", tokAdmin, `{"password":"long enough password"}`), 404, api.ErrorErrorCodeNotFound)
+}
+
+func TestAdminStatusMatchesTheRunningServer(t *testing.T) {
+	var clock = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	a := newTestAPIWith(t, func(_ *sql.DB, d *Deps) {
+		d.Version = "9.9.9+abc"
+		d.Now = func() time.Time { return clock }
+	})
+	var st api.AdminStatus
+	a.jsonCall("GET", "/v1/admin/status", tokAdmin, nil, 200, &st)
+	var pages, size int64
+	a.db.QueryRow(`PRAGMA page_count`).Scan(&pages)
+	a.db.QueryRow(`PRAGMA page_size`).Scan(&size)
+	if st.Version != "9.9.9+abc" || st.UptimeSeconds != 0 || int64(st.DatabaseSizeBytes) != pages*size || st.DatabaseSizeBytes == 0 || !st.LastBackup.IsNull() {
+		t.Fatalf("status = %+v (want size %d)", st, pages*size)
+	}
+	if !st.StartedAt.Equal(clock) {
+		t.Fatalf("started_at = %v", st.StartedAt)
+	}
+	// Time passes: uptime follows it. Data is added: the size follows.
+	clock = clock.Add(3*time.Hour + 5*time.Minute)
+	importLog(t, a, exportLog, "Row", "Squat")
+	a.jsonCall("GET", "/v1/admin/status", tokAdmin, nil, 200, &st)
+	a.db.QueryRow(`PRAGMA page_count`).Scan(&pages)
+	if st.UptimeSeconds != 3*3600+5*60 || int64(st.DatabaseSizeBytes) != pages*size {
+		t.Fatalf("status = %+v (want size %d)", st, pages*size)
+	}
+	wantError(t, a.call("GET", "/v1/admin/status", tokMember, ""), 403, api.ErrorErrorCodeAdminRequired)
 }

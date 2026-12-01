@@ -121,3 +121,23 @@ func (s *Server) ResetAdminUserPassword(ctx context.Context, req api.ResetAdminU
 	logAdminAction(ctx, logging.ActionPasswordReset, id)
 	return api.ResetAdminUserPassword204Response{}, nil
 }
+
+// GetAdminStatus implements GET /v1/admin/status: values read from the
+// running server, never cached.
+func (s *Server) GetAdminStatus(ctx context.Context, _ api.GetAdminStatusRequestObject) (api.GetAdminStatusResponseObject, error) {
+	size, err := store.DatabaseSize(ctx, s.data)
+	if err != nil {
+		return nil, err
+	}
+	up := max(int(s.now().Sub(s.start).Seconds()), 0)
+	started := s.start.UTC()
+	return api.GetAdminStatus200JSONResponse(api.AdminStatus{
+		Version:           s.version,
+		StartedAt:         &started,
+		UptimeSeconds:     up,
+		DatabaseSizeBytes: int(size),
+		// Nightly backups arrive in M5 (backend/AGENTS.md, "Backups"); until
+		// then there is none to report.
+		LastBackup: nullableOf[api.AdminBackup](nil),
+	}), nil
+}

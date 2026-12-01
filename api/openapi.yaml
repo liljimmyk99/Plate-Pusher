@@ -2146,6 +2146,23 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /v1/admin/status:
+    get:
+      tags: [admin]
+      operationId: getAdminStatus
+      summary: Server status (admin only)
+      description: |
+        The running server's version and uptime, the size of the database and when the last backup was made. Backups arrive in M5, so
+        `last_backup` is null ("none yet") until the server takes them.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3812,3 +3829,27 @@ components:
       properties:
         password: { type: string, maxLength: 256, description: 'The new password, at least 12 characters.' }
         must_change_password: { type: boolean, default: true }
+    AdminBackup:
+      type: object
+      required: [at, size_bytes]
+      properties:
+        at: { $ref: '#/components/schemas/Timestamp' }
+        size_bytes: { type: integer, minimum: 0 }
+    AdminStatus:
+      type: object
+      required: [version, started_at, uptime_seconds, database_size_bytes, last_backup]
+      properties:
+        version:
+          type: string
+          examples: ['0.1.0+9b006e3']
+        started_at: { $ref: '#/components/schemas/Timestamp' }
+        uptime_seconds: { type: integer, minimum: 0 }
+        database_size_bytes:
+          type: integer
+          minimum: 0
+          description: The database's pages in use (page count × page size), not counting the write-ahead log.
+        last_backup:
+          description: The most recent backup, or null when there is none yet.
+          oneOf:
+            - $ref: '#/components/schemas/AdminBackup'
+            - type: 'null'

@@ -1701,6 +1701,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server status (admin only)
+         * @description The running server's version and uptime, the size of the database and when the last backup was made. Backups arrive in M5, so
+         *     `last_backup` is null ("none yet") until the server takes them.
+         */
+        get: operations["getAdminStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2677,6 +2698,20 @@ export interface components {
             password: string;
             /** @default true */
             must_change_password: boolean;
+        };
+        AdminBackup: {
+            at: components["schemas"]["Timestamp"];
+            size_bytes: number;
+        };
+        AdminStatus: {
+            /** @example 0.1.0+9b006e3 */
+            version: string;
+            started_at: components["schemas"]["Timestamp"];
+            uptime_seconds: number;
+            /** @description The database's pages in use (page count × page size), not counting the write-ahead log. */
+            database_size_bytes: number;
+            /** @description The most recent backup, or null when there is none yet. */
+            last_backup: components["schemas"]["AdminBackup"] | null;
         };
     };
     responses: {
@@ -5436,6 +5471,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAdminStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
