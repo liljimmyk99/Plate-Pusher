@@ -32,3 +32,16 @@ export function useExportWorkoutsCsv() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: exportStatusKey }),
   });
 }
+
+/** Downloads the full JSON backup. */
+export function useExportBackupJson() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const blob = await unwrap(api.GET("/v1/exports/backup.json", { parseAs: "blob" }));
+      saveBlob(blob as Blob, "plate-pusher-backup.json");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: exportStatusKey }),
+  });
+}

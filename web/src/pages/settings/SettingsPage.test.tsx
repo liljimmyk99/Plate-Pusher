@@ -138,4 +138,26 @@ describe("Settings", () => {
     expect(within(section).getByRole("button", { name: "Download CSV" })).toBeDisabled();
     expect(within(section).getByText("The start date is after the end date.")).toBeInTheDocument();
   });
+
+  it("downloads the full JSON backup and shows when it was last made", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:json");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    let last: string | null = null;
+    const { user, api } = render({
+      "GET /v1/exports/status": () => ({ workouts_csv: null, backup_json: last }),
+      "GET /v1/exports/backup.json": () => {
+        last = "2026-11-29T09:30:00.000Z";
+        return new Response(new Blob(["{}"]), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Export data" });
+    await user.click(within(section).getByRole("button", { name: "Download backup" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(api.called("GET", "/v1/exports/backup.json")).toHaveLength(1);
+    expect(await within(section).findByText(/Last exported Nov 29/)).toBeInTheDocument();
+    // The CSV line is separate and still says never.
+    expect(within(section).getByTestId("last-csv")).toHaveTextContent("Never exported");
+    click.mockRestore();
+  });
 });

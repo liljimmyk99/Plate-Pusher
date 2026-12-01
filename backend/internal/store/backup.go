@@ -1,0 +1,563 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"io"
+	"strconv"
+	"strings"
+)
+
+// The full JSON backup (use case 17) is the lossless copy of everything a
+// user owns. It uses raw integers (hundredths of a pound, seconds) and the
+// database ids, which only mean something inside the file. It is written as a
+// stream, one workout at a time. Nothing about a password, token or session is
+// ever included. Field names follow the spec's Backup schema.
+
+type backupMuscleGroup struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	SortOrder  int64  `json:"sort_order"`
+	Deprecated bool   `json:"deprecated"`
+}
+
+type backupVariation struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int64  `json:"sort_order"`
+	Archived  bool   `json:"archived"`
+}
+
+type backupStep struct {
+	Reps         int64 `json:"reps"`
+	TargetWeight int64 `json:"target_weight"`
+}
+
+type backupTarget struct {
+	SetAt         string   `json:"set_at"`
+	TargetWeight  *int64   `json:"target_weight"`
+	TargetSeconds *int64   `json:"target_seconds"`
+	StepWeights   *[]int64 `json:"step_weights"`
+}
+
+type backupVariant struct {
+	ID            int64          `json:"id"`
+	VariationID   int64          `json:"variation_id"`
+	SupersetID    *int64         `json:"superset_id"`
+	Style         string         `json:"style"`
+	Sets          int64          `json:"sets"`
+	Reps          *int64         `json:"reps"`
+	Steps         []backupStep   `json:"steps"`
+	TargetWeight  *int64         `json:"target_weight"`
+	TargetSeconds *int64         `json:"target_seconds"`
+	SchemeKey     string         `json:"scheme_key"`
+	Archived      bool           `json:"archived"`
+	Targets       []backupTarget `json:"targets"`
+}
+
+type backupExercise struct {
+	ID                      int64             `json:"id"`
+	Name                    string            `json:"name"`
+	Tracking                string            `json:"tracking"`
+	Load                    string            `json:"load"`
+	Notes                   *string           `json:"notes"`
+	Archived                bool              `json:"archived"`
+	PrimaryMuscleGroupID    int64             `json:"primary_muscle_group_id"`
+	SecondaryMuscleGroupIDs []int64           `json:"secondary_muscle_group_ids"`
+	Aliases                 []string          `json:"aliases"`
+	Variations              []backupVariation `json:"variations"`
+	Variants                []backupVariant   `json:"variants"`
+}
+
+type backupSuperset struct {
+	ID               int64   `json:"id"`
+	Name             *string `json:"name"`
+	Archived         bool    `json:"archived"`
+	MemberVariantIDs []int64 `json:"member_variant_ids"`
+}
+
+type backupRoutineGroup struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int64  `json:"sort_order"`
+}
+
+type backupRoutineItem struct {
+	VariantID  *int64 `json:"variant_id"`
+	SupersetID *int64 `json:"superset_id"`
+}
+
+type backupRoutine struct {
+	ID        int64               `json:"id"`
+	GroupID   *int64              `json:"group_id"`
+	Name      string              `json:"name"`
+	SortOrder int64               `json:"sort_order"`
+	Notes     *string             `json:"notes"`
+	CreatedAt string              `json:"created_at"`
+	UpdatedAt string              `json:"updated_at"`
+	Items     []backupRoutineItem `json:"items"`
+}
+
+type backupSegment struct {
+	Position int64  `json:"position"`
+	Weight   int64  `json:"weight"`
+	Reps     *int64 `json:"reps"`
+	Seconds  *int64 `json:"seconds"`
+}
+
+type backupSet struct {
+	ID          int64           `json:"id"`
+	VariantID   int64           `json:"variant_id"`
+	SetNumber   int64           `json:"set_number"`
+	RoundNumber *int64          `json:"round_number"`
+	Segments    []backupSegment `json:"segments"`
+}
+
+type backupEntry struct {
+	ID                   int64       `json:"id"`
+	Position             int64       `json:"position"`
+	Status               string      `json:"status"`
+	VariantID            *int64      `json:"variant_id"`
+	SupersetID           *int64      `json:"superset_id"`
+	SwappedFromVariantID *int64      `json:"swapped_from_variant_id"`
+	AdHoc                bool        `json:"ad_hoc"`
+	Notes                *string     `json:"notes"`
+	TargetDecision       *string     `json:"target_decision"`
+	Sets                 []backupSet `json:"sets"`
+}
+
+type backupWorkout struct {
+	ID          int64         `json:"id"`
+	RoutineID   *int64        `json:"routine_id"`
+	RoutineName *string       `json:"routine_name"`
+	Date        string        `json:"date"`
+	StartedAt   string        `json:"started_at"`
+	FinishedAt  *string       `json:"finished_at"`
+	Notes       *string       `json:"notes"`
+	ImportID    *int64        `json:"import_id"`
+	Entries     []backupEntry `json:"entries"`
+}
+
+// jsonStream writes JSON values with commas where they belong.
+type jsonStream struct {
+	w   io.Writer
+	enc *json.Encoder
+	err error
+}
+
+func newJSONStream(w io.Writer) *jsonStream {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	return &jsonStream{w: w, enc: enc}
+}
+
+func (j *jsonStream) raw(s string) {
+	if j.err == nil {
+		_, j.err = io.WriteString(j.w, s)
+	}
+}
+
+func (j *jsonStream) value(v any) {
+	if j.err == nil {
+		j.err = j.enc.Encode(v) // appends a newline, which JSON allows between tokens
+	}
+}
+
+// WriteBackup streams the user's full backup to w. It reads from one
+// snapshot (a single read transaction), writes nothing to the database, and
+// never holds more than one workout in memory.
+func WriteBackup(ctx context.Context, db *sql.DB, userID int64, w io.Writer) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	j := newJSONStream(w)
+
+	j.raw(`{"version":1,"exported_at":`)
+	j.value(nowTS())
+
+	j.raw(`,"muscle_groups":`)
+	mgs, err := backupMuscleGroups(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	j.value(mgs)
+
+	j.raw(`,"exercises":`)
+	exs, err := backupExercises(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	j.value(exs)
+
+	j.raw(`,"supersets":`)
+	sups, err := backupSupersets(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	j.value(sups)
+
+	j.raw(`,"routine_groups":`)
+	rgs, err := backupRoutineGroups(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	j.value(rgs)
+
+	j.raw(`,"routines":`)
+	rts, err := backupRoutines(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	j.value(rts)
+
+	j.raw(`,"workouts":[`)
+	if j.err != nil {
+		return j.err
+	}
+	first := true
+	err = eachBackupWorkout(ctx, tx, userID, func(wk backupWorkout) error {
+		if !first {
+			j.raw(",")
+		}
+		first = false
+		j.value(wk)
+		return j.err
+	})
+	if err != nil {
+		return err
+	}
+	j.raw("]}\n")
+	return j.err
+}
+
+func backupMuscleGroups(ctx context.Context, q queryer, userID int64) ([]backupMuscleGroup, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, name, sort_order, deprecated FROM muscle_groups WHERE user_id = ? ORDER BY sort_order, id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []backupMuscleGroup{}
+	for rows.Next() {
+		var m backupMuscleGroup
+		if err := rows.Scan(&m.ID, &m.Name, &m.SortOrder, &m.Deprecated); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExercise, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT e.id, e.name, e.tracking, e.load, e.notes, e.archived,
+		        coalesce((SELECT muscle_group_id FROM exercise_muscle_groups g WHERE g.exercise_id = e.id AND g.is_primary = 1), 0)
+		   FROM exercises e WHERE e.user_id = ? ORDER BY e.id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := []backupExercise{}
+	idx := map[int64]int{}
+	for rows.Next() {
+		var e backupExercise
+		var notes sql.NullString
+		if err := rows.Scan(&e.ID, &e.Name, &e.Tracking, &e.Load, &notes, &e.Archived, &e.PrimaryMuscleGroupID); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		e.Notes = nullStr(notes)
+		e.SecondaryMuscleGroupIDs, e.Aliases, e.Variations, e.Variants = []int64{}, []string{}, []backupVariation{}, []backupVariant{}
+		idx[e.ID] = len(out)
+		out = append(out, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Secondary groups, aliases and variations, each one query for all exercises.
+	if err := each(ctx, q, `SELECT exercise_id, muscle_group_id FROM exercise_muscle_groups WHERE user_id = ? AND is_primary = 0 ORDER BY muscle_group_id`, userID,
+		func(sc func(...any) error) error {
+			var eid, mg int64
+			if err := sc(&eid, &mg); err != nil {
+				return err
+			}
+			e := &out[idx[eid]]
+			e.SecondaryMuscleGroupIDs = append(e.SecondaryMuscleGroupIDs, mg)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := each(ctx, q, `SELECT exercise_id, alias FROM exercise_aliases WHERE user_id = ? ORDER BY id`, userID,
+		func(sc func(...any) error) error {
+			var eid int64
+			var a string
+			if err := sc(&eid, &a); err != nil {
+				return err
+			}
+			e := &out[idx[eid]]
+			e.Aliases = append(e.Aliases, a)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := each(ctx, q, `SELECT exercise_id, id, name, sort_order, archived FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
+		func(sc func(...any) error) error {
+			var eid int64
+			var v backupVariation
+			if err := sc(&eid, &v.ID, &v.Name, &v.SortOrder, &v.Archived); err != nil {
+				return err
+			}
+			e := &out[idx[eid]]
+			e.Variations = append(e.Variations, v)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+
+	// Variants with their steps and target history.
+	vidx := map[int64][2]int{} // variant id → (exercise index, variant index)
+	if err := each(ctx, q,
+		`SELECT exercise_id, id, variation_id, superset_id, style, sets, reps, target_weight, target_seconds, scheme_key, archived
+		   FROM variants WHERE user_id = ? ORDER BY exercise_id, id`, userID,
+		func(sc func(...any) error) error {
+			var eid int64
+			var v backupVariant
+			var sup, reps, tw, ts sql.NullInt64
+			if err := sc(&eid, &v.ID, &v.VariationID, &sup, &v.Style, &v.Sets, &reps, &tw, &ts, &v.SchemeKey, &v.Archived); err != nil {
+				return err
+			}
+			v.SupersetID, v.Reps, v.TargetWeight, v.TargetSeconds = nullInt(sup), nullInt(reps), nullInt(tw), nullInt(ts)
+			v.Steps, v.Targets = []backupStep{}, []backupTarget{}
+			e := &out[idx[eid]]
+			vidx[v.ID] = [2]int{idx[eid], len(e.Variants)}
+			e.Variants = append(e.Variants, v)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := each(ctx, q,
+		`SELECT s.variant_id, s.reps, s.target_weight FROM variant_steps s JOIN variants v ON v.id = s.variant_id
+		  WHERE v.user_id = ? ORDER BY s.variant_id, s.position`, userID,
+		func(sc func(...any) error) error {
+			var vid int64
+			var st backupStep
+			if err := sc(&vid, &st.Reps, &st.TargetWeight); err != nil {
+				return err
+			}
+			p := vidx[vid]
+			v := &out[p[0]].Variants[p[1]]
+			v.Steps = append(v.Steps, st)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := each(ctx, q,
+		`SELECT variant_id, set_at, target_weight, target_seconds, step_weights FROM variant_targets WHERE user_id = ? ORDER BY variant_id, set_at, id`, userID,
+		func(sc func(...any) error) error {
+			var vid int64
+			var t backupTarget
+			var tw, ts sql.NullInt64
+			var sw sql.NullString
+			if err := sc(&vid, &t.SetAt, &tw, &ts, &sw); err != nil {
+				return err
+			}
+			t.TargetWeight, t.TargetSeconds = nullInt(tw), nullInt(ts)
+			if sw.Valid {
+				ws := []int64{}
+				for _, part := range strings.Split(sw.String, ",") {
+					if n, err := strconv.ParseInt(part, 10, 64); err == nil {
+						ws = append(ws, n)
+					}
+				}
+				t.StepWeights = &ws
+			}
+			p := vidx[vid]
+			v := &out[p[0]].Variants[p[1]]
+			v.Targets = append(v.Targets, t)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// each runs a query and calls fn for every row, with a scan function.
+func each(ctx context.Context, q queryer, query string, userID int64, fn func(scan func(...any) error) error) error {
+	rows, err := q.QueryContext(ctx, query, userID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := fn(rows.Scan); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+func backupSupersets(ctx context.Context, q queryer, userID int64) ([]backupSuperset, error) {
+	out := []backupSuperset{}
+	idx := map[int64]int{}
+	if err := each(ctx, q, `SELECT id, name, archived FROM supersets WHERE user_id = ? ORDER BY id`, userID, func(sc func(...any) error) error {
+		var s backupSuperset
+		var name sql.NullString
+		if err := sc(&s.ID, &name, &s.Archived); err != nil {
+			return err
+		}
+		s.Name, s.MemberVariantIDs = nullStr(name), []int64{}
+		idx[s.ID] = len(out)
+		out = append(out, s)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	err := each(ctx, q, `SELECT superset_id, variant_id FROM superset_members WHERE user_id = ? ORDER BY superset_id, position`, userID, func(sc func(...any) error) error {
+		var sid, vid int64
+		if err := sc(&sid, &vid); err != nil {
+			return err
+		}
+		s := &out[idx[sid]]
+		s.MemberVariantIDs = append(s.MemberVariantIDs, vid)
+		return nil
+	})
+	return out, err
+}
+
+func backupRoutineGroups(ctx context.Context, q queryer, userID int64) ([]backupRoutineGroup, error) {
+	out := []backupRoutineGroup{}
+	err := each(ctx, q, `SELECT id, name, sort_order FROM routine_groups WHERE user_id = ? ORDER BY sort_order, id`, userID, func(sc func(...any) error) error {
+		var g backupRoutineGroup
+		if err := sc(&g.ID, &g.Name, &g.SortOrder); err != nil {
+			return err
+		}
+		out = append(out, g)
+		return nil
+	})
+	return out, err
+}
+
+func backupRoutines(ctx context.Context, q queryer, userID int64) ([]backupRoutine, error) {
+	out := []backupRoutine{}
+	idx := map[int64]int{}
+	if err := each(ctx, q, `SELECT id, group_id, name, sort_order, notes, created_at, updated_at FROM routines WHERE user_id = ? ORDER BY id`, userID, func(sc func(...any) error) error {
+		var r backupRoutine
+		var gid sql.NullInt64
+		var notes sql.NullString
+		if err := sc(&r.ID, &gid, &r.Name, &r.SortOrder, &notes, &r.CreatedAt, &r.UpdatedAt); err != nil {
+			return err
+		}
+		r.GroupID, r.Notes, r.Items = nullInt(gid), nullStr(notes), []backupRoutineItem{}
+		idx[r.ID] = len(out)
+		out = append(out, r)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	err := each(ctx, q, `SELECT routine_id, variant_id, superset_id FROM routine_items WHERE user_id = ? ORDER BY routine_id, position`, userID, func(sc func(...any) error) error {
+		var rid int64
+		var v, s sql.NullInt64
+		if err := sc(&rid, &v, &s); err != nil {
+			return err
+		}
+		r := &out[idx[rid]]
+		r.Items = append(r.Items, backupRoutineItem{VariantID: nullInt(v), SupersetID: nullInt(s)})
+		return nil
+	})
+	return out, err
+}
+
+// eachBackupWorkout calls fn for every workout (finished or not), oldest
+// first, with its entries and sets.
+func eachBackupWorkout(ctx context.Context, q queryer, userID int64, fn func(backupWorkout) error) error {
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, routine_id, routine_name, date, started_at, finished_at, notes, import_id FROM workouts WHERE user_id = ? ORDER BY date, id`, userID)
+	if err != nil {
+		return err
+	}
+	var ws []backupWorkout
+	for rows.Next() {
+		var w backupWorkout
+		var rid, imp sql.NullInt64
+		var rname, fin, notes sql.NullString
+		if err := rows.Scan(&w.ID, &rid, &rname, &w.Date, &w.StartedAt, &fin, &notes, &imp); err != nil {
+			rows.Close()
+			return err
+		}
+		w.RoutineID, w.RoutineName, w.FinishedAt, w.Notes, w.ImportID = nullInt(rid), nullStr(rname), nullStr(fin), nullStr(notes), nullInt(imp)
+		ws = append(ws, w) // only the workout rows (small); entries and sets are read one workout at a time
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, w := range ws {
+		entries, err := backupEntries(ctx, q, userID, w.ID)
+		if err != nil {
+			return err
+		}
+		w.Entries = entries
+		if err := fn(w); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func backupEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]backupEntry, error) {
+	out := []backupEntry{}
+	idx := map[int64]int{}
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, position, status, variant_id, superset_id, swapped_from_variant_id, ad_hoc, notes, target_decision
+		   FROM workout_entries WHERE workout_id = ? AND user_id = ? ORDER BY position`, workoutID, userID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var e backupEntry
+		var v, s, sw sql.NullInt64
+		var notes, dec sql.NullString
+		if err := rows.Scan(&e.ID, &e.Position, &e.Status, &v, &s, &sw, &e.AdHoc, &notes, &dec); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		e.VariantID, e.SupersetID, e.SwappedFromVariantID, e.Notes, e.TargetDecision = nullInt(v), nullInt(s), nullInt(sw), nullStr(notes), nullStr(dec)
+		e.Sets = []backupSet{}
+		idx[e.ID] = len(out)
+		out = append(out, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	srows, err := q.QueryContext(ctx,
+		`SELECT s.entry_id, s.id, s.variant_id, s.set_number, s.round_number, g.position, g.weight, g.reps, g.seconds
+		   FROM logged_sets s JOIN workout_entries e ON e.id = s.entry_id
+		   JOIN set_segments g ON g.logged_set_id = s.id
+		  WHERE e.workout_id = ? AND s.user_id = ? ORDER BY s.entry_id, s.id, g.position`, workoutID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer srows.Close()
+	var lastSet int64 = -1
+	for srows.Next() {
+		var eid, sid, vid, num int64
+		var round, reps, secs sql.NullInt64
+		var seg backupSegment
+		if err := srows.Scan(&eid, &sid, &vid, &num, &round, &seg.Position, &seg.Weight, &reps, &secs); err != nil {
+			return nil, err
+		}
+		seg.Reps, seg.Seconds = nullInt(reps), nullInt(secs)
+		e := &out[idx[eid]]
+		if sid != lastSet {
+			e.Sets = append(e.Sets, backupSet{ID: sid, VariantID: vid, SetNumber: num, RoundNumber: nullInt(round), Segments: []backupSegment{}})
+			lastSet = sid
+		}
+		s := &e.Sets[len(e.Sets)-1]
+		s.Segments = append(s.Segments, seg)
+	}
+	return out, srows.Err()
+}

@@ -2057,6 +2057,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /v1/exports/backup.json:
+    get:
+      tags: [exports]
+      operationId: exportBackupJson
+      summary: Full backup, JSON
+      description: |
+        Everything the user owns in one lossless file: muscle groups, exercises (with variations, variants, target-load history and aliases),
+        supersets, routine groups and routines, and every workout with its entries, sets and segments. Weights are the raw integers (hundredths of a
+        pound), durations are seconds, and ids are the numbers the API uses internally (only meaningful inside this file). It holds no password,
+        token or session. The response is streamed, one workout at a time. Exports never change data.
+      responses:
+        '200':
+          description: The backup file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="plate-pusher-backup.json"`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Backup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3484,3 +3508,199 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Timestamp'
             - type: 'null'
+    BackupMuscleGroup:
+      type: object
+      required: [id, name, sort_order, deprecated]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sort_order: { type: integer }
+        deprecated: { type: boolean }
+    BackupVariation:
+      type: object
+      required: [id, name, sort_order, archived]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sort_order: { type: integer }
+        archived: { type: boolean }
+    BackupStep:
+      type: object
+      required: [reps, target_weight]
+      properties:
+        reps: { type: integer }
+        target_weight: { $ref: '#/components/schemas/Weight' }
+    BackupTarget:
+      type: object
+      description: One value a variant's target load has had (the plan's history; never read into logged sets).
+      required: [set_at, target_weight, target_seconds, step_weights]
+      properties:
+        set_at: { type: string }
+        target_weight:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_seconds: { type: [integer, 'null'] }
+        step_weights:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/Weight' }
+    BackupVariant:
+      type: object
+      required: [id, variation_id, superset_id, style, sets, reps, steps, target_weight, target_seconds, scheme_key, archived, targets]
+      properties:
+        id: { type: integer }
+        variation_id: { type: integer }
+        superset_id: { type: [integer, 'null'] }
+        style: { $ref: '#/components/schemas/Style' }
+        sets: { type: integer }
+        reps: { type: [integer, 'null'] }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/BackupStep' }
+        target_weight:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_seconds: { type: [integer, 'null'] }
+        scheme_key: { type: string }
+        archived: { type: boolean }
+        targets:
+          type: array
+          items: { $ref: '#/components/schemas/BackupTarget' }
+    BackupExercise:
+      type: object
+      required: [id, name, tracking, load, notes, archived, primary_muscle_group_id, secondary_muscle_group_ids, aliases, variations, variants]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        notes: { type: [string, 'null'] }
+        archived: { type: boolean }
+        primary_muscle_group_id: { type: integer }
+        secondary_muscle_group_ids:
+          type: array
+          items: { type: integer }
+        aliases:
+          type: array
+          items: { type: string }
+        variations:
+          type: array
+          items: { $ref: '#/components/schemas/BackupVariation' }
+        variants:
+          type: array
+          description: Every variant of the exercise, isolated and in supersets.
+          items: { $ref: '#/components/schemas/BackupVariant' }
+    BackupSuperset:
+      type: object
+      required: [id, name, archived, member_variant_ids]
+      properties:
+        id: { type: integer }
+        name: { type: [string, 'null'] }
+        archived: { type: boolean }
+        member_variant_ids:
+          type: array
+          description: The member variants, in order.
+          items: { type: integer }
+    BackupRoutineGroup:
+      type: object
+      required: [id, name, sort_order]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sort_order: { type: integer }
+    BackupRoutineItem:
+      type: object
+      required: [variant_id, superset_id]
+      properties:
+        variant_id: { type: [integer, 'null'] }
+        superset_id: { type: [integer, 'null'] }
+    BackupRoutine:
+      type: object
+      required: [id, group_id, name, sort_order, notes, created_at, updated_at, items]
+      properties:
+        id: { type: integer }
+        group_id: { type: [integer, 'null'] }
+        name: { type: string }
+        sort_order: { type: integer }
+        notes: { type: [string, 'null'] }
+        created_at: { type: string }
+        updated_at: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BackupRoutineItem' }
+    BackupSegment:
+      type: object
+      required: [position, weight, reps, seconds]
+      properties:
+        position: { type: integer }
+        weight: { $ref: '#/components/schemas/Weight' }
+        reps: { type: [integer, 'null'] }
+        seconds: { type: [integer, 'null'] }
+    BackupSet:
+      type: object
+      required: [id, variant_id, set_number, round_number, segments]
+      properties:
+        id: { type: integer }
+        variant_id: { type: integer }
+        set_number: { type: integer }
+        round_number: { type: [integer, 'null'] }
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/BackupSegment' }
+    BackupEntry:
+      type: object
+      required: [id, position, status, variant_id, superset_id, swapped_from_variant_id, ad_hoc, notes, target_decision, sets]
+      properties:
+        id: { type: integer }
+        position: { type: integer }
+        status: { type: string }
+        variant_id: { type: [integer, 'null'] }
+        superset_id: { type: [integer, 'null'] }
+        swapped_from_variant_id: { type: [integer, 'null'] }
+        ad_hoc: { type: boolean }
+        notes: { type: [string, 'null'] }
+        target_decision: { type: [string, 'null'] }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/BackupSet' }
+    BackupWorkout:
+      type: object
+      required: [id, routine_id, routine_name, date, started_at, finished_at, notes, import_id, entries]
+      properties:
+        id: { type: integer }
+        routine_id: { type: [integer, 'null'] }
+        routine_name: { type: [string, 'null'] }
+        date: { $ref: '#/components/schemas/Date' }
+        started_at: { type: string }
+        finished_at: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        import_id: { type: [integer, 'null'] }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/BackupEntry' }
+    Backup:
+      type: object
+      description: The full backup file. `version` is 1.
+      required: [version, exported_at, muscle_groups, exercises, supersets, routine_groups, routines, workouts]
+      properties:
+        version: { type: integer, const: 1 }
+        exported_at: { type: string }
+        muscle_groups:
+          type: array
+          items: { $ref: '#/components/schemas/BackupMuscleGroup' }
+        exercises:
+          type: array
+          items: { $ref: '#/components/schemas/BackupExercise' }
+        supersets:
+          type: array
+          items: { $ref: '#/components/schemas/BackupSuperset' }
+        routine_groups:
+          type: array
+          items: { $ref: '#/components/schemas/BackupRoutineGroup' }
+        routines:
+          type: array
+          items: { $ref: '#/components/schemas/BackupRoutine' }
+        workouts:
+          type: array
+          items: { $ref: '#/components/schemas/BackupWorkout' }

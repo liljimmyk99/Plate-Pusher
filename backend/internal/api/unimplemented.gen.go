@@ -84,6 +84,10 @@ func (Unimplemented) ReorderVariations(context.Context, ReorderVariationsRequest
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ExportBackupJson(context.Context, ExportBackupJsonRequestObject) (ExportBackupJsonResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetExportStatus(context.Context, GetExportStatusRequestObject) (GetExportStatusResponseObject, error) {
 	return nil, ErrNotImplemented
 }
