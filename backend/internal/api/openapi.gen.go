@@ -21,6 +21,42 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdminUserRole.
+const (
+	AdminUserRoleAdmin  AdminUserRole = "admin"
+	AdminUserRoleMember AdminUserRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserRole enum.
+func (e AdminUserRole) Valid() bool {
+	switch e {
+	case AdminUserRoleAdmin:
+		return true
+	case AdminUserRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserCreateRole.
+const (
+	AdminUserCreateRoleAdmin  AdminUserCreateRole = "admin"
+	AdminUserCreateRoleMember AdminUserCreateRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserCreateRole enum.
+func (e AdminUserCreateRole) Valid() bool {
+	switch e {
+	case AdminUserCreateRoleAdmin:
+		return true
+	case AdminUserCreateRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupVersion.
 const (
 	BackupVersionN1 BackupVersion = 1
@@ -97,6 +133,7 @@ const (
 	ErrorErrorCodeTrackingLocked          ErrorErrorCode = "tracking_locked"
 	ErrorErrorCodeUnauthenticated         ErrorErrorCode = "unauthenticated"
 	ErrorErrorCodeUnsupportedFormat       ErrorErrorCode = "unsupported_format"
+	ErrorErrorCodeUsernameTaken           ErrorErrorCode = "username_taken"
 	ErrorErrorCodeVariantExists           ErrorErrorCode = "variant_exists"
 	ErrorErrorCodeVariantHasHistory       ErrorErrorCode = "variant_has_history"
 	ErrorErrorCodeVariantInUse            ErrorErrorCode = "variant_in_use"
@@ -193,6 +230,8 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeUnauthenticated:
 		return true
 	case ErrorErrorCodeUnsupportedFormat:
+		return true
+	case ErrorErrorCodeUsernameTaken:
 		return true
 	case ErrorErrorCodeVariantExists:
 		return true
@@ -544,6 +583,7 @@ const (
 	VariantConflictErrorCodeTrackingLocked          VariantConflictErrorCode = "tracking_locked"
 	VariantConflictErrorCodeUnauthenticated         VariantConflictErrorCode = "unauthenticated"
 	VariantConflictErrorCodeUnsupportedFormat       VariantConflictErrorCode = "unsupported_format"
+	VariantConflictErrorCodeUsernameTaken           VariantConflictErrorCode = "username_taken"
 	VariantConflictErrorCodeVariantExists           VariantConflictErrorCode = "variant_exists"
 	VariantConflictErrorCodeVariantHasHistory       VariantConflictErrorCode = "variant_has_history"
 	VariantConflictErrorCodeVariantInUse            VariantConflictErrorCode = "variant_in_use"
@@ -641,6 +681,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 		return true
 	case VariantConflictErrorCodeUnsupportedFormat:
 		return true
+	case VariantConflictErrorCodeUsernameTaken:
+		return true
 	case VariantConflictErrorCodeVariantExists:
 		return true
 	case VariantConflictErrorCodeVariantHasHistory:
@@ -685,6 +727,53 @@ func (e WorkoutEntryStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AdminPasswordReset defines model for AdminPasswordReset.
+type AdminPasswordReset struct {
+	MustChangePassword *bool `json:"must_change_password,omitempty"`
+
+	// Password The new password, at least 12 characters.
+	Password string `json:"password"`
+}
+
+// AdminUser defines model for AdminUser.
+type AdminUser struct {
+	CreatedAt   *Timestamp                `json:"created_at,omitempty"`
+	DisplayName nullable.Nullable[string] `json:"display_name"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id Id `json:"id"`
+
+	// LastActive The latest use of any of the account's sessions, or null if it never signed in.
+	LastActive         nullable.Nullable[Timestamp] `json:"last_active"`
+	MustChangePassword bool                         `json:"must_change_password"`
+	Role               AdminUserRole                `json:"role"`
+	Username           string                       `json:"username"`
+}
+
+// AdminUserRole defines model for AdminUser.Role.
+type AdminUserRole string
+
+// AdminUserCreate defines model for AdminUserCreate.
+type AdminUserCreate struct {
+	DisplayName        *string `json:"display_name,omitempty"`
+	MustChangePassword *bool   `json:"must_change_password,omitempty"`
+
+	// Password The initial password, at least 12 characters.
+	Password string               `json:"password"`
+	Role     *AdminUserCreateRole `json:"role,omitempty"`
+	Username string               `json:"username"`
+}
+
+// AdminUserCreateRole defines model for AdminUserCreate.Role.
+type AdminUserCreateRole string
+
+// AdminUserList defines model for AdminUserList.
+type AdminUserList struct {
+	Items []AdminUser `json:"items"`
 }
 
 // Backup The full backup file. `version` is 1.
@@ -2360,6 +2449,12 @@ type ListWorkoutsParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CreateAdminUserJSONRequestBody defines body for CreateAdminUser for application/json ContentType.
+type CreateAdminUserJSONRequestBody = AdminUserCreate
+
+// ResetAdminUserPasswordJSONRequestBody defines body for ResetAdminUserPassword for application/json ContentType.
+type ResetAdminUserPasswordJSONRequestBody = AdminPasswordReset
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -2476,6 +2571,15 @@ type ServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListAdminUsers Every account (admin only)
+	// (GET /v1/admin/users)
+	ListAdminUsers(w http.ResponseWriter, r *http.Request)
+	// CreateAdminUser Add an account (admin only)
+	// (POST /v1/admin/users)
+	CreateAdminUser(w http.ResponseWriter, r *http.Request)
+	// ResetAdminUserPassword Reset an account's password (admin only)
+	// (POST /v1/admin/users/{id}/password)
+	ResetAdminUserPassword(w http.ResponseWriter, r *http.Request, id IdPath)
 	// GetFrequency Workouts per week and weekly streaks
 	// (GET /v1/analytics/frequency)
 	GetFrequency(w http.ResponseWriter, r *http.Request, params GetFrequencyParams)
@@ -2774,6 +2878,60 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminUsers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminUser(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetAdminUserPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetAdminUserPassword(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetAdminUserPassword(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5448,6 +5606,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/status", wrapper.GetExportStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/workouts.csv", wrapper.ExportWorkoutsCsv)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/backup.json", wrapper.ExportBackupJson)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.ListAdminUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users", wrapper.CreateAdminUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/password", wrapper.ResetAdminUserPassword)
 
 	return m
 }
@@ -5504,6 +5665,240 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsersRequestObject struct {
+}
+
+type ListAdminUsersResponseObject interface {
+	VisitListAdminUsersResponse(w http.ResponseWriter) error
+}
+
+type ListAdminUsers200JSONResponse AdminUserList
+
+func (response ListAdminUsers200JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAdminUsers401JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAdminUsers403JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUserRequestObject struct {
+	Body *CreateAdminUserJSONRequestBody
+}
+
+type CreateAdminUserResponseObject interface {
+	VisitCreateAdminUserResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminUser201JSONResponse AdminUser
+
+func (response CreateAdminUser201JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAdminUser400JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAdminUser401JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAdminUser403JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateAdminUser409JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateAdminUser429JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPasswordRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *ResetAdminUserPasswordJSONRequestBody
+}
+
+type ResetAdminUserPasswordResponseObject interface {
+	VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error
+}
+
+type ResetAdminUserPassword204Response struct {
+}
+
+func (response ResetAdminUserPassword204Response) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetAdminUserPassword400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ResetAdminUserPassword400JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResetAdminUserPassword401JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ResetAdminUserPassword403JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ResetAdminUserPassword404JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ResetAdminUserPassword429JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12181,6 +12576,15 @@ type StrictServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListAdminUsers Every account (admin only)
+	// (GET /v1/admin/users)
+	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
+	// CreateAdminUser Add an account (admin only)
+	// (POST /v1/admin/users)
+	CreateAdminUser(ctx context.Context, request CreateAdminUserRequestObject) (CreateAdminUserResponseObject, error)
+	// ResetAdminUserPassword Reset an account's password (admin only)
+	// (POST /v1/admin/users/{id}/password)
+	ResetAdminUserPassword(ctx context.Context, request ResetAdminUserPasswordRequestObject) (ResetAdminUserPasswordResponseObject, error)
 	// GetFrequency Workouts per week and weekly streaks
 	// (GET /v1/analytics/frequency)
 	GetFrequency(ctx context.Context, request GetFrequencyRequestObject) (GetFrequencyResponseObject, error)
@@ -12521,6 +12925,94 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminUsers operation middleware
+func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminUsersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminUsers(ctx, request.(ListAdminUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminUsersResponseObject); ok {
+		if err := validResponse.VisitListAdminUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAdminUser operation middleware
+func (sh *strictHandler) CreateAdminUser(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminUserRequestObject
+
+	var body CreateAdminUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAdminUser(ctx, request.(CreateAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminUserResponseObject); ok {
+		if err := validResponse.VisitCreateAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetAdminUserPassword operation middleware
+func (sh *strictHandler) ResetAdminUserPassword(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request ResetAdminUserPasswordRequestObject
+
+	request.Id = id
+
+	var body ResetAdminUserPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetAdminUserPassword(ctx, request.(ResetAdminUserPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetAdminUserPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetAdminUserPasswordResponseObject); ok {
+		if err := validResponse.VisitResetAdminUserPasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

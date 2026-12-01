@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import type { ReactNode } from "react";
 import { AdminOnly } from "./pages/AdminOnly";
+import { AdminPage } from "./pages/admin/AdminPage";
 import { AnalyticsPage } from "./pages/analytics/AnalyticsPage";
 import { ExercisePage } from "./pages/exercises/ExercisePage";
 import { ExercisesPage } from "./pages/exercises/ExercisesPage";
@@ -60,10 +61,7 @@ export function AppRoutes() {
           path={ADMIN_PATH}
           element={
             <AdminOnly>
-              <PlaceholderPage
-                title="Admin"
-                description="Add users, reset passwords, and see the server's status. Coming in M4."
-              />
+              <AdminPage />
             </AdminOnly>
           }
         />

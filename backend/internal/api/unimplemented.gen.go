@@ -20,6 +20,18 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListAdminUsers(context.Context, ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateAdminUser(context.Context, CreateAdminUserRequestObject) (CreateAdminUserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ResetAdminUserPassword(context.Context, ResetAdminUserPasswordRequestObject) (ResetAdminUserPasswordResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetFrequency(context.Context, GetFrequencyRequestObject) (GetFrequencyResponseObject, error) {
 	return nil, ErrNotImplemented
 }

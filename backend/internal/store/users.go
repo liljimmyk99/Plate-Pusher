@@ -143,3 +143,52 @@ func SetPassword(ctx context.Context, db *sql.DB, userID int64, hash string, mus
 	}
 	return tx.Commit()
 }
+
+// AdminUserRow is an account as the admin panel lists it. Never carries a
+// password or hash.
+type AdminUserRow struct {
+	ID                 int64
+	Username           string
+	DisplayName        *string
+	Role               string
+	MustChangePassword bool
+	CreatedAt          string
+	LastActive         *string // latest last_used_at over the account's sessions
+}
+
+// ListUsers returns every account, oldest first (the admin panel).
+func ListUsers(ctx context.Context, db *sql.DB) ([]AdminUserRow, error) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT u.id, u.username, u.display_name, u.role, u.must_change_password, u.created_at,
+		        (SELECT max(s.last_used_at) FROM sessions s WHERE s.user_id = u.id)
+		   FROM users u ORDER BY u.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AdminUserRow{}
+	for rows.Next() {
+		var r AdminUserRow
+		var name, last sql.NullString
+		if err := rows.Scan(&r.ID, &r.Username, &name, &r.Role, &r.MustChangePassword, &r.CreatedAt, &last); err != nil {
+			return nil, err
+		}
+		r.DisplayName, r.LastActive = nullStr(name), nullStr(last)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// GetUserRow returns one account as the admin panel shows it, or ErrNoUser.
+func GetUserRow(ctx context.Context, db *sql.DB, id int64) (AdminUserRow, error) {
+	rows, err := ListUsers(ctx, db)
+	if err != nil {
+		return AdminUserRow{}, err
+	}
+	for _, r := range rows {
+		if r.ID == id {
+			return r, nil
+		}
+	}
+	return AdminUserRow{}, ErrNoUser
+}

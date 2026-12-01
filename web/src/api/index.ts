@@ -23,3 +23,4 @@ export * from "./workouts";
 export * from "./analytics";
 export * from "./imports";
 export * from "./exports";
+export * from "./admin";
