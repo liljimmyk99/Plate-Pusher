@@ -94,3 +94,44 @@ func TestExportedCSVUploadsBackAsAReview(t *testing.T) {
 		}
 	}
 }
+
+func TestExportBackupJSON(t *testing.T) {
+	a := newTestAPI(t)
+	importLog(t, a, exportLog, "Row", "Squat")
+	rec := a.call("GET", "/v1/exports/backup.json", tokMember, "")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" ||
+		!strings.Contains(rec.Header().Get("Content-Disposition"), `filename="plate-pusher-backup.json"`) {
+		t.Fatalf("backup = %d %v", rec.Code, rec.Header())
+	}
+	var doc struct {
+		Version   int               `json:"version"`
+		Exercises []json.RawMessage `json:"exercises"`
+		Workouts  []struct {
+			Date    string `json:"date"`
+			Entries []struct {
+				Sets []struct {
+					Segments []struct {
+						Weight int64 `json:"weight"`
+					} `json:"segments"`
+				} `json:"sets"`
+			} `json:"entries"`
+		} `json:"workouts"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, rec.Body)
+	}
+	if doc.Version != 1 || len(doc.Exercises) != 2 || len(doc.Workouts) != 2 || doc.Workouts[1].Entries[0].Sets[2].Segments[0].Weight != 6500 {
+		t.Fatalf("doc = %+v", doc)
+	}
+	// Status records the backup, not the CSV; another user's backup is empty of this data.
+	var st api.ExportStatus
+	a.jsonCall("GET", "/v1/exports/status", tokMember, nil, 200, &st)
+	if st.BackupJson.IsNull() || !st.WorkoutsCsv.IsNull() {
+		t.Fatalf("status = %+v", st)
+	}
+	other := a.call("GET", "/v1/exports/backup.json", tokAdmin, "")
+	if strings.Contains(other.Body.String(), "Squat") {
+		t.Fatal("another user's data in the backup")
+	}
+	wantError(t, a.call("GET", "/v1/exports/backup.json", "", ""), 401, api.ErrorErrorCodeUnauthenticated)
+}

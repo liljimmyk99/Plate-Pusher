@@ -79,6 +79,10 @@ func NewRouter(d Deps) http.Handler {
 				writeTooLarge(w, r)
 				return
 			}
+			if errors.Is(err, errStream) {
+				// The status line is gone: abort so the client sees a failed download.
+				panic(http.ErrAbortHandler)
+			}
 			if errors.Is(err, api.ErrNotImplemented) {
 				writeError(w, http.StatusNotImplemented, api.ErrorErrorCodeNotImplemented, "This endpoint is not implemented yet.")
 				return

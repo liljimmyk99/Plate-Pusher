@@ -1629,6 +1629,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exports/backup.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Full backup, JSON
+         * @description Everything the user owns in one lossless file: muscle groups, exercises (with variations, variants, target-load history and aliases),
+         *     supersets, routine groups and routines, and every workout with its entries, sets and segments. Weights are the raw integers (hundredths of a
+         *     pound), durations are seconds, and ids are the numbers the API uses internally (only meaningful inside this file). It holds no password,
+         *     token or session. The response is streamed, one workout at a time. Exports never change data.
+         */
+        get: operations["exportBackupJson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2447,6 +2470,131 @@ export interface components {
             workouts_csv: components["schemas"]["Timestamp"] | null;
             /** @description When the full JSON backup was last exported. */
             backup_json: components["schemas"]["Timestamp"] | null;
+        };
+        BackupMuscleGroup: {
+            id: number;
+            name: string;
+            sort_order: number;
+            deprecated: boolean;
+        };
+        BackupVariation: {
+            id: number;
+            name: string;
+            sort_order: number;
+            archived: boolean;
+        };
+        BackupStep: {
+            reps: number;
+            target_weight: components["schemas"]["Weight"];
+        };
+        /** @description One value a variant's target load has had (the plan's history; never read into logged sets). */
+        BackupTarget: {
+            set_at: string;
+            target_weight: components["schemas"]["Weight"] | null;
+            target_seconds: number | null;
+            step_weights: components["schemas"]["Weight"][] | null;
+        };
+        BackupVariant: {
+            id: number;
+            variation_id: number;
+            superset_id: number | null;
+            style: components["schemas"]["Style"];
+            sets: number;
+            reps: number | null;
+            steps: components["schemas"]["BackupStep"][];
+            target_weight: components["schemas"]["Weight"] | null;
+            target_seconds: number | null;
+            scheme_key: string;
+            archived: boolean;
+            targets: components["schemas"]["BackupTarget"][];
+        };
+        BackupExercise: {
+            id: number;
+            name: string;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            notes: string | null;
+            archived: boolean;
+            primary_muscle_group_id: number;
+            secondary_muscle_group_ids: number[];
+            aliases: string[];
+            variations: components["schemas"]["BackupVariation"][];
+            /** @description Every variant of the exercise, isolated and in supersets. */
+            variants: components["schemas"]["BackupVariant"][];
+        };
+        BackupSuperset: {
+            id: number;
+            name: string | null;
+            archived: boolean;
+            /** @description The member variants, in order. */
+            member_variant_ids: number[];
+        };
+        BackupRoutineGroup: {
+            id: number;
+            name: string;
+            sort_order: number;
+        };
+        BackupRoutineItem: {
+            variant_id: number | null;
+            superset_id: number | null;
+        };
+        BackupRoutine: {
+            id: number;
+            group_id: number | null;
+            name: string;
+            sort_order: number;
+            notes: string | null;
+            created_at: string;
+            updated_at: string;
+            items: components["schemas"]["BackupRoutineItem"][];
+        };
+        BackupSegment: {
+            position: number;
+            weight: components["schemas"]["Weight"];
+            reps: number | null;
+            seconds: number | null;
+        };
+        BackupSet: {
+            id: number;
+            variant_id: number;
+            set_number: number;
+            round_number: number | null;
+            segments: components["schemas"]["BackupSegment"][];
+        };
+        BackupEntry: {
+            id: number;
+            position: number;
+            status: string;
+            variant_id: number | null;
+            superset_id: number | null;
+            swapped_from_variant_id: number | null;
+            ad_hoc: boolean;
+            notes: string | null;
+            target_decision: string | null;
+            sets: components["schemas"]["BackupSet"][];
+        };
+        BackupWorkout: {
+            id: number;
+            routine_id: number | null;
+            routine_name: string | null;
+            date: components["schemas"]["Date"];
+            started_at: string;
+            finished_at: string | null;
+            notes: string | null;
+            import_id: number | null;
+            entries: components["schemas"]["BackupEntry"][];
+        };
+        /** @description The full backup file. `version` is 1. */
+        Backup: {
+            /** @constant */
+            version: 1;
+            exported_at: string;
+            muscle_groups: components["schemas"]["BackupMuscleGroup"][];
+            exercises: components["schemas"]["BackupExercise"][];
+            supersets: components["schemas"]["BackupSuperset"][];
+            routine_groups: components["schemas"]["BackupRoutineGroup"][];
+            routines: components["schemas"]["BackupRoutine"][];
+            workouts: components["schemas"]["BackupWorkout"][];
         };
     };
     responses: {
@@ -5098,6 +5246,31 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    exportBackupJson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backup file. */
+            200: {
+                headers: {
+                    /** @description `attachment; filename="plate-pusher-backup.json"`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];

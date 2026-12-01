@@ -21,6 +21,21 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BackupVersion.
+const (
+	BackupVersionN1 BackupVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the BackupVersion enum.
+func (e BackupVersion) Valid() bool {
+	switch e {
+	case BackupVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Decision.
 const (
 	DecisionKeep   Decision = "keep"
@@ -670,6 +685,175 @@ func (e WorkoutEntryStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// Backup The full backup file. `version` is 1.
+type Backup struct {
+	Exercises     []BackupExercise     `json:"exercises"`
+	ExportedAt    string               `json:"exported_at"`
+	MuscleGroups  []BackupMuscleGroup  `json:"muscle_groups"`
+	RoutineGroups []BackupRoutineGroup `json:"routine_groups"`
+	Routines      []BackupRoutine      `json:"routines"`
+	Supersets     []BackupSuperset     `json:"supersets"`
+	Version       BackupVersion        `json:"version"`
+	Workouts      []BackupWorkout      `json:"workouts"`
+}
+
+// BackupVersion defines model for Backup.Version.
+type BackupVersion int
+
+// BackupEntry defines model for BackupEntry.
+type BackupEntry struct {
+	AdHoc                bool                      `json:"ad_hoc"`
+	Id                   int                       `json:"id"`
+	Notes                nullable.Nullable[string] `json:"notes"`
+	Position             int                       `json:"position"`
+	Sets                 []BackupSet               `json:"sets"`
+	Status               string                    `json:"status"`
+	SupersetId           nullable.Nullable[int]    `json:"superset_id"`
+	SwappedFromVariantId nullable.Nullable[int]    `json:"swapped_from_variant_id"`
+	TargetDecision       nullable.Nullable[string] `json:"target_decision"`
+	VariantId            nullable.Nullable[int]    `json:"variant_id"`
+}
+
+// BackupExercise defines model for BackupExercise.
+type BackupExercise struct {
+	Aliases  []string `json:"aliases"`
+	Archived bool     `json:"archived"`
+	Id       int      `json:"id"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load                    Load                      `json:"load"`
+	Name                    string                    `json:"name"`
+	Notes                   nullable.Nullable[string] `json:"notes"`
+	PrimaryMuscleGroupId    int                       `json:"primary_muscle_group_id"`
+	SecondaryMuscleGroupIds []int                     `json:"secondary_muscle_group_ids"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
+
+	// Variants Every variant of the exercise, isolated and in supersets.
+	Variants   []BackupVariant   `json:"variants"`
+	Variations []BackupVariation `json:"variations"`
+}
+
+// BackupMuscleGroup defines model for BackupMuscleGroup.
+type BackupMuscleGroup struct {
+	Deprecated bool   `json:"deprecated"`
+	Id         int    `json:"id"`
+	Name       string `json:"name"`
+	SortOrder  int    `json:"sort_order"`
+}
+
+// BackupRoutine defines model for BackupRoutine.
+type BackupRoutine struct {
+	CreatedAt string                    `json:"created_at"`
+	GroupId   nullable.Nullable[int]    `json:"group_id"`
+	Id        int                       `json:"id"`
+	Items     []BackupRoutineItem       `json:"items"`
+	Name      string                    `json:"name"`
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+	UpdatedAt string                    `json:"updated_at"`
+}
+
+// BackupRoutineGroup defines model for BackupRoutineGroup.
+type BackupRoutineGroup struct {
+	Id        int    `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sort_order"`
+}
+
+// BackupRoutineItem defines model for BackupRoutineItem.
+type BackupRoutineItem struct {
+	SupersetId nullable.Nullable[int] `json:"superset_id"`
+	VariantId  nullable.Nullable[int] `json:"variant_id"`
+}
+
+// BackupSegment defines model for BackupSegment.
+type BackupSegment struct {
+	Position int                    `json:"position"`
+	Reps     nullable.Nullable[int] `json:"reps"`
+	Seconds  nullable.Nullable[int] `json:"seconds"`
+
+	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	Weight Weight `json:"weight"`
+}
+
+// BackupSet defines model for BackupSet.
+type BackupSet struct {
+	Id          int                    `json:"id"`
+	RoundNumber nullable.Nullable[int] `json:"round_number"`
+	Segments    []BackupSegment        `json:"segments"`
+	SetNumber   int                    `json:"set_number"`
+	VariantId   int                    `json:"variant_id"`
+}
+
+// BackupStep defines model for BackupStep.
+type BackupStep struct {
+	Reps int `json:"reps"`
+
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	TargetWeight Weight `json:"target_weight"`
+}
+
+// BackupSuperset defines model for BackupSuperset.
+type BackupSuperset struct {
+	Archived bool `json:"archived"`
+	Id       int  `json:"id"`
+
+	// MemberVariantIds The member variants, in order.
+	MemberVariantIds []int                     `json:"member_variant_ids"`
+	Name             nullable.Nullable[string] `json:"name"`
+}
+
+// BackupTarget One value a variant's target load has had (the plan's history; never read into logged sets).
+type BackupTarget struct {
+	SetAt         string                      `json:"set_at"`
+	StepWeights   nullable.Nullable[[]Weight] `json:"step_weights"`
+	TargetSeconds nullable.Nullable[int]      `json:"target_seconds"`
+	TargetWeight  nullable.Nullable[Weight]   `json:"target_weight"`
+}
+
+// BackupVariant defines model for BackupVariant.
+type BackupVariant struct {
+	Archived      bool                      `json:"archived"`
+	Id            int                       `json:"id"`
+	Reps          nullable.Nullable[int]    `json:"reps"`
+	SchemeKey     string                    `json:"scheme_key"`
+	Sets          int                       `json:"sets"`
+	Steps         []BackupStep              `json:"steps"`
+	Style         Style                     `json:"style"`
+	SupersetId    nullable.Nullable[int]    `json:"superset_id"`
+	TargetSeconds nullable.Nullable[int]    `json:"target_seconds"`
+	TargetWeight  nullable.Nullable[Weight] `json:"target_weight"`
+	Targets       []BackupTarget            `json:"targets"`
+	VariationId   int                       `json:"variation_id"`
+}
+
+// BackupVariation defines model for BackupVariation.
+type BackupVariation struct {
+	Archived  bool   `json:"archived"`
+	Id        int    `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sort_order"`
+}
+
+// BackupWorkout defines model for BackupWorkout.
+type BackupWorkout struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date        Date                      `json:"date"`
+	Entries     []BackupEntry             `json:"entries"`
+	FinishedAt  nullable.Nullable[string] `json:"finished_at"`
+	Id          int                       `json:"id"`
+	ImportId    nullable.Nullable[int]    `json:"import_id"`
+	Notes       nullable.Nullable[string] `json:"notes"`
+	RoutineId   nullable.Nullable[int]    `json:"routine_id"`
+	RoutineName nullable.Nullable[string] `json:"routine_name"`
+	StartedAt   string                    `json:"started_at"`
 }
 
 // ChangePasswordRequest defines model for ChangePasswordRequest.
@@ -2340,6 +2524,9 @@ type ServerInterface interface {
 	// ReorderVariations Reorder an exercise's variations
 	// (PUT /v1/exercises/{id}/variations/order)
 	ReorderVariations(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ExportBackupJson Full backup, JSON
+	// (GET /v1/exports/backup.json)
+	ExportBackupJson(w http.ResponseWriter, r *http.Request)
 	// GetExportStatus When each export was last made
 	// (GET /v1/exports/status)
 	GetExportStatus(w http.ResponseWriter, r *http.Request)
@@ -3035,6 +3222,20 @@ func (siw *ServerInterfaceWrapper) ReorderVariations(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReorderVariations(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportBackupJson operation middleware
+func (siw *ServerInterfaceWrapper) ExportBackupJson(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportBackupJson(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5246,6 +5447,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/undo", wrapper.UndoImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/status", wrapper.GetExportStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/workouts.csv", wrapper.ExportWorkoutsCsv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/backup.json", wrapper.ExportBackupJson)
 
 	return m
 }
@@ -6383,6 +6585,82 @@ func (response ReorderVariations404JSONResponse) VisitReorderVariationsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJsonRequestObject struct {
+}
+
+type ExportBackupJsonResponseObject interface {
+	VisitExportBackupJsonResponse(w http.ResponseWriter) error
+}
+
+type ExportBackupJson200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportBackupJson200JSONResponse struct {
+	Body    Backup
+	Headers ExportBackupJson200ResponseHeaders
+}
+
+func (response ExportBackupJson200JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJson401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExportBackupJson401JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJson403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExportBackupJson403JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJson429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ExportBackupJson429JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11951,6 +12229,9 @@ type StrictServerInterface interface {
 	// ReorderVariations Reorder an exercise's variations
 	// (PUT /v1/exercises/{id}/variations/order)
 	ReorderVariations(ctx context.Context, request ReorderVariationsRequestObject) (ReorderVariationsResponseObject, error)
+	// ExportBackupJson Full backup, JSON
+	// (GET /v1/exports/backup.json)
+	ExportBackupJson(ctx context.Context, request ExportBackupJsonRequestObject) (ExportBackupJsonResponseObject, error)
 	// GetExportStatus When each export was last made
 	// (GET /v1/exports/status)
 	GetExportStatus(ctx context.Context, request GetExportStatusRequestObject) (GetExportStatusResponseObject, error)
@@ -12690,6 +12971,30 @@ func (sh *strictHandler) ReorderVariations(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReorderVariationsResponseObject); ok {
 		if err := validResponse.VisitReorderVariationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportBackupJson operation middleware
+func (sh *strictHandler) ExportBackupJson(w http.ResponseWriter, r *http.Request) {
+	var request ExportBackupJsonRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ExportBackupJson(ctx, request.(ExportBackupJsonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportBackupJson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportBackupJsonResponseObject); ok {
+		if err := validResponse.VisitExportBackupJsonResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

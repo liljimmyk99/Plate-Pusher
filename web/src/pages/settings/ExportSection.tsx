@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { errorMessage, useExportStatus, useExportWorkoutsCsv } from "@/api";
+import { errorMessage, useExportBackupJson, useExportStatus, useExportWorkoutsCsv } from "@/api";
 import { ErrorAlert } from "@/components/LoadError";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ function lastLine(at: string | null | undefined): string {
 export function ExportSection() {
   const status = useExportStatus();
   const csv = useExportWorkoutsCsv();
+  const backup = useExportBackupJson();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const badRange = from !== "" && to !== "" && from > to;
@@ -55,6 +56,26 @@ export function ExportSection() {
             {lastLine(status.data?.workouts_csv)}
           </p>
           {csv.isError && <ErrorAlert>{errorMessage(csv.error)}</ErrorAlert>}
+        </div>
+
+        <div className="flex flex-col gap-3 border-t pt-5">
+          <div>
+            <h3 className="m-0 text-base font-semibold">Full backup · JSON</h3>
+            <p className="m-0 text-[13px] text-muted-foreground">
+              Everything in one file: muscle groups, exercises with their variations, variants, targets and aliases, supersets, routines and every workout.
+              Weights are exact (hundredths of a pound).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" onClick={() => backup.mutate()} disabled={backup.isPending}>
+              <Download aria-hidden="true" />
+              Download backup
+            </Button>
+            <span className="text-[13px] text-muted-foreground" data-testid="last-backup">
+              {lastLine(status.data?.backup_json)}
+            </span>
+          </div>
+          {backup.isError && <ErrorAlert>{errorMessage(backup.error)}</ErrorAlert>}
         </div>
       </div>
     </SectionCard>
