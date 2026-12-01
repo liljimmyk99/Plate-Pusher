@@ -8,6 +8,8 @@ import { RoutineEditor } from "./pages/routines/RoutineEditor";
 import { RoutinesPage } from "./pages/routines/RoutinesPage";
 import { TodayPage } from "./pages/today/TodayPage";
 import { HistoryDetailPage, HistoryPage } from "./pages/history/HistoryPage";
+import { ImportPage } from "./pages/import/ImportPage";
+import { ImportReviewPage } from "./pages/import/ImportReviewPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
@@ -32,6 +34,7 @@ const SCREENS: Record<string, ReactNode> = {
   "/exercises": <ExercisesPage />,
   "/history": <HistoryPage />,
   "/analytics": <AnalyticsPage />,
+  "/import": <ImportPage />,
 };
 
 /** Every route, inside the app shell. Tests render this in a MemoryRouter. */
@@ -49,6 +52,7 @@ export function AppRoutes() {
         <Route path="/exercises/:id" element={<ExercisePage />} />
         <Route path="/exercises/:id/variants/:variantId" element={<ExercisePage />} />
         <Route path="/history/:id" element={<HistoryDetailPage />} />
+        <Route path="/import/:id" element={<ImportReviewPage />} />
         <Route path="/routines/new" element={<RoutineEditor />} />
         <Route path="/routines/:id" element={<RoutineEditor />} />
         <Route path={SETTINGS_PATH} element={<SettingsPage />} />
