@@ -75,6 +75,8 @@ tags:
     description: "Import past workouts from a Markdown table, .xlsx or .csv: upload, review, import and undo."
   - name: exports
     description: "Download your data: the workout log as CSV and a full JSON backup. Read-only."
+  - name: admin
+    description: "Admin only: add accounts, reset passwords, see the server's status."
   - name: analytics
     description: "Derived numbers from finished workouts: reps and volume, progression, PRs, frequency and streaks. Read-only."
 
@@ -2081,6 +2083,69 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: listAdminUsers
+      summary: Every account (admin only)
+      description: All accounts, oldest first, with role, whether they must still choose their own password, and when they were last active. Never returns a password or hash. Members get `403 admin_required`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [admin]
+      operationId: createAdminUser
+      summary: Add an account (admin only)
+      description: |
+        There is no sign-up: an admin sets the username and an initial password (at least 12 characters, `400 weak_password`).
+        With `must_change_password` (the default) the person has to choose their own at next sign-in. The new account starts with the six
+        seeded muscle groups and no routines. A username already taken (ignoring case) is `409 username_taken`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/admin/users/{id}/password:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [admin]
+      operationId: resetAdminUserPassword
+      summary: Reset an account's password (admin only)
+      description: |
+        Sets a new password and signs the account out on every device (all its sessions are revoked). With `must_change_password` (the default) the
+        person must choose their own at next sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPasswordReset' }
+      responses:
+        '204':
+          description: Reset.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2230,6 +2295,7 @@ components:
                 - no_target_prompt
                 - invalid_shorthand
                 - alias_taken
+                - username_taken
                 - unsupported_format
                 - invalid_import_file
                 - import_decisions_pending
@@ -3704,3 +3770,45 @@ components:
         workouts:
           type: array
           items: { $ref: '#/components/schemas/BackupWorkout' }
+    AdminUser:
+      type: object
+      required: [id, username, display_name, role, must_change_password, created_at, last_active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        username: { type: string }
+        display_name: { type: [string, 'null'] }
+        role:
+          type: string
+          enum: [admin, member]
+        must_change_password: { type: boolean }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        last_active:
+          description: The latest use of any of the account's sessions, or null if it never signed in.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    AdminUserList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUser' }
+    AdminUserCreate:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        display_name: { type: string, maxLength: 80 }
+        role:
+          type: string
+          enum: [admin, member]
+          default: member
+        password: { type: string, maxLength: 256, description: 'The initial password, at least 12 characters.' }
+        must_change_password: { type: boolean, default: true }
+    AdminPasswordReset:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, maxLength: 256, description: 'The new password, at least 12 characters.' }
+        must_change_password: { type: boolean, default: true }
