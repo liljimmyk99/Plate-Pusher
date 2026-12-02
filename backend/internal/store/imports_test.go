@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
@@ -234,7 +235,7 @@ func TestCommitAndUndoLeaveTheDatabaseAsItWas(t *testing.T) {
 		wantRule(t, err, "import_committed")
 	}
 
-	undone, err := UndoImport(ctx, f.h.db, f.u, rec.ID)
+	undone, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +246,7 @@ func TestCommitAndUndoLeaveTheDatabaseAsItWas(t *testing.T) {
 		t.Fatalf("undo left changes:\nBEFORE\n%s\nAFTER\n%s", before, after)
 	}
 	// A second undo is refused; the undone record can be removed.
-	_, err = UndoImport(ctx, f.h.db, f.u, rec.ID)
+	_, err = UndoImport(ctx, f.h.db, f.u, rec.ID, false)
 	wantRule(t, err, "import_not_undoable")
 	if err := DeleteImport(ctx, f.h.db, f.u, rec.ID); err != nil {
 		t.Fatal(err)
@@ -266,7 +267,7 @@ func TestUndoKeepsWhatLaterWorkUses(t *testing.T) {
 	if _, _, err := CreateVariant(ctx, f.h.db, f.u, straight(ex[0].Variations[0].ID, 4, 8, 2000)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID); err != nil {
+	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	// The workout and the imported variant are gone, but the exercise stays: it has a variant now.
@@ -343,7 +344,7 @@ func TestImportResolutionsAreChecked(t *testing.T) {
 	if _, err := CommitImport(ctx, f.h.db, other, rec.ID, ImportCommit{}); err != ErrNotFound {
 		t.Fatalf("commit: %v", err)
 	}
-	if _, err := UndoImport(ctx, f.h.db, other, rec.ID); err != ErrNotFound {
+	if _, err := UndoImport(ctx, f.h.db, other, rec.ID, false); err != ErrNotFound {
 		t.Fatalf("undo: %v", err)
 	}
 	if err := DeleteImport(ctx, f.h.db, other, rec.ID); err != ErrNotFound {
@@ -383,6 +384,11 @@ func TestMapToExistingExerciseAndVariation(t *testing.T) {
 	if got["Incline"] != "3x10" || got["Flat"] != "3x5" || got["Standard"] != "3x10" {
 		t.Fatalf("variants = %v", got)
 	}
+	// A variation made on an existing exercise is listed (and removed) on its own.
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil || len(pv.Variations) != 1 || pv.Variations[0] != "Bench Press · Flat" || len(pv.Exercises) != 0 {
+		t.Fatalf("preview = %+v %v", pv, err)
+	}
 }
 
 func asRuleDetails(err error) []ErrorDetail {
@@ -390,4 +396,290 @@ func asRuleDetails(err error) []ErrorDetail {
 		return re.Details
 	}
 	return nil
+}
+
+func TestUndoPreviewListsExactlyWhatUndoDeletes(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, importFile)
+	if _, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID); err == nil {
+		t.Fatal("previewed an import still in review")
+	} else {
+		wantRule(t, err, "import_not_undoable")
+	}
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: allResolutions(f)}); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, f.h.db)
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot(t, f.h.db) != before {
+		t.Fatal("a preview changed data")
+	}
+	if pv.Workouts != 2 || pv.Entries != 7 || pv.Sets == 0 {
+		t.Fatalf("counts = %+v", pv)
+	}
+	sort.Strings(pv.Exercises)
+	if strings.Join(pv.Exercises, ",") != "Cable Fly,Dip,Hammer Curl,Nonsense,Plank" && strings.Join(pv.Exercises, ",") != "Cable Fly,Dip,Hammer Curl,Plank" {
+		t.Fatalf("exercises = %v", pv.Exercises)
+	}
+	if strings.Join(pv.Aliases, ",") != "Bench-Press" {
+		t.Fatalf("aliases = %v", pv.Aliases)
+	}
+	if len(pv.Supersets) != 1 || pv.Supersets[0] != "Bicep Curl + Tricep Pushdown" {
+		t.Fatalf("supersets = %v", pv.Supersets)
+	}
+	// A new exercise's first variation goes with the exercise, so it isn't listed on its own.
+	if len(pv.Variations) != 0 {
+		t.Fatalf("variations = %v", pv.Variations)
+	}
+	hasVariant := func(want string) bool {
+		for _, v := range pv.Variants {
+			if v == want {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasVariant("Cable Fly · Standard · 3x12") || !hasVariant("Pull Up · Standard · 3x8") {
+		t.Fatalf("variants = %v", pv.Variants)
+	}
+	// The undo then removes exactly those exercises.
+	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range pv.Exercises {
+		var n int
+		f.h.db.QueryRow(`SELECT count(*) FROM exercises WHERE user_id = ? AND name = ?`, f.u, name).Scan(&n)
+		if n != 0 {
+			t.Fatalf("%s survived", name)
+		}
+	}
+}
+
+func TestUndoPreviewLeavesOutWhatLaterWorkUses(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, "| Name | Amount | Weight |\n|---|---|---|\n| Cable Fly | 3x12 | 30 |\n")
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Date: "2025-04-01",
+		Resolutions: []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])}}}); err != nil {
+		t.Fatal(err)
+	}
+	ex, _ := ListExercises(ctx, f.h.db, f.u, ExerciseFilter{Query: "Cable Fly"})
+	mustVariant(t, f.h, f.u, straight(ex[0].Variations[0].ID, 4, 8, 2000))
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pv.Exercises) != 0 || len(pv.Variants) != 1 || pv.Variants[0] != "Cable Fly · Standard · 3x12" {
+		t.Fatalf("preview = %+v (the exercise stays: a later variant uses it)", pv)
+	}
+}
+
+func TestUndoCanKeepTheExercises(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, importFile)
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: allResolutions(f)}); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string) (n int) { f.h.db.QueryRow(q, f.u).Scan(&n); return }
+	exercises := count(`SELECT count(*) FROM exercises WHERE user_id = ?`)
+	variants := count(`SELECT count(*) FROM variants WHERE user_id = ?`)
+	supersets := count(`SELECT count(*) FROM supersets WHERE user_id = ?`)
+	aliases := count(`SELECT count(*) FROM exercise_aliases WHERE user_id = ?`)
+	targets := count(`SELECT count(*) FROM variant_targets WHERE user_id = ?`)
+
+	sum, err := UndoImport(ctx, f.h.db, f.u, rec.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Status != ImportUndone || sum.Workouts != 0 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	for _, q := range []string{`SELECT count(*) FROM workouts WHERE user_id = ?`, `SELECT count(*) FROM workout_entries WHERE user_id = ?`,
+		`SELECT count(*) FROM logged_sets WHERE user_id = ?`} {
+		if n := count(q); n != 0 {
+			t.Fatalf("%s = %d", q, n)
+		}
+	}
+	if count(`SELECT count(*) FROM exercises WHERE user_id = ?`) != exercises || count(`SELECT count(*) FROM variants WHERE user_id = ?`) != variants ||
+		count(`SELECT count(*) FROM supersets WHERE user_id = ?`) != supersets || count(`SELECT count(*) FROM exercise_aliases WHERE user_id = ?`) != aliases ||
+		count(`SELECT count(*) FROM variant_targets WHERE user_id = ?`) != targets {
+		t.Fatal("kept exercises, variants, supersets, aliases or targets were removed")
+	}
+	if n := count(`SELECT count(*) FROM import_created WHERE user_id = ?`); n != 0 {
+		t.Fatalf("kept rows still tied to the import: %d", n)
+	}
+	// They are ordinary library items now: the alias still matches the next import.
+	m, _ := MatchNames(ctx, f.h.db, f.u, []string{"Bench-Press", "Cable Fly"})
+	if m[0].Kind != MatchAlias || m[1].Kind != MatchExact {
+		t.Fatalf("matches = %+v", m)
+	}
+}
+
+const routineFile = `| Date | Routine | Name | Amount | Weight |
+|---|---|---|---|---|
+| 2025-03-14 | Pull | Cable Fly | 3x12 | 30 |
+| 2025-03-14 | Pull | Bicep Curl + Tricep Pushdown | 3x12 ; 3x10 | 30 ; 60 |
+| 2025-03-14 | Pull | Pull Up | 3x8 | BW |
+| 2025-03-21 | Pull | Cable Fly | 3x12 | 35 |
+| 2025-03-22 | Legs | Bench Press | 3x10 | 135 |
+`
+
+func routineResolutions(f importFixture) []ImportResolution {
+	return []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])}}
+}
+
+func TestImportCanSaveAWorkoutAsARoutine(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	grp, err := CreateRoutineGroup(ctx, f.h.db, f.u, "Pull")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := upload(t, f.h, f.u, routineFile)
+	sum, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: routineResolutions(f),
+		SaveRoutine: &SaveRoutine{Name: "  My Pull  ", GroupID: &grp.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.RoutinesCreated != 1 || sum.Workouts != 3 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	routines, _ := ListRoutines(ctx, f.h.db, f.u)
+	if len(routines) != 1 || routines[0].Name != "My Pull" || routines[0].GroupID == nil || *routines[0].GroupID != grp.ID {
+		t.Fatalf("routines = %+v", routines)
+	}
+	d, err := GetRoutine(ctx, f.h.db, f.u, routines[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first workout's entries, in order: a variant, a superset (two members), a variant. No numbers of its own.
+	if len(d.Items) != 3 || d.Items[0].Variant == nil || d.Items[0].Variant.ExerciseName != "Cable Fly" ||
+		d.Items[1].Superset == nil || len(d.Items[1].Superset.Members) != 2 || d.Items[2].Variant == nil || d.Items[2].Variant.ExerciseName != "Pull Up" {
+		t.Fatalf("items = %+v", d.Items)
+	}
+	// Both "Pull" workouts link to it (and the routine name is the one chosen); the Legs workout doesn't.
+	rows, _ := f.h.db.Query(`SELECT date, routine_id, routine_name FROM workouts WHERE user_id = ? ORDER BY date`, f.u)
+	defer rows.Close()
+	got := map[string]string{}
+	for rows.Next() {
+		var date string
+		var rid sql.NullInt64
+		var name sql.NullString
+		rows.Scan(&date, &rid, &name)
+		got[date] = fmt.Sprintf("%v %s", rid.Valid && rid.Int64 == routines[0].ID, name.String)
+	}
+	if got["2025-03-14"] != "true My Pull" || got["2025-03-21"] != "true My Pull" || got["2025-03-22"] != "false Legs" {
+		t.Fatalf("workouts = %v", got)
+	}
+}
+
+func TestSavingARoutineFromAnotherWorkoutAndExistingNames(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, routineFile)
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: routineResolutions(f),
+		SaveRoutine: &SaveRoutine{Name: "Leg day", FromDate: "2025-03-22"}}); err != nil {
+		t.Fatal(err)
+	}
+	rs, _ := ListRoutines(ctx, f.h.db, f.u)
+	d, _ := GetRoutine(ctx, f.h.db, f.u, rs[0].ID)
+	if len(d.Items) != 1 || d.Items[0].Variant.ExerciseName != "Bench Press" {
+		t.Fatalf("items = %+v", d.Items)
+	}
+	// An existing name is left alone: nothing is created or changed, the workouts only link to it.
+	existing, _ := CreateRoutine(ctx, f.h.db, f.u, NewRoutine{Name: "Mine"})
+	before := snapshotRoutine(t, f.h.db, existing.ID)
+	rec2 := upload(t, f.h, f.u, routineFile)
+	sum, err := CommitImport(ctx, f.h.db, f.u, rec2.ID, ImportCommit{SaveRoutine: &SaveRoutine{Name: "MINE"}})
+	if err != nil || sum.RoutinesCreated != 0 {
+		t.Fatalf("%+v %v", sum, err)
+	}
+	if snapshotRoutine(t, f.h.db, existing.ID) != before {
+		t.Fatal("an existing routine was changed")
+	}
+	var linked int
+	f.h.db.QueryRow(`SELECT count(*) FROM workouts WHERE import_id = ? AND routine_id = ?`, rec2.ID, existing.ID).Scan(&linked)
+	if linked != 2 {
+		t.Fatalf("linked = %d", linked)
+	}
+	if n := len(mustRoutines(t, f.h.db, f.u)); n != 2 {
+		t.Fatalf("routines = %d", n)
+	}
+}
+
+func snapshotRoutine(t *testing.T, db *sql.DB, id int64) string {
+	var name, updated string
+	var items int
+	db.QueryRow(`SELECT name, updated_at, (SELECT count(*) FROM routine_items WHERE routine_id = routines.id) FROM routines WHERE id = ?`, id).Scan(&name, &updated, &items)
+	return fmt.Sprint(name, updated, items)
+}
+
+func mustRoutines(t *testing.T, db *sql.DB, u int64) []Routine {
+	rs, err := ListRoutines(context.Background(), db, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rs
+}
+
+func TestSaveRoutineValidation(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	other := addTestUser(t, ctx, f.h, "two")
+	foreign, _ := CreateRoutineGroup(ctx, f.h.db, other, "Theirs")
+	rec := upload(t, f.h, f.u, routineFile)
+	before := snapshot(t, f.h.db)
+	for _, sr := range []SaveRoutine{
+		{Name: "  "},
+		{Name: "x", GroupID: &foreign.ID},
+		{Name: "x", FromDate: "yesterday"},
+		{Name: "x", FromDate: "2030-01-01"},
+	} {
+		if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: routineResolutions(f), SaveRoutine: &sr}); err == nil {
+			t.Errorf("accepted %+v", sr)
+		}
+	}
+	if snapshot(t, f.h.db) != before {
+		t.Fatal("a refused commit wrote something")
+	}
+}
+
+func TestUndoRemovesTheRoutineItSaved(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, routineFile)
+	before := snapshot(t, f.h.db)
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: routineResolutions(f), SaveRoutine: &SaveRoutine{Name: "My Pull"}}); err != nil {
+		t.Fatal(err)
+	}
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil || len(pv.Routines) != 1 || pv.Routines[0] != "My Pull" {
+		t.Fatalf("preview = %+v %v", pv, err)
+	}
+	// The routine pins nothing: a full undo restores the database exactly.
+	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if after := snapshot(t, f.h.db); after != before {
+		t.Fatalf("undo left changes:\nBEFORE\n%s\nAFTER\n%s", before, after)
+	}
+	// Keeping the exercises still removes the routine (and keeps the exercises).
+	rec2 := upload(t, f.h, f.u, routineFile)
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec2.ID, ImportCommit{Resolutions: routineResolutions(f), SaveRoutine: &SaveRoutine{Name: "My Pull"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UndoImport(ctx, f.h.db, f.u, rec2.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(mustRoutines(t, f.h.db, f.u)); n != 0 {
+		t.Fatalf("routines after undo = %d", n)
+	}
+	if ex, _ := ListExercises(ctx, f.h.db, f.u, ExerciseFilter{Query: "Cable Fly"}); len(ex) != 1 {
+		t.Fatal("exercise lost")
+	}
 }

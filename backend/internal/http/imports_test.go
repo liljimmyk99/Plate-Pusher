@@ -174,3 +174,78 @@ func TestImportCSVAndTemplate(t *testing.T) {
 		t.Fatalf("%+v", sum)
 	}
 }
+
+func TestUndoPreviewAndKeepExercisesOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	g := firstGroup(t, a, tokMember)
+	commit := func() string {
+		rec := a.upload(tokMember, "log.md", []byte("| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Cable Fly | 3x12 | 30 |\n"))
+		var rv api.ImportReview
+		json.Unmarshal(rec.Body.Bytes(), &rv)
+		a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_id": g}}}, 200, nil)
+		return rv.Import.Id
+	}
+	id := commit()
+	var pv api.ImportUndoPreview
+	a.jsonCall("GET", "/v1/imports/"+id+"/undo-preview", tokMember, nil, 200, &pv)
+	if pv.Workouts != 1 || pv.Sets != 3 || len(pv.Exercises) != 1 || pv.Exercises[0] != "Cable Fly" || len(pv.Aliases) != 0 || pv.Supersets == nil {
+		t.Fatalf("preview = %+v", pv)
+	}
+	wantError(t, a.call("GET", "/v1/imports/"+id+"/undo-preview", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	// Keep the exercises: only the workouts go.
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+id+"/undo", tokMember, map[string]any{"keep_exercises": true}, 200, &sum)
+	if sum.Status != "undone" {
+		t.Fatalf("%+v", sum)
+	}
+	var exs api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &exs)
+	if len(exs.Items) != 1 || exs.Items[0].Name != "Cable Fly" {
+		t.Fatalf("exercises = %+v", exs.Items)
+	}
+	wantError(t, a.call("GET", "/v1/imports/"+id+"/undo-preview", tokMember, ""), 409, "import_not_undoable")
+	// No body keeps today's behaviour: the exercise goes too.
+	a.jsonCall("DELETE", "/v1/exercises/"+exs.Items[0].Id, tokMember, nil, 204, nil)
+	id2 := commit()
+	a.jsonCall("POST", "/v1/imports/"+id2+"/undo", tokMember, nil, 200, &sum)
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &exs)
+	if len(exs.Items) != 0 {
+		t.Fatalf("exercises after a plain undo = %+v", exs.Items)
+	}
+}
+
+func TestImportSavesARoutineOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	g := firstGroup(t, a, tokMember)
+	up := func() api.ImportReview {
+		rec := a.upload(tokMember, "log.md", []byte("| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Cable Fly | 3x12 | 30 |\n"))
+		var rv api.ImportReview
+		json.Unmarshal(rec.Body.Bytes(), &rv)
+		return rv
+	}
+	res := []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_id": g}}
+	rv := up()
+	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, jsonOf(t, map[string]any{"resolutions": res, "save_routine": map[string]any{"name": "  "}})), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, jsonOf(t, map[string]any{"resolutions": res, "save_routine": map[string]any{"name": "x", "group_id": "99999"}})), 400, api.ErrorErrorCodeInvalidRequest)
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": res, "save_routine": map[string]any{"name": "My Fly Day"}}, 200, &sum)
+	if sum.RoutinesCreated != 1 {
+		t.Fatalf("%+v", sum)
+	}
+	var routines api.RoutineList
+	a.jsonCall("GET", "/v1/routines", tokMember, nil, 200, &routines)
+	if len(routines.Items) != 1 || routines.Items[0].Name != "My Fly Day" || routines.Items[0].ItemCount != 1 {
+		t.Fatalf("routines = %+v", routines.Items)
+	}
+	var pv api.ImportUndoPreview
+	a.jsonCall("GET", "/v1/imports/"+rv.Import.Id+"/undo-preview", tokMember, nil, 200, &pv)
+	if len(pv.Routines) != 1 || pv.Routines[0] != "My Fly Day" {
+		t.Fatalf("preview = %+v", pv)
+	}
+	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/undo", tokMember, map[string]any{"keep_exercises": true}, 200, &sum)
+	a.jsonCall("GET", "/v1/routines", tokMember, nil, 200, &routines)
+	if len(routines.Items) != 0 {
+		t.Fatalf("routine survived undo: %+v", routines.Items)
+	}
+	// Another user's routine group can't be used (tenancy): covered by the 400 above.
+}

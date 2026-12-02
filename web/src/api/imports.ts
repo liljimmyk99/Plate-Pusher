@@ -20,6 +20,7 @@ export type ImportName = Schemas["ImportName"];
 export type ImportExercise = Schemas["ImportExercise"];
 export type ImportResolution = Schemas["ImportResolution"];
 export type ImportCommit = Schemas["ImportCommit"];
+export type ImportUndoPreview = Schemas["ImportUndoPreview"];
 
 export const importsKey = ["imports"] as const;
 export const importKey = (id: string) => [...importsKey, "one", id] as const;
@@ -78,12 +79,25 @@ export function useCommitImport(id: string) {
   });
 }
 
+/** Undoes an import; `keepExercises` deletes only its workouts. */
 export function useUndoImport() {
   const api = useApi();
   const refresh = useRefreshAfterChange();
   return useMutation({
-    mutationFn: (id: string) => unwrap(api.POST("/v1/imports/{id}/undo", { params: { path: { id } } })),
+    mutationFn: (v: { id: string; keepExercises: boolean }) =>
+      unwrap(api.POST("/v1/imports/{id}/undo", { params: { path: { id: v.id } }, body: { keep_exercises: v.keepExercises } })),
     onSuccess: refresh,
+  });
+}
+
+/** What an undo would delete: the counts, and the exercises and other rows the import created. */
+export function useUndoPreview(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...importsKey, "undo-preview", id],
+    enabled: Boolean(id),
+    gcTime: 0, // always fresh: later work can change what is safe to remove
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/imports/{id}/undo-preview", { params: { path: { id: id! } }, signal })),
   });
 }
 

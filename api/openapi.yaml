@@ -1989,6 +1989,28 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /v1/imports/{id}/undo-preview:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [imports]
+      operationId: getImportUndoPreview
+      summary: What undoing an import would delete
+      description: |
+        The workouts, entries and sets an undo removes, and the exercises, variations, variants, supersets and aliases the import created that
+        nothing else uses, which `undo` removes too unless it is asked to keep exercises. Computed by running the real undo and rolling it back, so it is
+        exactly what an undo deletes. Writes nothing. Only an `imported` import has one (`409 import_not_undoable`).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportUndoPreview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /v1/imports/{id}/undo:
     parameters:
       - $ref: '#/components/parameters/IdPath'
@@ -1997,9 +2019,15 @@ paths:
       operationId: undoImport
       summary: Undo an import
       description: |
-        Deletes, in one transaction, the workouts the import created, then the supersets, variants, variations, aliases and
-        exercises it created that nothing else uses. The database is left as it was before the import. Only an `imported` import can be
-        undone (`409 import_not_undoable`).
+        Deletes, in one transaction, the workouts the import created, then (unless `keep_exercises`) the supersets, variants, variations, aliases and
+        exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts go: the
+        exercises, variations, variants, supersets and aliases the import created stay as ordinary library items. Only an `imported` import can be
+        undone (`409 import_not_undoable`). The body is optional.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportUndo' }
       responses:
         '200':
           description: Undone.
@@ -3401,7 +3429,7 @@ components:
       enum: [markdown, xlsx, csv]
     ImportSummary:
       type: object
-      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created]
+      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         file_name: { type: string }
@@ -3414,6 +3442,7 @@ components:
         problem_rows: { type: integer, minimum: 0, description: 'Rows that were skipped.' }
         exercises_created: { type: integer, minimum: 0 }
         aliases_created: { type: integer, minimum: 0 }
+        routines_created: { type: integer, minimum: 0, description: 'Routines saved from the import (0 or 1).' }
     ImportList:
       type: object
       required: [items]
@@ -3577,6 +3606,8 @@ components:
           type: array
           maxItems: 2000
           items: { $ref: '#/components/schemas/ImportResolution' }
+        save_routine:
+          $ref: '#/components/schemas/ImportSaveRoutine'
     ExportStatus:
       type: object
       required: [workouts_csv, backup_json]
@@ -3853,3 +3884,59 @@ components:
           oneOf:
             - $ref: '#/components/schemas/AdminBackup'
             - type: 'null'
+    ImportSaveRoutine:
+      type: object
+      description: |
+        Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+        targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+        with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        group_id:
+          description: The routine group to put it in; omit for No group.
+          $ref: '#/components/schemas/Id'
+        from_date:
+          description: Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported.
+          $ref: '#/components/schemas/Date'
+        from_routine:
+          type: string
+          maxLength: 80
+          description: The routine label the workout was imported under, to pick between workouts on one date.
+    ImportUndo:
+      type: object
+      properties:
+        keep_exercises:
+          type: boolean
+          default: false
+          description: Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+    ImportUndoPreview:
+      type: object
+      description: What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises.
+      required: [workouts, entries, sets, routines, exercises, variations, variants, supersets, aliases]
+      properties:
+        workouts: { type: integer, minimum: 0 }
+        entries: { type: integer, minimum: 0 }
+        sets: { type: integer, minimum: 0 }
+        routines:
+          type: array
+          description: A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use.
+          items: { type: string }
+        exercises:
+          type: array
+          items: { type: string }
+        variations:
+          type: array
+          description: '"Exercise · Variation".'
+          items: { type: string }
+        variants:
+          type: array
+          description: '"Exercise · Variation · scheme" (for example `3x10`).'
+          items: { type: string }
+        supersets:
+          type: array
+          description: The superset's name, or its members joined with " + ".
+          items: { type: string }
+        aliases:
+          type: array
+          items: { type: string }

@@ -1248,6 +1248,11 @@ type ImportCommit struct {
 
 	// Routine The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept.
 	Routine *string `json:"routine,omitempty"`
+
+	// SaveRoutine Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+	// targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+	// with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+	SaveRoutine *ImportSaveRoutine `json:"save_routine,omitempty"`
 }
 
 // ImportExercise defines model for ImportExercise.
@@ -1392,6 +1397,25 @@ type ImportRow struct {
 // ImportRowStatus defines model for ImportRowStatus.
 type ImportRowStatus string
 
+// ImportSaveRoutine Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+// targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+// with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+type ImportSaveRoutine struct {
+	// FromDate Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported.
+	//
+	// Examples: 2026-11-28
+	FromDate *Date `json:"from_date,omitempty"`
+
+	// FromRoutine The routine label the workout was imported under, to pick between workouts on one date.
+	FromRoutine *string `json:"from_routine,omitempty"`
+
+	// GroupId The routine group to put it in; omit for No group.
+	//
+	// Examples: 42
+	GroupId *Id    `json:"group_id,omitempty"`
+	Name    string `json:"name"`
+}
+
 // ImportSegment defines model for ImportSegment.
 type ImportSegment struct {
 	Reps    nullable.Nullable[int] `json:"reps"`
@@ -1424,12 +1448,42 @@ type ImportSummary struct {
 	Id Id `json:"id"`
 
 	// ProblemRows Rows that were skipped.
-	ProblemRows int          `json:"problem_rows"`
-	Sets        int          `json:"sets"`
-	Status      ImportStatus `json:"status"`
+	ProblemRows int `json:"problem_rows"`
+
+	// RoutinesCreated Routines saved from the import (0 or 1).
+	RoutinesCreated int          `json:"routines_created"`
+	Sets            int          `json:"sets"`
+	Status          ImportStatus `json:"status"`
 
 	// Workouts Workouts created (0 until imported, and after undo).
 	Workouts int `json:"workouts"`
+}
+
+// ImportUndo defines model for ImportUndo.
+type ImportUndo struct {
+	// KeepExercises Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+	KeepExercises *bool `json:"keep_exercises,omitempty"`
+}
+
+// ImportUndoPreview What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises.
+type ImportUndoPreview struct {
+	Aliases   []string `json:"aliases"`
+	Entries   int      `json:"entries"`
+	Exercises []string `json:"exercises"`
+
+	// Routines A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use.
+	Routines []string `json:"routines"`
+	Sets     int      `json:"sets"`
+
+	// Supersets The superset's name, or its members joined with " + ".
+	Supersets []string `json:"supersets"`
+
+	// Variants "Exercise · Variation · scheme" (for example `3x10`).
+	Variants []string `json:"variants"`
+
+	// Variations "Exercise · Variation".
+	Variations []string `json:"variations"`
+	Workouts   int      `json:"workouts"`
 }
 
 // ImportVariation defines model for ImportVariation.
@@ -2499,6 +2553,9 @@ type UploadImportMultipartRequestBody UploadImportMultipartBody
 // CommitImportJSONRequestBody defines body for CommitImport for application/json ContentType.
 type CommitImportJSONRequestBody = ImportCommit
 
+// UndoImportJSONRequestBody defines body for UndoImport for application/json ContentType.
+type UndoImportJSONRequestBody = ImportUndo
+
 // CreateMuscleGroupJSONRequestBody defines body for CreateMuscleGroup for application/json ContentType.
 type CreateMuscleGroupJSONRequestBody = NameInput
 
@@ -2681,6 +2738,9 @@ type ServerInterface interface {
 	// UndoImport Undo an import
 	// (POST /v1/imports/{id}/undo)
 	UndoImport(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetImportUndoPreview What undoing an import would delete
+	// (GET /v1/imports/{id}/undo-preview)
+	GetImportUndoPreview(w http.ResponseWriter, r *http.Request, id IdPath)
 	// GetMe The signed-in user
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -3637,6 +3697,32 @@ func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UndoImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImportUndoPreview operation middleware
+func (siw *ServerInterfaceWrapper) GetImportUndoPreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImportUndoPreview(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5639,6 +5725,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/imports/{id}", wrapper.DeleteImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}", wrapper.GetImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/commit", wrapper.CommitImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}/undo-preview", wrapper.GetImportUndoPreview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/undo", wrapper.UndoImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/status", wrapper.GetExportStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/workouts.csv", wrapper.ExportWorkoutsCsv)
@@ -7745,7 +7832,8 @@ func (response CommitImport429JSONResponse) VisitCommitImportResponse(w http.Res
 }
 
 type UndoImportRequestObject struct {
-	Id IdPath `json:"id"`
+	Id   IdPath `json:"id"`
+	Body *UndoImportJSONRequestBody
 }
 
 type UndoImportResponseObject interface {
@@ -7811,6 +7899,84 @@ func (response UndoImport404JSONResponse) VisitUndoImportResponse(w http.Respons
 type UndoImport409JSONResponse struct{ ConflictJSONResponse }
 
 func (response UndoImport409JSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreviewRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetImportUndoPreviewResponseObject interface {
+	VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error
+}
+
+type GetImportUndoPreview200JSONResponse ImportUndoPreview
+
+func (response GetImportUndoPreview200JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetImportUndoPreview401JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetImportUndoPreview403JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetImportUndoPreview404JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetImportUndoPreview409JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12753,6 +12919,9 @@ type StrictServerInterface interface {
 	// UndoImport Undo an import
 	// (POST /v1/imports/{id}/undo)
 	UndoImport(ctx context.Context, request UndoImportRequestObject) (UndoImportResponseObject, error)
+	// GetImportUndoPreview What undoing an import would delete
+	// (GET /v1/imports/{id}/undo-preview)
+	GetImportUndoPreview(ctx context.Context, request GetImportUndoPreviewRequestObject) (GetImportUndoPreviewResponseObject, error)
 	// GetMe The signed-in user
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -13828,6 +13997,16 @@ func (sh *strictHandler) UndoImport(w http.ResponseWriter, r *http.Request, id I
 
 	request.Id = id
 
+	var body UndoImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.UndoImport(ctx, request.(UndoImportRequestObject))
 	}
@@ -13841,6 +14020,32 @@ func (sh *strictHandler) UndoImport(w http.ResponseWriter, r *http.Request, id I
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UndoImportResponseObject); ok {
 		if err := validResponse.VisitUndoImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetImportUndoPreview operation middleware
+func (sh *strictHandler) GetImportUndoPreview(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetImportUndoPreviewRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetImportUndoPreview(ctx, request.(GetImportUndoPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetImportUndoPreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetImportUndoPreviewResponseObject); ok {
+		if err := validResponse.VisitGetImportUndoPreviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

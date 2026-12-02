@@ -140,6 +140,10 @@ func (Unimplemented) UndoImport(context.Context, UndoImportRequestObject) (UndoI
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetImportUndoPreview(context.Context, GetImportUndoPreviewRequestObject) (GetImportUndoPreviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetMe(context.Context, GetMeRequestObject) (GetMeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
