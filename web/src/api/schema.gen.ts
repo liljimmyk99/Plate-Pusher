@@ -1561,6 +1561,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imports/{id}/undo-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What undoing an import would delete
+         * @description The workouts, entries and sets an undo removes, and the exercises, variations, variants, supersets and aliases the import created that
+         *     nothing else uses, which `undo` removes too unless it is asked to keep exercises. Computed by running the real undo and rolling it back, so it is
+         *     exactly what an undo deletes. Writes nothing. Only an `imported` import has one (`409 import_not_undoable`).
+         */
+        get: operations["getImportUndoPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/imports/{id}/undo": {
         parameters: {
             query?: never;
@@ -1574,9 +1598,10 @@ export interface paths {
         put?: never;
         /**
          * Undo an import
-         * @description Deletes, in one transaction, the workouts the import created, then the supersets, variants, variations, aliases and
-         *     exercises it created that nothing else uses. The database is left as it was before the import. Only an `imported` import can be
-         *     undone (`409 import_not_undoable`).
+         * @description Deletes, in one transaction, the workouts the import created, then (unless `keep_exercises`) the supersets, variants, variations, aliases and
+         *     exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts go: the
+         *     exercises, variations, variants, supersets and aliases the import created stay as ordinary library items. Only an `imported` import can be
+         *     undone (`409 import_not_undoable`). The body is optional.
          */
         post: operations["undoImport"];
         delete?: never;
@@ -2712,6 +2737,27 @@ export interface components {
             database_size_bytes: number;
             /** @description The most recent backup, or null when there is none yet. */
             last_backup: components["schemas"]["AdminBackup"] | null;
+        };
+        ImportUndo: {
+            /**
+             * @description Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+             * @default false
+             */
+            keep_exercises: boolean;
+        };
+        /** @description What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises. */
+        ImportUndoPreview: {
+            workouts: number;
+            entries: number;
+            sets: number;
+            exercises: string[];
+            /** @description "Exercise · Variation". */
+            variations: string[];
+            /** @description "Exercise · Variation · scheme" (for example `3x10`). */
+            variants: string[];
+            /** @description The superset's name, or its members joined with " + ". */
+            supersets: string[];
+            aliases: string[];
         };
     };
     responses: {
@@ -5291,7 +5337,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    undoImport: {
+    getImportUndoPreview: {
         parameters: {
             query?: never;
             header?: never;
@@ -5301,6 +5347,36 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUndoPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    undoImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ImportUndo"];
+            };
+        };
         responses: {
             /** @description Undone. */
             200: {

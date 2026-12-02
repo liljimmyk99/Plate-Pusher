@@ -89,27 +89,94 @@ describe("Import: upload", () => {
     click.mockRestore();
   });
 
-  it("lists past imports and undoes one after confirming", async () => {
+  const preview = (over: Record<string, unknown> = {}) => ({
+    workouts: 2, entries: 6, sets: 18, exercises: ["Cable Fly", "Lat Row"], variations: [], variants: ["Cable Fly · Standard · 3x12"],
+    supersets: ["Bicep Curl + Tricep Pushdown"], aliases: ["Bench-Press"], ...over,
+  });
+
+  function pastImports() {
     let imports = [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 2, sets: 18, exercises_created: 1 })];
-    const { user, api } = renderApp({
+    return renderApp({
       path: "/import",
       routes: {
         ...baseRoutes,
         "GET /v1/imports": () => ({ items: imports }),
+        "GET /v1/imports/:id/undo-preview": preview(),
         "POST /v1/imports/:id/undo": () => {
           imports = [{ ...imports[0], status: "undone", workouts: 0, sets: 0 }];
           return imports[0];
         },
       },
     });
+  }
+
+  it("lists past imports", async () => {
+    pastImports();
     const item = await screen.findByRole("listitem", { name: "old.csv" });
     expect(within(item).getByText(/2 workouts · 18 sets · 1 new exercise/)).toBeInTheDocument();
-    await user.click(within(item).getByRole("button", { name: "Undo import old.csv" }));
+  });
+
+  it("names everything an undo would delete, and removes it when asked", async () => {
+    const { user, api } = pastImports();
+    await user.click(within(await screen.findByRole("listitem", { name: "old.csv" })).getByRole("button", { name: "Undo import old.csv" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(0);
-    await user.click(within(dialog).getByRole("button", { name: "Undo import" }));
+    expect(await within(dialog).findByText(/deletes 2 workouts \(18 sets\)/)).toBeInTheDocument();
+    expect(within(within(dialog).getByRole("region", { name: "Exercises" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cable Fly", "Lat Row"]);
+    expect(within(dialog).getByRole("region", { name: "Variants" })).toHaveTextContent("Cable Fly · Standard · 3x12");
+    expect(within(dialog).getByRole("region", { name: "Supersets" })).toHaveTextContent("Bicep Curl + Tricep Pushdown");
+    expect(within(dialog).getByRole("region", { name: /Saved names/ })).toHaveTextContent("Bench-Press");
+    expect(within(dialog).queryByRole("region", { name: "Variations" })).not.toBeInTheDocument(); // empty lists are left out
+    expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(0); // nothing happens until a button is pressed
+    await user.click(within(dialog).getByRole("button", { name: "Undo and remove exercises" }));
     await waitFor(() => expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i9/undo")[0].body).toEqual({ keep_exercises: false });
     expect(await within(await screen.findByRole("listitem", { name: "old.csv" })).findByText("Undone")).toBeInTheDocument();
+  });
+
+  it("can undo and keep the exercises", async () => {
+    const { user, api } = pastImports();
+    await user.click(within(await screen.findByRole("listitem", { name: "old.csv" })).getByRole("button", { name: "Undo import old.csv" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(await within(dialog).findByRole("button", { name: "Undo, keep exercises" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i9/undo")[0].body).toEqual({ keep_exercises: true });
+  });
+
+  it("offers one plain Undo when there are no exercises to remove, and Cancel does nothing", async () => {
+    const { user, api } = renderApp({
+      path: "/import",
+      routes: {
+        ...baseRoutes,
+        "GET /v1/imports": { items: [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 1, sets: 3 })] },
+        "GET /v1/imports/:id/undo-preview": preview({ exercises: [], variants: [], supersets: [], aliases: [], workouts: 1, sets: 3 }),
+        "POST /v1/imports/:id/undo": summary({ status: "undone" }),
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Undo import old.csv" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText(/deletes 1 workout \(3 sets\)/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Undo, keep exercises" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Undo import old.csv" }));
+    await user.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Undo import" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i9/undo")).toHaveLength(1));
+  });
+
+  it("shows why the preview failed and doesn't let the undo run blind", async () => {
+    const { user } = renderApp({
+      path: "/import",
+      routes: {
+        ...baseRoutes,
+        "GET /v1/imports": { items: [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 1 })] },
+        "GET /v1/imports/:id/undo-preview": [409, { error: { code: "import_not_undoable", message: "Only an imported file can be undone." } }],
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Undo import old.csv" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText("Only an imported file can be undone.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Undo import" })).toBeDisabled();
   });
 
   it("shows an empty state", async () => {
@@ -238,11 +305,15 @@ describe("Import: review", () => {
 
   it("shows an imported file's result with Undo", async () => {
     const done = review({ import: summary({ status: "imported", workouts: 2, entries: 7, sets: 20, exercises_created: 1, aliases_created: 1, problem_rows: 1 }), names: [] });
-    const { user, api } = setup(done, { "POST /v1/imports/:id/undo": summary({ status: "undone" }) });
+    const { user, api } = setup(done, {
+      "GET /v1/imports/:id/undo-preview": { workouts: 2, entries: 7, sets: 20, exercises: [], variations: [], variants: [], supersets: [], aliases: [] },
+      "POST /v1/imports/:id/undo": summary({ status: "undone" }),
+    });
     const result = await screen.findByRole("list", { name: "Import result" });
     expect(within(result).getByText("2 workouts")).toBeInTheDocument();
     expect(within(result).getByText("1 alias saved")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Undo import" }));
+    await user.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Undo import" }));
     await waitFor(() => expect(api.called("POST", "/v1/imports/i1/undo")).toHaveLength(1));
   });
 
