@@ -26,7 +26,7 @@ var (
 // the paste stays one workout dated at review. In pasted text an Amount of
 // three or more x-separated numbers ("15x12x10") is one drop set.
 func ReadPasted(text string) (Table, error) {
-	t := Table{Format: FormatMarkdown}
+	t := Table{Format: FormatMarkdown, Pasted: true}
 	text = strings.TrimPrefix(text, "\ufeff")
 	if strings.TrimSpace(text) == "" {
 		return Table{}, ErrEmptyText

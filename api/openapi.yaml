@@ -1896,6 +1896,7 @@ paths:
         Uploads a Markdown table (`.md`), `.xlsx` (first sheet) or `.csv` with **Name · Amount · Weight** columns and optional
         **Date**, **Routine** and **Notes**. Nothing is written to the log: the file is parsed and the review comes back
         with every row as it was parsed next to its raw line, how each exercise name matched, and any problem rows.
+        Any row can then be fixed during review with `PUT imports/{id}/rows/{line}`.
         This route accepts a body of up to **5 MB** (the usual 1 MB cap does not apply to it).
         A file that isn't one of these formats is `400 unsupported_format`; one that can't be read, lacks the three columns or has
         more than 5,000 rows is `400 invalid_import_file`. File contents are never logged.
@@ -1960,6 +1961,42 @@ paths:
       responses:
         '204':
           description: Removed.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/rows/{line}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - name: line
+        in: path
+        required: true
+        description: The row's `line`, as listed in the review.
+        schema: { type: integer, minimum: 1 }
+    put:
+      tags: [imports]
+      operationId: updateImportRow
+      summary: Fix or change one row during review
+      description: |
+        Replaces the row's cells and reads it again with the same grammar as the file (in pasted text, three or more
+        `x`-separated numbers in Amount are still one drop set). A problem row that now reads is imported like any other; a row
+        that still can't be read stays a problem with the new reason. The row keeps its `line` and its original `raw` line, and
+        is marked `edited`. When the import has no dates (`needs_date`), `date` is ignored. Nothing is written to the log.
+        Only an import in `review` can be edited (`409 import_not_in_review`). Returns the live review, since names and counts
+        may change. Cell contents are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowEdit' }
+      responses:
+        '200':
+          description: The review with the row read again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3491,13 +3528,37 @@ components:
     ImportRowStatus:
       type: string
       enum: [ok, problem]
+    ImportRowCells:
+      type: object
+      description: The text of each column the row is read from (after any edit), to prefill an editor.
+      required: [date, routine, name, amount, weight, notes]
+      properties:
+        date: { type: string, maxLength: 500 }
+        routine: { type: string, maxLength: 500 }
+        name: { type: string, maxLength: 500 }
+        amount: { type: string, maxLength: 500 }
+        weight: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 500 }
+    ImportRowEdit:
+      type: object
+      description: New cells for a row, in the import grammar. Missing optional cells are empty.
+      required: [name, amount, weight]
+      properties:
+        date: { type: string, maxLength: 500 }
+        routine: { type: string, maxLength: 500 }
+        name: { type: string, maxLength: 500 }
+        amount: { type: string, maxLength: 500 }
+        weight: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 500 }
     ImportRow:
       type: object
       description: A row as it was parsed, next to the raw line.
-      required: [line, raw, status, problem, date, routine, notes, members]
+      required: [line, raw, cells, edited, status, problem, date, routine, notes, members]
       properties:
         line: { type: integer, minimum: 1 }
-        raw: { type: string, description: 'The line as it appears in the file.' }
+        raw: { type: string, description: 'The line as it appears in the file (kept after an edit).' }
+        cells: { $ref: '#/components/schemas/ImportRowCells' }
+        edited: { type: boolean, description: 'The row was changed during review.' }
         status: { $ref: '#/components/schemas/ImportRowStatus' }
         problem: { type: [string, 'null'], description: "Why the row can't be read; the row is skipped." }
         date:

@@ -136,6 +136,10 @@ func (Unimplemented) CommitImport(context.Context, CommitImportRequestObject) (C
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) UpdateImportRow(context.Context, UpdateImportRowRequestObject) (UpdateImportRowResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UndoImport(context.Context, UndoImportRequestObject) (UndoImportResponseObject, error) {
 	return nil, ErrNotImplemented
 }

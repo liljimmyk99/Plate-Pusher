@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/oapi-codegen/nullable"
 
@@ -61,7 +62,11 @@ func nonNil(s []string) []string {
 
 func toImportRow(p imports.Parsed) api.ImportRow {
 	out := api.ImportRow{
-		Line: p.Row.Line, Raw: p.Row.Raw, Status: api.ImportRowStatus("ok"), Problem: nullable.NewNullNullable[string](),
+		Line: p.Row.Line, Raw: p.Row.Raw, Edited: p.Edited, Status: api.ImportRowStatus("ok"), Problem: nullable.NewNullNullable[string](),
+		Cells: api.ImportRowCells{
+			Date: p.Row.Date, Routine: p.Row.Routine, Name: p.Row.Name,
+			Amount: p.Row.Amount, Weight: p.Row.Weight, Notes: p.Row.Notes,
+		},
 		Date: nullable.NewNullNullable[api.Date](), Routine: nullable.NewNullNullable[string](),
 		Notes: nonNil(p.Notes), Members: make([]api.ImportMember, len(p.Members)),
 	}
@@ -277,6 +282,48 @@ func (s *Server) DeleteImport(ctx context.Context, req api.DeleteImportRequestOb
 		return nil, err
 	}
 	return api.DeleteImport204Response{}, nil
+}
+
+// maxEditCell matches the spec's maxLength for an edited cell.
+const maxEditCell = 500
+
+func (s *Server) UpdateImportRow(ctx context.Context, req api.UpdateImportRowRequestObject) (api.UpdateImportRowResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, &store.ValidationError{Field: "body", Issue: "is required"}
+	}
+	if req.Line < 1 {
+		return nil, store.ErrNotFound
+	}
+	b := req.Body
+	opt := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	row := imports.Row{
+		Date: opt(b.Date), Routine: opt(b.Routine), Name: b.Name,
+		Amount: b.Amount, Weight: b.Weight, Notes: opt(b.Notes),
+	}
+	for field, v := range map[string]string{
+		"date": row.Date, "routine": row.Routine, "name": row.Name, "amount": row.Amount, "weight": row.Weight, "notes": row.Notes,
+	} {
+		if utf8.RuneCountInString(v) > maxEditCell {
+			return nil, &store.ValidationError{Field: field, Issue: "is too long"}
+		}
+	}
+	if err := store.UpdateImportRow(ctx, s.data, uid, id, req.Line, row); err != nil {
+		return nil, err
+	}
+	out, err := s.importReview(ctx, uid, id)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateImportRow200JSONResponse(out), nil
 }
 
 func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestObject) (api.CommitImportResponseObject, error) {

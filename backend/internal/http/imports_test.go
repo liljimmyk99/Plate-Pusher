@@ -329,3 +329,82 @@ func TestImportPastedTextValidation(t *testing.T) {
 	wantError(t, a.uploadForm(tokMember, map[string]string{"text": apiPastedText, "file": apiImportFile}), 400, api.ErrorErrorCodeInvalidRequest)
 	wantError(t, a.uploadForm(tokMember, map[string]string{"other": "x"}), 400, api.ErrorErrorCodeInvalidRequest)
 }
+
+func TestImportRowEditOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	newExercise(t, a, tokMember, "Bench Press", nil)
+	newExercise(t, a, tokMember, "Bicep Curl", nil)
+	newExercise(t, a, tokMember, "Hammer Curl", nil)
+	group := firstGroup(t, a, tokMember)
+
+	var rv api.ImportReview
+	rec := a.upload(tokMember, "log.md", []byte(apiImportFile))
+	json.Unmarshal(rec.Body.Bytes(), &rv)
+	id := rv.Import.Id
+	if c := rv.Rows[3].Cells; c.Name != "Cable Fly" || c.Amount != "lots" || c.Weight != "30" || c.Date != "2025-03-14" || rv.Rows[3].Edited {
+		t.Fatalf("cells = %+v", rv.Rows[3])
+	}
+
+	// A problem row fixed in place reads as ok and keeps its line and raw text.
+	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/6", tokMember,
+		map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "35"}, 200, &rv)
+	r := rv.Rows[3]
+	if r.Status != "ok" || !r.Edited || r.Line != 6 || !strings.Contains(r.Raw, "lots") || r.Cells.Amount != "3x8" {
+		t.Fatalf("fixed row = %+v", r)
+	}
+	if s := r.Members[0].Sets; len(s) != 3 || s[0].Segments[0].Reps.MustGet() != 8 || s[0].Segments[0].Weight != 3500 {
+		t.Fatalf("fixed sets = %+v", s)
+	}
+
+	// An edit that still can't be read stays a problem with the new reason.
+	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/6", tokMember,
+		map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "heavy"}, 200, &rv)
+	if rv.Rows[3].Status != "problem" || !strings.Contains(rv.Rows[3].Problem.MustGet(), "heavy") {
+		t.Fatalf("still a problem = %+v", rv.Rows[3])
+	}
+	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/6", tokMember,
+		map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "35"}, 200, &rv)
+
+	// An ok row can be changed too, and a new name joins the names to answer.
+	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/3", tokMember,
+		map[string]any{"date": "2025-03-14", "name": "Incline Press", "amount": "4x6", "weight": "155"}, 200, &rv)
+	names := map[string]bool{}
+	for _, n := range rv.Names {
+		names[n.Name] = true
+	}
+	if !names["Incline Press"] || names["Bench-Press"] {
+		t.Fatalf("names = %v", names)
+	}
+
+	// Unknown line, too-long cell, another user's import.
+	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/99", tokMember, `{"name":"x","amount":"3x10","weight":"5"}`), 404, api.ErrorErrorCodeNotFound)
+	long := strings.Repeat("a", 501)
+	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/3", tokMember, `{"name":"`+long+`","amount":"3x10","weight":"5"}`), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/3", tokAdmin, `{"name":"x","amount":"3x10","weight":"5"}`), 404, api.ErrorErrorCodeNotFound)
+
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
+		{"name": "Incline Press", "action": "new", "muscle_group_id": group},
+		{"name": "Cable Fly", "action": "new", "muscle_group_id": group},
+	}}, 200, &sum)
+	if sum.ProblemRows != 0 || sum.Entries != 4 || sum.Sets != 4+3+6+3 { // the superset row is 3 rounds of 2
+		t.Fatalf("summary = %+v", sum)
+	}
+
+	// Once imported, rows can't change.
+	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/3", tokMember, `{"name":"x","amount":"3x10","weight":"5"}`), 409, "import_not_in_review")
+}
+
+func TestImportRowEditPastedOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	var rv api.ImportReview
+	json.Unmarshal(a.uploadForm(tokMember, map[string]string{"text": apiPastedText}).Body.Bytes(), &rv)
+	// Pasted text keeps its rule: three x-separated numbers are one drop set.
+	// An undated paste ignores the edited date.
+	a.jsonCall("PUT", "/v1/imports/"+rv.Import.Id+"/rows/4", tokMember,
+		map[string]any{"date": "2025-01-01", "name": "Military Press", "amount": "12x10x8", "weight": "40>30>20"}, 200, &rv)
+	r := rv.Rows[1]
+	if r.Status != "ok" || r.Members[0].Style != "drop" || len(r.Members[0].Sets) != 1 || !r.Date.IsNull() {
+		t.Fatalf("pasted edit = %+v", r)
+	}
+}
