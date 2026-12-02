@@ -3429,7 +3429,7 @@ components:
       enum: [markdown, xlsx, csv]
     ImportSummary:
       type: object
-      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created]
+      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         file_name: { type: string }
@@ -3442,6 +3442,7 @@ components:
         problem_rows: { type: integer, minimum: 0, description: 'Rows that were skipped.' }
         exercises_created: { type: integer, minimum: 0 }
         aliases_created: { type: integer, minimum: 0 }
+        routines_created: { type: integer, minimum: 0, description: 'Routines saved from the import (0 or 1).' }
     ImportList:
       type: object
       required: [items]
@@ -3605,6 +3606,8 @@ components:
           type: array
           maxItems: 2000
           items: { $ref: '#/components/schemas/ImportResolution' }
+        save_routine:
+          $ref: '#/components/schemas/ImportSaveRoutine'
     ExportStatus:
       type: object
       required: [workouts_csv, backup_json]
@@ -3881,6 +3884,25 @@ components:
           oneOf:
             - $ref: '#/components/schemas/AdminBackup'
             - type: 'null'
+    ImportSaveRoutine:
+      type: object
+      description: |
+        Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+        targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+        with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        group_id:
+          description: The routine group to put it in; omit for No group.
+          $ref: '#/components/schemas/Id'
+        from_date:
+          description: Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported.
+          $ref: '#/components/schemas/Date'
+        from_routine:
+          type: string
+          maxLength: 80
+          description: The routine label the workout was imported under, to pick between workouts on one date.
     ImportUndo:
       type: object
       properties:
@@ -3891,11 +3913,15 @@ components:
     ImportUndoPreview:
       type: object
       description: What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises.
-      required: [workouts, entries, sets, exercises, variations, variants, supersets, aliases]
+      required: [workouts, entries, sets, routines, exercises, variations, variants, supersets, aliases]
       properties:
         workouts: { type: integer, minimum: 0 }
         entries: { type: integer, minimum: 0 }
         sets: { type: integer, minimum: 0 }
+        routines:
+          type: array
+          description: A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use.
+          items: { type: string }
         exercises:
           type: array
           items: { type: string }

@@ -1248,6 +1248,11 @@ type ImportCommit struct {
 
 	// Routine The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept.
 	Routine *string `json:"routine,omitempty"`
+
+	// SaveRoutine Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+	// targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+	// with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+	SaveRoutine *ImportSaveRoutine `json:"save_routine,omitempty"`
 }
 
 // ImportExercise defines model for ImportExercise.
@@ -1392,6 +1397,25 @@ type ImportRow struct {
 // ImportRowStatus defines model for ImportRowStatus.
 type ImportRowStatus string
 
+// ImportSaveRoutine Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+// targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+// with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+type ImportSaveRoutine struct {
+	// FromDate Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported.
+	//
+	// Examples: 2026-11-28
+	FromDate *Date `json:"from_date,omitempty"`
+
+	// FromRoutine The routine label the workout was imported under, to pick between workouts on one date.
+	FromRoutine *string `json:"from_routine,omitempty"`
+
+	// GroupId The routine group to put it in; omit for No group.
+	//
+	// Examples: 42
+	GroupId *Id    `json:"group_id,omitempty"`
+	Name    string `json:"name"`
+}
+
 // ImportSegment defines model for ImportSegment.
 type ImportSegment struct {
 	Reps    nullable.Nullable[int] `json:"reps"`
@@ -1424,9 +1448,12 @@ type ImportSummary struct {
 	Id Id `json:"id"`
 
 	// ProblemRows Rows that were skipped.
-	ProblemRows int          `json:"problem_rows"`
-	Sets        int          `json:"sets"`
-	Status      ImportStatus `json:"status"`
+	ProblemRows int `json:"problem_rows"`
+
+	// RoutinesCreated Routines saved from the import (0 or 1).
+	RoutinesCreated int          `json:"routines_created"`
+	Sets            int          `json:"sets"`
+	Status          ImportStatus `json:"status"`
 
 	// Workouts Workouts created (0 until imported, and after undo).
 	Workouts int `json:"workouts"`
@@ -1443,7 +1470,10 @@ type ImportUndoPreview struct {
 	Aliases   []string `json:"aliases"`
 	Entries   int      `json:"entries"`
 	Exercises []string `json:"exercises"`
-	Sets      int      `json:"sets"`
+
+	// Routines A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use.
+	Routines []string `json:"routines"`
+	Sets     int      `json:"sets"`
 
 	// Supersets The superset's name, or its members joined with " + ".
 	Supersets []string `json:"supersets"`

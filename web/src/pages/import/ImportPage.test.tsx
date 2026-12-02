@@ -16,6 +16,7 @@ const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
   problem_rows: 0,
   exercises_created: 0,
   aliases_created: 0,
+  routines_created: 0,
   ...over,
 });
 
@@ -51,6 +52,8 @@ const baseRoutes = {
   "GET /v1/imports": { items: [] },
   "GET /v1/muscle-groups": { items: groups },
   "GET /v1/exercises": { items: [bench] },
+  "GET /v1/routine-groups": { items: [{ id: "rg1", name: "Push", sort_order: 1, routine_count: 0 }] },
+  "GET /v1/routines": { items: [{ id: "r1", name: "Pull A", group_id: null, sort_order: 1, notes: null, item_count: 3, created_at: "2026-11-01T00:00:00.000Z", updated_at: "2026-11-01T00:00:00.000Z", last_done: null, suggested: false }] },
 };
 
 describe("Import: upload", () => {
@@ -90,7 +93,7 @@ describe("Import: upload", () => {
   });
 
   const preview = (over: Record<string, unknown> = {}) => ({
-    workouts: 2, entries: 6, sets: 18, exercises: ["Cable Fly", "Lat Row"], variations: [], variants: ["Cable Fly · Standard · 3x12"],
+    workouts: 2, entries: 6, sets: 18, routines: [], exercises: ["Cable Fly", "Lat Row"], variations: [], variants: ["Cable Fly · Standard · 3x12"],
     supersets: ["Bicep Curl + Tricep Pushdown"], aliases: ["Bench-Press"], ...over,
   });
 
@@ -148,7 +151,7 @@ describe("Import: upload", () => {
       routes: {
         ...baseRoutes,
         "GET /v1/imports": { items: [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 1, sets: 3 })] },
-        "GET /v1/imports/:id/undo-preview": preview({ exercises: [], variants: [], supersets: [], aliases: [], workouts: 1, sets: 3 }),
+        "GET /v1/imports/:id/undo-preview": preview({ routines: [], exercises: [], variants: [], supersets: [], aliases: [], workouts: 1, sets: 3 }),
         "POST /v1/imports/:id/undo": summary({ status: "undone" }),
       },
     });
@@ -296,6 +299,88 @@ describe("Import: review", () => {
     expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({ resolutions: [{ name: "Bench Press", action: "same", variation_id: "inc" }] });
   });
 
+  it("saves the workout as a routine with the name and group the user chooses", async () => {
+    const r = review({ names: [review().names[1]], rows: [row(3, "| 2025-03-14 | Pull | Cable Fly | 3x12 | 30 |", "Cable Fly")] });
+    const { user, api } = setup(r);
+    const section = await screen.findByRole("region", { name: "Save as a routine too" });
+    expect(within(section).getByText(/only logged as workouts/)).toBeInTheDocument();
+    await user.click(within(section).getByRole("switch", { name: "Save as a routine too" }));
+    // Prefilled from the file's routine name, and required.
+    const name = within(section).getByLabelText("Routine name");
+    expect(name).toHaveValue("Pull");
+    await user.clear(name);
+    await user.click(await screen.findByRole("button", { name: /^Import \d+ workouts?$/ }));
+    expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
+    expect(screen.getByText(/Name the routine/)).toBeInTheDocument();
+    await user.type(name, "  My Pull  ");
+    await user.click(within(section).getByRole("combobox", { name: "Group" }));
+    await user.click(await screen.findByRole("option", { name: "Push" }));
+    expect(within(section).getByText(/Undoing this import also removes the routine/)).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
+    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [{ name: "Cable Fly", action: "new", muscle_group_id: "g2" }],
+      save_routine: { name: "My Pull", group_id: "rg1" },
+    });
+  });
+
+  it("says when a routine of that name exists, and picks which workout to build from", async () => {
+    const r = review({
+      names: [],
+      rows: [
+        row(3, "| 2025-03-14 | Pull | Cable Fly | 3x12 | 30 |", "Cable Fly"),
+        row(4, "| 2025-03-21 | Legs | Squat | 3x5 | 225 |", "Squat", { date: "2025-03-21", routine: "Legs" }),
+      ],
+    });
+    const { user, api } = setup(r);
+    const section = await screen.findByRole("region", { name: "Save as a routine too" });
+    await user.click(within(section).getByRole("switch", { name: "Save as a routine too" }));
+    await user.click(within(section).getByRole("combobox", { name: "Build the routine from" }));
+    expect(await screen.findByRole("option", { name: "2025-03-14 · Pull" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "2025-03-21 · Legs" }));
+    const name = within(section).getByLabelText("Routine name");
+    await user.clear(name);
+    await user.type(name, "pull a");
+    expect(await within(section).findByText(/You already have a routine called pull a\. Nothing will be created or changed/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Import 2 workouts" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [],
+      save_routine: { name: "pull a", from_date: "2025-03-21", from_routine: "Legs" },
+    });
+  });
+
+  it("follows the routine typed for a file without dates, and sends nothing when off", async () => {
+    const r = review({ needs_date: true, names: [], rows: [row(3, "| Cable Fly | 3x12 | 30 |", "Cable Fly", { date: null, routine: null })] });
+    const { user, api } = setup(r);
+    await user.type(await screen.findByLabelText("Routine (optional)"), "Pull day");
+    await user.click(screen.getByRole("switch", { name: "Save as a routine too" }));
+    expect(screen.getByLabelText("Routine name")).toHaveValue("Pull day");
+    await user.click(screen.getByRole("switch", { name: "Save as a routine too" }));
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).not.toHaveProperty("save_routine");
+  });
+
+  it("lists the routine an undo removes", async () => {
+    const { user } = renderApp({
+      path: "/import",
+      routes: {
+        ...baseRoutes,
+        "GET /v1/imports": { items: [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 1, routines_created: 1 })] },
+        "GET /v1/imports/:id/undo-preview": { workouts: 1, entries: 3, sets: 9, routines: ["My Pull"], exercises: [], variations: [], variants: [], supersets: [], aliases: [] },
+      },
+    });
+    expect(await screen.findByText(/1 routine saved/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo import old.csv" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByRole("region", { name: "Routine" })).toHaveTextContent("My Pull");
+    expect(within(dialog).queryByRole("button", { name: "Undo, keep exercises" })).not.toBeInTheDocument();
+  });
+
   it("cancels a review", async () => {
     const { user, api } = setup(review(), { "DELETE /v1/imports/:id": [204, null] });
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
@@ -306,7 +391,7 @@ describe("Import: review", () => {
   it("shows an imported file's result with Undo", async () => {
     const done = review({ import: summary({ status: "imported", workouts: 2, entries: 7, sets: 20, exercises_created: 1, aliases_created: 1, problem_rows: 1 }), names: [] });
     const { user, api } = setup(done, {
-      "GET /v1/imports/:id/undo-preview": { workouts: 2, entries: 7, sets: 20, exercises: [], variations: [], variants: [], supersets: [], aliases: [] },
+      "GET /v1/imports/:id/undo-preview": { workouts: 2, entries: 7, sets: 20, routines: [], exercises: [], variations: [], variants: [], supersets: [], aliases: [] },
       "POST /v1/imports/:id/undo": summary({ status: "undone" }),
     });
     const result = await screen.findByRole("list", { name: "Import result" });

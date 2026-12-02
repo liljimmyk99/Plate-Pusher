@@ -81,6 +81,7 @@ function summaryLine(i: ImportSummary): string {
   if (i.status === "review") return "Waiting for review";
   if (i.status === "undone") return "Everything it added was removed";
   const parts = [`${i.workouts} workout${i.workouts === 1 ? "" : "s"}`, `${i.sets} sets`];
+  if (i.routines_created) parts.push("1 routine saved");
   if (i.exercises_created) parts.push(`${i.exercises_created} new exercise${i.exercises_created === 1 ? "" : "s"}`);
   if (i.problem_rows) parts.push(`${i.problem_rows} skipped`);
   return parts.join(" · ");
