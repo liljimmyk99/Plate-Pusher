@@ -55,11 +55,16 @@ type ImportStored struct {
 	ImportSummary
 	HasDates bool
 	Rows     []imports.Parsed
+	// DateHint (MM-DD) and RoutineHint come from a pasted title line.
+	DateHint    string
+	RoutineHint string
 }
 
 // importPayload is what imports.payload holds.
 type importPayload struct {
-	Rows []imports.Parsed `json:"rows"`
+	Rows        []imports.Parsed `json:"rows"`
+	DateHint    string           `json:"date_hint,omitempty"`
+	RoutineHint string           `json:"routine_hint,omitempty"`
 }
 
 const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created`
@@ -87,7 +92,7 @@ func cleanFileName(name string) string {
 // CreateImport stores a parsed file in review. Nothing is written to the log.
 func CreateImport(ctx context.Context, db *sql.DB, userID int64, fileName string, tbl imports.Table) (ImportStored, error) {
 	rows := imports.ParseRows(tbl.Rows)
-	payload, err := json.Marshal(importPayload{Rows: rows})
+	payload, err := json.Marshal(importPayload{Rows: rows, DateHint: tbl.DateHint, RoutineHint: tbl.RoutineHint})
 	if err != nil {
 		return ImportStored{}, err
 	}
@@ -121,7 +126,7 @@ func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, 
 		if err := json.Unmarshal([]byte(payload.String), &p); err != nil {
 			return ImportStored{}, fmt.Errorf("import payload: %w", err)
 		}
-		out.Rows = p.Rows
+		out.Rows, out.DateHint, out.RoutineHint = p.Rows, p.DateHint, p.RoutineHint
 	}
 	return out, nil
 }

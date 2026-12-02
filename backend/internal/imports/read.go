@@ -47,6 +47,10 @@ type Table struct {
 	// headings in a Markdown file). When false the whole file is one workout
 	// and the review asks for its date.
 	HasDates bool
+	// DateHint (MM-DD) and RoutineHint: pasted text only, from a title line
+	// whose date has no year. Review prefills the date and routine with them.
+	DateHint    string
+	RoutineHint string
 }
 
 // FormatFor picks a format from a file name; ok is false for others.

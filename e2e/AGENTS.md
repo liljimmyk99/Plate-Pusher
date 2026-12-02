@@ -71,6 +71,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M4 | Import similar names: "Same exercise" saves an alias that matches on the next import; "Different" creates a new exercise instead of merging | `import.spec.ts` |
 | M4 | Import an `.xlsx` with supersets (members, rounds, notes) and a drop set | `import.spec.ts` |
 | M4 | A file without dates asks for the workout's date and routine; the template downloads; a file that isn't a workout table is refused with a reason (`.csv`) | `import.spec.ts` |
+| M4 | Pasted text from Notes: the title prefills the date and routine, `15x12x10` is one drop set, `Bar + 5LBS` is 5, `A Superset B` is a superset | `import.spec.ts` |
 | M4 | Export: CSV for a date range re-imports to the same sets; JSON backup holds every entity as exact integers and no credentials; exporting changes nothing; another account's data never appears; Settings shows when each was last exported | `export.spec.ts` |
 | M4 | Admin adds a user who must change their password at first sign-in (generated initial password, taken username refused) and resets a password (their sessions end); Status shows version, uptime, database size and "None yet" for the backup; members can't open Admin or call its routes | `admin.spec.ts` |
 | M5 | Security headers, body limits, rate limits | `security.spec.ts` |

@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { describeMember } from "@/lib/importText";
-import { localToday } from "@/lib/dates";
+import { localToday, thisYearDate } from "@/lib/dates";
 import { toast } from "@/lib/toast";
 import { Page } from "../Page";
 import { Switch } from "@/components/ui/switch";
@@ -67,8 +67,9 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const commit = useCommitImport(review.import.id);
   const cancel = useDeleteImport();
   const [choices, setChoices] = useState<Choices>({});
-  const [date, setDate] = useState(localToday());
-  const [routine, setRoutine] = useState("");
+  // Pasted text with a title like "Push 3/12" prefills the date (this year) and routine.
+  const [date, setDate] = useState(() => (review.date_hint && thisYearDate(review.date_hint)) || localToday());
+  const [routine, setRoutine] = useState(review.routine_hint ?? "");
   const [saveOn, setSaveOn] = useState(false);
   const [saveName, setSaveName] = useState<string | null>(null); // null until typed: follows the file's routine name
   const [saveGroup, setSaveGroup] = useState<string | null>(null);
@@ -133,7 +134,14 @@ function ReviewForm({ review }: { review: ImportReview }) {
       </SectionCard>
 
       {review.needs_date && (
-        <SectionCard title="When was this workout?" description="The file has no Date column, so all of it is logged as one workout.">
+        <SectionCard
+          title="When was this workout?"
+          description={
+            review.date_hint
+              ? "The title's date has no year, so check it. All of it is logged as one workout."
+              : "The file has no Date column, so all of it is logged as one workout."
+          }
+        >
           <div className="flex flex-wrap gap-4">
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               Date

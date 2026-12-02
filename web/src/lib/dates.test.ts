@@ -1,4 +1,4 @@
-import { lastDoneLabel, localToday, shortDate } from "./dates";
+import { lastDoneLabel, localToday, shortDate, thisYearDate } from "./dates";
 
 describe("dates", () => {
   it("uses the local date, not UTC", () => {
@@ -30,5 +30,17 @@ describe("week helpers", () => {
     expect(weekLabel("2025-12-29", "2026-01-04", "2026-11-28")).toBe("Dec 29–Jan 4");
     expect(dowLabel("2026-11-25")).toBe("WED");
     expect(durationLabel("2026-11-25T10:00:00Z", "2026-11-25T10:52:10Z")).toBe("52 min");
+  });
+});
+
+describe("thisYearDate", () => {
+  it("puts a month and day in the device's current year", () => {
+    expect(thisYearDate("03-12", new Date(2026, 11, 2))).toBe("2026-03-12");
+    expect(thisYearDate("02-29", new Date(2028, 0, 1))).toBe("2028-02-29");
+  });
+  it("refuses days that don't exist this year and bad input", () => {
+    expect(thisYearDate("02-29", new Date(2026, 0, 1))).toBeNull();
+    expect(thisYearDate("13-01")).toBeNull();
+    expect(thisYearDate("3/12")).toBeNull();
   });
 });

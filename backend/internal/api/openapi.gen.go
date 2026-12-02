@@ -1370,12 +1370,17 @@ type ImportResolutionAction string
 
 // ImportReview defines model for ImportReview.
 type ImportReview struct {
-	Import ImportSummary `json:"import"`
-	Names  []ImportName  `json:"names"`
+	// DateHint Pasted text only. The month and day (`MM-DD`) from a title line with no year, to prefill the date asked for.
+	DateHint *string       `json:"date_hint,omitempty"`
+	Import   ImportSummary `json:"import"`
+	Names    []ImportName  `json:"names"`
 
 	// NeedsDate The file has no Date column (or dated headings), so it is one workout and `commit` needs its `date`.
-	NeedsDate bool        `json:"needs_date"`
-	Rows      []ImportRow `json:"rows"`
+	NeedsDate bool `json:"needs_date"`
+
+	// RoutineHint Pasted text only. The title line's text besides a yearless date, to prefill the routine name.
+	RoutineHint *string     `json:"routine_hint,omitempty"`
+	Rows        []ImportRow `json:"rows"`
 }
 
 // ImportRow A row as it was parsed, next to the raw line.
@@ -2484,7 +2489,10 @@ type ExportWorkoutsCsvParams struct {
 // UploadImportMultipartBody defines parameters for UploadImport.
 type UploadImportMultipartBody struct {
 	// File The file. Its name (extension) decides the format.
-	File openapi_types.File `json:"file"`
+	File *openapi_types.File `json:"file,omitempty"`
+
+	// Text Pasted text, in place of `file`.
+	Text *string `json:"text,omitempty"`
 }
 
 // ListMuscleGroupsParams defines parameters for ListMuscleGroups.
