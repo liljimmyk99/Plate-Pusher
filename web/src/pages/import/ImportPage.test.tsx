@@ -342,6 +342,71 @@ describe("Import: review", () => {
     expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({ resolutions: [{ name: "Bench Press", action: "same", variation_id: "inc" }] });
   });
 
+  it("maps a new name to an existing exercise and creates a variation for it inline", async () => {
+    const r = review({ names: [review().names[1]], rows: [row(4, "| 2025-03-14 | Cable Fly | 3x12 | 30 |", "Cable Fly")] });
+    const { user, api } = setup(r);
+    await user.click(await screen.findByRole("combobox", { name: "Match Cable Fly to an existing exercise" }));
+    await user.click(await screen.findByRole("option", { name: "Bench Press" }));
+    // Shown even when the exercise has only one variation.
+    const variation = screen.getByRole("combobox", { name: "Variation for Cable Fly" });
+    expect(variation).toHaveTextContent("Standard");
+    await user.click(variation);
+    await user.click(await screen.findByRole("option", { name: "New variation…" }));
+    expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
+    expect(screen.getByText("Name the new variation for Cable Fly.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("New variation name for Cable Fly"), "  Neutral grip ");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [{ name: "Cable Fly", action: "same", exercise_id: bench.id, variation_name: "Neutral grip" }],
+    });
+  });
+
+  it("goes back to an existing variation after choosing New variation…", async () => {
+    const r = review({ names: [review().names[1]], rows: [row(4, "| 2025-03-14 | Cable Fly | 3x12 | 30 |", "Cable Fly")] });
+    const { user, api } = setup(r);
+    await user.click(await screen.findByRole("combobox", { name: "Match Cable Fly to an existing exercise" }));
+    await user.click(await screen.findByRole("option", { name: "Bench Press" }));
+    await user.click(screen.getByRole("combobox", { name: "Variation for Cable Fly" }));
+    await user.click(await screen.findByRole("option", { name: "New variation…" }));
+    await user.type(screen.getByLabelText("New variation name for Cable Fly"), "Wide");
+    await user.click(screen.getByRole("combobox", { name: "Variation for Cable Fly" }));
+    await user.click(await screen.findByRole("option", { name: "Standard" }));
+    expect(screen.queryByLabelText("New variation name for Cable Fly")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [{ name: "Cable Fly", action: "same", exercise_id: bench.id, variation_id: bench.variations[0].id }],
+    });
+  });
+
+  it("names a new variation for a matched exercise and for a similar name", async () => {
+    const r = review({
+      names: [
+        review().names[0],
+        { name: "Bench Press", kind: "exact", rows: 1, tracking: "weight_reps", load: "weighted", similar: [], warnings: [], exercise: benchRef },
+      ],
+      rows: [row(3, "| Bench-Press | 3x10 | 135 |", "Bench-Press"), row(4, "| Bench Press | 3x10 | 135 |", "Bench Press")],
+    });
+    const { user, api } = setup(r);
+    await user.click(await screen.findByRole("button", { name: "Same exercise" }));
+    await user.click(screen.getByRole("combobox", { name: "Variation for Bench-Press" }));
+    await user.click(await screen.findByRole("option", { name: "New variation…" }));
+    await user.type(screen.getByLabelText("New variation name for Bench-Press"), "Paused");
+    await user.click(screen.getByRole("combobox", { name: "Variation for Bench Press" }));
+    await user.click(await screen.findByRole("option", { name: "New variation…" }));
+    await user.type(screen.getByLabelText("New variation name for Bench Press"), "Close grip");
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [
+        { name: "Bench-Press", action: "same", exercise_id: bench.id, variation_name: "Paused" },
+        { name: "Bench Press", action: "same", variation_name: "Close grip" },
+      ],
+    });
+  });
+
   it("saves the workout as a routine with the name and group the user chooses", async () => {
     const r = review({ names: [review().names[1]], rows: [row(3, "| 2025-03-14 | Pull | Cable Fly | 3x12 | 30 |", "Cable Fly")] });
     const { user, api } = setup(r);

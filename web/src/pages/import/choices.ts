@@ -9,6 +9,8 @@ export interface Choice {
   exerciseId?: string;
   muscleGroupId?: string;
   variationId?: string;
+  /** A new variation to create on the exercise, typed inline. Set instead of `variationId`. */
+  variationName?: string;
 }
 
 export type Choices = Record<string, Choice>;
@@ -27,6 +29,22 @@ export function isAnswered(c: Choice | undefined): boolean {
 /** The names still to decide, similar ones first (they are the review questions). */
 export function pendingNames(names: ImportName[], choices: Choices): ImportName[] {
   return names.filter((n) => needsAnswer(n) && !isAnswered(choices[n.name]));
+}
+
+/** The names whose "New variation…" is chosen but not named yet (they block Import). */
+export function unnamedVariations(names: ImportName[], choices: Choices): ImportName[] {
+  return names.filter((n) => {
+    const c = choices[n.name];
+    if (c?.variationName === undefined) return false;
+    if (needsAnswer(n) && c.action !== "same") return false;
+    return c.variationName.trim() === "";
+  });
+}
+
+/** The variation part of a `same` resolution: a new name, or an existing id. */
+function variationOf(c: Choice): Pick<ImportResolution, "variation_id" | "variation_name"> {
+  if (c.variationName !== undefined && c.variationName.trim() !== "") return { variation_name: c.variationName.trim() };
+  return c.variationId ? { variation_id: c.variationId } : {};
 }
 
 /** What a file will create, for the summary and the Import button. */
@@ -84,12 +102,13 @@ export function buildCommit(
       if (!isAnswered(c)) continue;
       resolutions.push(
         c!.action === "same"
-          ? { name: n.name, action: "same", exercise_id: c!.exerciseId, variation_id: c!.variationId }
+          ? { name: n.name, action: "same", exercise_id: c!.exerciseId, ...variationOf(c!) }
           : { name: n.name, action: "new", muscle_group_id: c!.muscleGroupId },
       );
-    } else if (c?.variationId) {
-      // An exact or alias match only picks a variation.
-      resolutions.push({ name: n.name, action: "same", variation_id: c.variationId });
+    } else if (c) {
+      // An exact or alias match only picks (or names) a variation.
+      const v = variationOf(c);
+      if (v.variation_id || v.variation_name) resolutions.push({ name: n.name, action: "same", ...v });
     }
   }
   const body: ImportCommit = { resolutions };

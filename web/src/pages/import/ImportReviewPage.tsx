@@ -20,7 +20,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { describeMember } from "@/lib/importText";
 import { localToday, thisYearDate } from "@/lib/dates";
@@ -28,7 +28,7 @@ import { toast } from "@/lib/toast";
 import { Page } from "../Page";
 import { Switch } from "@/components/ui/switch";
 import { GroupSelect } from "../routines/GroupSelect";
-import { buildCommit, pendingNames, previewCounts, workoutsOf, type Choice, type Choices } from "./choices";
+import { buildCommit, pendingNames, previewCounts, unnamedVariations, workoutsOf, type Choice, type Choices } from "./choices";
 import { ImportSteps } from "./ImportSteps";
 import { UndoImportDialog } from "./UndoImportDialog";
 
@@ -86,7 +86,8 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const similarPending = pending.filter((n) => n.kind === "similar").length;
   const dateOk = !review.needs_date || /^\d{4}-\d{2}-\d{2}$/.test(date);
   const routineOk = !saveOn || routineName !== "";
-  const canImport = pending.length === 0 && dateOk && routineOk && counts.workouts > 0 && !commit.isPending;
+  const unnamed = unnamedVariations(review.names, choices);
+  const canImport = pending.length === 0 && unnamed.length === 0 && dateOk && routineOk && counts.workouts > 0 && !commit.isPending;
 
   const set = (name: string, c: Choice) => setChoices((all) => ({ ...all, [name]: c }));
   const similar = review.names.filter((n) => n.kind === "similar");
@@ -118,7 +119,9 @@ function ReviewForm({ review }: { review: ImportReview }) {
         ? similarPending > 0
           ? `${similarPending} similar name${similarPending === 1 ? "" : "s"} still to decide${pending.length > similarPending ? `, and ${pending.length - similarPending} new exercise${pending.length - similarPending === 1 ? "" : "s"} to set up` : ""}.`
           : `${pending.length} new exercise${pending.length === 1 ? "" : "s"} still to set up.`
-        : "";
+        : unnamed.length > 0
+          ? `Name the new variation for ${unnamed.map((n) => n.name).join(", ")}.`
+          : "";
 
   return (
     <Page title="Review import" eyebrow={review.import.file_name}>
@@ -247,12 +250,12 @@ function ReviewForm({ review }: { review: ImportReview }) {
                   )}
                   <Warnings name={n} />
                 </span>
-                {n.exercise && n.exercise.variations.filter((v) => !v.archived).length > 1 && (
+                {n.exercise && (
                   <VariationSelect
                     exercise={n.exercise}
-                    value={choices[n.name]?.variationId}
-                    onChange={(variationId) => set(n.name, { ...choices[n.name], variationId })}
-                    label={`Variation for ${n.name}`}
+                    choice={choices[n.name]}
+                    onChange={(v) => set(n.name, { ...choices[n.name], ...v })}
+                    name={n.name}
                   />
                 )}
               </li>
@@ -367,31 +370,59 @@ function Warnings({ name }: { name: ImportName }) {
   );
 }
 
+const NEW_VARIATION = "__new__";
+
+/**
+ * The variation a mapped name is logged under: one of the exercise's variations,
+ * or "New variation…", which names one to create with the import.
+ */
 function VariationSelect({
   exercise,
-  value,
+  choice,
   onChange,
-  label,
+  name,
 }: {
-  exercise: ImportName["similar"][number];
-  value: string | undefined;
-  onChange: (id: string | undefined) => void;
-  label: string;
+  exercise: { variations: ImportName["similar"][number]["variations"] };
+  choice: Choice | undefined;
+  onChange: (v: Pick<Choice, "variationId" | "variationName">) => void;
+  name: string;
 }) {
   const options = exercise.variations.filter((v) => !v.archived);
+  const creating = choice?.variationName !== undefined;
+  const value = creating ? NEW_VARIATION : (choice?.variationId ?? options[0]?.id ?? NEW_VARIATION);
   return (
-    <Select value={value ?? options[0]?.id} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="w-48">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((v) => (
-          <SelectItem key={v.id} value={v.id}>
-            {v.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <>
+      <Select
+        value={value}
+        onValueChange={(v) =>
+          onChange(v === NEW_VARIATION ? { variationId: undefined, variationName: "" } : { variationId: v, variationName: undefined })
+        }
+      >
+        <SelectTrigger aria-label={`Variation for ${name}`} className="w-48">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((v) => (
+            <SelectItem key={v.id} value={v.id}>
+              {v.name}
+            </SelectItem>
+          ))}
+          {options.length > 0 && <SelectSeparator />}
+          <SelectItem value={NEW_VARIATION}>New variation…</SelectItem>
+        </SelectContent>
+      </Select>
+      {creating && (
+        <Input
+          aria-label={`New variation name for ${name}`}
+          placeholder="e.g. Neutral grip"
+          maxLength={80}
+          autoFocus
+          className="w-48"
+          value={choice?.variationName ?? ""}
+          onChange={(e) => onChange({ variationId: undefined, variationName: e.target.value })}
+        />
+      )}
+    </>
   );
 }
 
@@ -453,14 +484,7 @@ function SimilarChoice({ name, choice, onChange }: { name: ImportName; choice: C
             </SelectContent>
           </Select>
         )}
-        {choice?.action === "same" && picked.variations.filter((v) => !v.archived).length > 1 && (
-          <VariationSelect
-            exercise={picked}
-            value={choice.variationId}
-            onChange={(variationId) => onChange({ ...choice, variationId })}
-            label={`Variation for ${name.name}`}
-          />
-        )}
+        {choice?.action === "same" && <VariationSelect exercise={picked} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />}
         {choice?.action === "new" && (
           <MuscleGroupSelect name={name.name} value={choice.muscleGroupId} onChange={(muscleGroupId) => onChange({ action: "new", muscleGroupId })} />
         )}
@@ -507,24 +531,8 @@ function NewChoice({ name, choice, onChange }: { name: ImportName; choice: Choic
             ))}
           </SelectContent>
         </Select>
-        {choice?.action === "same" && mapped && mapped.variations.filter((v) => !v.archived).length > 1 && (
-          <Select
-            value={choice.variationId ?? mapped.variations.find((v) => !v.archived)?.id}
-            onValueChange={(variationId) => onChange({ ...choice, variationId })}
-          >
-            <SelectTrigger aria-label={`Variation for ${name.name}`} className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {mapped.variations
-                .filter((v) => !v.archived)
-                .map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {v.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+        {choice?.action === "same" && mapped && (
+          <VariationSelect exercise={mapped} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />
         )}
       </div>
     </div>
