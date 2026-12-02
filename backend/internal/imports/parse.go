@@ -131,10 +131,9 @@ func ParseRow(r Row) Parsed {
 	return p
 }
 
-// SplitSuperset is the one place that knows the superset notation, which is
-// provisional (root AGENTS.md §10, Open decisions). A ` + ` in the Name
-// (outside brackets) makes a superset row, one member per part. Amount and
-// Weight then hold one value per member separated by ` ; `, or a single value
+// SplitSuperset is the one place that knows the superset notation (root
+// AGENTS.md §10, Import format). A ` + ` in the Name (outside brackets)
+// makes a superset row, one member per part. Amount and Weight then hold one value per member separated by ` ; `, or a single value
 // that applies to every member. A row without ` + ` is one member and its
 // Amount and Weight are returned as they are.
 func SplitSuperset(name, amount, weight string) (names, amounts, weights []string, err error) {
