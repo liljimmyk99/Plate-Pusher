@@ -28,6 +28,7 @@ func toImportSummary(s store.ImportSummary) api.ImportSummary {
 		Id: fmtID(s.ID), FileName: s.FileName, Format: api.ImportFormat(s.Format), Status: api.ImportStatus(s.Status),
 		CreatedAt: tsOf(s.CreatedAt), Workouts: int(s.Workouts), Entries: int(s.Entries), Sets: int(s.Sets),
 		ProblemRows: int(s.ProblemRows), ExercisesCreated: int(s.ExercisesCreated), AliasesCreated: int(s.AliasesCreated),
+		RoutinesCreated: int(s.RoutinesCreated),
 	}
 }
 
@@ -260,6 +261,19 @@ func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestOb
 	if req.Body.Routine != nil {
 		c.Routine = *req.Body.Routine
 	}
+	if sr := req.Body.SaveRoutine; sr != nil {
+		save := &store.SaveRoutine{Name: sr.Name}
+		if save.GroupID, err = parseOptID("save_routine.group_id", sr.GroupId); err != nil {
+			return nil, err
+		}
+		if sr.FromDate != nil {
+			save.FromDate = sr.FromDate.Format("2006-01-02")
+		}
+		if sr.FromRoutine != nil {
+			save.FromRoutine = *sr.FromRoutine
+		}
+		c.SaveRoutine = save
+	}
 	for _, r := range req.Body.Resolutions {
 		res := store.ImportResolution{Name: r.Name, Action: string(r.Action)}
 		if res.ExerciseID, err = parseOptID("resolutions", r.ExerciseId); err != nil {
@@ -307,7 +321,7 @@ func (s *Server) GetImportUndoPreview(ctx context.Context, req api.GetImportUndo
 	}
 	return api.GetImportUndoPreview200JSONResponse(api.ImportUndoPreview{
 		Workouts: int(pv.Workouts), Entries: int(pv.Entries), Sets: int(pv.Sets),
-		Exercises: nonNil(pv.Exercises), Variations: nonNil(pv.Variations), Variants: nonNil(pv.Variants),
+		Routines: nonNil(pv.Routines), Exercises: nonNil(pv.Exercises), Variations: nonNil(pv.Variations), Variants: nonNil(pv.Variants),
 		Supersets: nonNil(pv.Supersets), Aliases: nonNil(pv.Aliases),
 	}), nil
 }

@@ -47,6 +47,7 @@ type ImportSummary struct {
 	ProblemRows      int64
 	ExercisesCreated int64
 	AliasesCreated   int64
+	RoutinesCreated  int64
 }
 
 // ImportStored is an import with its parsed rows.
@@ -61,12 +62,12 @@ type importPayload struct {
 	Rows []imports.Parsed `json:"rows"`
 }
 
-const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created`
+const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created`
 
 func scanImportSummary(sc interface{ Scan(...any) error }) (ImportSummary, error) {
 	var s ImportSummary
 	err := sc.Scan(&s.ID, &s.FileName, &s.Format, &s.Status, &s.CreatedAt, &s.Workouts, &s.Entries, &s.Sets,
-		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated)
+		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &s.RoutinesCreated)
 	return s, err
 }
 
@@ -107,7 +108,7 @@ func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, 
 	row := q.QueryRowContext(ctx, `SELECT `+importCols+`, payload, has_dates FROM imports WHERE id = ? AND user_id = ?`, id, userID)
 	var s ImportSummary
 	err := row.Scan(&s.ID, &s.FileName, &s.Format, &s.Status, &s.CreatedAt, &s.Workouts, &s.Entries, &s.Sets,
-		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &payload, &hasDates)
+		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &s.RoutinesCreated, &payload, &hasDates)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ImportStored{}, ErrNotFound
 	}
@@ -350,6 +351,18 @@ type ImportCommit struct {
 	Date        string // required when the file has no dates
 	Routine     string
 	Resolutions []ImportResolution
+	// SaveRoutine, when set, also saves one imported workout as a routine.
+	SaveRoutine *SaveRoutine
+}
+
+// SaveRoutine asks for a routine built from an imported workout.
+type SaveRoutine struct {
+	Name    string
+	GroupID *int64
+	// FromDate and FromRoutine pick the workout (by its date and the label it
+	// was imported under); empty means the first workout imported.
+	FromDate    string
+	FromRoutine string
 }
 
 // target is where a name's rows are logged.
@@ -393,6 +406,20 @@ func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCom
 				return ImportSummary{}, invalid("routine", "is at most 80 characters")
 			}
 			fileRoutine = r
+		}
+	}
+	var saveName string
+	if c.SaveRoutine != nil {
+		if saveName, err = cleanName("save_routine.name", c.SaveRoutine.Name); err != nil {
+			return ImportSummary{}, err
+		}
+		if err := checkRoutineGroup(ctx, tx, userID, c.SaveRoutine.GroupID); err != nil {
+			return ImportSummary{}, err
+		}
+		if c.SaveRoutine.FromDate != "" {
+			if err := validDate("save_routine.from_date", c.SaveRoutine.FromDate); err != nil {
+				return ImportSummary{}, err
+			}
 		}
 	}
 	names, err := ImportNames(ctx, tx, userID, rec.Rows)
@@ -450,10 +477,17 @@ func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCom
 		}
 	}
 	sum.Workouts, sum.Entries, sum.Sets = w.workoutCount, w.entries, w.sets
+	if c.SaveRoutine != nil {
+		made, err := w.saveRoutine(saveName, *c.SaveRoutine)
+		if err != nil {
+			return ImportSummary{}, err
+		}
+		sum.RoutinesCreated = made
+	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE imports SET status = 'imported', workouts = ?, entries = ?, sets = ?, problem_rows = ?,
-		        exercises_created = ?, aliases_created = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
-		sum.Workouts, sum.Entries, sum.Sets, sum.ProblemRows, sum.ExercisesCreated, sum.AliasesCreated, nowTS(), id, userID); err != nil {
+		        exercises_created = ?, aliases_created = ?, routines_created = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+		sum.Workouts, sum.Entries, sum.Sets, sum.ProblemRows, sum.ExercisesCreated, sum.AliasesCreated, sum.RoutinesCreated, nowTS(), id, userID); err != nil {
 		return ImportSummary{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -569,6 +603,9 @@ func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID
 type importWorkout struct {
 	id       int64
 	position int64
+	date     string
+	label    string      // the routine label it was imported under
+	items    []ItemInput // its entries in order, for saving it as a routine
 }
 
 type supersetTarget struct {
@@ -584,6 +621,7 @@ type importWriter struct {
 	importID int64
 
 	workouts     map[string]*importWorkout
+	order        []*importWorkout // in the order they were created
 	workoutCount int64
 	entries      int64
 	sets         int64
@@ -672,8 +710,9 @@ func (w *importWriter) workoutFor(date, routine string) (*importWorkout, error) 
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	iw := &importWorkout{id: id}
+	iw := &importWorkout{id: id, date: date, label: routine}
 	w.workouts[k] = iw
+	w.order = append(w.order, iw)
 	w.workoutCount++
 	return iw, nil
 }
@@ -742,6 +781,14 @@ func (w *importWriter) writeRow(p imports.Parsed, date, routine string, targets 
 	}
 	entryID, _ := res.LastInsertId()
 	w.entries++
+	switch {
+	case variantID != nil:
+		v := variantID.(int64)
+		wk.items = append(wk.items, ItemInput{VariantID: &v})
+	case supersetID != nil:
+		sid := supersetID.(int64)
+		wk.items = append(wk.items, ItemInput{SupersetID: &sid})
+	}
 	for i, pl := range plans {
 		for n, set := range pl.m.Sets {
 			var round any
@@ -772,6 +819,61 @@ func (w *importWriter) writeRow(p imports.Parsed, date, routine string, targets 
 		}
 	}
 	return true, nil
+}
+
+// saveRoutine saves one imported workout as a routine, or, when a routine of
+// that name exists already, leaves it alone and only links the workouts to
+// it. It returns how many routines it created (0 or 1).
+func (w *importWriter) saveRoutine(name string, r SaveRoutine) (int64, error) {
+	if len(w.order) == 0 {
+		return 0, invalid("save_routine", "needs at least one imported workout")
+	}
+	from := w.order[0]
+	if r.FromDate != "" {
+		from = nil
+		for _, wk := range w.order {
+			if wk.date == r.FromDate && (r.FromRoutine == "" || wk.label == r.FromRoutine) {
+				from = wk
+				break
+			}
+		}
+		if from == nil {
+			return 0, invalid("save_routine.from_date", "isn't one of the imported workouts")
+		}
+	}
+	// Workouts imported under the same label belong to the same routine.
+	link := func(routineID int64, routineName string) error {
+		for _, wk := range w.order {
+			if wk != from && (from.label == "" || wk.label != from.label) {
+				continue
+			}
+			if _, err := w.tx.ExecContext(w.ctx, `UPDATE workouts SET routine_id = ?, routine_name = ? WHERE id = ? AND user_id = ?`,
+				routineID, routineName, wk.id, w.userID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	var existing int64
+	var existingName string
+	err := w.tx.QueryRowContext(w.ctx, `SELECT id, name FROM routines WHERE user_id = ? AND lower(name) = lower(?) ORDER BY id LIMIT 1`, w.userID, name).Scan(&existing, &existingName)
+	if err == nil {
+		return 0, link(existing, existingName) // leave it alone
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	if len(from.items) == 0 {
+		return 0, invalid("save_routine", "that workout has no exercises to save")
+	}
+	id, err := insertRoutine(w.ctx, w.tx, w.userID, name, r.GroupID, nil, from.items)
+	if err != nil {
+		return 0, err
+	}
+	if err := recordCreated(w.ctx, w.tx, w.importID, w.userID, "routine", id); err != nil {
+		return 0, err
+	}
+	return 1, link(id, name)
 }
 
 // supersetFor finds the superset with exactly these members (same variation,
@@ -843,8 +945,8 @@ func (w *importWriter) supersetFor(plans []memberPlan) (supersetTarget, error) {
 // logged, and the names of the plan rows it created that nothing else uses
 // (those go only when the undo isn't asked to keep exercises).
 type UndoPreview struct {
-	Workouts, Entries, Sets                             int64
-	Exercises, Variations, Supersets, Variants, Aliases []string
+	Workouts, Entries, Sets                                       int64
+	Routines, Exercises, Variations, Supersets, Variants, Aliases []string
 }
 
 // undoStep deletes one kind of created row, but only when nothing else uses
@@ -855,6 +957,8 @@ type undoStep struct {
 }
 
 var undoSteps = []undoStep{
+	// A routine the import saved goes first: it would keep its exercises in use.
+	{"routine", "routines", `routines.name`, `1 = 1`},
 	// Supersets first (their variants go with them), then loose variants, then
 	// variations, aliases and exercises.
 	{"superset", "supersets",
@@ -883,7 +987,7 @@ func undoTx(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored, kee
 	if _, err := tx.ExecContext(ctx, `DELETE FROM workouts WHERE import_id = ? AND user_id = ?`, rec.ID, userID); err != nil {
 		return pv, err
 	}
-	if !keep {
+	{
 		created := map[string][]int64{}
 		rows, err := tx.QueryContext(ctx, `SELECT kind, ref_id FROM import_created WHERE import_id = ? AND user_id = ? ORDER BY ref_id`, rec.ID, userID)
 		if err != nil {
@@ -903,6 +1007,9 @@ func undoTx(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored, kee
 			return pv, err
 		}
 		for _, st := range undoSteps {
+			if keep && st.kind != "routine" {
+				continue // a routine always goes; the rest stays as library items
+			}
 			ids := created[st.kind]
 			sort.Slice(ids, func(a, b int) bool { return ids[a] > ids[b] })
 			for _, ref := range ids {
@@ -919,6 +1026,8 @@ func undoTx(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored, kee
 					return pv, err
 				}
 				switch st.kind {
+				case "routine":
+					pv.Routines = append(pv.Routines, name.String)
 				case "superset":
 					pv.Supersets = append(pv.Supersets, name.String)
 				case "variant":
@@ -983,7 +1092,7 @@ func UndoImport(ctx context.Context, db *sql.DB, userID, id int64, keepExercises
 		return ImportSummary{}, err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE imports SET status = 'undone', workouts = 0, entries = 0, sets = 0, exercises_created = 0, aliases_created = 0, updated_at = ?
+		`UPDATE imports SET status = 'undone', workouts = 0, entries = 0, sets = 0, exercises_created = 0, aliases_created = 0, routines_created = 0, updated_at = ?
 		  WHERE id = ? AND user_id = ?`, nowTS(), id, userID); err != nil {
 		return ImportSummary{}, err
 	}

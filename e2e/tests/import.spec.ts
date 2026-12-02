@@ -147,6 +147,47 @@ test("undo can delete the workouts and keep the exercises the import created", a
   await api.dispose();
 });
 
+test("an import can also be saved as a routine, which undo removes", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  await makeExercise(api, "Bicep Curl", "Arms");
+  await makeExercise(api, "Tricep Pushdown", "Arms");
+  await upload(page, "log.md", md([
+    "2026-03-02 | Arms | Bicep Curl + Tricep Pushdown | 3x12 ; 3x10 | 30 ; 60 | ",
+    "2026-03-02 | Arms | Cable Fly | 3x12 | 30 | ",
+  ]));
+  await chooseGroup(page, "Cable Fly", "Chest");
+  const section = page.getByRole("region", { name: "Save as a routine too" });
+  await section.getByRole("switch", { name: "Save as a routine too" }).click();
+  await expect(section.getByLabel("Routine name")).toHaveValue("Arms");
+  await section.getByLabel("Routine name").fill("My Arms Day");
+  await importButton(page).click();
+  await expect(heading(page)).toHaveText("Import done");
+  await expect(page.getByRole("list", { name: "Import result" })).toContainText("1 routine saved");
+
+  // The routine lists the workout's exercises in order, and the workout points at it.
+  const routines = await api.json<{ items: { id: string; name: string; item_count: number }[] }>("GET", "/v1/routines");
+  expect(routines.items).toMatchObject([{ name: "My Arms Day", item_count: 2 }]);
+  const detail = await api.json<any>("GET", `/v1/routines/${routines.items[0].id}`);
+  expect(detail.items[0].superset.members.map((m: any) => m.variant.exercise_name)).toEqual(["Bicep Curl", "Tricep Pushdown"]);
+  expect(detail.items[1].variant.exercise_name).toBe("Cable Fly");
+  const list = await api.json<{ items: { routine_id: string; routine_name: string }[] }>("GET", "/v1/workouts");
+  expect(list.items[0]).toMatchObject({ routine_id: routines.items[0].id, routine_name: "My Arms Day" });
+  await page.goto("/routines");
+  await expect(page.getByText("My Arms Day").first()).toBeVisible();
+
+  // Undo names the routine and removes it with the workouts, even when the exercises are kept.
+  await page.goto("/import");
+  await page.getByRole("button", { name: "Undo import log.md" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByRole("region", { name: "Routine" })).toContainText("My Arms Day");
+  await confirm.getByRole("button", { name: "Undo, keep exercises" }).click();
+  await expect(confirm).toBeHidden();
+  expect((await api.json<{ items: unknown[] }>("GET", "/v1/routines")).items).toHaveLength(0);
+  const exercises = await api.json<{ items: { name: string }[] }>("GET", "/v1/exercises");
+  expect(exercises.items.map((e) => e.name).sort()).toEqual(["Bicep Curl", "Cable Fly", "Tricep Pushdown"]);
+  await api.dispose();
+});
+
 test("'Different' creates a new exercise instead of merging", async ({ signedIn: page, account }) => {
   const api = await Api.as(account);
   await makeExercise(api, "Bench Press", "Chest");

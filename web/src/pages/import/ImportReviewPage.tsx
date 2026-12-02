@@ -9,6 +9,8 @@ import {
   useExercises,
   useImportReview,
   useMuscleGroups,
+  useRoutineGroups,
+  useRoutines,
   type ImportName,
   type ImportReview,
 } from "@/api";
@@ -24,7 +26,9 @@ import { describeMember } from "@/lib/importText";
 import { localToday } from "@/lib/dates";
 import { toast } from "@/lib/toast";
 import { Page } from "../Page";
-import { buildCommit, pendingNames, previewCounts, type Choice, type Choices } from "./choices";
+import { Switch } from "@/components/ui/switch";
+import { GroupSelect } from "../routines/GroupSelect";
+import { buildCommit, pendingNames, previewCounts, workoutsOf, type Choice, type Choices } from "./choices";
 import { ImportSteps } from "./ImportSteps";
 import { UndoImportDialog } from "./UndoImportDialog";
 
@@ -65,12 +69,23 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const [choices, setChoices] = useState<Choices>({});
   const [date, setDate] = useState(localToday());
   const [routine, setRoutine] = useState("");
+  const [saveOn, setSaveOn] = useState(false);
+  const [saveName, setSaveName] = useState<string | null>(null); // null until typed: follows the file's routine name
+  const [saveGroup, setSaveGroup] = useState<string | null>(null);
+  const [saveFrom, setSaveFrom] = useState(0);
+  const routineGroups = useRoutineGroups();
+  const routines = useRoutines();
+  const workouts = useMemo(() => workoutsOf(review), [review]);
+  const suggestedName = review.needs_date ? routine : (workouts[0]?.routine ?? "");
+  const routineName = (saveName ?? suggestedName).trim();
+  const routineExists = saveOn && routineName !== "" && (routines.data ?? []).some((r) => r.name.toLowerCase() === routineName.toLowerCase());
 
   const counts = useMemo(() => previewCounts(review), [review]);
   const pending = pendingNames(review.names, choices);
   const similarPending = pending.filter((n) => n.kind === "similar").length;
   const dateOk = !review.needs_date || /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const canImport = pending.length === 0 && dateOk && counts.workouts > 0 && !commit.isPending;
+  const routineOk = !saveOn || routineName !== "";
+  const canImport = pending.length === 0 && dateOk && routineOk && counts.workouts > 0 && !commit.isPending;
 
   const set = (name: string, c: Choice) => setChoices((all) => ({ ...all, [name]: c }));
   const similar = review.names.filter((n) => n.kind === "similar");
@@ -81,7 +96,10 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const errors = fieldErrors(commit.error);
 
   function submit() {
-    commit.mutate(buildCommit(review, choices, { date, routine }), {
+    const save = saveOn
+      ? { name: routineName, groupId: saveGroup, from: workouts.length > 1 ? workouts[saveFrom] : undefined }
+      : undefined;
+    commit.mutate(buildCommit(review, choices, { date, routine }, save), {
       onSuccess: (sum) => {
         toast(`Imported ${sum.workouts} workout${sum.workouts === 1 ? "" : "s"}`);
         navigate(`/import/${review.import.id}`);
@@ -91,6 +109,8 @@ function ReviewForm({ review }: { review: ImportReview }) {
 
   const blockedReason = !dateOk
     ? "Choose the workout's date."
+    : !routineOk
+      ? "Name the routine, or turn off Save as a routine too."
     : counts.workouts === 0
       ? "There is nothing to import: every row is a problem."
       : pending.length > 0
@@ -126,6 +146,59 @@ function ReviewForm({ review }: { review: ImportReview }) {
           </div>
         </SectionCard>
       )}
+
+      <SectionCard
+        title="Save as a routine too"
+        description="Besides logging the workout, keep its exercises as a routine you can start again. The targets stay on the exercises; the routine only lists them."
+        action={<Switch checked={saveOn} onCheckedChange={setSaveOn} aria-label="Save as a routine too" />}
+      >
+        {saveOn ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap gap-4">
+              <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                Routine name
+                <Input
+                  value={saveName ?? suggestedName}
+                  maxLength={80}
+                  onChange={(e) => setSaveName(e.target.value)}
+                  placeholder="e.g. Pull day"
+                  className="w-64"
+                  aria-invalid={routineName === "" ? true : undefined}
+                />
+              </label>
+              <GroupSelect groups={routineGroups.data ?? []} value={saveGroup} onChange={setSaveGroup} />
+              {workouts.length > 1 && (
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                  Build it from
+                  <Select value={String(saveFrom)} onValueChange={(v) => setSaveFrom(Number(v))}>
+                    <SelectTrigger aria-label="Build the routine from" className="w-64">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workouts.map((w, i) => (
+                        <SelectItem key={`${w.date}-${w.routine}`} value={String(i)}>
+                          {w.routine ? `${w.date} · ${w.routine}` : w.date}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+              )}
+            </div>
+            {routineExists ? (
+              <p className="m-0 text-[13px] text-muted-foreground">
+                {`You already have a routine called ${routineName}. Nothing will be created or changed; the imported workouts will be linked to it.`}
+              </p>
+            ) : (
+              <p className="m-0 text-[13px] text-muted-foreground">
+                Undoing this import also removes the routine.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="m-0 text-[13px] text-muted-foreground">Off: the file is only logged as workouts.</p>
+        )}
+      </SectionCard>
 
       {similar.length > 0 && (
         <SectionCard
@@ -466,6 +539,7 @@ function ImportResult({ review }: { review: ImportReview }) {
             <li>{`${i.sets} sets`}</li>
             <li>{`${i.exercises_created} new exercise${i.exercises_created === 1 ? "" : "s"}`}</li>
             <li>{`${i.aliases_created} alias${i.aliases_created === 1 ? "" : "es"} saved`}</li>
+            {i.routines_created > 0 && <li>{`${i.routines_created} routine saved`}</li>}
             <li>{`${i.problem_rows} row${i.problem_rows === 1 ? "" : "s"} skipped`}</li>
           </ul>
         ) : (
