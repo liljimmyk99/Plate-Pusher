@@ -174,3 +174,42 @@ func TestImportCSVAndTemplate(t *testing.T) {
 		t.Fatalf("%+v", sum)
 	}
 }
+
+func TestUndoPreviewAndKeepExercisesOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	g := firstGroup(t, a, tokMember)
+	commit := func() string {
+		rec := a.upload(tokMember, "log.md", []byte("| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Cable Fly | 3x12 | 30 |\n"))
+		var rv api.ImportReview
+		json.Unmarshal(rec.Body.Bytes(), &rv)
+		a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_id": g}}}, 200, nil)
+		return rv.Import.Id
+	}
+	id := commit()
+	var pv api.ImportUndoPreview
+	a.jsonCall("GET", "/v1/imports/"+id+"/undo-preview", tokMember, nil, 200, &pv)
+	if pv.Workouts != 1 || pv.Sets != 3 || len(pv.Exercises) != 1 || pv.Exercises[0] != "Cable Fly" || len(pv.Aliases) != 0 || pv.Supersets == nil {
+		t.Fatalf("preview = %+v", pv)
+	}
+	wantError(t, a.call("GET", "/v1/imports/"+id+"/undo-preview", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	// Keep the exercises: only the workouts go.
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+id+"/undo", tokMember, map[string]any{"keep_exercises": true}, 200, &sum)
+	if sum.Status != "undone" {
+		t.Fatalf("%+v", sum)
+	}
+	var exs api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &exs)
+	if len(exs.Items) != 1 || exs.Items[0].Name != "Cable Fly" {
+		t.Fatalf("exercises = %+v", exs.Items)
+	}
+	wantError(t, a.call("GET", "/v1/imports/"+id+"/undo-preview", tokMember, ""), 409, "import_not_undoable")
+	// No body keeps today's behaviour: the exercise goes too.
+	a.jsonCall("DELETE", "/v1/exercises/"+exs.Items[0].Id, tokMember, nil, 204, nil)
+	id2 := commit()
+	a.jsonCall("POST", "/v1/imports/"+id2+"/undo", tokMember, nil, 200, &sum)
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &exs)
+	if len(exs.Items) != 0 {
+		t.Fatalf("exercises after a plain undo = %+v", exs.Items)
+	}
+}

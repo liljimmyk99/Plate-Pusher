@@ -839,71 +839,147 @@ func (w *importWriter) supersetFor(plans []memberPlan) (supersetTarget, error) {
 	return st, nil
 }
 
-// UndoImport removes everything an import created, in one transaction: its
-// workouts first, then the supersets, variants, variations, aliases and
-// exercises it created that nothing else uses.
-func UndoImport(ctx context.Context, db *sql.DB, userID, id int64) (ImportSummary, error) {
+// UndoPreview is what undoing an import would remove: the counts of what it
+// logged, and the names of the plan rows it created that nothing else uses
+// (those go only when the undo isn't asked to keep exercises).
+type UndoPreview struct {
+	Workouts, Entries, Sets                             int64
+	Exercises, Variations, Supersets, Variants, Aliases []string
+}
+
+// undoStep deletes one kind of created row, but only when nothing else uses
+// it. name selects its display name under the same condition, so the preview
+// lists exactly what the delete then removes.
+type undoStep struct {
+	kind, table, name, cond string
+}
+
+var undoSteps = []undoStep{
+	// Supersets first (their variants go with them), then loose variants, then
+	// variations, aliases and exercises.
+	{"superset", "supersets",
+		`coalesce(supersets.name, (SELECT group_concat(e.name, ' + ') FROM superset_members m
+		   JOIN variants v ON v.id = m.variant_id JOIN exercises e ON e.id = v.exercise_id WHERE m.superset_id = supersets.id))`,
+		`NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.superset_id = supersets.id)
+		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.superset_id = supersets.id)`},
+	{"variant", "variants",
+		`(SELECT e.name FROM exercises e WHERE e.id = variants.exercise_id) || ' · ' ||
+		 (SELECT va.name FROM variations va WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
+		`NOT EXISTS (SELECT 1 FROM logged_sets s WHERE s.variant_id = variants.id)
+		 AND NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.variant_id = variants.id OR e.swapped_from_variant_id = variants.id)
+		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.variant_id = variants.id)`},
+	{"variation", "variations",
+		`(SELECT e.name FROM exercises e WHERE e.id = variations.exercise_id) || ' · ' || variations.name`,
+		`NOT EXISTS (SELECT 1 FROM variants v WHERE v.variation_id = variations.id)`},
+	{"alias", "exercise_aliases", `exercise_aliases.alias`, `1 = 1`},
+	{"exercise", "exercises", `exercises.name`, `NOT EXISTS (SELECT 1 FROM variants v WHERE v.exercise_id = exercises.id)`},
+}
+
+// undoTx deletes an import's workouts and, unless keep, the plan rows it
+// created that nothing else uses, and returns what it removed. It marks
+// nothing; the caller commits (undo) or rolls back (preview).
+func undoTx(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored, keep bool) (UndoPreview, error) {
+	pv := UndoPreview{Workouts: rec.Workouts, Entries: rec.Entries, Sets: rec.Sets}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM workouts WHERE import_id = ? AND user_id = ?`, rec.ID, userID); err != nil {
+		return pv, err
+	}
+	if !keep {
+		created := map[string][]int64{}
+		rows, err := tx.QueryContext(ctx, `SELECT kind, ref_id FROM import_created WHERE import_id = ? AND user_id = ? ORDER BY ref_id`, rec.ID, userID)
+		if err != nil {
+			return pv, err
+		}
+		for rows.Next() {
+			var kind string
+			var ref int64
+			if err := rows.Scan(&kind, &ref); err != nil {
+				rows.Close()
+				return pv, err
+			}
+			created[kind] = append(created[kind], ref)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return pv, err
+		}
+		for _, st := range undoSteps {
+			ids := created[st.kind]
+			sort.Slice(ids, func(a, b int) bool { return ids[a] > ids[b] })
+			for _, ref := range ids {
+				var name sql.NullString
+				err := tx.QueryRowContext(ctx,
+					`SELECT `+st.name+` FROM `+st.table+` WHERE id = ? AND user_id = ? AND `+st.cond, ref, userID).Scan(&name)
+				if errors.Is(err, sql.ErrNoRows) {
+					continue // used by something else, or already gone with its superset
+				}
+				if err != nil {
+					return pv, err
+				}
+				if _, err := tx.ExecContext(ctx, `DELETE FROM `+st.table+` WHERE id = ? AND user_id = ? AND `+st.cond, ref, userID); err != nil {
+					return pv, err
+				}
+				switch st.kind {
+				case "superset":
+					pv.Supersets = append(pv.Supersets, name.String)
+				case "variant":
+					pv.Variants = append(pv.Variants, name.String)
+				case "variation":
+					pv.Variations = append(pv.Variations, name.String)
+				case "alias":
+					pv.Aliases = append(pv.Aliases, name.String)
+				case "exercise":
+					pv.Exercises = append(pv.Exercises, name.String)
+				}
+			}
+		}
+	}
+	// What was kept belongs to the library now: nothing ties it to the import.
+	_, err := tx.ExecContext(ctx, `DELETE FROM import_created WHERE import_id = ? AND user_id = ?`, rec.ID, userID)
+	return pv, err
+}
+
+func importedForUndo(ctx context.Context, tx *sql.Tx, userID, id int64) (ImportStored, error) {
+	rec, err := GetImport(ctx, tx, userID, id)
+	if err != nil {
+		return rec, err
+	}
+	if rec.Status != ImportImported {
+		return rec, conflict("import_not_undoable", "Only an imported file can be undone.")
+	}
+	return rec, nil
+}
+
+// PreviewUndo lists what undoing an import (removing the exercises it
+// created) would delete. It runs the real undo and rolls it back, so the list
+// is exactly what the undo removes. It writes nothing.
+func PreviewUndo(ctx context.Context, db *sql.DB, userID, id int64) (UndoPreview, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return UndoPreview{}, err
+	}
+	defer tx.Rollback()
+	rec, err := importedForUndo(ctx, tx, userID, id)
+	if err != nil {
+		return UndoPreview{}, err
+	}
+	return undoTx(ctx, tx, userID, rec, false)
+}
+
+// UndoImport removes an import in one transaction: its workouts always, and,
+// unless keepExercises, the supersets, variants, variations, aliases and
+// exercises it created that nothing else uses. With keepExercises those stay
+// as ordinary library items.
+func UndoImport(ctx context.Context, db *sql.DB, userID, id int64, keepExercises bool) (ImportSummary, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return ImportSummary{}, err
 	}
 	defer tx.Rollback()
-	rec, err := GetImport(ctx, tx, userID, id)
+	rec, err := importedForUndo(ctx, tx, userID, id)
 	if err != nil {
 		return ImportSummary{}, err
 	}
-	if rec.Status != ImportImported {
-		return ImportSummary{}, conflict("import_not_undoable", "Only an imported file can be undone.")
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM workouts WHERE import_id = ? AND user_id = ?`, id, userID); err != nil {
-		return ImportSummary{}, err
-	}
-	created := map[string][]int64{}
-	rows, err := tx.QueryContext(ctx, `SELECT kind, ref_id FROM import_created WHERE import_id = ? AND user_id = ? ORDER BY ref_id`, id, userID)
-	if err != nil {
-		return ImportSummary{}, err
-	}
-	for rows.Next() {
-		var kind string
-		var ref int64
-		if err := rows.Scan(&kind, &ref); err != nil {
-			rows.Close()
-			return ImportSummary{}, err
-		}
-		created[kind] = append(created[kind], ref)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return ImportSummary{}, err
-	}
-	// Supersets first (their variants go with them), then loose variants, then
-	// variations, aliases and exercises. Each is deleted only when unused.
-	steps := []struct {
-		kind, sql string
-	}{
-		{"superset", `DELETE FROM supersets WHERE id = ? AND user_id = ?
-			AND NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.superset_id = supersets.id)
-			AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.superset_id = supersets.id)`},
-		{"variant", `DELETE FROM variants WHERE id = ? AND user_id = ?
-			AND NOT EXISTS (SELECT 1 FROM logged_sets s WHERE s.variant_id = variants.id)
-			AND NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.variant_id = variants.id OR e.swapped_from_variant_id = variants.id)
-			AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.variant_id = variants.id)`},
-		{"variation", `DELETE FROM variations WHERE id = ? AND user_id = ?
-			AND NOT EXISTS (SELECT 1 FROM variants v WHERE v.variation_id = variations.id)`},
-		{"alias", `DELETE FROM exercise_aliases WHERE id = ? AND user_id = ?`},
-		{"exercise", `DELETE FROM exercises WHERE id = ? AND user_id = ?
-			AND NOT EXISTS (SELECT 1 FROM variants v WHERE v.exercise_id = exercises.id)`},
-	}
-	for _, st := range steps {
-		ids := created[st.kind]
-		sort.Slice(ids, func(a, b int) bool { return ids[a] > ids[b] })
-		for _, ref := range ids {
-			if _, err := tx.ExecContext(ctx, st.sql, ref, userID); err != nil {
-				return ImportSummary{}, err
-			}
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM import_created WHERE import_id = ? AND user_id = ?`, id, userID); err != nil {
+	if _, err := undoTx(ctx, tx, userID, rec, keepExercises); err != nil {
 		return ImportSummary{}, err
 	}
 	if _, err := tx.ExecContext(ctx,

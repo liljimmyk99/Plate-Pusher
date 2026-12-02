@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
@@ -234,7 +235,7 @@ func TestCommitAndUndoLeaveTheDatabaseAsItWas(t *testing.T) {
 		wantRule(t, err, "import_committed")
 	}
 
-	undone, err := UndoImport(ctx, f.h.db, f.u, rec.ID)
+	undone, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +246,7 @@ func TestCommitAndUndoLeaveTheDatabaseAsItWas(t *testing.T) {
 		t.Fatalf("undo left changes:\nBEFORE\n%s\nAFTER\n%s", before, after)
 	}
 	// A second undo is refused; the undone record can be removed.
-	_, err = UndoImport(ctx, f.h.db, f.u, rec.ID)
+	_, err = UndoImport(ctx, f.h.db, f.u, rec.ID, false)
 	wantRule(t, err, "import_not_undoable")
 	if err := DeleteImport(ctx, f.h.db, f.u, rec.ID); err != nil {
 		t.Fatal(err)
@@ -266,7 +267,7 @@ func TestUndoKeepsWhatLaterWorkUses(t *testing.T) {
 	if _, _, err := CreateVariant(ctx, f.h.db, f.u, straight(ex[0].Variations[0].ID, 4, 8, 2000)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID); err != nil {
+	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	// The workout and the imported variant are gone, but the exercise stays: it has a variant now.
@@ -343,7 +344,7 @@ func TestImportResolutionsAreChecked(t *testing.T) {
 	if _, err := CommitImport(ctx, f.h.db, other, rec.ID, ImportCommit{}); err != ErrNotFound {
 		t.Fatalf("commit: %v", err)
 	}
-	if _, err := UndoImport(ctx, f.h.db, other, rec.ID); err != ErrNotFound {
+	if _, err := UndoImport(ctx, f.h.db, other, rec.ID, false); err != ErrNotFound {
 		t.Fatalf("undo: %v", err)
 	}
 	if err := DeleteImport(ctx, f.h.db, other, rec.ID); err != ErrNotFound {
@@ -383,6 +384,11 @@ func TestMapToExistingExerciseAndVariation(t *testing.T) {
 	if got["Incline"] != "3x10" || got["Flat"] != "3x5" || got["Standard"] != "3x10" {
 		t.Fatalf("variants = %v", got)
 	}
+	// A variation made on an existing exercise is listed (and removed) on its own.
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil || len(pv.Variations) != 1 || pv.Variations[0] != "Bench Press · Flat" || len(pv.Exercises) != 0 {
+		t.Fatalf("preview = %+v %v", pv, err)
+	}
 }
 
 func asRuleDetails(err error) []ErrorDetail {
@@ -390,4 +396,126 @@ func asRuleDetails(err error) []ErrorDetail {
 		return re.Details
 	}
 	return nil
+}
+
+func TestUndoPreviewListsExactlyWhatUndoDeletes(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, importFile)
+	if _, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID); err == nil {
+		t.Fatal("previewed an import still in review")
+	} else {
+		wantRule(t, err, "import_not_undoable")
+	}
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: allResolutions(f)}); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, f.h.db)
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot(t, f.h.db) != before {
+		t.Fatal("a preview changed data")
+	}
+	if pv.Workouts != 2 || pv.Entries != 7 || pv.Sets == 0 {
+		t.Fatalf("counts = %+v", pv)
+	}
+	sort.Strings(pv.Exercises)
+	if strings.Join(pv.Exercises, ",") != "Cable Fly,Dip,Hammer Curl,Nonsense,Plank" && strings.Join(pv.Exercises, ",") != "Cable Fly,Dip,Hammer Curl,Plank" {
+		t.Fatalf("exercises = %v", pv.Exercises)
+	}
+	if strings.Join(pv.Aliases, ",") != "Bench-Press" {
+		t.Fatalf("aliases = %v", pv.Aliases)
+	}
+	if len(pv.Supersets) != 1 || pv.Supersets[0] != "Bicep Curl + Tricep Pushdown" {
+		t.Fatalf("supersets = %v", pv.Supersets)
+	}
+	// A new exercise's first variation goes with the exercise, so it isn't listed on its own.
+	if len(pv.Variations) != 0 {
+		t.Fatalf("variations = %v", pv.Variations)
+	}
+	hasVariant := func(want string) bool {
+		for _, v := range pv.Variants {
+			if v == want {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasVariant("Cable Fly · Standard · 3x12") || !hasVariant("Pull Up · Standard · 3x8") {
+		t.Fatalf("variants = %v", pv.Variants)
+	}
+	// The undo then removes exactly those exercises.
+	if _, err := UndoImport(ctx, f.h.db, f.u, rec.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range pv.Exercises {
+		var n int
+		f.h.db.QueryRow(`SELECT count(*) FROM exercises WHERE user_id = ? AND name = ?`, f.u, name).Scan(&n)
+		if n != 0 {
+			t.Fatalf("%s survived", name)
+		}
+	}
+}
+
+func TestUndoPreviewLeavesOutWhatLaterWorkUses(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, "| Name | Amount | Weight |\n|---|---|---|\n| Cable Fly | 3x12 | 30 |\n")
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Date: "2025-04-01",
+		Resolutions: []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])}}}); err != nil {
+		t.Fatal(err)
+	}
+	ex, _ := ListExercises(ctx, f.h.db, f.u, ExerciseFilter{Query: "Cable Fly"})
+	mustVariant(t, f.h, f.u, straight(ex[0].Variations[0].ID, 4, 8, 2000))
+	pv, err := PreviewUndo(ctx, f.h.db, f.u, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pv.Exercises) != 0 || len(pv.Variants) != 1 || pv.Variants[0] != "Cable Fly · Standard · 3x12" {
+		t.Fatalf("preview = %+v (the exercise stays: a later variant uses it)", pv)
+	}
+}
+
+func TestUndoCanKeepTheExercises(t *testing.T) {
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, importFile)
+	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: allResolutions(f)}); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string) (n int) { f.h.db.QueryRow(q, f.u).Scan(&n); return }
+	exercises := count(`SELECT count(*) FROM exercises WHERE user_id = ?`)
+	variants := count(`SELECT count(*) FROM variants WHERE user_id = ?`)
+	supersets := count(`SELECT count(*) FROM supersets WHERE user_id = ?`)
+	aliases := count(`SELECT count(*) FROM exercise_aliases WHERE user_id = ?`)
+	targets := count(`SELECT count(*) FROM variant_targets WHERE user_id = ?`)
+
+	sum, err := UndoImport(ctx, f.h.db, f.u, rec.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Status != ImportUndone || sum.Workouts != 0 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	for _, q := range []string{`SELECT count(*) FROM workouts WHERE user_id = ?`, `SELECT count(*) FROM workout_entries WHERE user_id = ?`,
+		`SELECT count(*) FROM logged_sets WHERE user_id = ?`} {
+		if n := count(q); n != 0 {
+			t.Fatalf("%s = %d", q, n)
+		}
+	}
+	if count(`SELECT count(*) FROM exercises WHERE user_id = ?`) != exercises || count(`SELECT count(*) FROM variants WHERE user_id = ?`) != variants ||
+		count(`SELECT count(*) FROM supersets WHERE user_id = ?`) != supersets || count(`SELECT count(*) FROM exercise_aliases WHERE user_id = ?`) != aliases ||
+		count(`SELECT count(*) FROM variant_targets WHERE user_id = ?`) != targets {
+		t.Fatal("kept exercises, variants, supersets, aliases or targets were removed")
+	}
+	if n := count(`SELECT count(*) FROM import_created WHERE user_id = ?`); n != 0 {
+		t.Fatalf("kept rows still tied to the import: %d", n)
+	}
+	// They are ordinary library items now: the alias still matches the next import.
+	m, _ := MatchNames(ctx, f.h.db, f.u, []string{"Bench-Press", "Cable Fly"})
+	if m[0].Kind != MatchAlias || m[1].Kind != MatchExact {
+		t.Fatalf("matches = %+v", m)
+	}
 }

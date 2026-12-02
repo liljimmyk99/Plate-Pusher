@@ -288,9 +288,26 @@ func (s *Server) UndoImport(ctx context.Context, req api.UndoImportRequestObject
 	if err != nil {
 		return nil, err
 	}
-	sum, err := store.UndoImport(ctx, s.data, uid, id)
+	keep := req.Body != nil && req.Body.KeepExercises != nil && *req.Body.KeepExercises
+	sum, err := store.UndoImport(ctx, s.data, uid, id, keep)
 	if err != nil {
 		return nil, err
 	}
 	return api.UndoImport200JSONResponse(toImportSummary(sum)), nil
+}
+
+func (s *Server) GetImportUndoPreview(ctx context.Context, req api.GetImportUndoPreviewRequestObject) (api.GetImportUndoPreviewResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	pv, err := store.PreviewUndo(ctx, s.data, uid, id)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetImportUndoPreview200JSONResponse(api.ImportUndoPreview{
+		Workouts: int(pv.Workouts), Entries: int(pv.Entries), Sets: int(pv.Sets),
+		Exercises: nonNil(pv.Exercises), Variations: nonNil(pv.Variations), Variants: nonNil(pv.Variants),
+		Supersets: nonNil(pv.Supersets), Aliases: nonNil(pv.Aliases),
+	}), nil
 }

@@ -6,29 +6,18 @@ import {
   useDeleteImport,
   useDownloadTemplate,
   useImports,
-  useUndoImport,
-  useUploadImport,
+    useUploadImport,
   type ImportSummary,
 } from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { shortDate } from "@/lib/dates";
-import { toast } from "@/lib/toast";
 import { Page } from "../Page";
 import { ImportSteps } from "./ImportSteps";
+import { UndoImportDialog } from "./UndoImportDialog";
 
 const ACCEPT = ".md,.markdown,.xlsx,.csv";
 
@@ -99,7 +88,6 @@ function summaryLine(i: ImportSummary): string {
 
 function PastImports() {
   const imports = useImports();
-  const undo = useUndoImport();
   const remove = useDeleteImport();
   const [confirm, setConfirm] = useState<ImportSummary | null>(null);
 
@@ -143,31 +131,8 @@ function PastImports() {
           ))}
         </ul>
       )}
-      {(undo.isError || remove.isError) && <ErrorAlert>{errorMessage(undo.error ?? remove.error)}</ErrorAlert>}
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{`Undo import of ${confirm?.file_name ?? ""}?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm
-                ? `This deletes the ${confirm.workouts} workout${confirm.workouts === 1 ? "" : "s"} it added and any exercises it created that nothing else uses. Your other data isn't touched.`
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const target = confirm;
-                setConfirm(null);
-                if (target) undo.mutate(target.id, { onSuccess: () => toast("Import undone") });
-              }}
-            >
-              Undo import
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {remove.isError && <ErrorAlert>{errorMessage(remove.error)}</ErrorAlert>}
+      {confirm && <UndoImportDialog importId={confirm.id} fileName={confirm.file_name} open onClose={() => setConfirm(null)} />}
     </SectionCard>
   );
 }

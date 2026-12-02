@@ -108,13 +108,42 @@ test("imports a Markdown table with a similar name, then undoes it", async ({ si
 
   // Undo removes everything the import added: workouts, new exercises and the alias.
   await page.getByRole("button", { name: "Undo import log.md" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Undo import" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("deletes 1 workout");
+  await expect(confirm.getByRole("region", { name: "Exercises" }).getByRole("listitem")).toHaveText(["Chin Up", "Lat Row", "Cable Fly"]);
+  await expect(confirm.getByRole("region", { name: /Saved names/ })).toContainText("Bench-Press");
+  await expect(confirm.getByRole("button", { name: "Undo, keep exercises" })).toBeVisible();
+  await confirm.getByRole("button", { name: "Undo and remove exercises" }).click();
   await expect(page.getByRole("listitem", { name: "log.md" })).toContainText("Undone");
   expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(0);
   const after = await api.json<{ items: { name: string }[] }>("GET", "/v1/exercises");
   expect(after.items.map((e) => e.name).sort()).toEqual(before.items.map((e) => e.name).sort());
   await page.getByLabel("Choose a file to import").setInputFiles({ name: "third.md", mimeType: "text/plain", buffer: FILE });
   await expect(page.getByRole("region", { name: "Similar names · same exercise?" })).toBeVisible();
+  await api.dispose();
+});
+
+test("undo can delete the workouts and keep the exercises the import created", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  await upload(page, "log.md", md(["2026-03-02 | Push | Cable Fly | 3x12 | 30 | "]));
+  await chooseGroup(page, "Cable Fly", "Chest");
+  await importButton(page).click();
+  await expect(heading(page)).toHaveText("Import done");
+  expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Undo import" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByRole("region", { name: "Exercises" })).toContainText("Cable Fly");
+  await confirm.getByRole("button", { name: "Undo, keep exercises" }).click();
+  await expect(confirm).toBeHidden();
+
+  expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(0);
+  const exercises = await api.json<{ items: { name: string }[] }>("GET", "/v1/exercises");
+  expect(exercises.items.map((e) => e.name)).toEqual(["Cable Fly"]);
+  // It is an ordinary exercise now: the next import matches it by name.
+  await upload(page, "again.md", md(["2026-03-09 | Push | Cable Fly | 3x12 | 30 | "]));
+  await expect(page.getByRole("region", { name: "New exercises" })).toHaveCount(0);
+  await expect(importButton(page)).toBeEnabled();
   await api.dispose();
 });
 

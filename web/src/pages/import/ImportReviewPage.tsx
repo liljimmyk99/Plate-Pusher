@@ -9,7 +9,6 @@ import {
   useExercises,
   useImportReview,
   useMuscleGroups,
-  useUndoImport,
   type ImportName,
   type ImportReview,
 } from "@/api";
@@ -27,6 +26,7 @@ import { toast } from "@/lib/toast";
 import { Page } from "../Page";
 import { buildCommit, pendingNames, previewCounts, type Choice, type Choices } from "./choices";
 import { ImportSteps } from "./ImportSteps";
+import { UndoImportDialog } from "./UndoImportDialog";
 
 const WARNINGS: Record<ImportName["warnings"][number], string> = {
   tracking_mismatch: "These rows are timed but the exercise isn't (or the reverse), so they will be skipped.",
@@ -452,7 +452,7 @@ function NewChoice({ name, choice, onChange }: { name: ImportName; choice: Choic
 
 /** An import that is no longer in review: what it did, with Undo. */
 function ImportResult({ review }: { review: ImportReview }) {
-  const undo = useUndoImport();
+  const [undoing, setUndoing] = useState(false);
   const i = review.import;
   const done = i.status === "imported";
   return (
@@ -471,14 +471,13 @@ function ImportResult({ review }: { review: ImportReview }) {
         ) : (
           <p className="m-0 text-muted-foreground">Everything this import added was removed.</p>
         )}
-        {undo.isError && <ErrorAlert>{errorMessage(undo.error)}</ErrorAlert>}
         <div className="mt-2 flex flex-wrap gap-2">
           {done && (
             <>
               <Button asChild>
                 <Link to="/history">See your history</Link>
               </Button>
-              <Button variant="outline" disabled={undo.isPending} onClick={() => undo.mutate(i.id, { onSuccess: () => toast("Import undone") })}>
+              <Button variant="outline" onClick={() => setUndoing(true)}>
                 Undo import
               </Button>
             </>
@@ -487,6 +486,7 @@ function ImportResult({ review }: { review: ImportReview }) {
             <Link to="/import">Back to Import</Link>
           </Button>
         </div>
+        {undoing && <UndoImportDialog importId={i.id} fileName={i.file_name} open onClose={() => setUndoing(false)} />}
       </SectionCard>
     </Page>
   );
