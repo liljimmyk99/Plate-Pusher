@@ -47,8 +47,36 @@ export function previewCounts(review: ImportReview) {
   };
 }
 
+/** Also save one imported workout as a routine. `from` picks the workout when the file has several. */
+export interface SaveRoutineChoice {
+  name: string;
+  groupId: string | null;
+  from?: { date: string; routine: string };
+}
+
+/** The workouts a file will create, in file order (date and the label they were imported under). */
+export function workoutsOf(review: ImportReview): { date: string; routine: string }[] {
+  if (review.needs_date) return [];
+  const seen = new Set<string>();
+  const out: { date: string; routine: string }[] = [];
+  for (const r of review.rows) {
+    if (r.status !== "ok" || !r.date) continue;
+    const key = `${r.date}\u0000${r.routine ?? ""}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push({ date: r.date, routine: r.routine ?? "" });
+    }
+  }
+  return out;
+}
+
 /** The commit body for the answers given. */
-export function buildCommit(review: ImportReview, choices: Choices, file: { date: string; routine: string }): ImportCommit {
+export function buildCommit(
+  review: ImportReview,
+  choices: Choices,
+  file: { date: string; routine: string },
+  saveRoutine?: SaveRoutineChoice,
+): ImportCommit {
   const resolutions: ImportResolution[] = [];
   for (const n of review.names) {
     const c = choices[n.name];
@@ -68,6 +96,14 @@ export function buildCommit(review: ImportReview, choices: Choices, file: { date
   if (review.needs_date) {
     body.date = file.date;
     if (file.routine.trim()) body.routine = file.routine.trim();
+  }
+  if (saveRoutine) {
+    body.save_routine = { name: saveRoutine.name.trim() };
+    if (saveRoutine.groupId) body.save_routine.group_id = saveRoutine.groupId;
+    if (saveRoutine.from) {
+      body.save_routine.from_date = saveRoutine.from.date;
+      if (saveRoutine.from.routine) body.save_routine.from_routine = saveRoutine.from.routine;
+    }
   }
   return body;
 }

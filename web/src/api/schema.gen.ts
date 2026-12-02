@@ -2448,6 +2448,8 @@ export interface components {
             problem_rows: number;
             exercises_created: number;
             aliases_created: number;
+            /** @description Routines saved from the import (0 or 1). */
+            routines_created: number;
         };
         ImportList: {
             items: components["schemas"]["ImportSummary"][];
@@ -2559,6 +2561,7 @@ export interface components {
             /** @description The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept. */
             routine?: string;
             resolutions: components["schemas"]["ImportResolution"][];
+            save_routine?: components["schemas"]["ImportSaveRoutine"];
         };
         ExportStatus: {
             /** @description When the workout log CSV was last exported. */
@@ -2738,6 +2741,20 @@ export interface components {
             /** @description The most recent backup, or null when there is none yet. */
             last_backup: components["schemas"]["AdminBackup"] | null;
         };
+        /**
+         * @description Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+         *     targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+         *     with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+         */
+        ImportSaveRoutine: {
+            name: string;
+            /** @description The routine group to put it in; omit for No group. */
+            group_id?: components["schemas"]["Id"];
+            /** @description Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported. */
+            from_date?: components["schemas"]["Date"];
+            /** @description The routine label the workout was imported under, to pick between workouts on one date. */
+            from_routine?: string;
+        };
         ImportUndo: {
             /**
              * @description Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
@@ -2750,6 +2767,8 @@ export interface components {
             workouts: number;
             entries: number;
             sets: number;
+            /** @description A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use. */
+            routines: string[];
             exercises: string[];
             /** @description "Exercise · Variation". */
             variations: string[];
