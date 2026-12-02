@@ -30,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { GroupSelect } from "../routines/GroupSelect";
 import { buildCommit, pendingNames, previewCounts, unnamedVariations, workoutsOf, type Choice, type Choices } from "./choices";
 import { ImportSteps } from "./ImportSteps";
+import { RowEditor } from "./RowEditor";
 import { UndoImportDialog } from "./UndoImportDialog";
 
 const WARNINGS: Record<ImportName["warnings"][number], string> = {
@@ -74,6 +75,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const [saveName, setSaveName] = useState<string | null>(null); // null until typed: follows the file's routine name
   const [saveGroup, setSaveGroup] = useState<string | null>(null);
   const [saveFrom, setSaveFrom] = useState(0);
+  const [editing, setEditing] = useState<number | null>(null); // the line being fixed or changed
   const routineGroups = useRoutineGroups();
   const routines = useRoutines();
   const workouts = useMemo(() => workoutsOf(review), [review]);
@@ -265,66 +267,99 @@ function ReviewForm({ review }: { review: ImportReview }) {
       )}
 
       {problemRows.length > 0 && (
-        <SectionCard title="Problem rows" description="These rows can't be read and will be skipped. Fix them in the file and upload again if you need them.">
+        <SectionCard title="Problem rows" description="These rows can't be read and will be skipped unless you fix them. Fix types the row again here; your file isn't changed.">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Line</TableHead>
                 <TableHead>As it appears</TableHead>
                 <TableHead>Problem</TableHead>
+                <TableHead>
+                  <span className="sr-only">Fix</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {problemRows.map((r) => (
-                <TableRow key={r.line}>
-                  <TableCell>{r.line}</TableCell>
-                  <TableCell className="font-mono text-[13px] whitespace-pre-wrap">{r.raw}</TableCell>
-                  <TableCell>{r.problem}</TableCell>
-                </TableRow>
-              ))}
+              {problemRows.map((r) =>
+                editing === r.line ? (
+                  <TableRow key={r.line}>
+                    <TableCell colSpan={4} className="whitespace-normal">
+                      <RowEditor importId={review.import.id} row={r} needsDate={review.needs_date} onClose={() => setEditing(null)} />
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  <TableRow key={r.line}>
+                    <TableCell>{r.line}</TableCell>
+                    <TableCell className="font-mono text-[13px] whitespace-pre-wrap">{r.raw}</TableCell>
+                    <TableCell className="whitespace-normal">{r.problem}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="sm" aria-label={`Fix line ${r.line}`} onClick={() => setEditing(r.line)}>
+                        Fix
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ),
+              )}
             </TableBody>
           </Table>
         </SectionCard>
       )}
 
-      <SectionCard title="Parsed rows" description="Each row as it was read, next to the line in your file." flush>
+      <SectionCard title="Parsed rows" description="Each row as it was read, next to the line in your file. Edit a row if it was read wrong." flush>
         <Table aria-label="Parsed rows">
           <TableHeader>
             <TableRow>
               <TableHead className="pl-5">Your file</TableHead>
               <TableHead>Read as</TableHead>
+              <TableHead className="pr-5">
+                <span className="sr-only">Edit</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {okRows.map((r) => (
-              <TableRow key={r.line}>
-                <TableCell className="pl-5 font-mono text-[13px] whitespace-pre-wrap">{r.raw}</TableCell>
-                <TableCell>
-                  <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                    {r.members.map((m, i) => (
-                      <li key={i}>
-                        <span className="font-medium">{m.name}</span>
-                        {" · "}
-                        {describeMember(m)}
-                        {m.style === "drop" && (
-                          <>
-                            {" "}
-                            <Badge variant="drop">Drop set</Badge>
-                          </>
-                        )}
-                        {m.notes.length > 0 && <span className="text-muted-foreground">{` · ${m.notes.join("; ")}`}</span>}
-                      </li>
-                    ))}
-                    {r.members.length > 1 && (
-                      <li>
-                        <Badge variant="superset">Superset</Badge>
-                      </li>
-                    )}
-                    {r.date && <li className="text-[13px] text-muted-foreground">{r.date + (r.routine ? ` · ${r.routine}` : "")}</li>}
-                  </ul>
-                </TableCell>
-              </TableRow>
-            ))}
+            {okRows.map((r) =>
+              editing === r.line ? (
+                <TableRow key={r.line}>
+                  <TableCell colSpan={3} className="px-5 whitespace-normal">
+                    <RowEditor importId={review.import.id} row={r} needsDate={review.needs_date} onClose={() => setEditing(null)} />
+                  </TableCell>
+                </TableRow>
+              ) : (
+                <TableRow key={r.line}>
+                  <TableCell className="pl-5 font-mono text-[13px] whitespace-pre-wrap">{r.raw}</TableCell>
+                  <TableCell>
+                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                      {r.members.map((m, i) => (
+                        <li key={i}>
+                          <span className="font-medium">{m.name}</span>
+                          {" · "}
+                          {describeMember(m)}
+                          {m.style === "drop" && (
+                            <>
+                              {" "}
+                              <Badge variant="drop">Drop set</Badge>
+                            </>
+                          )}
+                          {m.notes.length > 0 && <span className="text-muted-foreground">{` · ${m.notes.join("; ")}`}</span>}
+                        </li>
+                      ))}
+                      {(r.members.length > 1 || r.edited) && (
+                        <li className="flex gap-1.5">
+                          {r.members.length > 1 && <Badge variant="superset">Superset</Badge>}
+                          {r.edited && <Badge variant="outline">Edited</Badge>}
+                        </li>
+                      )}
+                      {r.date && <li className="text-[13px] text-muted-foreground">{r.date + (r.routine ? ` · ${r.routine}` : "")}</li>}
+                    </ul>
+                  </TableCell>
+                  <TableCell className="pr-5 text-right">
+                    <Button variant="ghost" size="sm" aria-label={`Edit line ${r.line}`} onClick={() => setEditing(r.line)}>
+                      Edit
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ),
+            )}
           </TableBody>
         </Table>
       </SectionCard>

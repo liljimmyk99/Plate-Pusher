@@ -29,7 +29,10 @@ const member = (name: string, over: Record<string, unknown> = {}) => ({
   sets: [0, 1, 2].map(() => ({ segments: [seg(13500, 10)] })), ...over,
 });
 const row = (line: number, raw: string, name: string, over: Partial<ImportRow> = {}): ImportRow =>
-  ({ line, raw, status: "ok", problem: null, date: "2025-03-14", routine: "Pull", notes: [], members: [member(name)], ...over }) as ImportRow;
+  ({
+    line, raw, status: "ok", problem: null, date: "2025-03-14", routine: "Pull", notes: [], members: [member(name)], edited: false,
+    cells: { date: "2025-03-14", routine: "Pull", name, amount: "3x10", weight: "135", notes: "" }, ...over,
+  }) as ImportRow;
 
 function review(over: Partial<ImportReview> = {}): ImportReview {
   return {
@@ -38,7 +41,10 @@ function review(over: Partial<ImportReview> = {}): ImportReview {
     rows: [
       row(3, "| 2025-03-14 | Bench-Press | 3x10 | 135 |", "Bench-Press"),
       row(4, "| 2025-03-14 | Cable Fly | 3x12 | 30 |", "Cable Fly"),
-      { ...row(5, "| 2025-03-14 | Row | lots | 5 |", "Row"), status: "problem", problem: "The amount \"lots\" isn't SxR", members: [] } as ImportRow,
+      {
+        ...row(5, "| 2025-03-14 | Row | lots | 5 |", "Row"), status: "problem", problem: "The amount \"lots\" isn't SxR", members: [],
+        cells: { date: "2025-03-14", routine: "Pull", name: "Row", amount: "lots", weight: "5", notes: "" },
+      } as ImportRow,
     ],
     names: [
       { name: "Bench-Press", kind: "similar", rows: 1, exercise: null, similar: [benchRef], tracking: "weight_reps", load: "weighted", warnings: [] },
@@ -487,6 +493,82 @@ describe("Import: review", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(await within(dialog).findByRole("region", { name: "Routine" })).toHaveTextContent("My Pull");
     expect(within(dialog).queryByRole("button", { name: "Undo, keep exercises" })).not.toBeInTheDocument();
+  });
+
+  /** Answers PUT …/rows/:line with the row read again: ok unless the weight says "heavy". */
+  function editRoutes() {
+    return {
+      "PUT /v1/imports/:id/rows/:line": (req: { params: Record<string, string>; body: unknown }) => {
+        const cells = req.body as ImportRow["cells"];
+        const line = Number(req.params.line);
+        const r = review();
+        const bad = cells.weight === "heavy";
+        const fixed = {
+          ...row(line, r.rows.find((x) => x.line === line)!.raw, cells.name),
+          cells: { ...{ date: "", routine: "", notes: "" }, ...cells } as ImportRow["cells"],
+          edited: true,
+          ...(bad ? { status: "problem", problem: 'The weight "heavy" isn\'t a number', members: [] } : {}),
+        } as ImportRow;
+        return { ...r, rows: r.rows.map((x) => (x.line === line ? fixed : x)) };
+      },
+    };
+  }
+
+  it("fixes a problem row by typing it again", async () => {
+    const { user, api } = setup(review(), editRoutes());
+    await user.click(await screen.findByRole("button", { name: "Fix line 5" }));
+    const editor = screen.getByRole("group", { name: "Edit line 5" });
+    const amount = within(editor).getByLabelText("Amount for line 5", { selector: "input" });
+    expect(amount).toHaveValue("lots");
+    await user.clear(amount);
+    await user.type(amount, "3x8");
+    await user.click(within(editor).getByRole("button", { name: "Save line 5" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Edit line 5" })).not.toBeInTheDocument());
+    expect(api.called("PUT", "/v1/imports/i1/rows/5")[0].body).toEqual({ date: "2025-03-14", routine: "Pull", name: "Row", amount: "3x8", weight: "5", notes: "" });
+    expect(within(screen.getByRole("table", { name: "Parsed rows" })).getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("fixes a problem row by manual entry", async () => {
+    const { user, api } = setup(review(), editRoutes());
+    await user.click(await screen.findByRole("button", { name: "Fix line 5" }));
+    const editor = screen.getByRole("group", { name: "Edit line 5" });
+    await user.click(within(within(editor).getByRole("radiogroup", { name: "Amount entry for line 5" })).getByRole("radio", { name: "Manual" }));
+    await user.click(within(editor).getByRole("radio", { name: "Drop set" }));
+    await user.click(within(within(editor).getByRole("radiogroup", { name: "Weight entry for line 5" })).getByRole("radio", { name: "Manual" }));
+    const steps = [40, 30, 20];
+    for (const [i, w] of steps.entries()) {
+      const box = within(editor).getByLabelText(`Step ${i + 1} weight for line 5`);
+      await user.clear(box);
+      await user.type(box, String(w));
+    }
+    await user.click(within(editor).getByRole("button", { name: "Save line 5" }));
+    await waitFor(() => expect(api.called("PUT", "/v1/imports/i1/rows/5")).toHaveLength(1));
+    expect(api.called("PUT", "/v1/imports/i1/rows/5")[0].body).toMatchObject({ amount: "12>10>8", weight: "40>30>20" });
+  });
+
+  it("keeps the editor open with the new reason when the row still can't be read", async () => {
+    const { user } = setup(review(), editRoutes());
+    await user.click(await screen.findByRole("button", { name: "Fix line 5" }));
+    const weight = within(screen.getByRole("group", { name: "Edit line 5" })).getByLabelText("Weight for line 5", { selector: "input" });
+    await user.clear(weight);
+    await user.type(weight, "heavy");
+    await user.click(screen.getByRole("button", { name: "Save line 5" }));
+    expect(await screen.findByText(/"heavy" isn't a number/)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Edit line 5" })).toBeInTheDocument();
+  });
+
+  it("edits a row that was read, and keeps supersets to text", async () => {
+    const { user, api } = setup(review(), editRoutes());
+    await user.click(await screen.findByRole("button", { name: "Edit line 4" }));
+    const editor = screen.getByRole("group", { name: "Edit line 4" });
+    const name = within(editor).getByLabelText("Name for line 4", { selector: "input" });
+    await user.clear(name);
+    await user.type(name, "Curl + Pushdown");
+    expect(within(editor).queryByRole("radiogroup", { name: "Amount entry for line 4" })).not.toBeInTheDocument();
+    expect(within(editor).getByText(/Supersets are edited as text/)).toBeInTheDocument();
+    await user.click(within(editor).getByRole("button", { name: "Save line 4" }));
+    await waitFor(() => expect(api.called("PUT", "/v1/imports/i1/rows/4")).toHaveLength(1));
+    expect(api.called("PUT", "/v1/imports/i1/rows/4")[0].body).toMatchObject({ name: "Curl + Pushdown" });
   });
 
   it("cancels a review", async () => {

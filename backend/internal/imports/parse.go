@@ -82,6 +82,8 @@ type Parsed struct {
 	Notes   []string
 	Members []Member
 	Problem string
+	// Edited: the row's cells were changed during review.
+	Edited bool `json:",omitempty"`
 }
 
 // Superset reports whether the row is a superset row.
@@ -94,6 +96,22 @@ func ParseRows(rows []Row) []Parsed {
 		out[i] = ParseRow(r)
 	}
 	return out
+}
+
+// ParseEdited reads a row whose cells were changed during review, with the
+// grammar of the text it came from: pasted text still reads an Amount of three
+// or more x-separated numbers as one drop set. Cells are trimmed and clipped
+// like a reader's.
+func ParseEdited(r Row, pasted bool) Parsed {
+	for _, c := range []*string{&r.Date, &r.Routine, &r.Name, &r.Amount, &r.Weight, &r.Notes} {
+		*c = strings.TrimSpace(clip(*c))
+	}
+	if pasted {
+		r.Amount = pastedAmount(r.Amount)
+	}
+	p := ParseRow(r)
+	p.Edited = true
+	return p
 }
 
 // ParseRow parses one row.

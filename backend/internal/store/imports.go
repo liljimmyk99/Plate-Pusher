@@ -58,6 +58,8 @@ type ImportStored struct {
 	// DateHint (MM-DD) and RoutineHint come from a pasted title line.
 	DateHint    string
 	RoutineHint string
+	// Pasted: the rows came from pasted text (its Amount rule applies to edits).
+	Pasted bool
 }
 
 // importPayload is what imports.payload holds.
@@ -65,7 +67,12 @@ type importPayload struct {
 	Rows        []imports.Parsed `json:"rows"`
 	DateHint    string           `json:"date_hint,omitempty"`
 	RoutineHint string           `json:"routine_hint,omitempty"`
+	Pasted      bool             `json:"pasted,omitempty"`
 }
+
+// pastedFileName is the name a pasted import is listed under. Reviews made
+// before the payload kept Pasted are recognised by it.
+const pastedFileName = "Pasted text"
 
 const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created`
 
@@ -92,7 +99,7 @@ func cleanFileName(name string) string {
 // CreateImport stores a parsed file in review. Nothing is written to the log.
 func CreateImport(ctx context.Context, db *sql.DB, userID int64, fileName string, tbl imports.Table) (ImportStored, error) {
 	rows := imports.ParseRows(tbl.Rows)
-	payload, err := json.Marshal(importPayload{Rows: rows, DateHint: tbl.DateHint, RoutineHint: tbl.RoutineHint})
+	payload, err := json.Marshal(importPayload{Rows: rows, DateHint: tbl.DateHint, RoutineHint: tbl.RoutineHint, Pasted: tbl.Pasted})
 	if err != nil {
 		return ImportStored{}, err
 	}
@@ -127,8 +134,52 @@ func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, 
 			return ImportStored{}, fmt.Errorf("import payload: %w", err)
 		}
 		out.Rows, out.DateHint, out.RoutineHint = p.Rows, p.DateHint, p.RoutineHint
+		out.Pasted = p.Pasted || (s.FileName == pastedFileName && s.Format == imports.FormatMarkdown)
 	}
 	return out, nil
+}
+
+// UpdateImportRow replaces one row's cells during review and reads it again
+// with the same grammar. The row keeps its line and raw text and is marked
+// edited. An undated import ignores Date (review asks for one date). Nothing
+// is written to the log, and cell contents are never logged.
+func UpdateImportRow(ctx context.Context, db *sql.DB, userID, id int64, line int, cells imports.Row) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rec, err := GetImport(ctx, tx, userID, id)
+	if err != nil {
+		return err
+	}
+	if rec.Status != ImportReview {
+		return conflict("import_not_in_review", "This import has already been imported.")
+	}
+	i := -1
+	for j, p := range rec.Rows {
+		if p.Row.Line == line {
+			i = j
+			break
+		}
+	}
+	if i < 0 {
+		return ErrNotFound
+	}
+	cells.Line, cells.Raw = line, rec.Rows[i].Row.Raw
+	if !rec.HasDates {
+		cells.Date = ""
+	}
+	rec.Rows[i] = imports.ParseEdited(cells, rec.Pasted)
+	payload, err := json.Marshal(importPayload{Rows: rec.Rows, DateHint: rec.DateHint, RoutineHint: rec.RoutineHint, Pasted: rec.Pasted})
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE imports SET payload = ? WHERE id = ? AND user_id = ? AND status = 'review'`,
+		string(payload), id, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ListImports returns the user's imports, newest first.

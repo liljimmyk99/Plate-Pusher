@@ -1385,18 +1385,43 @@ type ImportReview struct {
 
 // ImportRow A row as it was parsed, next to the raw line.
 type ImportRow struct {
-	Date    nullable.Nullable[Date] `json:"date"`
-	Line    int                     `json:"line"`
-	Members []ImportMember          `json:"members"`
-	Notes   []string                `json:"notes"`
+	// Cells The text of each column the row is read from (after any edit), to prefill an editor.
+	Cells ImportRowCells          `json:"cells"`
+	Date  nullable.Nullable[Date] `json:"date"`
+
+	// Edited The row was changed during review.
+	Edited  bool           `json:"edited"`
+	Line    int            `json:"line"`
+	Members []ImportMember `json:"members"`
+	Notes   []string       `json:"notes"`
 
 	// Problem Why the row can't be read; the row is skipped.
 	Problem nullable.Nullable[string] `json:"problem"`
 
-	// Raw The line as it appears in the file.
+	// Raw The line as it appears in the file (kept after an edit).
 	Raw     string                    `json:"raw"`
 	Routine nullable.Nullable[string] `json:"routine"`
 	Status  ImportRowStatus           `json:"status"`
+}
+
+// ImportRowCells The text of each column the row is read from (after any edit), to prefill an editor.
+type ImportRowCells struct {
+	Amount  string `json:"amount"`
+	Date    string `json:"date"`
+	Name    string `json:"name"`
+	Notes   string `json:"notes"`
+	Routine string `json:"routine"`
+	Weight  string `json:"weight"`
+}
+
+// ImportRowEdit New cells for a row, in the import grammar. Missing optional cells are empty.
+type ImportRowEdit struct {
+	Amount  string  `json:"amount"`
+	Date    *string `json:"date,omitempty"`
+	Name    string  `json:"name"`
+	Notes   *string `json:"notes,omitempty"`
+	Routine *string `json:"routine,omitempty"`
+	Weight  string  `json:"weight"`
 }
 
 // ImportRowStatus defines model for ImportRowStatus.
@@ -2561,6 +2586,9 @@ type UploadImportMultipartRequestBody UploadImportMultipartBody
 // CommitImportJSONRequestBody defines body for CommitImport for application/json ContentType.
 type CommitImportJSONRequestBody = ImportCommit
 
+// UpdateImportRowJSONRequestBody defines body for UpdateImportRow for application/json ContentType.
+type UpdateImportRowJSONRequestBody = ImportRowEdit
+
 // UndoImportJSONRequestBody defines body for UndoImport for application/json ContentType.
 type UndoImportJSONRequestBody = ImportUndo
 
@@ -2743,6 +2771,9 @@ type ServerInterface interface {
 	// CommitImport Import the reviewed file
 	// (POST /v1/imports/{id}/commit)
 	CommitImport(w http.ResponseWriter, r *http.Request, id IdPath)
+	// UpdateImportRow Fix or change one row during review
+	// (PUT /v1/imports/{id}/rows/{line})
+	UpdateImportRow(w http.ResponseWriter, r *http.Request, id IdPath, line int)
 	// UndoImport Undo an import
 	// (POST /v1/imports/{id}/undo)
 	UndoImport(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -3679,6 +3710,41 @@ func (siw *ServerInterfaceWrapper) CommitImport(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CommitImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateImportRow operation middleware
+func (siw *ServerInterfaceWrapper) UpdateImportRow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "line" -------------
+	var line int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "line", r.PathValue("line"), &line, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "line", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateImportRow(w, r, id, line)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5732,6 +5798,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports", wrapper.UploadImport)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/imports/{id}", wrapper.DeleteImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}", wrapper.GetImport)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/imports/{id}/rows/{line}", wrapper.UpdateImportRow)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/commit", wrapper.CommitImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}/undo-preview", wrapper.GetImportUndoPreview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/undo", wrapper.UndoImport)
@@ -7835,6 +7902,100 @@ func (response CommitImport429JSONResponse) VisitCommitImportResponse(w http.Res
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRowRequestObject struct {
+	Id   IdPath `json:"id"`
+	Line int    `json:"line"`
+	Body *UpdateImportRowJSONRequestBody
+}
+
+type UpdateImportRowResponseObject interface {
+	VisitUpdateImportRowResponse(w http.ResponseWriter) error
+}
+
+type UpdateImportRow200JSONResponse ImportReview
+
+func (response UpdateImportRow200JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateImportRow400JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateImportRow401JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateImportRow403JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateImportRow404JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateImportRow409JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12924,6 +13085,9 @@ type StrictServerInterface interface {
 	// CommitImport Import the reviewed file
 	// (POST /v1/imports/{id}/commit)
 	CommitImport(ctx context.Context, request CommitImportRequestObject) (CommitImportResponseObject, error)
+	// UpdateImportRow Fix or change one row during review
+	// (PUT /v1/imports/{id}/rows/{line})
+	UpdateImportRow(ctx context.Context, request UpdateImportRowRequestObject) (UpdateImportRowResponseObject, error)
 	// UndoImport Undo an import
 	// (POST /v1/imports/{id}/undo)
 	UndoImport(ctx context.Context, request UndoImportRequestObject) (UndoImportResponseObject, error)
@@ -13992,6 +14156,40 @@ func (sh *strictHandler) CommitImport(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CommitImportResponseObject); ok {
 		if err := validResponse.VisitCommitImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateImportRow operation middleware
+func (sh *strictHandler) UpdateImportRow(w http.ResponseWriter, r *http.Request, id IdPath, line int) {
+	var request UpdateImportRowRequestObject
+
+	request.Id = id
+	request.Line = line
+
+	var body UpdateImportRowJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateImportRow(ctx, request.(UpdateImportRowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateImportRow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateImportRowResponseObject); ok {
+		if err := validResponse.VisitUpdateImportRowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

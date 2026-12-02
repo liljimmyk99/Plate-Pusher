@@ -51,6 +51,9 @@ type Table struct {
 	// whose date has no year. Review prefills the date and routine with them.
 	DateHint    string
 	RoutineHint string
+	// Pasted: the rows came from pasted text, where an Amount of three or
+	// more x-separated numbers is one drop set (see ReadPasted).
+	Pasted bool
 }
 
 // FormatFor picks a format from a file name; ok is false for others.
