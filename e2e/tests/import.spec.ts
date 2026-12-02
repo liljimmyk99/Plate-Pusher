@@ -259,6 +259,39 @@ test("a file without dates asks for the workout's date, and a template downloads
   await api.dispose();
 });
 
+test("pasted text from Notes: title prefills the date and routine, 15x12x10 is a drop, Bar + 5 is 5, Superset splits", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  const text = [
+    "Push Hybrid 3/12",
+    "Name\tAmount\tWeight",
+    "Cable Raise\t15x12x10\t10",
+    "Military Press\t3 x 14\tBar + 5LBS",
+    "Chest Fly Superset Push Up\t3 x 10\t10 LBS",
+  ].join("\n");
+  await page.goto("/import");
+  await page.getByLabel("Workout text").fill(text);
+  await page.getByRole("button", { name: "Review pasted text" }).click();
+  await expect(heading(page)).toHaveText("Review import");
+  const year = new Date().getFullYear();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(`${year}-03-12`);
+  await expect(page.getByLabel("Routine (optional)")).toHaveValue("Push Hybrid");
+  for (const name of ["Cable Raise", "Military Press", "Chest Fly", "Push Up"]) await chooseGroup(page, name, "Chest");
+  await importButton(page).click();
+  await expect(heading(page)).toHaveText("Import done");
+
+  const list = await api.json<{ items: { id: string; date: string; routine_name: string }[] }>("GET", "/v1/workouts");
+  expect(list.items).toMatchObject([{ date: `${year}-03-12`, routine_name: "Push Hybrid" }]);
+  type Seg = { weight: number; reps: number };
+  type Entry = { superset: unknown; sets: { segments: Seg[] }[] };
+  const w = await api.json<{ entries: Entry[] }>("GET", `/v1/workouts/${list.items[0].id}`);
+  expect(w.entries).toHaveLength(3);
+  expect(w.entries[0].sets).toHaveLength(1);
+  expect(w.entries[0].sets[0].segments.map((s) => s.reps)).toEqual([15, 12, 10]);
+  expect(w.entries[1].sets[0].segments[0].weight).toBe(500);
+  expect(w.entries[2].superset).not.toBeNull();
+  await api.dispose();
+});
+
 test("a file that isn't a workout table is refused with a reason", async ({ signedIn: page }) => {
   await page.goto("/import");
   await page.getByLabel("Choose a file to import").setInputFiles({ name: "notes.csv", mimeType: "text/csv", buffer: Buffer.from("Foo,Bar\n1,2\n") });

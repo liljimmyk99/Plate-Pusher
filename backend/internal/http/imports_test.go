@@ -249,3 +249,83 @@ func TestImportSavesARoutineOverHTTP(t *testing.T) {
 	}
 	// Another user's routine group can't be used (tenancy): covered by the 400 above.
 }
+
+// uploadForm posts multipart fields: "file" parts carry a file name, others are plain fields.
+func (a *testAPI) uploadForm(token string, fields map[string]string) *httptest.ResponseRecorder {
+	a.t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if k == "file" {
+			fw, _ := mw.CreateFormFile("file", "log.md")
+			fw.Write([]byte(v))
+			continue
+		}
+		mw.WriteField(k, v)
+	}
+	mw.Close()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/v1/imports", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+token)
+	a.h.ServeHTTP(rec, req)
+	return rec
+}
+
+const apiPastedText = "Push Hybrid 3/12\n" +
+	"Name\tAmount\tWeight\n" +
+	"Cable Raise\t15x12x10\t10\n" +
+	"Military Press\t3 x 14\tBar + 5LBS\n" +
+	"Chest Fly Superset Push Up\t3 x 10\t10 LBS\n"
+
+func TestImportPastedTextOverHTTP(t *testing.T) {
+	a := newTestAPI(t)
+	group := firstGroup(t, a, tokMember)
+
+	rec := a.uploadForm(tokMember, map[string]string{"text": apiPastedText})
+	if rec.Code != 201 {
+		t.Fatalf("upload = %d %s", rec.Code, rec.Body)
+	}
+	var rv api.ImportReview
+	json.Unmarshal(rec.Body.Bytes(), &rv)
+	if rv.Import.FileName != "Pasted text" || rv.Import.Format != "markdown" || !rv.NeedsDate || len(rv.Rows) != 3 {
+		t.Fatalf("review = %+v", rv)
+	}
+	if rv.DateHint == nil || *rv.DateHint != "03-12" || rv.RoutineHint == nil || *rv.RoutineHint != "Push Hybrid" {
+		t.Fatalf("hints = %v %v", rv.DateHint, rv.RoutineHint)
+	}
+	if m := rv.Rows[0].Members[0]; m.Style != "drop" || len(m.Sets) != 1 || len(m.Sets[0].Segments) != 3 {
+		t.Fatalf("drop row = %+v", m)
+	}
+	if w := rv.Rows[1].Members[0].Sets[0].Segments[0].Weight; w != 500 {
+		t.Fatalf("Bar + 5 = %d", w)
+	}
+	if len(rv.Rows[2].Members) != 2 {
+		t.Fatalf("superset row = %+v", rv.Rows[2])
+	}
+	// The hints survive a reload of the review.
+	var again api.ImportReview
+	a.jsonCall("GET", "/v1/imports/"+rv.Import.Id, tokMember, nil, 200, &again)
+	if again.DateHint == nil || *again.DateHint != "03-12" {
+		t.Fatalf("reloaded hints = %+v", again)
+	}
+
+	var res []map[string]any
+	for _, n := range rv.Names {
+		res = append(res, map[string]any{"name": n.Name, "action": "new", "muscle_group_id": group})
+	}
+	var sum api.ImportSummary
+	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember,
+		map[string]any{"resolutions": res, "date": "2026-03-12", "routine": "Push Hybrid"}, 200, &sum)
+	if sum.Workouts != 1 || sum.Entries != 3 {
+		t.Fatalf("summary = %+v", sum)
+	}
+}
+
+func TestImportPastedTextValidation(t *testing.T) {
+	a := newTestAPI(t)
+	wantError(t, a.uploadForm(tokMember, map[string]string{"text": "  \n "}), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.uploadForm(tokMember, map[string]string{"text": "Just notes\nRow\t3x10\t30"}), 400, "invalid_import_file")
+	wantError(t, a.uploadForm(tokMember, map[string]string{"text": apiPastedText, "file": apiImportFile}), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.uploadForm(tokMember, map[string]string{"other": "x"}), 400, api.ErrorErrorCodeInvalidRequest)
+}

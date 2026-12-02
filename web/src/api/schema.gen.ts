@@ -1498,6 +1498,13 @@ export interface paths {
          *     This route accepts a body of up to **5 MB** (the usual 1 MB cap does not apply to it).
          *     A file that isn't one of these formats is `400 unsupported_format`; one that can't be read, lacks the three columns or has
          *     more than 5,000 rows is `400 invalid_import_file`. File contents are never logged.
+         *
+         *     Instead of `file`, the form may carry **`text`**: pasted text, such as a table copied from Notes (tab-separated cells) or
+         *     a Markdown pipe table, with the same columns. A line that isn't part of a table (e.g. `Push Day 3/12`) is a title: a
+         *     full date in it works like a dated Markdown heading; a date with no year is returned as `date_hint` (and the rest of
+         *     the title as `routine_hint`) and review still asks for the date. In pasted text an Amount of three or more `x`-separated
+         *     numbers (`15x12x10`) is one drop set. A pasted import is listed as `Pasted text` with format `markdown`.
+         *     Exactly one of `file` and `text` is required (`400 invalid_request` otherwise).
          */
         post: operations["uploadImport"];
         delete?: never;
@@ -2537,6 +2544,10 @@ export interface components {
             import: components["schemas"]["ImportSummary"];
             /** @description The file has no Date column (or dated headings), so it is one workout and `commit` needs its `date`. */
             needs_date: boolean;
+            /** @description Pasted text only. The month and day (`MM-DD`) from a title line with no year, to prefill the date asked for. */
+            date_hint?: string;
+            /** @description Pasted text only. The title line's text besides a yearless date, to prefill the routine name. */
+            routine_hint?: string;
             rows: components["schemas"]["ImportRow"][];
             names: components["schemas"]["ImportName"][];
         };
@@ -5254,7 +5265,9 @@ export interface operations {
                      * Format: binary
                      * @description The file. Its name (extension) decides the format.
                      */
-                    file: string;
+                    file?: string;
+                    /** @description Pasted text, in place of `file`. */
+                    text?: string;
                 };
             };
         };

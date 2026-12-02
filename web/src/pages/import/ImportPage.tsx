@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Download, Upload } from "lucide-react";
+import { ClipboardPaste, Download, Upload } from "lucide-react";
 import {
   errorMessage,
   useDeleteImport,
   useDownloadTemplate,
   useImports,
-    useUploadImport,
+  useUploadImport,
   type ImportSummary,
 } from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
@@ -14,6 +14,7 @@ import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { shortDate } from "@/lib/dates";
 import { Page } from "../Page";
 import { ImportSteps } from "./ImportSteps";
@@ -70,8 +71,55 @@ export function ImportPage() {
           {template.isError && <ErrorAlert>{errorMessage(template.error)}</ErrorAlert>}
         </div>
       </SectionCard>
+      <PasteText />
       <PastImports />
     </Page>
+  );
+}
+
+const PASTE_PLACEHOLDER = "Push Day 3/12\nName\tAmount\tWeight\nBench Press\t3 x 10\t135\nCable Fly\t15x12x10\t30";
+
+/** Import from pasted text: a table copied from Notes (tab-separated) or a Markdown table. */
+function PasteText() {
+  const navigate = useNavigate();
+  const upload = useUploadImport();
+  const [text, setText] = useState("");
+  const empty = text.trim() === "";
+
+  return (
+    <SectionCard
+      title="Paste text"
+      description="Paste a table from Notes (Name, Amount and Weight columns, separated by tabs) or a Markdown table. A first line like “Push Day 3/12” names the routine and the date."
+    >
+      <form
+        className="flex flex-col items-start gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (empty) return;
+          upload.mutate({ text }, { onSuccess: (review) => navigate(`/import/${review.import.id}`) });
+        }}
+      >
+        <label className="flex w-full flex-col gap-1.5 text-sm font-semibold">
+          Workout text
+          <Textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={10}
+            spellCheck={false}
+            placeholder={PASTE_PLACEHOLDER}
+            className="font-mono text-[13px] [tab-size:16]"
+          />
+        </label>
+        <p className="m-0 text-[13px] text-muted-foreground">
+          In pasted text, an amount like 15x12x10 is one drop set (15 → 12 → 10 reps), and “Bar + 5” is 5 lb. A name like “Fly Superset Push Up” is a superset.
+        </p>
+        <Button type="submit" disabled={empty || upload.isPending}>
+          <ClipboardPaste aria-hidden="true" />
+          {upload.isPending ? "Reading…" : "Review pasted text"}
+        </Button>
+        {upload.isError && <ErrorAlert>{errorMessage(upload.error)}</ErrorAlert>}
+      </form>
+    </SectionCard>
   );
 }
 

@@ -68,6 +68,34 @@ describe("Import: upload", () => {
     expect(api.called("POST", "/v1/imports")).toHaveLength(1);
   });
 
+  it("reviews pasted text", async () => {
+    const { user, api } = renderApp({
+      path: "/import",
+      routes: { ...baseRoutes, "POST /v1/imports": [201, review()], "GET /v1/imports/:id": review() },
+    });
+    const box = await screen.findByLabelText("Workout text");
+    const button = screen.getByRole("button", { name: "Review pasted text" });
+    expect(button).toBeDisabled();
+    await user.click(box);
+    await user.paste("Push 3/12\nName\tAmount\tWeight\nCable Fly\t15x12x10\t30");
+    await user.click(button);
+    expect(await screen.findByRole("heading", { level: 1, name: "Review import" })).toBeInTheDocument();
+    const sent = api.called("POST", "/v1/imports")[0].body as { multipart: string };
+    expect(sent.multipart).toContain('name="text"');
+    expect(sent.multipart).toContain("Cable Fly\t15x12x10\t30");
+    expect(sent.multipart).not.toContain('name="file"');
+  });
+
+  it("shows why pasted text was refused", async () => {
+    const { user } = renderApp({
+      path: "/import",
+      routes: { ...baseRoutes, "POST /v1/imports": [400, { error: { code: "invalid_import_file", message: "The text needs a header line with Name, Amount and Weight." } }] },
+    });
+    await user.type(await screen.findByLabelText("Workout text"), "just notes");
+    await user.click(screen.getByRole("button", { name: "Review pasted text" }));
+    expect(await screen.findByText("The text needs a header line with Name, Amount and Weight.")).toBeInTheDocument();
+  });
+
   it("shows why a file was refused", async () => {
     const { user } = renderApp({
       path: "/import",
@@ -276,6 +304,21 @@ describe("Import: review", () => {
     await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
     await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
     expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toMatchObject({ date: "2026-03-02", routine: "Pull" });
+  });
+
+  it("prefills the date and routine from a pasted title", async () => {
+    const r = review({
+      needs_date: true,
+      date_hint: "03-12",
+      routine_hint: "Push Hybrid",
+      import: summary({ file_name: "Pasted text" }),
+      names: [],
+      rows: [row(3, "Cable Fly | 3x12 | 30", "Cable Fly", { date: null, routine: null })],
+    });
+    setup(r);
+    expect(await screen.findByLabelText("Date")).toHaveValue(`${new Date().getFullYear()}-03-12`);
+    expect(screen.getByLabelText("Routine (optional)")).toHaveValue("Push Hybrid");
+    expect(screen.getByText("The title's date has no year, so check it. All of it is logged as one workout.")).toBeInTheDocument();
   });
 
   it("shows a warning for a matched exercise that can't hold the rows, and lets a variation be picked", async () => {

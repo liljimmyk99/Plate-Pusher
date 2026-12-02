@@ -133,11 +133,12 @@ func ParseRow(r Row) Parsed {
 
 // SplitSuperset is the one place that knows the superset notation (root
 // AGENTS.md §10, Import format). A ` + ` in the Name (outside brackets)
-// makes a superset row, one member per part. Amount and Weight then hold one value per member separated by ` ; `, or a single value
+// makes a superset row, one member per part, and so does the whole word
+// "superset" between two names ("Iron Crosses Superset Pushups"). Amount and Weight then hold one value per member separated by ` ; `, or a single value
 // that applies to every member. A row without ` + ` is one member and its
 // Amount and Weight are returned as they are.
 func SplitSuperset(name, amount, weight string) (names, amounts, weights []string, err error) {
-	names = splitOutside(name, " + ")
+	names = splitOutside(supersetWord(name), " + ")
 	if len(names) == 1 {
 		return []string{name}, []string{amount}, []string{weight}, nil
 	}
@@ -165,6 +166,43 @@ func SplitSuperset(name, amount, weight string) (names, amounts, weights []strin
 		return nil, nil, nil, err
 	}
 	return names, amounts, weights, nil
+}
+
+var reSupersetWord = regexp.MustCompile(`(?i)\s+superset\s+`)
+
+// supersetWord turns the word "superset" (outside brackets, with a name on
+// each side) into " + ".
+func supersetWord(name string) string {
+	var b strings.Builder
+	depth, last := 0, 0
+	for i := 0; i < len(name); i++ {
+		switch name[i] {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			if depth > 0 {
+				depth--
+			}
+		case ' ', '\t':
+			if depth != 0 {
+				continue
+			}
+			loc := reSupersetWord.FindStringIndex(name[i:])
+			if loc == nil || loc[0] != 0 {
+				continue
+			}
+			end := i + loc[1]
+			if strings.TrimSpace(name[last:i]) == "" || strings.TrimSpace(name[end:]) == "" {
+				continue
+			}
+			b.WriteString(name[last:i])
+			b.WriteString(" + ")
+			last = end
+			i = end - 1
+		}
+	}
+	b.WriteString(name[last:])
+	return b.String()
 }
 
 // splitOutside splits s on sep where it is not inside ( ) or [ ].
@@ -431,7 +469,7 @@ func parseWeight(raw string) (weightSpec, error) {
 var reBar = regexp.MustCompile(`^bar\s*\((.*)\)$`)
 
 // parseWeightTerm reads one weight: a number with optional lb/lbs/pound(s),
-// BW, BW + N, or a sum A + B where a part may be bar(B).
+// BW, BW + N, or a sum A + B where a part may be bar(B) or a bare Bar (0).
 func parseWeightTerm(t string) (int64, bool, error) {
 	t = strings.TrimSpace(t)
 	if t == "" {
@@ -448,9 +486,13 @@ func parseWeightTerm(t string) (int64, bool, error) {
 			bw = true
 			continue
 		}
+		if part == "bar" {
+			// A bare bar isn't counted: "Bar + 5" is 5 (bar(25) adds 25).
+			continue
+		}
 		v, ok := parseHundredths(part)
 		if !ok {
-			return 0, false, fmt.Errorf("The weight %q isn't a number, BW, a sum like 25 + bar(25) or an assistance.", strings.TrimSpace(t))
+			return 0, false, fmt.Errorf("The weight %q isn't a number, BW, a sum like 25 + bar(25) or Bar + 5, or an assistance.", strings.TrimSpace(t))
 		}
 		total += v
 	}

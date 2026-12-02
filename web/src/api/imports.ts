@@ -49,9 +49,11 @@ export function useUploadImport() {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => {
+    /** A file, or pasted text (a Notes or Markdown table) read the same way. */
+    mutationFn: (source: File | { text: string }) => {
       const form = new FormData();
-      form.append("file", file, file.name);
+      if (source instanceof File) form.append("file", source, source.name);
+      else form.append("text", source.text);
       // The typed body only names the field; the serializer sends the real form.
       return unwrap(api.POST("/v1/imports", { body: { file: "" }, bodySerializer: () => form }));
     },

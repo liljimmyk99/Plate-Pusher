@@ -123,6 +123,14 @@ func (s *Server) importReview(ctx context.Context, uid, id int64) (api.ImportRev
 	for i, p := range rec.Rows {
 		out.Rows[i] = toImportRow(p)
 	}
+	if rec.Status == store.ImportReview && !rec.HasDates {
+		if rec.DateHint != "" {
+			out.DateHint = &rec.DateHint
+		}
+		if rec.RoutineHint != "" {
+			out.RoutineHint = &rec.RoutineHint
+		}
+	}
 	if rec.Status == store.ImportReview {
 		names, err := store.ImportNames(ctx, s.data, uid, rec.Rows)
 		if err != nil {
@@ -170,6 +178,8 @@ func (s *Server) UploadImport(ctx context.Context, req api.UploadImportRequestOb
 	}
 	var name string
 	var data []byte
+	var text *string
+	var haveFile bool
 	for {
 		part, err := req.Body.NextPart()
 		if errors.Is(err, io.EOF) {
@@ -181,29 +191,49 @@ func (s *Server) UploadImport(ctx context.Context, req api.UploadImportRequestOb
 			}
 			return nil, &store.ValidationError{Field: "file", Issue: "is not a readable upload"}
 		}
-		if part.FormName() != "file" {
+		field := part.FormName()
+		if (field != "file" && field != "text") || (field == "file" && haveFile) || (field == "text" && text != nil) {
 			part.Close()
 			continue
 		}
-		name = part.FileName()
-		data, err = io.ReadAll(part)
+		body, err := io.ReadAll(part)
 		part.Close()
 		if err != nil {
 			if isTooLarge(err) {
 				return nil, err
 			}
-			return nil, &store.ValidationError{Field: "file", Issue: "is not a readable upload"}
+			return nil, &store.ValidationError{Field: field, Issue: "is not a readable upload"}
 		}
-		break
+		if field == "file" {
+			name, data, haveFile = part.FileName(), body, true
+		} else {
+			t := string(body)
+			text = &t
+		}
 	}
-	if name == "" && data == nil {
+	var tbl imports.Table
+	switch {
+	case haveFile && text != nil:
+		return nil, &store.ValidationError{Field: "text", Issue: "can't be sent with a file"}
+	case text != nil:
+		// Pasted text: read as a Notes or Markdown table; never logged.
+		name = "Pasted text"
+		tbl, err = imports.ReadPasted(*text)
+		if errors.Is(err, imports.ErrEmptyText) {
+			return nil, &store.ValidationError{Field: "text", Issue: "is empty"}
+		}
+		if errors.Is(err, imports.ErrNoColumns) {
+			return nil, errInvalidFile("The text needs a header line with Name, Amount and Weight.")
+		}
+	case !haveFile:
 		return nil, &store.ValidationError{Field: "file", Issue: "is required"}
+	default:
+		format, ok := imports.FormatFor(name)
+		if !ok {
+			return nil, &store.RuleError{Status: 400, Code: "unsupported_format", Message: "Upload a .md, .xlsx or .csv file."}
+		}
+		tbl, err = imports.Read(format, data)
 	}
-	format, ok := imports.FormatFor(name)
-	if !ok {
-		return nil, &store.RuleError{Status: 400, Code: "unsupported_format", Message: "Upload a .md, .xlsx or .csv file."}
-	}
-	tbl, err := imports.Read(format, data)
 	switch {
 	case errors.Is(err, imports.ErrNoColumns):
 		return nil, errInvalidFile("The file needs Name, Amount and Weight columns.")
