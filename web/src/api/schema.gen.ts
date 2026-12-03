@@ -1802,8 +1802,8 @@ export interface paths {
         };
         /**
          * Server status (admin only)
-         * @description The running server's version and uptime, the size of the database and when the last backup was made. Backups arrive in M5, so
-         *     `last_backup` is null ("none yet") until the server takes them.
+         * @description The running server's version and uptime, the size of the database, whether nightly backups are on, and the last backup.
+         *     Backups are on when the server has a backup folder (`BACKUP_DIR`); `last_backup` is null until the first one is made.
          */
         get: operations["getAdminStatus"];
         put?: never;
@@ -2865,7 +2865,9 @@ export interface components {
             uptime_seconds: number;
             /** @description The database's pages in use (page count × page size), not counting the write-ahead log. */
             database_size_bytes: number;
-            /** @description The most recent backup, or null when there is none yet. */
+            /** @description Whether the server takes nightly backups (it has a backup folder, `BACKUP_DIR`). */
+            backups_enabled: boolean;
+            /** @description The newest snapshot in the backup folder, or null when there is none yet (or backups are off). */
             last_backup: components["schemas"]["AdminBackup"] | null;
         };
         /**

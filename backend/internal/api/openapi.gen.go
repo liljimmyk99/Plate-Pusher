@@ -763,10 +763,13 @@ type AdminPasswordReset struct {
 
 // AdminStatus defines model for AdminStatus.
 type AdminStatus struct {
+	// BackupsEnabled Whether the server takes nightly backups (it has a backup folder, `BACKUP_DIR`).
+	BackupsEnabled bool `json:"backups_enabled"`
+
 	// DatabaseSizeBytes The database's pages in use (page count × page size), not counting the write-ahead log.
 	DatabaseSizeBytes int `json:"database_size_bytes"`
 
-	// LastBackup The most recent backup, or null when there is none yet.
+	// LastBackup The newest snapshot in the backup folder, or null when there is none yet (or backups are off).
 	LastBackup    nullable.Nullable[AdminBackup] `json:"last_backup"`
 	StartedAt     *Timestamp                     `json:"started_at,omitempty"`
 	UptimeSeconds int                            `json:"uptime_seconds"`

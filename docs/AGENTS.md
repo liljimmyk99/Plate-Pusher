@@ -6,6 +6,7 @@ Read the root `AGENTS.md` first. Supporting notes for running and operating Plat
 - `demo-data.md`: the demo account and sample data `scripts/web.sh` creates, resetting it, troubleshooting.
 - `first-admin.md`: creating the first admin and resetting passwords from the CLI.
 - `security.md`: every security measure, where it lives, and what is still planned. A change that adds, removes or weakens a measure updates it in the same change (root §9).
-- Later: `backups.md` (M5) and Tailscale notes (once root §10's open decision is settled).
+- `backups.md`: nightly snapshots, the backup folder, taking one now, copying them off the host, and restoring.
+- Later: Tailscale notes (once root §10's open decision is settled).
 
 Keep notes short and generic: no real usernames, hostnames or passwords.

@@ -33,12 +33,17 @@ services:
     pids_limit: 256
     volumes:
       - api-data:/data # SQLite file lives here
+      # Nightly snapshots (docs/backups.md). The api-backups volume by
+      # default; on the server, BACKUP_HOST_DIR names a host folder (writable
+      # by uid 65532) so it can be copied off the machine.
+      - ${BACKUP_HOST_DIR:-api-backups}:/backups
     tmpfs:
       - /tmp
     environment:
       PORT: "8080"
       DB_PATH: ${DB_PATH:-/data/plate-pusher.db}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      BACKUP_DIR: /backups
     ports:
       - "127.0.0.1:${API_PORT:-8181}:8080"
     healthcheck:
@@ -69,3 +74,4 @@ services:
 
 volumes:
   api-data:
+  api-backups:

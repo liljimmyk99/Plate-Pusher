@@ -87,7 +87,7 @@ test("an admin resets a password, which signs that person out everywhere", async
   await expect(page.getByRole("listitem", { name: member.username })).toContainText("Must change password");
 });
 
-test("Status shows the running server's version, uptime and database size", async ({ page, request }) => {
+test("Status shows the running server's version, uptime, database size and backups", async ({ page, request }) => {
   const admin = createAccount("boss", { role: "admin" });
   await signIn(page, admin, "/admin");
   await page.getByRole("tab", { name: "Status" }).click();
@@ -95,11 +95,13 @@ test("Status shows the running server's version, uptime and database size", asyn
   await expect(status).toContainText("Version");
   await expect(status).toContainText("Uptime");
   await expect(status).toContainText("Database size");
-  await expect(status).toContainText("None yet"); // no backups until M5
+  await expect(status).toContainText("Last backup");
+  // The e2e stack has a backup folder (backups.spec.ts covers the snapshots).
+  await expect(status).not.toContainText("Off (no backup folder set)");
 
   const api = await Api.as(admin);
-  const s = await api.json<{ version: string; uptime_seconds: number; database_size_bytes: number; last_backup: unknown }>("GET", "/v1/admin/status");
-  expect(s.last_backup).toBeNull();
+  const s = await api.json<{ version: string; uptime_seconds: number; database_size_bytes: number; backups_enabled: boolean }>("GET", "/v1/admin/status");
+  expect(s.backups_enabled).toBe(true);
   expect(s.database_size_bytes).toBeGreaterThan(0);
   await expect(status.getByText(s.version, { exact: true })).toBeVisible();
   // The same version /healthz reports.
