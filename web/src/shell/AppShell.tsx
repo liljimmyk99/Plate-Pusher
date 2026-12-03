@@ -1,12 +1,14 @@
 import { Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { useMe } from "../api";
 import { Brand } from "../components/Brand";
 import { displayName, initials } from "./me";
-import { SETTINGS_PATH } from "./navigation";
+import { SETTINGS_PATH, TODAY_PATH } from "./navigation";
+import { AccountMenuContent } from "./ProfileMenu";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "./sidebarPreference";
 import { AppSidebar } from "./Sidebar";
 
@@ -52,7 +54,8 @@ export function AppShell() {
 
 /**
  * Below 768px (design canvas, phone screens): the button that opens the
- * navigation sheet, the brand, and the signed-in user's initials.
+ * navigation sheet, the brand (a link to Today), and the signed-in user's initials, which open
+ * the account menu (Settings, Admin, Sign out).
  */
 function PhoneTopBar() {
   const { isMobile } = useSidebar();
@@ -68,15 +71,29 @@ function PhoneTopBar() {
       >
         <Menu className="size-5" />
       </SidebarTrigger>
-      <div className="flex-1">
-        <Brand size="sm" />
+      <div className="min-w-0 flex-1">
+        <Link
+          to={TODAY_PATH}
+          aria-label="Plate Pusher, go to Today"
+          className="inline-flex min-h-11 max-w-full items-center rounded-md text-inherit no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <Brand size="sm" />
+        </Link>
       </div>
-      <span
-        aria-hidden="true"
-        className="flex size-9 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-chart-3"
-      >
-        {initials(name)}
-      </span>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Account menu for ${name}`}
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-9 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-chart-3"
+          >
+            {initials(name)}
+          </span>
+        </DropdownMenuTrigger>
+        <AccountMenuContent side="bottom" align="end" />
+      </DropdownMenu>
     </header>
   );
 }
