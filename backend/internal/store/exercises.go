@@ -35,7 +35,7 @@ type Exercise struct {
 
 // ExerciseFilter narrows ListExercises.
 type ExerciseFilter struct {
-	GroupID         *int64 // primary or secondary
+	GroupID         *int64 // primary or secondary, of the exercise or one of its variations
 	IncludeArchived bool
 	Query           string // case-insensitive substring of the name
 }
@@ -164,8 +164,10 @@ func ListExercises(ctx context.Context, db *sql.DB, userID int64, f ExerciseFilt
 		where = append(where, `e.archived = 0`)
 	}
 	if f.GroupID != nil {
-		where = append(where, `EXISTS (SELECT 1 FROM exercise_muscle_groups m WHERE m.exercise_id = e.id AND m.muscle_group_id = ?)`)
-		args = append(args, *f.GroupID)
+		where = append(where, `(EXISTS (SELECT 1 FROM exercise_muscle_groups m WHERE m.exercise_id = e.id AND m.muscle_group_id = ?)
+		   OR EXISTS (SELECT 1 FROM variation_muscle_groups vm JOIN variations va ON va.id = vm.variation_id
+		               WHERE va.exercise_id = e.id AND vm.muscle_group_id = ?))`)
+		args = append(args, *f.GroupID, *f.GroupID)
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		where = append(where, `instr(lower(e.name), lower(?)) > 0`)
@@ -223,18 +225,21 @@ func checkGroups(ctx context.Context, q queryer, userID, primary int64, secondar
 }
 
 func writeGroups(ctx context.Context, tx *sql.Tx, userID, exerciseID, primary int64, secondary []int64) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM exercise_muscle_groups WHERE exercise_id = ? AND user_id = ?`, exerciseID, userID); err != nil {
+	return writeGroupRows(ctx, tx, "exercise_muscle_groups", "exercise_id", userID, exerciseID, primary, secondary)
+}
+
+// writeGroupRows replaces the muscle-group rows of one exercise or variation
+// (table is exercise_muscle_groups or variation_muscle_groups).
+func writeGroupRows(ctx context.Context, tx *sql.Tx, table, col string, userID, ownerID, primary int64, secondary []int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE `+col+` = ? AND user_id = ?`, ownerID, userID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 1)`,
-		exerciseID, primary, userID); err != nil {
+	ins := `INSERT INTO ` + table + ` (` + col + `, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, ?)`
+	if _, err := tx.ExecContext(ctx, ins, ownerID, primary, userID, 1); err != nil {
 		return err
 	}
 	for _, g := range secondary {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 0)`,
-			exerciseID, g, userID); err != nil {
+		if _, err := tx.ExecContext(ctx, ins, ownerID, g, userID, 0); err != nil {
 			return err
 		}
 	}
@@ -453,7 +458,6 @@ func DeleteExercise(ctx context.Context, db *sql.DB, userID, id int64) error {
 	}
 	return tx.Commit()
 }
-
 
 // ExercisePage is what the exercise page shows (use case 16; the M3
 // overview and trends join it later).

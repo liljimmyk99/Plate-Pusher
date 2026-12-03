@@ -7,8 +7,8 @@ import { AddSupersetDialog } from "./AddSupersetDialog";
 const curl = exercise({
   name: "Curl",
   variations: [
-    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false },
-    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false },
+    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null, muscle_groups: null },
+    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null, muscle_groups: null },
   ],
 });
 const push = exercise({ name: "Pushdown" });

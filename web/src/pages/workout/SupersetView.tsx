@@ -93,7 +93,7 @@ export function SupersetView({
                 </div>
                 {v.style === "drop" && <span className="font-mono text-[13px] text-info tabular-nums">{variantLabel(v)}</span>}
                 {last && <span className="text-[13px] text-muted-foreground tabular-nums">{last}</span>}
-                <HowTo exerciseId={v.exercise_id} />
+                <HowTo exerciseId={v.exercise_id} variationId={v.variation_id} />
                 <SetRows
                   variant={v}
                   sets={sets}

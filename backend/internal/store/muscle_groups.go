@@ -29,7 +29,10 @@ func seedMuscleGroups(ctx context.Context, tx *sql.Tx, userID int64) error {
 }
 
 const muscleGroupSelect = `SELECT g.id, g.name, g.sort_order, g.deprecated,
-       (SELECT count(*) FROM exercise_muscle_groups m WHERE m.muscle_group_id = g.id)
+       (SELECT count(*) FROM exercises e WHERE e.user_id = g.user_id AND (
+            EXISTS (SELECT 1 FROM exercise_muscle_groups m WHERE m.exercise_id = e.id AND m.muscle_group_id = g.id)
+         OR EXISTS (SELECT 1 FROM variation_muscle_groups vm JOIN variations va ON va.id = vm.variation_id
+                     WHERE va.exercise_id = e.id AND vm.muscle_group_id = g.id)))
   FROM muscle_groups g`
 
 func scanMuscleGroup(sc interface{ Scan(...any) error }) (MuscleGroup, error) {

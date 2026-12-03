@@ -80,3 +80,86 @@ describe("Exercises", () => {
     expect(within(dialog).getByRole("button", { name: "Back" })).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("Merge exercises", () => {
+  const hammer = exercise({
+    name: "Hammer Curl",
+    primary_muscle_group_id: gid("Back"),
+    variations: [
+      { id: "h-std", exercise_id: "e-hammer-curl", name: "Standard", sort_order: 1, archived: false, notes: null, muscle_groups: null },
+      { id: "h-cab", exercise_id: "e-hammer-curl", name: "Cable", sort_order: 2, archived: false, notes: null, muscle_groups: null },
+    ],
+  });
+  const plank = exercise({ name: "Plank", tracking: "duration" });
+
+  function renderMerge() {
+    return renderApp({
+      path: "/exercises",
+      routes: {
+        "GET /v1/muscle-groups": { items: groups },
+        "GET /v1/exercises": { items: [curl, hammer, plank, squat] },
+        "POST /v1/exercises/merge": (req: { body: unknown }) => [201, { ...curl, id: "merged", name: (req.body as { name: string }).name }],
+        "GET /v1/exercises/:id/page": { exercise: curl, variants: [], supersets: [], overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] }, variant_stats: [] },
+      },
+    });
+  }
+
+  async function pick(user: Awaited<ReturnType<typeof renderMerge>>["user"], ...names: string[]) {
+    await user.click(await screen.findByRole("button", { name: "Select to merge" }));
+    for (const n of names) await user.click(screen.getByRole("checkbox", { name: new RegExp(`^${n}`) }));
+  }
+
+  it("names the variations after their sources, warns it can't be undone, then merges", async () => {
+    const { user, api } = renderMerge();
+    await pick(user, "Curl", "Hammer Curl");
+    const bar = screen.getByRole("region", { name: "Merge selection" });
+    expect(within(bar).getByText("2 of 3 selected")).toBeInTheDocument();
+    await user.click(within(bar).getByRole("button", { name: "Merge 2 exercises" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Merge 2 exercises" });
+    expect(within(dialog).getByLabelText("New exercise name")).toHaveValue("Curl");
+    expect(within(dialog).getByRole("textbox", { name: "Name for Curl · Standard" })).toHaveValue("Curl");
+    expect(within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Standard" })).toHaveValue("Hammer Curl");
+    expect(within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Cable" })).toHaveValue("Hammer Curl · Cable");
+
+    // Duplicate names block Continue.
+    const cable = within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Cable" });
+    await user.clear(cable);
+    await user.type(cable, "curl");
+    expect(within(dialog).getByRole("button", { name: "Continue" })).toBeDisabled();
+    await user.clear(cable);
+    await user.type(cable, "Cable hammer");
+    await user.click(within(dialog).getByRole("button", { name: "Move Cable hammer up" }));
+    await user.clear(within(dialog).getByLabelText("New exercise name"));
+    await user.type(within(dialog).getByLabelText("New exercise name"), "Curls");
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+
+    const confirm = await screen.findByRole("alertdialog", { name: "Merge into Curls?" });
+    expect(within(confirm).getByText("This can't be undone.")).toBeInTheDocument();
+    expect(api.called("POST", "/v1/exercises/merge")).toHaveLength(0);
+    await user.click(within(confirm).getByRole("button", { name: "Merge exercises" }));
+
+    expect(api.called("POST", "/v1/exercises/merge")[0].body).toEqual({
+      name: "Curls",
+      primary_muscle_group_id: gid("Arms"),
+      secondary_muscle_group_ids: [],
+      sources: ["e-curl", "e-hammer-curl"],
+      variations: [
+        { variation_id: "e-curl-std", name: "Curl" },
+        { variation_id: "h-cab", name: "Cable hammer" },
+        { variation_id: "h-std", name: "Hammer Curl" },
+      ],
+    });
+  });
+
+  it("allows at most three and refuses different tracking types", async () => {
+    const { user } = renderMerge();
+    await pick(user, "Curl", "Plank", "Squat");
+    expect(screen.getByRole("checkbox", { name: /^Hammer Curl/ })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /^Squat/ }));
+    await user.click(screen.getByRole("button", { name: "Merge 2 exercises" }));
+    const dialog = await screen.findByRole("dialog", { name: "Merge 2 exercises" });
+    expect(within(dialog).getByText(/track different things/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+});

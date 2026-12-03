@@ -67,9 +67,10 @@ The schema is defined in `backend/migrations/`. Those files are the reference fo
 - **Session**: user, token hash, created at, last used at, and a short device label (from the user agent, e.g. "iPhone · Safari"). One row per sign-in. (An auth session; a workout is a **Workout**.)
 - **MuscleGroup**: user, name (case-insensitive, unique per user), sort order, `deprecated` flag. Seeded with the six above. A deprecated group is hidden from pickers and filters for new data but stays on existing exercises, in history and in analytics, and can be restored.
 - **Exercise**: user, name (case-insensitive, unique per user), **primary muscle group**, optional **secondary muscle groups**, tracking type (`weight_reps` | `duration`), **load type** (`weighted` | `bodyweight` | `assisted`), optional **how-to notes** (form cues), `archived` flag
-  - **ExerciseMuscleGroup**: exercise, muscle group, `is_primary`. Exactly one primary. **Only the primary group counts** toward muscle-group volume and muscle-group streaks; secondary groups are for finding and filtering exercises.
+  - **ExerciseMuscleGroup**: exercise, muscle group, `is_primary`. Exactly one primary. **Only the primary group counts** toward muscle-group volume and muscle-group streaks (a variation's own primary, when it has one; see below); secondary groups are for finding and filtering exercises.
   - **ExerciseAlias**: exercise, alias (case-insensitive, unique per user). Created when an import review answers "Same exercise" (use case 12), so later imports match that name automatically.
-- **Variation** (a named way of doing an exercise, e.g. "Standing", "Incline bench", "Preacher"): exercise, name (case-insensitive, unique per exercise), sort order, `archived` flag. Every exercise has at least one; a new exercise gets one named **"Standard"**, which can be renamed. Variations group the exercise's variants on its page and are the first choice when picking the exercise for a routine, superset or workout.
+- **Variation** (a named way of doing an exercise, e.g. "Standing", "Incline bench", "Preacher"): exercise, name (case-insensitive, unique per exercise), sort order, optional **notes**, optional **own muscle groups**, `archived` flag. Every exercise has at least one; a new exercise gets one named **"Standard"**, which can be renamed. Variations group the exercise's variants on its page and are the first choice when picking the exercise for a routine, superset or workout.
+  - **VariationMuscleGroup**: variation, muscle group, `is_primary`. Optional: a variation with none **inherits** the exercise's groups. When set, it has exactly one primary, and that primary is what counts for every set done as that variation (volume and streaks). A muscle group used by a variation is in use.
 - **Variant** (the plan for one way of doing an exercise): exercise, **variation**, context, style, **scheme**, and a **target load**. The scheme says *how* you do it; the target load says *how heavy*. Exactly **one variant per exercise, variation, context, style and scheme**. Every routine that uses that variant reads this one row, so changing its load once changes it everywhere. Doing 3 × 14 and 4 × 10 of the same exercise are two variants, each with its own weight and its own progression, and 3 × 10 Standing and 3 × 10 Incline are two variants as well.
   - **Context:** `isolated`, or a superset.
   - **Style and scheme:**
@@ -105,7 +106,7 @@ Rules:
 ## 6. v1 use cases
 
 1. Sign in / sign out with a username and password, change your own password, and the admin user flows (same as Penny Pincher; §4, §10).
-2. **Exercise library:** add, edit, archive and delete exercises; set the primary and secondary muscle groups, tracking type, load type and how-to notes; add, rename, reorder and archive its variations. Each exercise has a detail page showing every variation and variant (use case 16). How-to notes show on the exercise page and under the exercise name while logging.
+2. **Exercise library:** add, edit, archive and delete exercises; set the primary and secondary muscle groups, tracking type, load type and how-to notes; add, rename, reorder and archive its variations, and give a variation its own notes and muscle groups (default: the exercise's). Each exercise has a detail page showing every variation and variant (use case 16). How-to notes (the exercise's, then the variation's) show on the exercise page and under the exercise name while logging. Two or three exercises can be merged into one (use case 19).
 3. **Supersets:** create a superset from two or more members (any exercises, including the same exercise twice with different variations), reorder its members, and choose each member's variation and variant (style, scheme and target load). Existing supersets can be reused in one tap.
 4. **Routines:** routines are listed **by group** (e.g. Legs → Legs A · Heavy, Legs B · Volume), then a **No group** section. Create, rename, reorder and delete groups; create, rename, reorder, duplicate, move between groups and delete routines; add, remove and reorder items (an exercise variant, or a superset). Each routine shows its name, item count, last done, created date and modified date. "+ Add" on a group creates a routine already in that group; the main "+" creates one with no group chosen yet.
    - **Adding an exercise asks two things:** which **variation** (e.g. Standing, Incline bench, or **Other**, which names and creates a new variation), then which **scheme** for that variation: one of its existing variants (straight or drop, showing the routines that use each) or a new scheme, which asks for its target load.
@@ -167,6 +168,11 @@ Rules:
     - **Full backup · JSON:** muscle groups, exercises (with variations, variants, targets and aliases), supersets, routines and every workout in one file.
     - Exports never change data. Settings shows when the last export was made.
 18. **Today (landing):** the workout in progress (Resume), this week (goal progress, days trained, streak, volume and reps), Start from a routine, Start Empty Workout, and the last workout. The routine list keeps the user's own order, with one routine marked **Suggested**: the one in the list that has gone longest without being done (never-done routines first).
+19. **Merge exercises:** on the Exercises page, select two or three exercises that are really one movement under different names and merge them into a **new exercise** with a name, muscle groups and notes chosen in the merge dialog.
+    - Every variation of every source moves to the new exercise as a variation, named after its source (a source's "Standard" variation becomes the source's name; others become "Source · Variation"), and every name can be edited before confirming. Variants, targets, routines, supersets, workouts and logged sets keep pointing at the same rows, so history and trends carry over.
+    - A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups, so analytics don't shift. A source's how-to notes become its variations' notes.
+    - Source names and their aliases become aliases of the new exercise, so imports still match them. The source exercises are removed.
+    - The sources must share tracking and load type. The dialog warns that **a merge can't be undone** before it runs.
 
 ## 7. Scope
 
@@ -223,7 +229,7 @@ Rules:
 | **M1 · Library & plans** | Muscle groups (primary/secondary, deprecate), exercises with how-to notes, variations, variants (straight and drop), supersets, routine groups and routines (dates, duplicate, the variation-then-scheme picker), first sign-in split choice, settings (goal, accent, logging, muscle groups, devices), the exercise page's variant list | 2, 3, 4, 5, 14, 15, 16 (list and targets), 18 (without stats) |
 | **M2 · Logging** | Workouts, sets, drop sets, supersets in rounds, deviations, empty workouts, target prompts, resume, history | 6, 7, 8, 9, 10, 18 |
 | **M3 · Analytics** | Reps and volume, progression per variant and per exercise, PRs, muscle-group volume, frequency and streaks | 11, 16 (trends) |
-| **M4 · Import, export & admin** | Markdown table and spreadsheet (.xlsx, .csv) import with similar-name review, aliases and undo; CSV and JSON export; admin panel | 12, 13, 15 (export), 17 |
+| **M4 · Import, export & admin** | Markdown table and spreadsheet (.xlsx, .csv) import with similar-name review, aliases and undo; CSV and JSON export; admin panel; merging exercises and per-variation notes and muscle groups | 12, 13, 15 (export), 17, 19 |
 | **M5 · Hardening & deploy** | Security hardening, nightly backups, deploy behind the Mac mini's host proxy on the app's own tailnet hostname, restore test | §8 |
 
 ## 10. Decisions and open decisions
@@ -287,6 +293,8 @@ Rules:
 - **Estimated 1RM rounding** (decided 2026-11-28, M3): integer hundredths of a pound, `weight × (30 + reps) / 30` with integer division (truncated); only 1–12 reps, weight above 0, never assisted. On bodyweight exercises it uses the added weight.
 - **Analytics and the current week** (decided 2026-11-28, M3): the server has no local date, so endpoints about "this week" take the client's local `today`.
 - **Milestone delivery** (decided 2026-11-28): each milestone is built on its own branch (`m1-library`, …) from `master`, with one sub-PR per issue merged into it, then one PR into `master` once the milestone's gate passes.
+- **Merging exercises** (decided 2026-12-02, added to M4): select 2–3 exercises and merge them into a new one; each source's variations move over (ids unchanged) with names prefixed by the source's name, editable before confirming; sources must share tracking and load; source names become aliases; the sources are deleted; it can't be undone. An import that created a merged-away exercise can still be undone: the exercise is already gone, and its moved variations and variants keep their usual history checks (§6, use case 19).
+- **Per-variation notes and muscle groups** (decided 2026-12-02): a variation can have its own notes and its own primary and secondary groups, inheriting the exercise's by default. A variation's own primary is the one that counts for muscle-group volume and streaks.
 
 ### Open (deferred to the design phase)
 

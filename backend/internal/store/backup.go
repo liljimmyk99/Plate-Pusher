@@ -23,10 +23,13 @@ type backupMuscleGroup struct {
 }
 
 type backupVariation struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	SortOrder int64  `json:"sort_order"`
-	Archived  bool   `json:"archived"`
+	ID                int64   `json:"id"`
+	Name              string  `json:"name"`
+	SortOrder         int64   `json:"sort_order"`
+	Archived          bool    `json:"archived"`
+	Notes             *string `json:"notes"`
+	PrimaryGroupID    *int64  `json:"primary_muscle_group_id"`    // nil: inherits the exercise's
+	SecondaryGroupIDs []int64 `json:"secondary_muscle_group_ids"` // empty when it inherits
 }
 
 type backupStep struct {
@@ -303,15 +306,40 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		}); err != nil {
 		return nil, err
 	}
-	if err := each(ctx, q, `SELECT exercise_id, id, name, sort_order, archived FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
+	vpos := map[int64][2]int{} // variation id → (exercise index, variation index)
+	if err := each(ctx, q, `SELECT exercise_id, id, name, sort_order, archived, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
 		func(sc func(...any) error) error {
 			var eid int64
 			var v backupVariation
-			if err := sc(&eid, &v.ID, &v.Name, &v.SortOrder, &v.Archived); err != nil {
+			var notes sql.NullString
+			if err := sc(&eid, &v.ID, &v.Name, &v.SortOrder, &v.Archived, &notes); err != nil {
 				return err
 			}
+			v.Notes, v.SecondaryGroupIDs = nullStr(notes), []int64{}
 			e := &out[idx[eid]]
+			vpos[v.ID] = [2]int{idx[eid], len(e.Variations)}
 			e.Variations = append(e.Variations, v)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := each(ctx, q, `SELECT variation_id, muscle_group_id, is_primary FROM variation_muscle_groups WHERE user_id = ? ORDER BY variation_id, is_primary DESC, muscle_group_id`, userID,
+		func(sc func(...any) error) error {
+			var vid, g int64
+			var primary bool
+			if err := sc(&vid, &g, &primary); err != nil {
+				return err
+			}
+			p, ok := vpos[vid]
+			if !ok {
+				return nil
+			}
+			v := &out[p[0]].Variations[p[1]]
+			if primary {
+				v.PrimaryGroupID = &g
+			} else {
+				v.SecondaryGroupIDs = append(v.SecondaryGroupIDs, g)
+			}
 			return nil
 		}); err != nil {
 		return nil, err

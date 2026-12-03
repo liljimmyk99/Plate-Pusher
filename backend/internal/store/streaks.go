@@ -104,9 +104,9 @@ func GetFrequency(ctx context.Context, db *sql.DB, userID int64, today string, n
 		return out, err
 	}
 
-	// Muscle-group streaks: weeks with a set of an exercise whose primary group it is.
-	trained := `SELECT DISTINCT emg.muscle_group_id AS k, ` + weekStartSQL("f.date") + ` AS ws, f.date AS date
-	    FROM (` + segFactsSQL + `) f JOIN exercise_muscle_groups emg ON emg.exercise_id = f.exercise_id AND emg.is_primary = 1`
+	// Muscle-group streaks: weeks with a set whose primary group it is (variation's, else exercise's).
+	trained := `SELECT DISTINCT f.group_id AS k, ` + weekStartSQL("f.date") + ` AS ws, f.date AS date
+	    FROM (` + segFactsSQL + `) f`
 	rows, err = db.QueryContext(ctx, `WITH
 	    tr AS (`+trained+`),
 	    quals AS (SELECT DISTINCT k, ws FROM tr WHERE ws <= ?),
