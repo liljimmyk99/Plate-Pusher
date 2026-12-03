@@ -68,7 +68,8 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Measure | Where |
 |---|---|
 | Secrets live in `.env`, which is git-ignored. | `.gitignore`, `.env.example` |
-| Logs are JSON through a **redacting handler** that blanks any attribute whose key looks like a password, token, secret, weight, reps, note or name. Handlers log only error types and ids, never workout contents. | `backend/internal/logging` |
+| Logs are JSON through a **redacting handler** that blanks any attribute whose key contains `token`, `authorization`, `cookie`, `password`, `secret`, `username`, `user_agent`, `weight`, `reps`, `note`, `exercise`, `alias` or `name`, including inside groups. Handlers log only error types and ids, never workout contents. | `backend/internal/logging` |
+| The `http.Server`'s own error lines (panics, TLS and accept errors) are free text, so they are logged as `http server error` with only their kind; the text is dropped. | `backend/internal/logging`, `backend/cmd/api/main.go` |
 | The proxy's access log drops query strings, `Authorization`, cookies and the Referer. | `deploy/plate-pusher.caddy` |
 
 ### Dependencies
@@ -90,6 +91,26 @@ Each box is ticked only when the measure is in the code or config and tested whe
 - [x] Passwords stored only as argon2id hashes; token checked on every request; data scoped by `user_id` (Authentication, Tenancy)
 - [x] Secrets only in a git-ignored `.env` (Secrets and logging)
 - [x] Dependency and image scanning in CI; high and critical findings fail (Dependencies)
+- [x] Logs never contain passwords, tokens or workout contents (Logging audit below)
+
+## Logging audit (2026-12-03, M5)
+
+Every place the API writes a log line, and what it carries. Nothing logs a request or response body; the API has no access log of its own (the proxy's is filtered, above).
+
+| Call site | Line | Fields |
+|---|---|---|
+| `cmd/api/main.go` serve | `listening` | port, version |
+| `cmd/api/main.go` sweepSessions | `session expiry failed` | err_type |
+| `cmd/api/main.go` http.Server ErrorLog | `http server error` | kind (panic, tls_handshake, accept, superfluous_write_header, other) |
+| `internal/auth/middleware.go` | `session lookup failed` | err_type |
+| `internal/auth/middleware.go` LogFailure (from auth, limits) | `auth failure` | event, reason, status, ip, method, path (no query), user_id when known |
+| `internal/http/server.go` | `handler failed` | err_type |
+| `internal/http/exports.go` | `export failed` | kind, err_type |
+| `internal/http/admin.go` | `admin action` | event, action, user_id, target_id |
+
+Outside the server log: a startup failure prints its error to stderr (configuration and database errors, no user data). The `api user` CLI prints usernames and password prompts to the admin's own terminal (`docker compose exec`), which isn't the container log.
+
+Tests: `logging_test.go` (keys, groups, server error text), `security_log_test.go`, `auth_test.go` (`TestNoSecretsInResponsesOrLogs`, `TestLoginFailureLogsLeakNothing`) and `logging_audit_test.go` (a whole import, a failed parse, both exports and an undo, with marker names, notes, weights and file names, checked on an unredacted handler).
 
 ## Still open
 
