@@ -107,6 +107,7 @@ describe("Admin · Status", () => {
     started_at: "2026-11-28T12:00:00.000Z",
     uptime_seconds: 3 * 3600 + 5 * 60,
     database_size_bytes: 5 * 1024 * 1024,
+    backups_enabled: true,
     last_backup: null,
   };
 
@@ -134,5 +135,12 @@ describe("Admin · Status", () => {
     expect(within(dl).getByText(/^1m/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(within(screen.getByLabelText("Server status")).getByText(/^2m/)).toBeInTheDocument());
+  });
+
+  it("says when backups are off", async () => {
+    const { user } = render({ "GET /v1/admin/status": { ...status, backups_enabled: false } });
+    await user.click(await screen.findByRole("tab", { name: "Status" }));
+    const dl = await screen.findByLabelText("Server status");
+    expect(within(dl).getByText("Off (no backup folder set)")).toBeInTheDocument();
   });
 });

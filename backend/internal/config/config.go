@@ -14,7 +14,10 @@ type Config struct {
 	Port     int
 	DBPath   string
 	LogLevel string
-	Version  string
+	// BackupDir is where nightly snapshots go (BACKUP_DIR); empty turns
+	// backups off.
+	BackupDir string
+	Version   string
 
 	// TestMode is APP_TEST_MODE=1, set only by the e2e stack. Any test-only
 	// relaxation must require it (docs/security.md).
@@ -47,6 +50,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if v := getenv("DB_PATH"); v != "" {
 		c.DBPath = v
 	}
+	c.BackupDir = getenv("BACKUP_DIR")
 	for name, dst := range map[string]*ratelimit.Rule{"RATE_LIMIT_PER_IP": &c.RateLimitPerIP, "RATE_LIMIT_PER_USER": &c.RateLimitPerUser, "RATE_LIMIT_LOGIN": &c.RateLimitLogin} {
 		if v := getenv(name); v != "" {
 			r, err := parseRule(v)

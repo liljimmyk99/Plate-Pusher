@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/backup"
 )
 
 func loginFull(t *testing.T, a *testAPI, username, password string) (int, api.LoginResult) {
@@ -125,7 +127,7 @@ func TestAdminStatusMatchesTheRunningServer(t *testing.T) {
 	var pages, size int64
 	a.db.QueryRow(`PRAGMA page_count`).Scan(&pages)
 	a.db.QueryRow(`PRAGMA page_size`).Scan(&size)
-	if st.Version != "9.9.9+abc" || st.UptimeSeconds != 0 || int64(st.DatabaseSizeBytes) != pages*size || st.DatabaseSizeBytes == 0 || !st.LastBackup.IsNull() {
+	if st.Version != "9.9.9+abc" || st.UptimeSeconds != 0 || int64(st.DatabaseSizeBytes) != pages*size || st.DatabaseSizeBytes == 0 || !st.LastBackup.IsNull() || st.BackupsEnabled {
 		t.Fatalf("status = %+v (want size %d)", st, pages*size)
 	}
 	if !st.StartedAt.Equal(clock) {
@@ -140,4 +142,28 @@ func TestAdminStatusMatchesTheRunningServer(t *testing.T) {
 		t.Fatalf("status = %+v (want size %d)", st, pages*size)
 	}
 	wantError(t, a.call("GET", "/v1/admin/status", tokMember, ""), 403, api.ErrorErrorCodeAdminRequired)
+}
+
+// With a backup folder, Status says backups are on and reports the newest
+// snapshot's time and size; before the first one, last_backup is null.
+func TestAdminStatusShowsTheLatestBackup(t *testing.T) {
+	dir := t.TempDir()
+	var db *sql.DB
+	a := newTestAPIWith(t, func(d *sql.DB, deps *Deps) { deps.BackupDir = dir; db = d })
+	var st api.AdminStatus
+	a.jsonCall("GET", "/v1/admin/status", tokAdmin, nil, 200, &st)
+	if !st.BackupsEnabled || !st.LastBackup.IsNull() {
+		t.Fatalf("before any backup: %+v", st)
+	}
+	at := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	backup.Run(context.Background(), db, dir, at.AddDate(0, 0, -1))
+	snap, err := backup.Run(context.Background(), db, dir, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.jsonCall("GET", "/v1/admin/status", tokAdmin, nil, 200, &st)
+	last, err := st.LastBackup.Get()
+	if err != nil || !last.At.Equal(at) || int64(last.SizeBytes) != snap.Size {
+		t.Fatalf("last_backup = %+v, %v (want %v, %d)", last, err, at, snap.Size)
+	}
 }
