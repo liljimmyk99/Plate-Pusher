@@ -58,6 +58,55 @@ or from the Mac mini to a mounted external disk, in the host's crontab:
 
 `--delete` mirrors the rotation; leave it out to keep older snapshots on the other side.
 
-## Restore
+## Restoring a snapshot
 
-See "Restoring a snapshot" below (issue #66).
+A restore puts the whole database back as it was at the snapshot's time, for every user. Anything logged after it is lost, so take a snapshot of the current state first if it might still be wanted.
+
+### With the script
+
+From the checkout on the server (`/srv/plate-pusher`):
+
+```bash
+scripts/restore.sh --list
+scripts/restore.sh plate-pusher-20261203T030000Z.db
+```
+
+The argument is a snapshot's name in the backup folder, or the path of a snapshot file on the host (for one copied back from elsewhere). The script:
+
+1. Checks the file is a SQLite database.
+2. Stops the API (`docker compose stop api`). The web container keeps serving and shows sign-in errors for a moment.
+3. Moves the current database (and any `-wal`/`-shm` file) aside as `plate-pusher.db.pre-restore-<UTC time>`, then copies the snapshot in. This runs in a throwaway container as the API's user with the API's own volumes.
+4. Starts the API and waits for its health check. Migrations run first, so an older snapshot is brought up to the current schema.
+
+`--yes` skips the confirmation; `--project-dir` restores another Compose project (the e2e stack is `e2e/`).
+
+To undo a restore, run the same steps by hand with the `.pre-restore-…` file. Delete old `.pre-restore-…` files once the restore is confirmed; they sit in the `api-data` volume.
+
+### By hand
+
+```bash
+docker compose stop api
+docker run --rm --user 65532:65532 --network none \
+  --volumes-from "$(docker compose ps -aq api)" node:26-alpine sh -euc '
+    cd /data
+    for f in plate-pusher.db plate-pusher.db-wal plate-pusher.db-shm; do
+      if [ -e "$f" ]; then mv "$f" "$f.pre-restore"; fi
+    done
+    cp /backups/<snapshot>.db plate-pusher.db'
+docker compose up -d --wait api
+```
+
+### Check it
+
+1. `docker compose ps`: `api` is healthy.
+2. Sign in, which proves the users and password hashes came back. Every session made after the snapshot is gone, so each device signs in again.
+3. History shows the newest workout from before the snapshot, and nothing after it.
+4. Admin → Status shows the database size.
+
+### Restore log
+
+A restore on the real host is part of the M5 gate (issue #66). Record each one here.
+
+| Date | Host | Snapshot | Checked | By |
+|---|---|---|---|---|
+| 2026-12-03 | local e2e stack (not the real host) | the e2e stack's own `backup now` | `scripts/restore.sh` from the backup folder and from a host file: a user added after the snapshot is gone, one from before signs in; a non-SQLite file is refused before the API stops | Claude |
