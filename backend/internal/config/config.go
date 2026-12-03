@@ -22,8 +22,8 @@ type Config struct {
 
 	// RateLimitPerIP and RateLimitPerUser override the API's default rate
 	// limits (RATE_LIMIT_PER_IP / RATE_LIMIT_PER_USER, "requests-per-second/burst",
-	// e.g. "20/40"). Zero means the default. The e2e suite raises them because
-	// every test reaches the API from one IP; production leaves them unset.
+	// e.g. "20/40"). Zero means the default. They apply only in TestMode: the
+	// e2e suite raises them because every test reaches the API from one IP.
 	RateLimitPerIP   ratelimit.Rule
 	RateLimitPerUser ratelimit.Rule
 	// RateLimitLogin overrides the per-username sign-in limit (RATE_LIMIT_LOGIN).

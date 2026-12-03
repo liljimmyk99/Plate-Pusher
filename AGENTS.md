@@ -295,6 +295,7 @@ Rules:
 - **Milestone delivery** (decided 2026-11-28): each milestone is built on its own branch (`m1-library`, …) from `master`, with one sub-PR per issue merged into it, then one PR into `master` once the milestone's gate passes.
 - **Merging exercises** (decided 2026-12-02, added to M4): select 2–3 exercises and merge them into a new one; each source's variations move over (ids unchanged) with names prefixed by the source's name, editable before confirming; sources must share tracking and load; source names become aliases; the sources are deleted; it can't be undone. An import that created a merged-away exercise can still be undone: the exercise is already gone, and its moved variations and variants keep their usual history checks (§6, use case 19).
 - **Per-variation notes and muscle groups** (decided 2026-12-02): a variation can have its own notes and its own primary and secondary groups, inheriting the exercise's by default. A variation's own primary is the one that counts for muscle-group volume and streaks.
+- **Rate-limit overrides are test-only** (decided 2026-12-03, M5): the API applies `RATE_LIMIT_*` only when `APP_TEST_MODE=1` (the e2e stack and the local demo script), so production always runs the default limits. The root Compose file and `.env.example` don't offer them.
 
 ### Open (deferred to the design phase)
 

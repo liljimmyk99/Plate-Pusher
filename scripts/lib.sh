@@ -29,9 +29,10 @@ build_api() {
 
 # The native API's environment (exported for the child). The rate limits are
 # raised so the seed's burst of requests isn't throttled; this is for the
-# local dev database only and never set in Compose or on the server.
+# local dev database only and never set in Compose or on the server. The API
+# honours them only in test mode.
 api_env() {
-  export PORT="$API_PORT" DB_PATH="$DEMO_DB"
+  export PORT="$API_PORT" DB_PATH="$DEMO_DB" APP_TEST_MODE=1
   export RATE_LIMIT_PER_IP="${RATE_LIMIT_PER_IP:-200/400}" RATE_LIMIT_PER_USER="${RATE_LIMIT_PER_USER:-200/400}"
 }
 

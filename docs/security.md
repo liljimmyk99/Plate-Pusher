@@ -42,19 +42,19 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | **Body caps:** every request body is wrapped in `http.MaxBytesReader` (1 MB, or 5 MB for the import upload `POST /v1/imports`); over the cap is `413 request_too_large`. The proxy caps `/v1/*` at 12 MiB as a backstop. | `backend/internal/http/limits.go`, `deploy/plate-pusher.caddy` |
 | **Import files:** only `.md`, `.xlsx` and `.csv` are read, by extension, and only in memory; nothing is written to disk or executed. An `.xlsx` is checked for its declared uncompressed size before it is opened and read with excelize's unzip limits (32 MB in total, 16 MB per XML part), so a zip bomb is refused; a file has at most 5,000 rows and cells are clipped to 500 characters. Upload, commit, undo and the exports share the stricter per-user "expensive" rate limit. A file's name and contents (and the names, weights and notes parsed from them) are never logged; a failed parse logs only an error type. | `backend/internal/imports`, `backend/internal/http/limits.go`, `backend/internal/http/imports.go` |
 | **Exports:** read-only and scoped to the signed-in user in the query; only the kind and time of the last export are stored, never contents. The CSV writer prefixes a text cell that starts with `=`, `+`, `-` or `@` with an apostrophe so a spreadsheet can't run it as a formula. The JSON backup holds no password, hash, token or session and is read in one snapshot; an export that fails after it started aborts the connection so a short file never looks complete. Exports are streamed (no write deadline) and share the per-user "expensive" rate limit. | `backend/internal/imports/export.go`, `backend/internal/store/exports.go`, `backend/internal/http/limits.go` |
-| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, which only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set; never Compose or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
+| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, and **only in test mode** (`APP_TEST_MODE=1`): the server ignores them otherwise, so a production environment can't loosen them. Only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set test mode; never the root Compose file or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
 | Slow clients: `ReadHeaderTimeout` 5 s, read and idle timeouts 2 min, a 30 s write deadline per response. | `backend/cmd/api/main.go`, `backend/internal/http/limits.go` |
 
 ### Transport and headers
 
 | Measure | Where |
 |---|---|
-| HTTPS only, on the app's own tailnet hostname, with HSTS for one year (not for `localhost`). | `deploy/plate-pusher.caddy` |
+| HTTPS only, on the app's own tailnet hostname, with HSTS for one year and `includeSubDomains` (not for `localhost`). | `deploy/plate-pusher.caddy` |
 | The `api` and `web` containers publish ports on `127.0.0.1` only; nothing listens on a public interface. | `docker-compose.yml` |
 | The e2e/demo stack publishes its proxy on `127.0.0.1` only. The one exception is `scripts/web.sh --lan`, an opt-in for testing from a phone, which publishes it on every interface (`e2e/compose.lan.yml`) and warns that anyone on the network can reach it. Never used by the root Compose file or the server. | `e2e/compose.yml`, `e2e/compose.lan.yml` |
 | **Content-Security-Policy:** `'self'` only for scripts, styles, fonts and connections; no inline script, no `eval`, `frame-ancestors 'none'`. Fonts are self-hosted, so no font origin is allowed. Dependencies that would inject a `<style>` element are rewritten to constructed stylesheets. | `deploy/plate-pusher.caddy`, `web/plugins/cspSafeStyles.ts`, `web/src/lib/cspStyleSingleton.ts` |
-| `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
-| The e2e stack serves through exactly this site block and checks HTTPS and HSTS. | `e2e/compose.yml`, `e2e/tests/smoke.spec.ts` |
+| `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
+| The e2e stack serves through exactly this site block and checks every header, HSTS, the body cap and the rate limits. | `e2e/compose.yml`, `e2e/tests/smoke.spec.ts`, `e2e/tests/security.spec.ts` |
 
 ### Containers
 
@@ -77,12 +77,21 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 |---|---|
 | Dependabot opens weekly grouped update PRs for Go, npm (`web`, `e2e`), Docker images and Actions. | `.github/dependabot.yml` |
 
-## Planned (M5 · Hardening & deploy)
+## Pre-deployment checklist (root §8, M5)
 
-- `govulncheck`, `npm audit` and Trivy image scanning in CI.
-- Nightly `VACUUM INTO` backups and a tested restore.
-- Tailscale Services (or a sidecar) and the host proxy's TLS wiring (root §10).
-- E2E checks for every header, body limits and rate limits (`security.spec.ts`).
+Each box is ticked only when the measure is in the code or config and tested where a test is possible.
+
+- [x] Security headers and CSP at the proxy, with HSTS (Transport and headers; `security.spec.ts`)
+- [x] Body size caps in the API and at the proxy (Input handling; `limits_test.go`, `security.spec.ts`)
+- [x] Rate limits beyond sign-in: per IP, per user and on expensive routes; overrides only in test mode (Input handling; `limits_test.go`, `cmd/api/main_test.go`, `security.spec.ts`)
+- [x] Least-privilege containers: non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, memory and pid limits (Containers)
+- [x] Ports on `127.0.0.1` only (Transport and headers)
+- [x] Passwords stored only as argon2id hashes; token checked on every request; data scoped by `user_id` (Authentication, Tenancy)
+- [x] Secrets only in a git-ignored `.env` (Secrets and logging)
+
+## Still open
+
+- Tailscale Services (or a sidecar) and the host proxy's TLS wiring (root §10, deferred).
 
 ## Accepted risks
 

@@ -121,9 +121,14 @@ func healthcheck(port int) error {
 	return nil
 }
 
-// limits are the default rate limits with any overrides from the environment.
+// limits are the default rate limits, with any RATE_LIMIT_* overrides applied
+// only in test mode (APP_TEST_MODE=1), so a production server can't have its
+// limits loosened by its environment (docs/security.md).
 func limits(cfg config.Config) *apihttp.Limits {
 	l := apihttp.DefaultLimits
+	if !cfg.TestMode {
+		return &l
+	}
 	if cfg.RateLimitPerIP.Rate > 0 {
 		l.PerIP = cfg.RateLimitPerIP
 	}
