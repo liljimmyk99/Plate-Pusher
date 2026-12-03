@@ -28,7 +28,7 @@ test("the app is served over HTTPS with the security headers", async ({ page }) 
 test("a real hostname gets HSTS", async ({ page }) => {
   const res = await page.goto(`${HSTS_URL}/healthz`);
   expect(res!.status()).toBe(200);
-  expect(res!.headers()["strict-transport-security"]).toBe("max-age=31536000");
+  expect(res!.headers()["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
 });
 
 test("the sign-in screen loads with no CSP violations", async ({ page }) => {

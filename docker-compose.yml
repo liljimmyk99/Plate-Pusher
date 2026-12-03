@@ -39,9 +39,6 @@ services:
       PORT: "8080"
       DB_PATH: ${DB_PATH:-/data/plate-pusher.db}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-}
-      RATE_LIMIT_PER_USER: ${RATE_LIMIT_PER_USER:-}
-      RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-}
     ports:
       - "127.0.0.1:${API_PORT:-8181}:8080"
     healthcheck:

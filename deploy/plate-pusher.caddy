@@ -7,7 +7,7 @@
 #
 # The e2e stack imports this same file (e2e/Caddyfile), so the headers and CSP
 # tested there are the ones served. How the host proxy sits with Tailscale's
-# TLS is still open (root §10) and is settled at the start of M5.
+# TLS is still open (root §10); docs/deploy.md covers the rest of the host setup.
 #
 # PLATE_PUSHER_UPSTREAM is the web container's published port; the web
 # container forwards /v1 and /healthz to the API itself.
@@ -27,9 +27,10 @@ log {
 }
 
 # HSTS: browsers refuse plain HTTP to the host for a year. Not sent for
-# localhost, where browsers would apply it to every local server.
+# localhost, where browsers would apply it to every local server. The app's
+# hostname has no subdomains of its own, so includeSubDomains costs nothing.
 @hsts not host localhost
-header @hsts Strict-Transport-Security "max-age=31536000"
+header @hsts Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 # Browser security headers on every response (docs/security.md). Deferred, so
 # they win over the upstream's own headers.
@@ -44,6 +45,7 @@ header {
 	Referrer-Policy "strict-origin-when-cross-origin"
 	Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 	Cross-Origin-Opener-Policy "same-origin"
+	Cross-Origin-Resource-Policy "same-origin"
 	-Server
 	-Via
 }
