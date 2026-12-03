@@ -30,7 +30,7 @@ info:
     - **Errors** always use the `Error` body: a stable machine-readable `code` and a human `message`.
       A route that is in this spec but not built yet returns `501 not_implemented` with that body.
     - **Limits** apply to every route, so they are described here rather than on each one:
-      - A request body over **1 MB** gets `413 request_too_large`. The reverse proxy may answer
+      - A request body over **1 MB** (**5 MB** for `POST /v1/imports`) gets `413 request_too_large`. The reverse proxy may answer
         an even larger body with a bare `413` and no `Error` body.
       - Too many requests get `429 rate_limited` with a `Retry-After` header (whole seconds).
         Limits are per client IP (before the token is checked) and per user.
@@ -71,6 +71,12 @@ tags:
     description: "Settings stored on the server (the weekly goal) and signed-in devices. Accent, weight step and screen-awake are kept per device by the client."
   - name: workouts
     description: "Logged workouts: start, resume, log sets, deviate, finish, and history."
+  - name: imports
+    description: "Import past workouts from a Markdown table, .xlsx or .csv: upload, review, import and undo."
+  - name: exports
+    description: "Download your data: the workout log as CSV and a full JSON backup. Read-only."
+  - name: admin
+    description: "Admin only: add accounts, reset passwords, see the server's status."
   - name: analytics
     description: "Derived numbers from finished workouts: reps and volume, progression, PRs, frequency and streaks. Read-only."
 
@@ -315,7 +321,7 @@ paths:
       tags: [exercises]
       operationId: listExercises
       summary: List exercises
-      description: Sorted by name. `muscle_group_id` matches the primary or a secondary group. Archived exercises only with `include_archived=true`.
+      description: Sorted by name. `muscle_group_id` matches the primary or a secondary group, of the exercise or of any of its variations. Archived exercises only with `include_archived=true`.
       parameters:
         - name: muscle_group_id
           in: query
@@ -356,6 +362,39 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/exercises/merge:
+    post:
+      tags: [exercises]
+      operationId: mergeExercises
+      summary: Merge two or three exercises into a new one
+      description: |
+        Creates a new exercise and moves every variation of every source onto it (ids unchanged), renamed as `variations` says,
+        in that order. Variants, targets, routines, supersets, workouts and logged sets keep pointing at the same rows; no logged
+        set is written. A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups
+        (unless a variation already has its own), and a source's how-to notes are added to its variations' notes. Source names
+        and aliases become aliases of the new exercise, and the sources are deleted. Can't be undone.
+
+        `sources` lists 2–3 distinct exercises and `variations` lists every variation of every source exactly once
+        (`400 merge_sources` otherwise). The sources must share tracking (`409 merge_tracking_mismatch`) and load
+        (`409 merge_load_mismatch`). The name may equal a source's name; otherwise `409 exercise_exists`. Variation names must
+        be unique ignoring case (`409 variation_exists`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExerciseMerge' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/exercises/{id}:
@@ -496,14 +535,16 @@ paths:
       - $ref: '#/components/parameters/IdPath'
     patch:
       tags: [exercises]
-      operationId: renameVariation
-      summary: Rename a variation
-      description: Never changes a logged set.
+      operationId: updateVariation
+      summary: Edit a variation
+      description: |
+        Only the fields sent change. `notes: null` clears the notes; `muscle_groups: null` makes the variation inherit the
+        exercise's groups again. A deprecated muscle group can only be kept, not newly chosen. Never changes a logged set.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NameInput' }
+            schema: { $ref: '#/components/schemas/VariationUpdate' }
       responses:
         '200':
           description: OK
@@ -1849,6 +1890,388 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/imports/template:
+    get:
+      tags: [imports]
+      operationId: downloadImportTemplate
+      summary: The import template
+      description: A spreadsheet with the six import columns (Date, Routine, Name, Amount, Weight, Notes) and two example rows.
+      responses:
+        '200':
+          description: The template, `.xlsx`.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="plate-pusher-import-template.xlsx"`.'
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/imports:
+    get:
+      tags: [imports]
+      operationId: listImports
+      summary: Past imports
+      description: The user's imports, newest first, with what each one created. Imports in `review` are listed too.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [imports]
+      operationId: uploadImport
+      summary: Upload a file for review
+      description: |
+        Uploads a Markdown table (`.md`), `.xlsx` (first sheet) or `.csv` with **Name · Amount · Weight** columns and optional
+        **Date**, **Routine** and **Notes**. Nothing is written to the log: the file is parsed and the review comes back
+        with every row as it was parsed next to its raw line, how each exercise name matched, and any problem rows.
+        Any row can then be fixed during review with `PUT imports/{id}/rows/{line}`.
+        This route accepts a body of up to **5 MB** (the usual 1 MB cap does not apply to it).
+        A file that isn't one of these formats is `400 unsupported_format`; one that can't be read, lacks the three columns or has
+        more than 5,000 rows is `400 invalid_import_file`. File contents are never logged.
+
+        Instead of `file`, the form may carry **`text`**: pasted text, such as a table copied from Notes (tab-separated cells) or
+        a Markdown pipe table, with the same columns. A line that isn't part of a table (e.g. `Push Day 3/12`) is a title: a
+        full date in it works like a dated Markdown heading; a date with no year is returned as `date_hint` (and the rest of
+        the title as `routine_hint`) and review still asks for the date. In pasted text an Amount of three or more `x`-separated
+        numbers (`15x12x10`) is one drop set. A pasted import is listed as `Pasted text` with format `markdown`.
+        Exactly one of `file` and `text` is required (`400 invalid_request` otherwise).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The file. Its name (extension) decides the format.
+                text:
+                  type: string
+                  description: Pasted text, in place of `file`.
+      responses:
+        '201':
+          description: Parsed; ready for review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/imports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [imports]
+      operationId: getImport
+      summary: An import's review, or its result
+      description: |
+        While in `review`, the live review (names are matched against the library as it is now). Once `imported` or `undone`,
+        the same rows with what the import created.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [imports]
+      operationId: deleteImport
+      summary: Cancel a review, or remove an undone import
+      description: |
+        Removes an import that is in `review` or `undone`. One that is `imported` is `409 import_committed`: undo it first.
+      responses:
+        '204':
+          description: Removed.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/rows/{line}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - name: line
+        in: path
+        required: true
+        description: The row's `line`, as listed in the review.
+        schema: { type: integer, minimum: 1 }
+    put:
+      tags: [imports]
+      operationId: updateImportRow
+      summary: Fix or change one row during review
+      description: |
+        Replaces the row's cells and reads it again with the same grammar as the file (in pasted text, three or more
+        `x`-separated numbers in Amount are still one drop set). A problem row that now reads is imported like any other; a row
+        that still can't be read stays a problem with the new reason. The row keeps its `line` and its original `raw` line, and
+        is marked `edited`. When the import has no dates (`needs_date`), `date` is ignored. Nothing is written to the log.
+        Only an import in `review` can be edited (`409 import_not_in_review`). Returns the live review, since names and counts
+        may change. Cell contents are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowEdit' }
+      responses:
+        '200':
+          description: The review with the row read again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/commit:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: commitImport
+      summary: Import the reviewed file
+      description: |
+        Creates the workouts in one transaction, each tagged with this import so it can be undone. Needs an answer for every
+        name that is `similar` (`same` or `new`) or `new` (create it, or map it to an existing exercise with `same`): until then
+        the answer is `409 import_decisions_pending`, with the names without an answer in `details` (`field` is `resolutions`,
+        `issue` is the name). `same` saves the file's name as an alias on that exercise, so later imports match it automatically.
+        A file without a Date column is one workout: `date` is then required (and `routine` optional).
+        Rows that are problems, or whose exercise can't hold them, are skipped and counted. Existing exercises, variants and target
+        loads are never changed; new variants take the working weight as their target.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportCommit' }
+      responses:
+        '200':
+          description: Imported.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/imports/{id}/undo-preview:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [imports]
+      operationId: getImportUndoPreview
+      summary: What undoing an import would delete
+      description: |
+        The workouts, entries and sets an undo removes, and the exercises, variations, variants, supersets and aliases the import created that
+        nothing else uses, which `undo` removes too unless it is asked to keep exercises. Computed by running the real undo and rolling it back, so it is
+        exactly what an undo deletes. Writes nothing. Only an `imported` import has one (`409 import_not_undoable`).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportUndoPreview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/undo:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: undoImport
+      summary: Undo an import
+      description: |
+        Deletes, in one transaction, the workouts the import created, then (unless `keep_exercises`) the supersets, variants, variations, aliases and
+        exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts go: the
+        exercises, variations, variants, supersets and aliases the import created stay as ordinary library items. Only an `imported` import can be
+        undone (`409 import_not_undoable`). The body is optional.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportUndo' }
+      responses:
+        '200':
+          description: Undone.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/exports/status:
+    get:
+      tags: [exports]
+      operationId: getExportStatus
+      summary: When each export was last made
+      description: The time of the user's last export of each kind, or null if never. Only the time and kind are recorded, never the contents.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/exports/workouts.csv:
+    get:
+      tags: [exports]
+      operationId: exportWorkoutsCsv
+      summary: Workout log, CSV
+      description: |
+        One row per workout entry of the user's finished workouts, in the import columns (**Date · Routine · Name · Amount · Weight · Notes**)
+        and the same Amount/Weight grammar, so the file imports back in. Weights are exact decimal pounds ("135", "2.5").
+        Sets the grammar can't express as one row (for example two sets with different reps, or an unplanned drop on one set only)
+        are written as separate rows. Variations are not part of the import columns (the JSON backup is the lossless copy).
+        `from` and `to` (inclusive) choose the date range; both default to everything. The response is streamed. Exports never change data.
+      parameters:
+        - name: from
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+      responses:
+        '200':
+          description: The CSV file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="plate-pusher-workouts.csv"`.'
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/exports/backup.json:
+    get:
+      tags: [exports]
+      operationId: exportBackupJson
+      summary: Full backup, JSON
+      description: |
+        Everything the user owns in one lossless file: muscle groups, exercises (with variations, variants, target-load history and aliases),
+        supersets, routine groups and routines, and every workout with its entries, sets and segments. Weights are the raw integers (hundredths of a
+        pound), durations are seconds, and ids are the numbers the API uses internally (only meaningful inside this file). It holds no password,
+        token or session. The response is streamed, one workout at a time. Exports never change data.
+      responses:
+        '200':
+          description: The backup file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="plate-pusher-backup.json"`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Backup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: listAdminUsers
+      summary: Every account (admin only)
+      description: All accounts, oldest first, with role, whether they must still choose their own password, and when they were last active. Never returns a password or hash. Members get `403 admin_required`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [admin]
+      operationId: createAdminUser
+      summary: Add an account (admin only)
+      description: |
+        There is no sign-up: an admin sets the username and an initial password (at least 12 characters, `400 weak_password`).
+        With `must_change_password` (the default) the person has to choose their own at next sign-in. The new account starts with the six
+        seeded muscle groups and no routines. A username already taken (ignoring case) is `409 username_taken`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/admin/users/{id}/password:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [admin]
+      operationId: resetAdminUserPassword
+      summary: Reset an account's password (admin only)
+      description: |
+        Sets a new password and signs the account out on every device (all its sessions are revoked). With `must_change_password` (the default) the
+        person must choose their own at next sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPasswordReset' }
+      responses:
+        '204':
+          description: Reset.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/admin/status:
+    get:
+      tags: [admin]
+      operationId: getAdminStatus
+      summary: Server status (admin only)
+      description: |
+        The running server's version and uptime, the size of the database and when the last backup was made. Backups arrive in M5, so
+        `last_backup` is null ("none yet") until the server takes them.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1997,6 +2420,17 @@ components:
                 - entry_planned
                 - no_target_prompt
                 - invalid_shorthand
+                - alias_taken
+                - username_taken
+                - unsupported_format
+                - invalid_import_file
+                - import_decisions_pending
+                - import_not_in_review
+                - import_not_undoable
+                - import_committed
+                - merge_sources
+                - merge_tracking_mismatch
+                - merge_load_mismatch
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -2089,7 +2523,7 @@ components:
         exercise_count:
           type: integer
           minimum: 0
-          description: Exercises that use this group, as primary or secondary (archived ones included).
+          description: Exercises that use this group, as primary or secondary, on the exercise or on one of its variations (archived ones included).
     MuscleGroupList:
       type: object
       required: [items]
@@ -2112,15 +2546,73 @@ components:
       description: |
         What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
         or assistance (`assisted`, lower is better, 0 is "Unassisted").
+    VariationMuscleGroups:
+      type: object
+      description: A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it.
+      required: [primary_muscle_group_id, secondary_muscle_group_ids]
+      properties:
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          maxItems: 20
+          description: No duplicates and never the primary.
+          items: { $ref: '#/components/schemas/Id' }
     Variation:
       type: object
-      required: [id, exercise_id, name, sort_order, archived]
+      required: [id, exercise_id, name, sort_order, archived, notes, muscle_groups]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         exercise_id: { $ref: '#/components/schemas/Id' }
         name: { type: string, examples: ['Incline bench'] }
         sort_order: { type: integer }
         archived: { type: boolean }
+        notes:
+          type: [string, 'null']
+          description: The variation's own how-to notes, one cue per line, shown after the exercise's.
+        muscle_groups:
+          description: Its own muscle groups, or null when it inherits the exercise's.
+          oneOf:
+            - $ref: '#/components/schemas/VariationMuscleGroups'
+            - type: 'null'
+    VariationUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        muscle_groups:
+          description: Null to inherit the exercise's groups.
+          oneOf:
+            - $ref: '#/components/schemas/VariationMuscleGroups'
+            - type: 'null'
+    ExerciseMerge:
+      type: object
+      required: [name, primary_muscle_group_id, sources, variations]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Id' }
+        notes: { type: string, maxLength: 4000 }
+        sources:
+          type: array
+          minItems: 2
+          maxItems: 3
+          description: The exercises to merge.
+          items: { $ref: '#/components/schemas/Id' }
+        variations:
+          type: array
+          minItems: 2
+          maxItems: 500
+          description: Every variation of every source, in the new order, each with its new name.
+          items: { $ref: '#/components/schemas/MergeVariation' }
+    MergeVariation:
+      type: object
+      required: [variation_id, name]
+      properties:
+        variation_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, minLength: 1, maxLength: 80 }
     Exercise:
       type: object
       required: [id, name, tracking, load, notes, archived, primary_muscle_group_id, secondary_muscle_group_ids, variations, variant_count, last_done, created_at]
@@ -3070,3 +3562,562 @@ components:
         muscle_group_streaks:
           type: array
           items: { $ref: '#/components/schemas/MuscleGroupStreak' }
+
+    ImportStatus:
+      type: string
+      enum: [review, imported, undone]
+    ImportFormat:
+      type: string
+      enum: [markdown, xlsx, csv]
+    ImportSummary:
+      type: object
+      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        file_name: { type: string }
+        format: { $ref: '#/components/schemas/ImportFormat' }
+        status: { $ref: '#/components/schemas/ImportStatus' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        workouts: { type: integer, minimum: 0, description: 'Workouts created (0 until imported, and after undo).' }
+        entries: { type: integer, minimum: 0 }
+        sets: { type: integer, minimum: 0 }
+        problem_rows: { type: integer, minimum: 0, description: 'Rows that were skipped.' }
+        exercises_created: { type: integer, minimum: 0 }
+        aliases_created: { type: integer, minimum: 0 }
+        routines_created: { type: integer, minimum: 0, description: 'Routines saved from the import (0 or 1).' }
+    ImportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ImportSummary' }
+    ImportSegment:
+      type: object
+      required: [weight, reps, seconds]
+      properties:
+        weight: { $ref: '#/components/schemas/Weight' }
+        reps: { type: [integer, 'null'] }
+        seconds: { type: [integer, 'null'] }
+    ImportSet:
+      type: object
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/ImportSegment' }
+    ImportMember:
+      type: object
+      description: One exercise of a row (a superset row has several).
+      required: [name, notes, tracking, style, bodyweight, assisted, blank_weight, sets]
+      properties:
+        name: { type: string, description: 'The cleaned name, as matched in `names`.' }
+        notes: { type: array, items: { type: string } }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        style: { $ref: '#/components/schemas/Style' }
+        bodyweight: { type: boolean, description: 'The weight said BW (weights are added weight).' }
+        assisted: { type: boolean, description: 'The weight said assist (weights are assistance).' }
+        blank_weight: { type: boolean, description: 'No weight was given: fine on a bodyweight exercise, a skipped row otherwise.' }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/ImportSet' }
+    ImportRowStatus:
+      type: string
+      enum: [ok, problem]
+    ImportRowCells:
+      type: object
+      description: The text of each column the row is read from (after any edit), to prefill an editor.
+      required: [date, routine, name, amount, weight, notes]
+      properties:
+        date: { type: string, maxLength: 500 }
+        routine: { type: string, maxLength: 500 }
+        name: { type: string, maxLength: 500 }
+        amount: { type: string, maxLength: 500 }
+        weight: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 500 }
+    ImportRowEdit:
+      type: object
+      description: New cells for a row, in the import grammar. Missing optional cells are empty.
+      required: [name, amount, weight]
+      properties:
+        date: { type: string, maxLength: 500 }
+        routine: { type: string, maxLength: 500 }
+        name: { type: string, maxLength: 500 }
+        amount: { type: string, maxLength: 500 }
+        weight: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 500 }
+    ImportRow:
+      type: object
+      description: A row as it was parsed, next to the raw line.
+      required: [line, raw, cells, edited, status, problem, date, routine, notes, members]
+      properties:
+        line: { type: integer, minimum: 1 }
+        raw: { type: string, description: 'The line as it appears in the file (kept after an edit).' }
+        cells: { $ref: '#/components/schemas/ImportRowCells' }
+        edited: { type: boolean, description: 'The row was changed during review.' }
+        status: { $ref: '#/components/schemas/ImportRowStatus' }
+        problem: { type: [string, 'null'], description: "Why the row can't be read; the row is skipped." }
+        date:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        routine: { type: [string, 'null'] }
+        notes: { type: array, items: { type: string } }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/ImportMember' }
+    ImportMatchKind:
+      type: string
+      description: |
+        `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
+        and needs an answer. `new`: nothing like it exists.
+      enum: [exact, alias, similar, new]
+    ImportExercise:
+      type: object
+      required: [id, name, archived, tracking, load, variations]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        archived: { type: boolean }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        variations:
+          type: array
+          description: The exercise's variations, to map the row to one.
+          items: { $ref: '#/components/schemas/ImportVariation' }
+    ImportVariation:
+      type: object
+      required: [id, name, archived]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        archived: { type: boolean }
+    ImportWarning:
+      type: string
+      description: |
+        `tracking_mismatch`: the rows are weight × reps but the exercise is timed, or the reverse (the rows are skipped).
+        `assist_mismatch`: the rows say assist but the exercise isn't assisted. `bodyweight_mismatch`: the rows say BW but the exercise isn't bodyweight.
+      enum: [tracking_mismatch, assist_mismatch, bodyweight_mismatch]
+    ImportName:
+      type: object
+      description: One distinct exercise name in the file and how it matched.
+      required: [name, kind, rows, exercise, similar, tracking, load, warnings]
+      properties:
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/ImportMatchKind' }
+        rows: { type: integer, minimum: 1, description: 'How many rows use it.' }
+        exercise:
+          description: The exercise for `exact` and `alias`; null otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/ImportExercise'
+            - type: 'null'
+        similar:
+          type: array
+          description: The candidates for a `similar` name, best first; empty otherwise.
+          items: { $ref: '#/components/schemas/ImportExercise' }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load:
+          $ref: '#/components/schemas/Load'
+        warnings:
+          type: array
+          description: Problems with the matched exercise (`exact`, `alias`), or with the first candidate for a `similar` name.
+          items: { $ref: '#/components/schemas/ImportWarning' }
+    ImportReview:
+      type: object
+      required: [import, needs_date, rows, names]
+      properties:
+        import: { $ref: '#/components/schemas/ImportSummary' }
+        needs_date:
+          type: boolean
+          description: The file has no Date column (or dated headings), so it is one workout and `commit` needs its `date`.
+        date_hint:
+          type: string
+          pattern: '^\d{2}-\d{2}$'
+          description: Pasted text only. The month and day (`MM-DD`) from a title line with no year, to prefill the date asked for.
+        routine_hint:
+          type: string
+          description: Pasted text only. The title line's text besides a yearless date, to prefill the routine name.
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/ImportRow' }
+        names:
+          type: array
+          items: { $ref: '#/components/schemas/ImportName' }
+    ImportResolutionAction:
+      type: string
+      description: |
+        `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
+        `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+      enum: [same, new]
+    ImportResolution:
+      type: object
+      required: [name, action]
+      properties:
+        name: { type: string, description: The name as listed in `names`. }
+        action: { $ref: '#/components/schemas/ImportResolutionAction' }
+        exercise_id:
+          $ref: '#/components/schemas/Id'
+        muscle_group_id:
+          $ref: '#/components/schemas/Id'
+        variation_id:
+          $ref: '#/components/schemas/Id'
+        variation_name:
+          type: string
+          maxLength: 80
+          description: A variation to find or create on the exercise instead of `variation_id`. The default is the exercise's first variation.
+    ImportCommit:
+      type: object
+      required: [resolutions]
+      properties:
+        date:
+          $ref: '#/components/schemas/Date'
+        routine:
+          type: string
+          maxLength: 80
+          description: The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept.
+        resolutions:
+          type: array
+          maxItems: 2000
+          items: { $ref: '#/components/schemas/ImportResolution' }
+        save_routine:
+          $ref: '#/components/schemas/ImportSaveRoutine'
+    ExportStatus:
+      type: object
+      required: [workouts_csv, backup_json]
+      properties:
+        workouts_csv:
+          description: When the workout log CSV was last exported.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        backup_json:
+          description: When the full JSON backup was last exported.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    BackupMuscleGroup:
+      type: object
+      required: [id, name, sort_order, deprecated]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sort_order: { type: integer }
+        deprecated: { type: boolean }
+    BackupVariation:
+      type: object
+      required: [id, name, sort_order, archived, notes, primary_muscle_group_id, secondary_muscle_group_ids]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sort_order: { type: integer }
+        archived: { type: boolean }
+        notes: { type: [string, 'null'] }
+        primary_muscle_group_id:
+          type: [integer, 'null']
+          description: The variation's own primary group, or null when it inherits the exercise's.
+        secondary_muscle_group_ids:
+          type: array
+          description: Empty when it inherits.
+          items: { type: integer }
+    BackupStep:
+      type: object
+      required: [reps, target_weight]
+      properties:
+        reps: { type: integer }
+        target_weight: { $ref: '#/components/schemas/Weight' }
+    BackupTarget:
+      type: object
+      description: One value a variant's target load has had (the plan's history; never read into logged sets).
+      required: [set_at, target_weight, target_seconds, step_weights]
+      properties:
+        set_at: { type: string }
+        target_weight:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_seconds: { type: [integer, 'null'] }
+        step_weights:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/Weight' }
+    BackupVariant:
+      type: object
+      required: [id, variation_id, superset_id, style, sets, reps, steps, target_weight, target_seconds, scheme_key, archived, targets]
+      properties:
+        id: { type: integer }
+        variation_id: { type: integer }
+        superset_id: { type: [integer, 'null'] }
+        style: { $ref: '#/components/schemas/Style' }
+        sets: { type: integer }
+        reps: { type: [integer, 'null'] }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/BackupStep' }
+        target_weight:
+          oneOf:
+            - $ref: '#/components/schemas/Weight'
+            - type: 'null'
+        target_seconds: { type: [integer, 'null'] }
+        scheme_key: { type: string }
+        archived: { type: boolean }
+        targets:
+          type: array
+          items: { $ref: '#/components/schemas/BackupTarget' }
+    BackupExercise:
+      type: object
+      required: [id, name, tracking, load, notes, archived, primary_muscle_group_id, secondary_muscle_group_ids, aliases, variations, variants]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        notes: { type: [string, 'null'] }
+        archived: { type: boolean }
+        primary_muscle_group_id: { type: integer }
+        secondary_muscle_group_ids:
+          type: array
+          items: { type: integer }
+        aliases:
+          type: array
+          items: { type: string }
+        variations:
+          type: array
+          items: { $ref: '#/components/schemas/BackupVariation' }
+        variants:
+          type: array
+          description: Every variant of the exercise, isolated and in supersets.
+          items: { $ref: '#/components/schemas/BackupVariant' }
+    BackupSuperset:
+      type: object
+      required: [id, name, archived, member_variant_ids]
+      properties:
+        id: { type: integer }
+        name: { type: [string, 'null'] }
+        archived: { type: boolean }
+        member_variant_ids:
+          type: array
+          description: The member variants, in order.
+          items: { type: integer }
+    BackupRoutineGroup:
+      type: object
+      required: [id, name, sort_order]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sort_order: { type: integer }
+    BackupRoutineItem:
+      type: object
+      required: [variant_id, superset_id]
+      properties:
+        variant_id: { type: [integer, 'null'] }
+        superset_id: { type: [integer, 'null'] }
+    BackupRoutine:
+      type: object
+      required: [id, group_id, name, sort_order, notes, created_at, updated_at, items]
+      properties:
+        id: { type: integer }
+        group_id: { type: [integer, 'null'] }
+        name: { type: string }
+        sort_order: { type: integer }
+        notes: { type: [string, 'null'] }
+        created_at: { type: string }
+        updated_at: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BackupRoutineItem' }
+    BackupSegment:
+      type: object
+      required: [position, weight, reps, seconds]
+      properties:
+        position: { type: integer }
+        weight: { $ref: '#/components/schemas/Weight' }
+        reps: { type: [integer, 'null'] }
+        seconds: { type: [integer, 'null'] }
+    BackupSet:
+      type: object
+      required: [id, variant_id, set_number, round_number, segments]
+      properties:
+        id: { type: integer }
+        variant_id: { type: integer }
+        set_number: { type: integer }
+        round_number: { type: [integer, 'null'] }
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/BackupSegment' }
+    BackupEntry:
+      type: object
+      required: [id, position, status, variant_id, superset_id, swapped_from_variant_id, ad_hoc, notes, target_decision, sets]
+      properties:
+        id: { type: integer }
+        position: { type: integer }
+        status: { type: string }
+        variant_id: { type: [integer, 'null'] }
+        superset_id: { type: [integer, 'null'] }
+        swapped_from_variant_id: { type: [integer, 'null'] }
+        ad_hoc: { type: boolean }
+        notes: { type: [string, 'null'] }
+        target_decision: { type: [string, 'null'] }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/BackupSet' }
+    BackupWorkout:
+      type: object
+      required: [id, routine_id, routine_name, date, started_at, finished_at, notes, import_id, entries]
+      properties:
+        id: { type: integer }
+        routine_id: { type: [integer, 'null'] }
+        routine_name: { type: [string, 'null'] }
+        date: { $ref: '#/components/schemas/Date' }
+        started_at: { type: string }
+        finished_at: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        import_id: { type: [integer, 'null'] }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/BackupEntry' }
+    Backup:
+      type: object
+      description: The full backup file. `version` is 1.
+      required: [version, exported_at, muscle_groups, exercises, supersets, routine_groups, routines, workouts]
+      properties:
+        version: { type: integer, const: 1 }
+        exported_at: { type: string }
+        muscle_groups:
+          type: array
+          items: { $ref: '#/components/schemas/BackupMuscleGroup' }
+        exercises:
+          type: array
+          items: { $ref: '#/components/schemas/BackupExercise' }
+        supersets:
+          type: array
+          items: { $ref: '#/components/schemas/BackupSuperset' }
+        routine_groups:
+          type: array
+          items: { $ref: '#/components/schemas/BackupRoutineGroup' }
+        routines:
+          type: array
+          items: { $ref: '#/components/schemas/BackupRoutine' }
+        workouts:
+          type: array
+          items: { $ref: '#/components/schemas/BackupWorkout' }
+    AdminUser:
+      type: object
+      required: [id, username, display_name, role, must_change_password, created_at, last_active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        username: { type: string }
+        display_name: { type: [string, 'null'] }
+        role:
+          type: string
+          enum: [admin, member]
+        must_change_password: { type: boolean }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        last_active:
+          description: The latest use of any of the account's sessions, or null if it never signed in.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    AdminUserList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUser' }
+    AdminUserCreate:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        display_name: { type: string, maxLength: 80 }
+        role:
+          type: string
+          enum: [admin, member]
+          default: member
+        password: { type: string, maxLength: 256, description: 'The initial password, at least 12 characters.' }
+        must_change_password: { type: boolean, default: true }
+    AdminPasswordReset:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, maxLength: 256, description: 'The new password, at least 12 characters.' }
+        must_change_password: { type: boolean, default: true }
+    AdminBackup:
+      type: object
+      required: [at, size_bytes]
+      properties:
+        at: { $ref: '#/components/schemas/Timestamp' }
+        size_bytes: { type: integer, minimum: 0 }
+    AdminStatus:
+      type: object
+      required: [version, started_at, uptime_seconds, database_size_bytes, last_backup]
+      properties:
+        version:
+          type: string
+          examples: ['0.1.0+9b006e3']
+        started_at: { $ref: '#/components/schemas/Timestamp' }
+        uptime_seconds: { type: integer, minimum: 0 }
+        database_size_bytes:
+          type: integer
+          minimum: 0
+          description: The database's pages in use (page count × page size), not counting the write-ahead log.
+        last_backup:
+          description: The most recent backup, or null when there is none yet.
+          oneOf:
+            - $ref: '#/components/schemas/AdminBackup'
+            - type: 'null'
+    ImportSaveRoutine:
+      type: object
+      description: |
+        Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+        targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+        with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        group_id:
+          description: The routine group to put it in; omit for No group.
+          $ref: '#/components/schemas/Id'
+        from_date:
+          description: Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported.
+          $ref: '#/components/schemas/Date'
+        from_routine:
+          type: string
+          maxLength: 80
+          description: The routine label the workout was imported under, to pick between workouts on one date.
+    ImportUndo:
+      type: object
+      properties:
+        keep_exercises:
+          type: boolean
+          default: false
+          description: Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+    ImportUndoPreview:
+      type: object
+      description: What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises.
+      required: [workouts, entries, sets, routines, exercises, variations, variants, supersets, aliases]
+      properties:
+        workouts: { type: integer, minimum: 0 }
+        entries: { type: integer, minimum: 0 }
+        sets: { type: integer, minimum: 0 }
+        routines:
+          type: array
+          description: A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use.
+          items: { type: string }
+        exercises:
+          type: array
+          items: { type: string }
+        variations:
+          type: array
+          description: '"Exercise · Variation".'
+          items: { type: string }
+        variants:
+          type: array
+          description: '"Exercise · Variation · scheme" (for example `3x10`).'
+          items: { type: string }
+        supersets:
+          type: array
+          description: The superset's name, or its members joined with " + ".
+          items: { type: string }
+        aliases:
+          type: array
+          items: { type: string }

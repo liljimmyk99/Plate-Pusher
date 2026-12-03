@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"time"
 
@@ -18,6 +20,57 @@ import (
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AdminUserRole.
+const (
+	AdminUserRoleAdmin  AdminUserRole = "admin"
+	AdminUserRoleMember AdminUserRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserRole enum.
+func (e AdminUserRole) Valid() bool {
+	switch e {
+	case AdminUserRoleAdmin:
+		return true
+	case AdminUserRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserCreateRole.
+const (
+	AdminUserCreateRoleAdmin  AdminUserCreateRole = "admin"
+	AdminUserCreateRoleMember AdminUserCreateRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserCreateRole enum.
+func (e AdminUserCreateRole) Valid() bool {
+	switch e {
+	case AdminUserCreateRoleAdmin:
+		return true
+	case AdminUserCreateRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupVersion.
+const (
+	BackupVersionN1 BackupVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the BackupVersion enum.
+func (e BackupVersion) Valid() bool {
+	switch e {
+	case BackupVersionN1:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for Decision.
 const (
@@ -40,6 +93,7 @@ func (e Decision) Valid() bool {
 // Defines values for ErrorErrorCode.
 const (
 	ErrorErrorCodeAdminRequired           ErrorErrorCode = "admin_required"
+	ErrorErrorCodeAliasTaken              ErrorErrorCode = "alias_taken"
 	ErrorErrorCodeAlreadyOnboarded        ErrorErrorCode = "already_onboarded"
 	ErrorErrorCodeDropNeedsWeightReps     ErrorErrorCode = "drop_needs_weight_reps"
 	ErrorErrorCodeDropTooShort            ErrorErrorCode = "drop_too_short"
@@ -49,12 +103,20 @@ const (
 	ErrorErrorCodeExerciseExists          ErrorErrorCode = "exercise_exists"
 	ErrorErrorCodeExerciseHasHistory      ErrorErrorCode = "exercise_has_history"
 	ErrorErrorCodeExerciseInUse           ErrorErrorCode = "exercise_in_use"
+	ErrorErrorCodeImportCommitted         ErrorErrorCode = "import_committed"
+	ErrorErrorCodeImportDecisionsPending  ErrorErrorCode = "import_decisions_pending"
+	ErrorErrorCodeImportNotInReview       ErrorErrorCode = "import_not_in_review"
+	ErrorErrorCodeImportNotUndoable       ErrorErrorCode = "import_not_undoable"
 	ErrorErrorCodeInternal                ErrorErrorCode = "internal"
 	ErrorErrorCodeInvalidCredentials      ErrorErrorCode = "invalid_credentials"
+	ErrorErrorCodeInvalidImportFile       ErrorErrorCode = "invalid_import_file"
 	ErrorErrorCodeInvalidRequest          ErrorErrorCode = "invalid_request"
 	ErrorErrorCodeInvalidShorthand        ErrorErrorCode = "invalid_shorthand"
 	ErrorErrorCodeLastVariation           ErrorErrorCode = "last_variation"
 	ErrorErrorCodeLoadLocked              ErrorErrorCode = "load_locked"
+	ErrorErrorCodeMergeLoadMismatch       ErrorErrorCode = "merge_load_mismatch"
+	ErrorErrorCodeMergeSources            ErrorErrorCode = "merge_sources"
+	ErrorErrorCodeMergeTrackingMismatch   ErrorErrorCode = "merge_tracking_mismatch"
 	ErrorErrorCodeMuscleGroupExists       ErrorErrorCode = "muscle_group_exists"
 	ErrorErrorCodeMuscleGroupInUse        ErrorErrorCode = "muscle_group_in_use"
 	ErrorErrorCodeNegativeWeight          ErrorErrorCode = "negative_weight"
@@ -73,6 +135,8 @@ const (
 	ErrorErrorCodeSupersetTooSmall        ErrorErrorCode = "superset_too_small"
 	ErrorErrorCodeTrackingLocked          ErrorErrorCode = "tracking_locked"
 	ErrorErrorCodeUnauthenticated         ErrorErrorCode = "unauthenticated"
+	ErrorErrorCodeUnsupportedFormat       ErrorErrorCode = "unsupported_format"
+	ErrorErrorCodeUsernameTaken           ErrorErrorCode = "username_taken"
 	ErrorErrorCodeVariantExists           ErrorErrorCode = "variant_exists"
 	ErrorErrorCodeVariantHasHistory       ErrorErrorCode = "variant_has_history"
 	ErrorErrorCodeVariantInUse            ErrorErrorCode = "variant_in_use"
@@ -89,6 +153,8 @@ const (
 func (e ErrorErrorCode) Valid() bool {
 	switch e {
 	case ErrorErrorCodeAdminRequired:
+		return true
+	case ErrorErrorCodeAliasTaken:
 		return true
 	case ErrorErrorCodeAlreadyOnboarded:
 		return true
@@ -108,9 +174,19 @@ func (e ErrorErrorCode) Valid() bool {
 		return true
 	case ErrorErrorCodeExerciseInUse:
 		return true
+	case ErrorErrorCodeImportCommitted:
+		return true
+	case ErrorErrorCodeImportDecisionsPending:
+		return true
+	case ErrorErrorCodeImportNotInReview:
+		return true
+	case ErrorErrorCodeImportNotUndoable:
+		return true
 	case ErrorErrorCodeInternal:
 		return true
 	case ErrorErrorCodeInvalidCredentials:
+		return true
+	case ErrorErrorCodeInvalidImportFile:
 		return true
 	case ErrorErrorCodeInvalidRequest:
 		return true
@@ -119,6 +195,12 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeLastVariation:
 		return true
 	case ErrorErrorCodeLoadLocked:
+		return true
+	case ErrorErrorCodeMergeLoadMismatch:
+		return true
+	case ErrorErrorCodeMergeSources:
+		return true
+	case ErrorErrorCodeMergeTrackingMismatch:
 		return true
 	case ErrorErrorCodeMuscleGroupExists:
 		return true
@@ -155,6 +237,10 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeTrackingLocked:
 		return true
 	case ErrorErrorCodeUnauthenticated:
+		return true
+	case ErrorErrorCodeUnsupportedFormat:
+		return true
+	case ErrorErrorCodeUsernameTaken:
 		return true
 	case ErrorErrorCodeVariantExists:
 		return true
@@ -193,6 +279,129 @@ func (e HealthStatus) Valid() bool {
 	case HealthStatusDegraded:
 		return true
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportFormat.
+const (
+	ImportFormatCsv      ImportFormat = "csv"
+	ImportFormatMarkdown ImportFormat = "markdown"
+	ImportFormatXlsx     ImportFormat = "xlsx"
+)
+
+// Valid indicates whether the value is a known member of the ImportFormat enum.
+func (e ImportFormat) Valid() bool {
+	switch e {
+	case ImportFormatCsv:
+		return true
+	case ImportFormatMarkdown:
+		return true
+	case ImportFormatXlsx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportMatchKind.
+const (
+	ImportMatchKindAlias   ImportMatchKind = "alias"
+	ImportMatchKindExact   ImportMatchKind = "exact"
+	ImportMatchKindNew     ImportMatchKind = "new"
+	ImportMatchKindSimilar ImportMatchKind = "similar"
+)
+
+// Valid indicates whether the value is a known member of the ImportMatchKind enum.
+func (e ImportMatchKind) Valid() bool {
+	switch e {
+	case ImportMatchKindAlias:
+		return true
+	case ImportMatchKindExact:
+		return true
+	case ImportMatchKindNew:
+		return true
+	case ImportMatchKindSimilar:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportResolutionAction.
+const (
+	ImportResolutionActionNew  ImportResolutionAction = "new"
+	ImportResolutionActionSame ImportResolutionAction = "same"
+)
+
+// Valid indicates whether the value is a known member of the ImportResolutionAction enum.
+func (e ImportResolutionAction) Valid() bool {
+	switch e {
+	case ImportResolutionActionNew:
+		return true
+	case ImportResolutionActionSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowStatus.
+const (
+	ImportRowStatusOk      ImportRowStatus = "ok"
+	ImportRowStatusProblem ImportRowStatus = "problem"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowStatus enum.
+func (e ImportRowStatus) Valid() bool {
+	switch e {
+	case ImportRowStatusOk:
+		return true
+	case ImportRowStatusProblem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportStatus.
+const (
+	ImportStatusImported ImportStatus = "imported"
+	ImportStatusReview   ImportStatus = "review"
+	ImportStatusUndone   ImportStatus = "undone"
+)
+
+// Valid indicates whether the value is a known member of the ImportStatus enum.
+func (e ImportStatus) Valid() bool {
+	switch e {
+	case ImportStatusImported:
+		return true
+	case ImportStatusReview:
+		return true
+	case ImportStatusUndone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportWarning.
+const (
+	ImportWarningAssistMismatch     ImportWarning = "assist_mismatch"
+	ImportWarningBodyweightMismatch ImportWarning = "bodyweight_mismatch"
+	ImportWarningTrackingMismatch   ImportWarning = "tracking_mismatch"
+)
+
+// Valid indicates whether the value is a known member of the ImportWarning enum.
+func (e ImportWarning) Valid() bool {
+	switch e {
+	case ImportWarningAssistMismatch:
+		return true
+	case ImportWarningBodyweightMismatch:
+		return true
+	case ImportWarningTrackingMismatch:
 		return true
 	default:
 		return false
@@ -343,6 +552,7 @@ func (e Tracking) Valid() bool {
 // Defines values for VariantConflictErrorCode.
 const (
 	VariantConflictErrorCodeAdminRequired           VariantConflictErrorCode = "admin_required"
+	VariantConflictErrorCodeAliasTaken              VariantConflictErrorCode = "alias_taken"
 	VariantConflictErrorCodeAlreadyOnboarded        VariantConflictErrorCode = "already_onboarded"
 	VariantConflictErrorCodeDropNeedsWeightReps     VariantConflictErrorCode = "drop_needs_weight_reps"
 	VariantConflictErrorCodeDropTooShort            VariantConflictErrorCode = "drop_too_short"
@@ -352,12 +562,20 @@ const (
 	VariantConflictErrorCodeExerciseExists          VariantConflictErrorCode = "exercise_exists"
 	VariantConflictErrorCodeExerciseHasHistory      VariantConflictErrorCode = "exercise_has_history"
 	VariantConflictErrorCodeExerciseInUse           VariantConflictErrorCode = "exercise_in_use"
+	VariantConflictErrorCodeImportCommitted         VariantConflictErrorCode = "import_committed"
+	VariantConflictErrorCodeImportDecisionsPending  VariantConflictErrorCode = "import_decisions_pending"
+	VariantConflictErrorCodeImportNotInReview       VariantConflictErrorCode = "import_not_in_review"
+	VariantConflictErrorCodeImportNotUndoable       VariantConflictErrorCode = "import_not_undoable"
 	VariantConflictErrorCodeInternal                VariantConflictErrorCode = "internal"
 	VariantConflictErrorCodeInvalidCredentials      VariantConflictErrorCode = "invalid_credentials"
+	VariantConflictErrorCodeInvalidImportFile       VariantConflictErrorCode = "invalid_import_file"
 	VariantConflictErrorCodeInvalidRequest          VariantConflictErrorCode = "invalid_request"
 	VariantConflictErrorCodeInvalidShorthand        VariantConflictErrorCode = "invalid_shorthand"
 	VariantConflictErrorCodeLastVariation           VariantConflictErrorCode = "last_variation"
 	VariantConflictErrorCodeLoadLocked              VariantConflictErrorCode = "load_locked"
+	VariantConflictErrorCodeMergeLoadMismatch       VariantConflictErrorCode = "merge_load_mismatch"
+	VariantConflictErrorCodeMergeSources            VariantConflictErrorCode = "merge_sources"
+	VariantConflictErrorCodeMergeTrackingMismatch   VariantConflictErrorCode = "merge_tracking_mismatch"
 	VariantConflictErrorCodeMuscleGroupExists       VariantConflictErrorCode = "muscle_group_exists"
 	VariantConflictErrorCodeMuscleGroupInUse        VariantConflictErrorCode = "muscle_group_in_use"
 	VariantConflictErrorCodeNegativeWeight          VariantConflictErrorCode = "negative_weight"
@@ -376,6 +594,8 @@ const (
 	VariantConflictErrorCodeSupersetTooSmall        VariantConflictErrorCode = "superset_too_small"
 	VariantConflictErrorCodeTrackingLocked          VariantConflictErrorCode = "tracking_locked"
 	VariantConflictErrorCodeUnauthenticated         VariantConflictErrorCode = "unauthenticated"
+	VariantConflictErrorCodeUnsupportedFormat       VariantConflictErrorCode = "unsupported_format"
+	VariantConflictErrorCodeUsernameTaken           VariantConflictErrorCode = "username_taken"
 	VariantConflictErrorCodeVariantExists           VariantConflictErrorCode = "variant_exists"
 	VariantConflictErrorCodeVariantHasHistory       VariantConflictErrorCode = "variant_has_history"
 	VariantConflictErrorCodeVariantInUse            VariantConflictErrorCode = "variant_in_use"
@@ -392,6 +612,8 @@ const (
 func (e VariantConflictErrorCode) Valid() bool {
 	switch e {
 	case VariantConflictErrorCodeAdminRequired:
+		return true
+	case VariantConflictErrorCodeAliasTaken:
 		return true
 	case VariantConflictErrorCodeAlreadyOnboarded:
 		return true
@@ -411,9 +633,19 @@ func (e VariantConflictErrorCode) Valid() bool {
 		return true
 	case VariantConflictErrorCodeExerciseInUse:
 		return true
+	case VariantConflictErrorCodeImportCommitted:
+		return true
+	case VariantConflictErrorCodeImportDecisionsPending:
+		return true
+	case VariantConflictErrorCodeImportNotInReview:
+		return true
+	case VariantConflictErrorCodeImportNotUndoable:
+		return true
 	case VariantConflictErrorCodeInternal:
 		return true
 	case VariantConflictErrorCodeInvalidCredentials:
+		return true
+	case VariantConflictErrorCodeInvalidImportFile:
 		return true
 	case VariantConflictErrorCodeInvalidRequest:
 		return true
@@ -422,6 +654,12 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeLastVariation:
 		return true
 	case VariantConflictErrorCodeLoadLocked:
+		return true
+	case VariantConflictErrorCodeMergeLoadMismatch:
+		return true
+	case VariantConflictErrorCodeMergeSources:
+		return true
+	case VariantConflictErrorCodeMergeTrackingMismatch:
 		return true
 	case VariantConflictErrorCodeMuscleGroupExists:
 		return true
@@ -458,6 +696,10 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeTrackingLocked:
 		return true
 	case VariantConflictErrorCodeUnauthenticated:
+		return true
+	case VariantConflictErrorCodeUnsupportedFormat:
+		return true
+	case VariantConflictErrorCodeUsernameTaken:
 		return true
 	case VariantConflictErrorCodeVariantExists:
 		return true
@@ -503,6 +745,249 @@ func (e WorkoutEntryStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AdminBackup defines model for AdminBackup.
+type AdminBackup struct {
+	At        *Timestamp `json:"at,omitempty"`
+	SizeBytes int        `json:"size_bytes"`
+}
+
+// AdminPasswordReset defines model for AdminPasswordReset.
+type AdminPasswordReset struct {
+	MustChangePassword *bool `json:"must_change_password,omitempty"`
+
+	// Password The new password, at least 12 characters.
+	Password string `json:"password"`
+}
+
+// AdminStatus defines model for AdminStatus.
+type AdminStatus struct {
+	// DatabaseSizeBytes The database's pages in use (page count × page size), not counting the write-ahead log.
+	DatabaseSizeBytes int `json:"database_size_bytes"`
+
+	// LastBackup The most recent backup, or null when there is none yet.
+	LastBackup    nullable.Nullable[AdminBackup] `json:"last_backup"`
+	StartedAt     *Timestamp                     `json:"started_at,omitempty"`
+	UptimeSeconds int                            `json:"uptime_seconds"`
+
+	// Version Examples: 0.1.0+9b006e3
+	Version string `json:"version"`
+}
+
+// AdminUser defines model for AdminUser.
+type AdminUser struct {
+	CreatedAt   *Timestamp                `json:"created_at,omitempty"`
+	DisplayName nullable.Nullable[string] `json:"display_name"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id Id `json:"id"`
+
+	// LastActive The latest use of any of the account's sessions, or null if it never signed in.
+	LastActive         nullable.Nullable[Timestamp] `json:"last_active"`
+	MustChangePassword bool                         `json:"must_change_password"`
+	Role               AdminUserRole                `json:"role"`
+	Username           string                       `json:"username"`
+}
+
+// AdminUserRole defines model for AdminUser.Role.
+type AdminUserRole string
+
+// AdminUserCreate defines model for AdminUserCreate.
+type AdminUserCreate struct {
+	DisplayName        *string `json:"display_name,omitempty"`
+	MustChangePassword *bool   `json:"must_change_password,omitempty"`
+
+	// Password The initial password, at least 12 characters.
+	Password string               `json:"password"`
+	Role     *AdminUserCreateRole `json:"role,omitempty"`
+	Username string               `json:"username"`
+}
+
+// AdminUserCreateRole defines model for AdminUserCreate.Role.
+type AdminUserCreateRole string
+
+// AdminUserList defines model for AdminUserList.
+type AdminUserList struct {
+	Items []AdminUser `json:"items"`
+}
+
+// Backup The full backup file. `version` is 1.
+type Backup struct {
+	Exercises     []BackupExercise     `json:"exercises"`
+	ExportedAt    string               `json:"exported_at"`
+	MuscleGroups  []BackupMuscleGroup  `json:"muscle_groups"`
+	RoutineGroups []BackupRoutineGroup `json:"routine_groups"`
+	Routines      []BackupRoutine      `json:"routines"`
+	Supersets     []BackupSuperset     `json:"supersets"`
+	Version       BackupVersion        `json:"version"`
+	Workouts      []BackupWorkout      `json:"workouts"`
+}
+
+// BackupVersion defines model for Backup.Version.
+type BackupVersion int
+
+// BackupEntry defines model for BackupEntry.
+type BackupEntry struct {
+	AdHoc                bool                      `json:"ad_hoc"`
+	Id                   int                       `json:"id"`
+	Notes                nullable.Nullable[string] `json:"notes"`
+	Position             int                       `json:"position"`
+	Sets                 []BackupSet               `json:"sets"`
+	Status               string                    `json:"status"`
+	SupersetId           nullable.Nullable[int]    `json:"superset_id"`
+	SwappedFromVariantId nullable.Nullable[int]    `json:"swapped_from_variant_id"`
+	TargetDecision       nullable.Nullable[string] `json:"target_decision"`
+	VariantId            nullable.Nullable[int]    `json:"variant_id"`
+}
+
+// BackupExercise defines model for BackupExercise.
+type BackupExercise struct {
+	Aliases  []string `json:"aliases"`
+	Archived bool     `json:"archived"`
+	Id       int      `json:"id"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load                    Load                      `json:"load"`
+	Name                    string                    `json:"name"`
+	Notes                   nullable.Nullable[string] `json:"notes"`
+	PrimaryMuscleGroupId    int                       `json:"primary_muscle_group_id"`
+	SecondaryMuscleGroupIds []int                     `json:"secondary_muscle_group_ids"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
+
+	// Variants Every variant of the exercise, isolated and in supersets.
+	Variants   []BackupVariant   `json:"variants"`
+	Variations []BackupVariation `json:"variations"`
+}
+
+// BackupMuscleGroup defines model for BackupMuscleGroup.
+type BackupMuscleGroup struct {
+	Deprecated bool   `json:"deprecated"`
+	Id         int    `json:"id"`
+	Name       string `json:"name"`
+	SortOrder  int    `json:"sort_order"`
+}
+
+// BackupRoutine defines model for BackupRoutine.
+type BackupRoutine struct {
+	CreatedAt string                    `json:"created_at"`
+	GroupId   nullable.Nullable[int]    `json:"group_id"`
+	Id        int                       `json:"id"`
+	Items     []BackupRoutineItem       `json:"items"`
+	Name      string                    `json:"name"`
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+	UpdatedAt string                    `json:"updated_at"`
+}
+
+// BackupRoutineGroup defines model for BackupRoutineGroup.
+type BackupRoutineGroup struct {
+	Id        int    `json:"id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sort_order"`
+}
+
+// BackupRoutineItem defines model for BackupRoutineItem.
+type BackupRoutineItem struct {
+	SupersetId nullable.Nullable[int] `json:"superset_id"`
+	VariantId  nullable.Nullable[int] `json:"variant_id"`
+}
+
+// BackupSegment defines model for BackupSegment.
+type BackupSegment struct {
+	Position int                    `json:"position"`
+	Reps     nullable.Nullable[int] `json:"reps"`
+	Seconds  nullable.Nullable[int] `json:"seconds"`
+
+	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	Weight Weight `json:"weight"`
+}
+
+// BackupSet defines model for BackupSet.
+type BackupSet struct {
+	Id          int                    `json:"id"`
+	RoundNumber nullable.Nullable[int] `json:"round_number"`
+	Segments    []BackupSegment        `json:"segments"`
+	SetNumber   int                    `json:"set_number"`
+	VariantId   int                    `json:"variant_id"`
+}
+
+// BackupStep defines model for BackupStep.
+type BackupStep struct {
+	Reps int `json:"reps"`
+
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	TargetWeight Weight `json:"target_weight"`
+}
+
+// BackupSuperset defines model for BackupSuperset.
+type BackupSuperset struct {
+	Archived bool `json:"archived"`
+	Id       int  `json:"id"`
+
+	// MemberVariantIds The member variants, in order.
+	MemberVariantIds []int                     `json:"member_variant_ids"`
+	Name             nullable.Nullable[string] `json:"name"`
+}
+
+// BackupTarget One value a variant's target load has had (the plan's history; never read into logged sets).
+type BackupTarget struct {
+	SetAt         string                      `json:"set_at"`
+	StepWeights   nullable.Nullable[[]Weight] `json:"step_weights"`
+	TargetSeconds nullable.Nullable[int]      `json:"target_seconds"`
+	TargetWeight  nullable.Nullable[Weight]   `json:"target_weight"`
+}
+
+// BackupVariant defines model for BackupVariant.
+type BackupVariant struct {
+	Archived      bool                      `json:"archived"`
+	Id            int                       `json:"id"`
+	Reps          nullable.Nullable[int]    `json:"reps"`
+	SchemeKey     string                    `json:"scheme_key"`
+	Sets          int                       `json:"sets"`
+	Steps         []BackupStep              `json:"steps"`
+	Style         Style                     `json:"style"`
+	SupersetId    nullable.Nullable[int]    `json:"superset_id"`
+	TargetSeconds nullable.Nullable[int]    `json:"target_seconds"`
+	TargetWeight  nullable.Nullable[Weight] `json:"target_weight"`
+	Targets       []BackupTarget            `json:"targets"`
+	VariationId   int                       `json:"variation_id"`
+}
+
+// BackupVariation defines model for BackupVariation.
+type BackupVariation struct {
+	Archived bool                      `json:"archived"`
+	Id       int                       `json:"id"`
+	Name     string                    `json:"name"`
+	Notes    nullable.Nullable[string] `json:"notes"`
+
+	// PrimaryMuscleGroupId The variation's own primary group, or null when it inherits the exercise's.
+	PrimaryMuscleGroupId nullable.Nullable[int] `json:"primary_muscle_group_id"`
+
+	// SecondaryMuscleGroupIds Empty when it inherits.
+	SecondaryMuscleGroupIds []int `json:"secondary_muscle_group_ids"`
+	SortOrder               int   `json:"sort_order"`
+}
+
+// BackupWorkout defines model for BackupWorkout.
+type BackupWorkout struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date        Date                      `json:"date"`
+	Entries     []BackupEntry             `json:"entries"`
+	FinishedAt  nullable.Nullable[string] `json:"finished_at"`
+	Id          int                       `json:"id"`
+	ImportId    nullable.Nullable[int]    `json:"import_id"`
+	Notes       nullable.Nullable[string] `json:"notes"`
+	RoutineId   nullable.Nullable[int]    `json:"routine_id"`
+	RoutineName nullable.Nullable[string] `json:"routine_name"`
+	StartedAt   string                    `json:"started_at"`
 }
 
 // ChangePasswordRequest defines model for ChangePasswordRequest.
@@ -658,6 +1143,24 @@ type ExerciseList struct {
 	Items []Exercise `json:"items"`
 }
 
+// ExerciseMerge defines model for ExerciseMerge.
+type ExerciseMerge struct {
+	Name  string  `json:"name"`
+	Notes *string `json:"notes,omitempty"`
+
+	// PrimaryMuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	PrimaryMuscleGroupId    Id    `json:"primary_muscle_group_id"`
+	SecondaryMuscleGroupIds *[]Id `json:"secondary_muscle_group_ids,omitempty"`
+
+	// Sources The exercises to merge.
+	Sources []Id `json:"sources"`
+
+	// Variations Every variation of every source, in the new order, each with its new name.
+	Variations []MergeVariation `json:"variations"`
+}
+
 // ExerciseOverview defines model for ExerciseOverview.
 type ExerciseOverview struct {
 	// E1rmSeries The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises.
@@ -718,6 +1221,15 @@ type ExerciseWeek struct {
 	WeekStart Date `json:"week_start"`
 }
 
+// ExportStatus defines model for ExportStatus.
+type ExportStatus struct {
+	// BackupJson When the full JSON backup was last exported.
+	BackupJson nullable.Nullable[Timestamp] `json:"backup_json"`
+
+	// WorkoutsCsv When the workout log CSV was last exported.
+	WorkoutsCsv nullable.Nullable[Timestamp] `json:"workouts_csv"`
+}
+
 // Frequency defines model for Frequency.
 type Frequency struct {
 	Goal int `json:"goal"`
@@ -768,6 +1280,299 @@ type Id = string
 type IdList struct {
 	Ids []Id `json:"ids"`
 }
+
+// ImportCommit defines model for ImportCommit.
+type ImportCommit struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date        *Date              `json:"date,omitempty"`
+	Resolutions []ImportResolution `json:"resolutions"`
+
+	// Routine The workout's routine name when the file has no Date column. A routine with this name is linked; otherwise only the name is kept.
+	Routine *string `json:"routine,omitempty"`
+
+	// SaveRoutine Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+	// targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+	// with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+	SaveRoutine *ImportSaveRoutine `json:"save_routine,omitempty"`
+}
+
+// ImportExercise defines model for ImportExercise.
+type ImportExercise struct {
+	Archived bool `json:"archived"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id Id `json:"id"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load   `json:"load"`
+	Name string `json:"name"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
+
+	// Variations The exercise's variations, to map the row to one.
+	Variations []ImportVariation `json:"variations"`
+}
+
+// ImportFormat defines model for ImportFormat.
+type ImportFormat string
+
+// ImportList defines model for ImportList.
+type ImportList struct {
+	Items []ImportSummary `json:"items"`
+}
+
+// ImportMatchKind `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
+// and needs an answer. `new`: nothing like it exists.
+type ImportMatchKind string
+
+// ImportMember One exercise of a row (a superset row has several).
+type ImportMember struct {
+	// Assisted The weight said assist (weights are assistance).
+	Assisted bool `json:"assisted"`
+
+	// BlankWeight No weight was given: fine on a bodyweight exercise, a skipped row otherwise.
+	BlankWeight bool `json:"blank_weight"`
+
+	// Bodyweight The weight said BW (weights are added weight).
+	Bodyweight bool `json:"bodyweight"`
+
+	// Name The cleaned name, as matched in `names`.
+	Name  string      `json:"name"`
+	Notes []string    `json:"notes"`
+	Sets  []ImportSet `json:"sets"`
+	Style Style       `json:"style"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
+}
+
+// ImportName One distinct exercise name in the file and how it matched.
+type ImportName struct {
+	// Exercise The exercise for `exact` and `alias`; null otherwise.
+	Exercise nullable.Nullable[ImportExercise] `json:"exercise"`
+
+	// Kind `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
+	// and needs an answer. `new`: nothing like it exists.
+	Kind ImportMatchKind `json:"kind"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load   `json:"load"`
+	Name string `json:"name"`
+
+	// Rows How many rows use it.
+	Rows int `json:"rows"`
+
+	// Similar The candidates for a `similar` name, best first; empty otherwise.
+	Similar []ImportExercise `json:"similar"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
+
+	// Warnings Problems with the matched exercise (`exact`, `alias`), or with the first candidate for a `similar` name.
+	Warnings []ImportWarning `json:"warnings"`
+}
+
+// ImportResolution defines model for ImportResolution.
+type ImportResolution struct {
+	// Action `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
+	// `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+	Action ImportResolutionAction `json:"action"`
+
+	// ExerciseId Opaque identifier.
+	//
+	// Examples: 42
+	ExerciseId *Id `json:"exercise_id,omitempty"`
+
+	// MuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	MuscleGroupId *Id `json:"muscle_group_id,omitempty"`
+
+	// Name The name as listed in `names`.
+	Name string `json:"name"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId *Id `json:"variation_id,omitempty"`
+
+	// VariationName A variation to find or create on the exercise instead of `variation_id`. The default is the exercise's first variation.
+	VariationName *string `json:"variation_name,omitempty"`
+}
+
+// ImportResolutionAction `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
+// `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+type ImportResolutionAction string
+
+// ImportReview defines model for ImportReview.
+type ImportReview struct {
+	// DateHint Pasted text only. The month and day (`MM-DD`) from a title line with no year, to prefill the date asked for.
+	DateHint *string       `json:"date_hint,omitempty"`
+	Import   ImportSummary `json:"import"`
+	Names    []ImportName  `json:"names"`
+
+	// NeedsDate The file has no Date column (or dated headings), so it is one workout and `commit` needs its `date`.
+	NeedsDate bool `json:"needs_date"`
+
+	// RoutineHint Pasted text only. The title line's text besides a yearless date, to prefill the routine name.
+	RoutineHint *string     `json:"routine_hint,omitempty"`
+	Rows        []ImportRow `json:"rows"`
+}
+
+// ImportRow A row as it was parsed, next to the raw line.
+type ImportRow struct {
+	// Cells The text of each column the row is read from (after any edit), to prefill an editor.
+	Cells ImportRowCells          `json:"cells"`
+	Date  nullable.Nullable[Date] `json:"date"`
+
+	// Edited The row was changed during review.
+	Edited  bool           `json:"edited"`
+	Line    int            `json:"line"`
+	Members []ImportMember `json:"members"`
+	Notes   []string       `json:"notes"`
+
+	// Problem Why the row can't be read; the row is skipped.
+	Problem nullable.Nullable[string] `json:"problem"`
+
+	// Raw The line as it appears in the file (kept after an edit).
+	Raw     string                    `json:"raw"`
+	Routine nullable.Nullable[string] `json:"routine"`
+	Status  ImportRowStatus           `json:"status"`
+}
+
+// ImportRowCells The text of each column the row is read from (after any edit), to prefill an editor.
+type ImportRowCells struct {
+	Amount  string `json:"amount"`
+	Date    string `json:"date"`
+	Name    string `json:"name"`
+	Notes   string `json:"notes"`
+	Routine string `json:"routine"`
+	Weight  string `json:"weight"`
+}
+
+// ImportRowEdit New cells for a row, in the import grammar. Missing optional cells are empty.
+type ImportRowEdit struct {
+	Amount  string  `json:"amount"`
+	Date    *string `json:"date,omitempty"`
+	Name    string  `json:"name"`
+	Notes   *string `json:"notes,omitempty"`
+	Routine *string `json:"routine,omitempty"`
+	Weight  string  `json:"weight"`
+}
+
+// ImportRowStatus defines model for ImportRowStatus.
+type ImportRowStatus string
+
+// ImportSaveRoutine Also save an imported workout as a routine. A routine holds the workout's exercises (and supersets) in order, with no numbers of its own: the
+// targets stay on their variants. One routine per import, built from one workout (by default the first one imported). If you already have a routine
+// with this name (ignoring case) nothing is created or changed: the imported workouts just link to it. Undoing the import removes a routine it created.
+type ImportSaveRoutine struct {
+	// FromDate Build it from the workout on this date (with `from_routine` when the file has several that day). Default the first workout imported.
+	//
+	// Examples: 2026-11-28
+	FromDate *Date `json:"from_date,omitempty"`
+
+	// FromRoutine The routine label the workout was imported under, to pick between workouts on one date.
+	FromRoutine *string `json:"from_routine,omitempty"`
+
+	// GroupId The routine group to put it in; omit for No group.
+	//
+	// Examples: 42
+	GroupId *Id    `json:"group_id,omitempty"`
+	Name    string `json:"name"`
+}
+
+// ImportSegment defines model for ImportSegment.
+type ImportSegment struct {
+	Reps    nullable.Nullable[int] `json:"reps"`
+	Seconds nullable.Nullable[int] `json:"seconds"`
+
+	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	Weight Weight `json:"weight"`
+}
+
+// ImportSet defines model for ImportSet.
+type ImportSet struct {
+	Segments []ImportSegment `json:"segments"`
+}
+
+// ImportStatus defines model for ImportStatus.
+type ImportStatus string
+
+// ImportSummary defines model for ImportSummary.
+type ImportSummary struct {
+	AliasesCreated   int          `json:"aliases_created"`
+	CreatedAt        *Timestamp   `json:"created_at,omitempty"`
+	Entries          int          `json:"entries"`
+	ExercisesCreated int          `json:"exercises_created"`
+	FileName         string       `json:"file_name"`
+	Format           ImportFormat `json:"format"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id Id `json:"id"`
+
+	// ProblemRows Rows that were skipped.
+	ProblemRows int `json:"problem_rows"`
+
+	// RoutinesCreated Routines saved from the import (0 or 1).
+	RoutinesCreated int          `json:"routines_created"`
+	Sets            int          `json:"sets"`
+	Status          ImportStatus `json:"status"`
+
+	// Workouts Workouts created (0 until imported, and after undo).
+	Workouts int `json:"workouts"`
+}
+
+// ImportUndo defines model for ImportUndo.
+type ImportUndo struct {
+	// KeepExercises Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+	KeepExercises *bool `json:"keep_exercises,omitempty"`
+}
+
+// ImportUndoPreview What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises.
+type ImportUndoPreview struct {
+	Aliases   []string `json:"aliases"`
+	Entries   int      `json:"entries"`
+	Exercises []string `json:"exercises"`
+
+	// Routines A routine the import saved. An undo removes it first, whichever choice is made, because a routine would otherwise keep its exercises in use.
+	Routines []string `json:"routines"`
+	Sets     int      `json:"sets"`
+
+	// Supersets The superset's name, or its members joined with " + ".
+	Supersets []string `json:"supersets"`
+
+	// Variants "Exercise · Variation · scheme" (for example `3x10`).
+	Variants []string `json:"variants"`
+
+	// Variations "Exercise · Variation".
+	Variations []string `json:"variations"`
+	Workouts   int      `json:"workouts"`
+}
+
+// ImportVariation defines model for ImportVariation.
+type ImportVariation struct {
+	Archived bool `json:"archived"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+}
+
+// ImportWarning `tracking_mismatch`: the rows are weight × reps but the exercise is timed, or the reverse (the rows are skipped).
+// `assist_mismatch`: the rows say assist but the exercise isn't assisted. `bodyweight_mismatch`: the rows say BW but the exercise isn't bodyweight.
+type ImportWarning string
 
 // Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
 // or assistance (`assisted`, lower is better, 0 is "Unassisted").
@@ -829,11 +1634,21 @@ type Me struct {
 // MeRole defines model for Me.Role.
 type MeRole string
 
+// MergeVariation defines model for MergeVariation.
+type MergeVariation struct {
+	Name string `json:"name"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId Id `json:"variation_id"`
+}
+
 // MuscleGroup defines model for MuscleGroup.
 type MuscleGroup struct {
 	Deprecated bool `json:"deprecated"`
 
-	// ExerciseCount Exercises that use this group, as primary or secondary (archived ones included).
+	// ExerciseCount Exercises that use this group, as primary or secondary, on the exercise or on one of its variations (archived ones included).
 	ExerciseCount int `json:"exercise_count"`
 
 	// Id Opaque identifier.
@@ -1458,9 +2273,34 @@ type Variation struct {
 	// Examples: 42
 	Id Id `json:"id"`
 
+	// MuscleGroups Its own muscle groups, or null when it inherits the exercise's.
+	MuscleGroups nullable.Nullable[VariationMuscleGroups] `json:"muscle_groups"`
+
 	// Name Examples: Incline bench
-	Name      string `json:"name"`
-	SortOrder int    `json:"sort_order"`
+	Name string `json:"name"`
+
+	// Notes The variation's own how-to notes, one cue per line, shown after the exercise's.
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+}
+
+// VariationMuscleGroups A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it.
+type VariationMuscleGroups struct {
+	// PrimaryMuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	PrimaryMuscleGroupId Id `json:"primary_muscle_group_id"`
+
+	// SecondaryMuscleGroupIds No duplicates and never the primary.
+	SecondaryMuscleGroupIds []Id `json:"secondary_muscle_group_ids"`
+}
+
+// VariationUpdate defines model for VariationUpdate.
+type VariationUpdate struct {
+	// MuscleGroups Null to inherit the exercise's groups.
+	MuscleGroups nullable.Nullable[VariationMuscleGroups] `json:"muscle_groups,omitempty"`
+	Name         *string                                  `json:"name,omitempty"`
+	Notes        nullable.Nullable[string]                `json:"notes,omitempty"`
 }
 
 // Volume Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
@@ -1743,6 +2583,21 @@ type ListExercisesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ExportWorkoutsCsvParams defines parameters for ExportWorkoutsCsv.
+type ExportWorkoutsCsvParams struct {
+	From *Date `form:"from,omitempty" json:"from,omitempty"`
+	To   *Date `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// UploadImportMultipartBody defines parameters for UploadImport.
+type UploadImportMultipartBody struct {
+	// File The file. Its name (extension) decides the format.
+	File *openapi_types.File `json:"file,omitempty"`
+
+	// Text Pasted text, in place of `file`.
+	Text *string `json:"text,omitempty"`
+}
+
 // ListMuscleGroupsParams defines parameters for ListMuscleGroups.
 type ListMuscleGroupsParams struct {
 	IncludeDeprecated *bool `form:"include_deprecated,omitempty" json:"include_deprecated,omitempty"`
@@ -1779,6 +2634,12 @@ type ListWorkoutsParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CreateAdminUserJSONRequestBody defines body for CreateAdminUser for application/json ContentType.
+type CreateAdminUserJSONRequestBody = AdminUserCreate
+
+// ResetAdminUserPasswordJSONRequestBody defines body for ResetAdminUserPassword for application/json ContentType.
+type ResetAdminUserPasswordJSONRequestBody = AdminPasswordReset
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -1788,6 +2649,9 @@ type ChangePasswordJSONRequestBody = ChangePasswordRequest
 // CreateExerciseJSONRequestBody defines body for CreateExercise for application/json ContentType.
 type CreateExerciseJSONRequestBody = ExerciseCreate
 
+// MergeExercisesJSONRequestBody defines body for MergeExercises for application/json ContentType.
+type MergeExercisesJSONRequestBody = ExerciseMerge
+
 // UpdateExerciseJSONRequestBody defines body for UpdateExercise for application/json ContentType.
 type UpdateExerciseJSONRequestBody = ExerciseUpdate
 
@@ -1796,6 +2660,18 @@ type CreateVariationJSONRequestBody = NameInput
 
 // ReorderVariationsJSONRequestBody defines body for ReorderVariations for application/json ContentType.
 type ReorderVariationsJSONRequestBody = IdList
+
+// UploadImportMultipartRequestBody defines body for UploadImport for multipart/form-data ContentType.
+type UploadImportMultipartRequestBody UploadImportMultipartBody
+
+// CommitImportJSONRequestBody defines body for CommitImport for application/json ContentType.
+type CommitImportJSONRequestBody = ImportCommit
+
+// UpdateImportRowJSONRequestBody defines body for UpdateImportRow for application/json ContentType.
+type UpdateImportRowJSONRequestBody = ImportRowEdit
+
+// UndoImportJSONRequestBody defines body for UndoImport for application/json ContentType.
+type UndoImportJSONRequestBody = ImportUndo
 
 // CreateMuscleGroupJSONRequestBody defines body for CreateMuscleGroup for application/json ContentType.
 type CreateMuscleGroupJSONRequestBody = NameInput
@@ -1851,8 +2727,8 @@ type CreateVariantJSONRequestBody = VariantCreate
 // UpdateVariantTargetJSONRequestBody defines body for UpdateVariantTarget for application/json ContentType.
 type UpdateVariantTargetJSONRequestBody = VariantTargetUpdate
 
-// RenameVariationJSONRequestBody defines body for RenameVariation for application/json ContentType.
-type RenameVariationJSONRequestBody = NameInput
+// UpdateVariationJSONRequestBody defines body for UpdateVariation for application/json ContentType.
+type UpdateVariationJSONRequestBody = VariationUpdate
 
 // StartWorkoutJSONRequestBody defines body for StartWorkout for application/json ContentType.
 type StartWorkoutJSONRequestBody = WorkoutStart
@@ -1889,6 +2765,18 @@ type ServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetAdminStatus Server status (admin only)
+	// (GET /v1/admin/status)
+	GetAdminStatus(w http.ResponseWriter, r *http.Request)
+	// ListAdminUsers Every account (admin only)
+	// (GET /v1/admin/users)
+	ListAdminUsers(w http.ResponseWriter, r *http.Request)
+	// CreateAdminUser Add an account (admin only)
+	// (POST /v1/admin/users)
+	CreateAdminUser(w http.ResponseWriter, r *http.Request)
+	// ResetAdminUserPassword Reset an account's password (admin only)
+	// (POST /v1/admin/users/{id}/password)
+	ResetAdminUserPassword(w http.ResponseWriter, r *http.Request, id IdPath)
 	// GetFrequency Workouts per week and weekly streaks
 	// (GET /v1/analytics/frequency)
 	GetFrequency(w http.ResponseWriter, r *http.Request, params GetFrequencyParams)
@@ -1913,6 +2801,9 @@ type ServerInterface interface {
 	// CreateExercise Add an exercise
 	// (POST /v1/exercises)
 	CreateExercise(w http.ResponseWriter, r *http.Request)
+	// MergeExercises Merge two or three exercises into a new one
+	// (POST /v1/exercises/merge)
+	MergeExercises(w http.ResponseWriter, r *http.Request)
 	// DeleteExercise Delete an unused exercise
 	// (DELETE /v1/exercises/{id})
 	DeleteExercise(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -1937,6 +2828,42 @@ type ServerInterface interface {
 	// ReorderVariations Reorder an exercise's variations
 	// (PUT /v1/exercises/{id}/variations/order)
 	ReorderVariations(w http.ResponseWriter, r *http.Request, id IdPath)
+	// ExportBackupJson Full backup, JSON
+	// (GET /v1/exports/backup.json)
+	ExportBackupJson(w http.ResponseWriter, r *http.Request)
+	// GetExportStatus When each export was last made
+	// (GET /v1/exports/status)
+	GetExportStatus(w http.ResponseWriter, r *http.Request)
+	// ExportWorkoutsCsv Workout log, CSV
+	// (GET /v1/exports/workouts.csv)
+	ExportWorkoutsCsv(w http.ResponseWriter, r *http.Request, params ExportWorkoutsCsvParams)
+	// ListImports Past imports
+	// (GET /v1/imports)
+	ListImports(w http.ResponseWriter, r *http.Request)
+	// UploadImport Upload a file for review
+	// (POST /v1/imports)
+	UploadImport(w http.ResponseWriter, r *http.Request)
+	// DownloadImportTemplate The import template
+	// (GET /v1/imports/template)
+	DownloadImportTemplate(w http.ResponseWriter, r *http.Request)
+	// DeleteImport Cancel a review, or remove an undone import
+	// (DELETE /v1/imports/{id})
+	DeleteImport(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetImport An import's review, or its result
+	// (GET /v1/imports/{id})
+	GetImport(w http.ResponseWriter, r *http.Request, id IdPath)
+	// CommitImport Import the reviewed file
+	// (POST /v1/imports/{id}/commit)
+	CommitImport(w http.ResponseWriter, r *http.Request, id IdPath)
+	// UpdateImportRow Fix or change one row during review
+	// (PUT /v1/imports/{id}/rows/{line})
+	UpdateImportRow(w http.ResponseWriter, r *http.Request, id IdPath, line int)
+	// UndoImport Undo an import
+	// (POST /v1/imports/{id}/undo)
+	UndoImport(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetImportUndoPreview What undoing an import would delete
+	// (GET /v1/imports/{id}/undo-preview)
+	GetImportUndoPreview(w http.ResponseWriter, r *http.Request, id IdPath)
 	// GetMe The signed-in user
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -2072,9 +2999,9 @@ type ServerInterface interface {
 	// DeleteVariation Delete an unused variation
 	// (DELETE /v1/variations/{id})
 	DeleteVariation(w http.ResponseWriter, r *http.Request, id IdPath)
-	// RenameVariation Rename a variation
+	// UpdateVariation Edit a variation
 	// (PATCH /v1/variations/{id})
-	RenameVariation(w http.ResponseWriter, r *http.Request, id IdPath)
+	UpdateVariation(w http.ResponseWriter, r *http.Request, id IdPath)
 	// ArchiveVariation Archive a variation
 	// (POST /v1/variations/{id}/archive)
 	ArchiveVariation(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -2157,6 +3084,74 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminUsers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminUser(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetAdminUserPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetAdminUserPassword(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetAdminUserPassword(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2406,6 +3401,20 @@ func (siw *ServerInterfaceWrapper) CreateExercise(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// MergeExercises operation middleware
+func (siw *ServerInterfaceWrapper) MergeExercises(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MergeExercises(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteExercise operation middleware
 func (siw *ServerInterfaceWrapper) DeleteExercise(w http.ResponseWriter, r *http.Request) {
 
@@ -2605,6 +3614,287 @@ func (siw *ServerInterfaceWrapper) ReorderVariations(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReorderVariations(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportBackupJson operation middleware
+func (siw *ServerInterfaceWrapper) ExportBackupJson(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportBackupJson(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExportStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetExportStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExportStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportWorkoutsCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportWorkoutsCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportWorkoutsCsvParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportWorkoutsCsv(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListImports operation middleware
+func (siw *ServerInterfaceWrapper) ListImports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListImports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadImport operation middleware
+func (siw *ServerInterfaceWrapper) UploadImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadImportTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DownloadImportTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadImportTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteImport operation middleware
+func (siw *ServerInterfaceWrapper) DeleteImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImport operation middleware
+func (siw *ServerInterfaceWrapper) GetImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommitImport operation middleware
+func (siw *ServerInterfaceWrapper) CommitImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommitImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateImportRow operation middleware
+func (siw *ServerInterfaceWrapper) UpdateImportRow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "line" -------------
+	var line int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "line", r.PathValue("line"), &line, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "line", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateImportRow(w, r, id, line)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoImport operation middleware
+func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImportUndoPreview operation middleware
+func (siw *ServerInterfaceWrapper) GetImportUndoPreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImportUndoPreview(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3655,8 +4945,8 @@ func (siw *ServerInterfaceWrapper) DeleteVariation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// RenameVariation operation middleware
-func (siw *ServerInterfaceWrapper) RenameVariation(w http.ResponseWriter, r *http.Request) {
+// UpdateVariation operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVariation(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -3671,7 +4961,7 @@ func (siw *ServerInterfaceWrapper) RenameVariation(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RenameVariation(w, r, id)
+		siw.Handler.UpdateVariation(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4530,6 +5820,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/muscle-groups/{id}/restore", wrapper.RestoreMuscleGroup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises", wrapper.ListExercises)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/exercises", wrapper.CreateExercise)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/exercises/merge", wrapper.MergeExercises)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/exercises/{id}", wrapper.DeleteExercise)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises/{id}", wrapper.GetExercise)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/exercises/{id}", wrapper.UpdateExercise)
@@ -4538,7 +5829,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/exercises/{id}/variations", wrapper.CreateVariation)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/exercises/{id}/variations/order", wrapper.ReorderVariations)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/variations/{id}", wrapper.DeleteVariation)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variations/{id}", wrapper.RenameVariation)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variations/{id}", wrapper.UpdateVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/archive", wrapper.ArchiveVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/unarchive", wrapper.UnarchiveVariation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants", wrapper.ListVariants)
@@ -4601,6 +5892,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/records", wrapper.ListRecords)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workouts/{id}/summary", wrapper.GetWorkoutSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/weekly", wrapper.GetWeeklyAnalytics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/template", wrapper.DownloadImportTemplate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports", wrapper.ListImports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports", wrapper.UploadImport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/imports/{id}", wrapper.DeleteImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}", wrapper.GetImport)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/imports/{id}/rows/{line}", wrapper.UpdateImportRow)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/commit", wrapper.CommitImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/{id}/undo-preview", wrapper.GetImportUndoPreview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports/{id}/undo", wrapper.UndoImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/status", wrapper.GetExportStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/workouts.csv", wrapper.ExportWorkoutsCsv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/backup.json", wrapper.ExportBackupJson)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.ListAdminUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users", wrapper.CreateAdminUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/password", wrapper.ResetAdminUserPassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/status", wrapper.GetAdminStatus)
 
 	return m
 }
@@ -4657,6 +5964,289 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminStatusRequestObject struct {
+}
+
+type GetAdminStatusResponseObject interface {
+	VisitGetAdminStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAdminStatus200JSONResponse AdminStatus
+
+func (response GetAdminStatus200JSONResponse) VisitGetAdminStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminStatus401JSONResponse) VisitGetAdminStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminStatus403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminStatus403JSONResponse) VisitGetAdminStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsersRequestObject struct {
+}
+
+type ListAdminUsersResponseObject interface {
+	VisitListAdminUsersResponse(w http.ResponseWriter) error
+}
+
+type ListAdminUsers200JSONResponse AdminUserList
+
+func (response ListAdminUsers200JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAdminUsers401JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAdminUsers403JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUserRequestObject struct {
+	Body *CreateAdminUserJSONRequestBody
+}
+
+type CreateAdminUserResponseObject interface {
+	VisitCreateAdminUserResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminUser201JSONResponse AdminUser
+
+func (response CreateAdminUser201JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAdminUser400JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAdminUser401JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAdminUser403JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateAdminUser409JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateAdminUser429JSONResponse) VisitCreateAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPasswordRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *ResetAdminUserPasswordJSONRequestBody
+}
+
+type ResetAdminUserPasswordResponseObject interface {
+	VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error
+}
+
+type ResetAdminUserPassword204Response struct {
+}
+
+func (response ResetAdminUserPassword204Response) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetAdminUserPassword400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ResetAdminUserPassword400JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResetAdminUserPassword401JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ResetAdminUserPassword403JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ResetAdminUserPassword404JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminUserPassword429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ResetAdminUserPassword429JSONResponse) VisitResetAdminUserPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5144,6 +6734,98 @@ func (response CreateExercise403JSONResponse) VisitCreateExerciseResponse(w http
 type CreateExercise409JSONResponse struct{ ConflictJSONResponse }
 
 func (response CreateExercise409JSONResponse) VisitCreateExerciseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercisesRequestObject struct {
+	Body *MergeExercisesJSONRequestBody
+}
+
+type MergeExercisesResponseObject interface {
+	VisitMergeExercisesResponse(w http.ResponseWriter) error
+}
+
+type MergeExercises201JSONResponse Exercise
+
+func (response MergeExercises201JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MergeExercises400JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MergeExercises401JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response MergeExercises403JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MergeExercises404JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises409JSONResponse struct{ ConflictJSONResponse }
+
+func (response MergeExercises409JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5738,6 +7420,930 @@ func (response ReorderVariations404JSONResponse) VisitReorderVariationsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJsonRequestObject struct {
+}
+
+type ExportBackupJsonResponseObject interface {
+	VisitExportBackupJsonResponse(w http.ResponseWriter) error
+}
+
+type ExportBackupJson200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportBackupJson200JSONResponse struct {
+	Body    Backup
+	Headers ExportBackupJson200ResponseHeaders
+}
+
+func (response ExportBackupJson200JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJson401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExportBackupJson401JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJson403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExportBackupJson403JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportBackupJson429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ExportBackupJson429JSONResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExportStatusRequestObject struct {
+}
+
+type GetExportStatusResponseObject interface {
+	VisitGetExportStatusResponse(w http.ResponseWriter) error
+}
+
+type GetExportStatus200JSONResponse ExportStatus
+
+func (response GetExportStatus200JSONResponse) VisitGetExportStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExportStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetExportStatus401JSONResponse) VisitGetExportStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExportStatus403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetExportStatus403JSONResponse) VisitGetExportStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsvRequestObject struct {
+	Params ExportWorkoutsCsvParams
+}
+
+type ExportWorkoutsCsvResponseObject interface {
+	VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportWorkoutsCsv200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportWorkoutsCsv200TextcsvResponse struct {
+	Body          io.Reader
+	Headers       ExportWorkoutsCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportWorkoutsCsv200TextcsvResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportWorkoutsCsv400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExportWorkoutsCsv400JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsv401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExportWorkoutsCsv401JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsv403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExportWorkoutsCsv403JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkoutsCsv429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ExportWorkoutsCsv429JSONResponse) VisitExportWorkoutsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImportsRequestObject struct {
+}
+
+type ListImportsResponseObject interface {
+	VisitListImportsResponse(w http.ResponseWriter) error
+}
+
+type ListImports200JSONResponse ImportList
+
+func (response ListImports200JSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListImports401JSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListImports403JSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImportRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadImportResponseObject interface {
+	VisitUploadImportResponse(w http.ResponseWriter) error
+}
+
+type UploadImport201JSONResponse ImportReview
+
+func (response UploadImport201JSONResponse) VisitUploadImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UploadImport400JSONResponse) VisitUploadImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UploadImport401JSONResponse) VisitUploadImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UploadImport403JSONResponse) VisitUploadImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImport413JSONResponse struct{ PayloadTooLargeJSONResponse }
+
+func (response UploadImport413JSONResponse) VisitUploadImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImport429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UploadImport429JSONResponse) VisitUploadImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadImportTemplateRequestObject struct {
+}
+
+type DownloadImportTemplateResponseObject interface {
+	VisitDownloadImportTemplateResponse(w http.ResponseWriter) error
+}
+
+type DownloadImportTemplate200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type DownloadImportTemplate200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	Body          io.Reader
+	Headers       DownloadImportTemplate200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadImportTemplate200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitDownloadImportTemplateResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadImportTemplate401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DownloadImportTemplate401JSONResponse) VisitDownloadImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadImportTemplate403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DownloadImportTemplate403JSONResponse) VisitDownloadImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImportRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type DeleteImportResponseObject interface {
+	VisitDeleteImportResponse(w http.ResponseWriter) error
+}
+
+type DeleteImport204Response struct {
+}
+
+func (response DeleteImport204Response) VisitDeleteImportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteImport401JSONResponse) VisitDeleteImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteImport403JSONResponse) VisitDeleteImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteImport404JSONResponse) VisitDeleteImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImport409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeleteImport409JSONResponse) VisitDeleteImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetImportResponseObject interface {
+	VisitGetImportResponse(w http.ResponseWriter) error
+}
+
+type GetImport200JSONResponse ImportReview
+
+func (response GetImport200JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetImport401JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetImport403JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetImport404JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImportRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *CommitImportJSONRequestBody
+}
+
+type CommitImportResponseObject interface {
+	VisitCommitImportResponse(w http.ResponseWriter) error
+}
+
+type CommitImport200JSONResponse ImportSummary
+
+func (response CommitImport200JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CommitImport400JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CommitImport401JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CommitImport403JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CommitImport404JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImport409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CommitImport409JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitImport429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CommitImport429JSONResponse) VisitCommitImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRowRequestObject struct {
+	Id   IdPath `json:"id"`
+	Line int    `json:"line"`
+	Body *UpdateImportRowJSONRequestBody
+}
+
+type UpdateImportRowResponseObject interface {
+	VisitUpdateImportRowResponse(w http.ResponseWriter) error
+}
+
+type UpdateImportRow200JSONResponse ImportReview
+
+func (response UpdateImportRow200JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateImportRow400JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateImportRow401JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateImportRow403JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateImportRow404JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImportRow409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateImportRow409JSONResponse) VisitUpdateImportRowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImportRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *UndoImportJSONRequestBody
+}
+
+type UndoImportResponseObject interface {
+	VisitUndoImportResponse(w http.ResponseWriter) error
+}
+
+type UndoImport200JSONResponse ImportSummary
+
+func (response UndoImport200JSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UndoImport401JSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UndoImport403JSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UndoImport404JSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UndoImport409JSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreviewRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type GetImportUndoPreviewResponseObject interface {
+	VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error
+}
+
+type GetImportUndoPreview200JSONResponse ImportUndoPreview
+
+func (response GetImportUndoPreview200JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetImportUndoPreview401JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetImportUndoPreview403JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetImportUndoPreview404JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportUndoPreview409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetImportUndoPreview409JSONResponse) VisitGetImportUndoPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8755,18 +11361,18 @@ func (response DeleteVariation409JSONResponse) VisitDeleteVariationResponse(w ht
 	return err
 }
 
-type RenameVariationRequestObject struct {
+type UpdateVariationRequestObject struct {
 	Id   IdPath `json:"id"`
-	Body *RenameVariationJSONRequestBody
+	Body *UpdateVariationJSONRequestBody
 }
 
-type RenameVariationResponseObject interface {
-	VisitRenameVariationResponse(w http.ResponseWriter) error
+type UpdateVariationResponseObject interface {
+	VisitUpdateVariationResponse(w http.ResponseWriter) error
 }
 
-type RenameVariation200JSONResponse Variation
+type UpdateVariation200JSONResponse Variation
 
-func (response RenameVariation200JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation200JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8778,9 +11384,9 @@ func (response RenameVariation200JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation400JSONResponse struct{ BadRequestJSONResponse }
+type UpdateVariation400JSONResponse struct{ BadRequestJSONResponse }
 
-func (response RenameVariation400JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation400JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8792,9 +11398,9 @@ func (response RenameVariation400JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation401JSONResponse struct{ UnauthorizedJSONResponse }
+type UpdateVariation401JSONResponse struct{ UnauthorizedJSONResponse }
 
-func (response RenameVariation401JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation401JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8806,9 +11412,9 @@ func (response RenameVariation401JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation403JSONResponse struct{ ForbiddenJSONResponse }
+type UpdateVariation403JSONResponse struct{ ForbiddenJSONResponse }
 
-func (response RenameVariation403JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation403JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8820,9 +11426,9 @@ func (response RenameVariation403JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation404JSONResponse struct{ NotFoundJSONResponse }
+type UpdateVariation404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response RenameVariation404JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation404JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8834,9 +11440,9 @@ func (response RenameVariation404JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation409JSONResponse struct{ ConflictJSONResponse }
+type UpdateVariation409JSONResponse struct{ ConflictJSONResponse }
 
-func (response RenameVariation409JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation409JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -10583,6 +13189,18 @@ type StrictServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetAdminStatus Server status (admin only)
+	// (GET /v1/admin/status)
+	GetAdminStatus(ctx context.Context, request GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error)
+	// ListAdminUsers Every account (admin only)
+	// (GET /v1/admin/users)
+	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
+	// CreateAdminUser Add an account (admin only)
+	// (POST /v1/admin/users)
+	CreateAdminUser(ctx context.Context, request CreateAdminUserRequestObject) (CreateAdminUserResponseObject, error)
+	// ResetAdminUserPassword Reset an account's password (admin only)
+	// (POST /v1/admin/users/{id}/password)
+	ResetAdminUserPassword(ctx context.Context, request ResetAdminUserPasswordRequestObject) (ResetAdminUserPasswordResponseObject, error)
 	// GetFrequency Workouts per week and weekly streaks
 	// (GET /v1/analytics/frequency)
 	GetFrequency(ctx context.Context, request GetFrequencyRequestObject) (GetFrequencyResponseObject, error)
@@ -10607,6 +13225,9 @@ type StrictServerInterface interface {
 	// CreateExercise Add an exercise
 	// (POST /v1/exercises)
 	CreateExercise(ctx context.Context, request CreateExerciseRequestObject) (CreateExerciseResponseObject, error)
+	// MergeExercises Merge two or three exercises into a new one
+	// (POST /v1/exercises/merge)
+	MergeExercises(ctx context.Context, request MergeExercisesRequestObject) (MergeExercisesResponseObject, error)
 	// DeleteExercise Delete an unused exercise
 	// (DELETE /v1/exercises/{id})
 	DeleteExercise(ctx context.Context, request DeleteExerciseRequestObject) (DeleteExerciseResponseObject, error)
@@ -10631,6 +13252,42 @@ type StrictServerInterface interface {
 	// ReorderVariations Reorder an exercise's variations
 	// (PUT /v1/exercises/{id}/variations/order)
 	ReorderVariations(ctx context.Context, request ReorderVariationsRequestObject) (ReorderVariationsResponseObject, error)
+	// ExportBackupJson Full backup, JSON
+	// (GET /v1/exports/backup.json)
+	ExportBackupJson(ctx context.Context, request ExportBackupJsonRequestObject) (ExportBackupJsonResponseObject, error)
+	// GetExportStatus When each export was last made
+	// (GET /v1/exports/status)
+	GetExportStatus(ctx context.Context, request GetExportStatusRequestObject) (GetExportStatusResponseObject, error)
+	// ExportWorkoutsCsv Workout log, CSV
+	// (GET /v1/exports/workouts.csv)
+	ExportWorkoutsCsv(ctx context.Context, request ExportWorkoutsCsvRequestObject) (ExportWorkoutsCsvResponseObject, error)
+	// ListImports Past imports
+	// (GET /v1/imports)
+	ListImports(ctx context.Context, request ListImportsRequestObject) (ListImportsResponseObject, error)
+	// UploadImport Upload a file for review
+	// (POST /v1/imports)
+	UploadImport(ctx context.Context, request UploadImportRequestObject) (UploadImportResponseObject, error)
+	// DownloadImportTemplate The import template
+	// (GET /v1/imports/template)
+	DownloadImportTemplate(ctx context.Context, request DownloadImportTemplateRequestObject) (DownloadImportTemplateResponseObject, error)
+	// DeleteImport Cancel a review, or remove an undone import
+	// (DELETE /v1/imports/{id})
+	DeleteImport(ctx context.Context, request DeleteImportRequestObject) (DeleteImportResponseObject, error)
+	// GetImport An import's review, or its result
+	// (GET /v1/imports/{id})
+	GetImport(ctx context.Context, request GetImportRequestObject) (GetImportResponseObject, error)
+	// CommitImport Import the reviewed file
+	// (POST /v1/imports/{id}/commit)
+	CommitImport(ctx context.Context, request CommitImportRequestObject) (CommitImportResponseObject, error)
+	// UpdateImportRow Fix or change one row during review
+	// (PUT /v1/imports/{id}/rows/{line})
+	UpdateImportRow(ctx context.Context, request UpdateImportRowRequestObject) (UpdateImportRowResponseObject, error)
+	// UndoImport Undo an import
+	// (POST /v1/imports/{id}/undo)
+	UndoImport(ctx context.Context, request UndoImportRequestObject) (UndoImportResponseObject, error)
+	// GetImportUndoPreview What undoing an import would delete
+	// (GET /v1/imports/{id}/undo-preview)
+	GetImportUndoPreview(ctx context.Context, request GetImportUndoPreviewRequestObject) (GetImportUndoPreviewResponseObject, error)
 	// GetMe The signed-in user
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -10766,9 +13423,9 @@ type StrictServerInterface interface {
 	// DeleteVariation Delete an unused variation
 	// (DELETE /v1/variations/{id})
 	DeleteVariation(ctx context.Context, request DeleteVariationRequestObject) (DeleteVariationResponseObject, error)
-	// RenameVariation Rename a variation
+	// UpdateVariation Edit a variation
 	// (PATCH /v1/variations/{id})
-	RenameVariation(ctx context.Context, request RenameVariationRequestObject) (RenameVariationResponseObject, error)
+	UpdateVariation(ctx context.Context, request UpdateVariationRequestObject) (UpdateVariationResponseObject, error)
 	// ArchiveVariation Archive a variation
 	// (POST /v1/variations/{id}/archive)
 	ArchiveVariation(ctx context.Context, request ArchiveVariationRequestObject) (ArchiveVariationResponseObject, error)
@@ -10893,6 +13550,118 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminStatus operation middleware
+func (sh *strictHandler) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminStatus(ctx, request.(GetAdminStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminStatusResponseObject); ok {
+		if err := validResponse.VisitGetAdminStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminUsers operation middleware
+func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminUsersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminUsers(ctx, request.(ListAdminUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminUsersResponseObject); ok {
+		if err := validResponse.VisitListAdminUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAdminUser operation middleware
+func (sh *strictHandler) CreateAdminUser(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminUserRequestObject
+
+	var body CreateAdminUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAdminUser(ctx, request.(CreateAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminUserResponseObject); ok {
+		if err := validResponse.VisitCreateAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetAdminUserPassword operation middleware
+func (sh *strictHandler) ResetAdminUserPassword(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request ResetAdminUserPasswordRequestObject
+
+	request.Id = id
+
+	var body ResetAdminUserPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetAdminUserPassword(ctx, request.(ResetAdminUserPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetAdminUserPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetAdminUserPasswordResponseObject); ok {
+		if err := validResponse.VisitResetAdminUserPasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -11114,6 +13883,37 @@ func (sh *strictHandler) CreateExercise(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateExerciseResponseObject); ok {
 		if err := validResponse.VisitCreateExerciseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MergeExercises operation middleware
+func (sh *strictHandler) MergeExercises(w http.ResponseWriter, r *http.Request) {
+	var request MergeExercisesRequestObject
+
+	var body MergeExercisesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MergeExercises(ctx, request.(MergeExercisesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MergeExercises")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MergeExercisesResponseObject); ok {
+		if err := validResponse.VisitMergeExercisesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -11343,6 +14143,340 @@ func (sh *strictHandler) ReorderVariations(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReorderVariationsResponseObject); ok {
 		if err := validResponse.VisitReorderVariationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportBackupJson operation middleware
+func (sh *strictHandler) ExportBackupJson(w http.ResponseWriter, r *http.Request) {
+	var request ExportBackupJsonRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ExportBackupJson(ctx, request.(ExportBackupJsonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportBackupJson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportBackupJsonResponseObject); ok {
+		if err := validResponse.VisitExportBackupJsonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetExportStatus operation middleware
+func (sh *strictHandler) GetExportStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetExportStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetExportStatus(ctx, request.(GetExportStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetExportStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetExportStatusResponseObject); ok {
+		if err := validResponse.VisitGetExportStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportWorkoutsCsv operation middleware
+func (sh *strictHandler) ExportWorkoutsCsv(w http.ResponseWriter, r *http.Request, params ExportWorkoutsCsvParams) {
+	var request ExportWorkoutsCsvRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ExportWorkoutsCsv(ctx, request.(ExportWorkoutsCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportWorkoutsCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportWorkoutsCsvResponseObject); ok {
+		if err := validResponse.VisitExportWorkoutsCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListImports operation middleware
+func (sh *strictHandler) ListImports(w http.ResponseWriter, r *http.Request) {
+	var request ListImportsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListImports(ctx, request.(ListImportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListImports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListImportsResponseObject); ok {
+		if err := validResponse.VisitListImportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadImport operation middleware
+func (sh *strictHandler) UploadImport(w http.ResponseWriter, r *http.Request) {
+	var request UploadImportRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UploadImport(ctx, request.(UploadImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadImportResponseObject); ok {
+		if err := validResponse.VisitUploadImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadImportTemplate operation middleware
+func (sh *strictHandler) DownloadImportTemplate(w http.ResponseWriter, r *http.Request) {
+	var request DownloadImportTemplateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DownloadImportTemplate(ctx, request.(DownloadImportTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadImportTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadImportTemplateResponseObject); ok {
+		if err := validResponse.VisitDownloadImportTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteImport operation middleware
+func (sh *strictHandler) DeleteImport(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request DeleteImportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteImport(ctx, request.(DeleteImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteImportResponseObject); ok {
+		if err := validResponse.VisitDeleteImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetImport operation middleware
+func (sh *strictHandler) GetImport(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetImportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetImport(ctx, request.(GetImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetImportResponseObject); ok {
+		if err := validResponse.VisitGetImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommitImport operation middleware
+func (sh *strictHandler) CommitImport(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request CommitImportRequestObject
+
+	request.Id = id
+
+	var body CommitImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CommitImport(ctx, request.(CommitImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommitImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommitImportResponseObject); ok {
+		if err := validResponse.VisitCommitImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateImportRow operation middleware
+func (sh *strictHandler) UpdateImportRow(w http.ResponseWriter, r *http.Request, id IdPath, line int) {
+	var request UpdateImportRowRequestObject
+
+	request.Id = id
+	request.Line = line
+
+	var body UpdateImportRowJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateImportRow(ctx, request.(UpdateImportRowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateImportRow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateImportRowResponseObject); ok {
+		if err := validResponse.VisitUpdateImportRowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoImport operation middleware
+func (sh *strictHandler) UndoImport(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UndoImportRequestObject
+
+	request.Id = id
+
+	var body UndoImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UndoImport(ctx, request.(UndoImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoImportResponseObject); ok {
+		if err := validResponse.VisitUndoImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetImportUndoPreview operation middleware
+func (sh *strictHandler) GetImportUndoPreview(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request GetImportUndoPreviewRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetImportUndoPreview(ctx, request.(GetImportUndoPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetImportUndoPreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetImportUndoPreviewResponseObject); ok {
+		if err := validResponse.VisitGetImportUndoPreviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -12615,13 +15749,13 @@ func (sh *strictHandler) DeleteVariation(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// RenameVariation operation middleware
-func (sh *strictHandler) RenameVariation(w http.ResponseWriter, r *http.Request, id IdPath) {
-	var request RenameVariationRequestObject
+// UpdateVariation operation middleware
+func (sh *strictHandler) UpdateVariation(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UpdateVariationRequestObject
 
 	request.Id = id
 
-	var body RenameVariationJSONRequestBody
+	var body UpdateVariationJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -12629,18 +15763,18 @@ func (sh *strictHandler) RenameVariation(w http.ResponseWriter, r *http.Request,
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RenameVariation(ctx, request.(RenameVariationRequestObject))
+		return sh.ssi.UpdateVariation(ctx, request.(UpdateVariationRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RenameVariation")
+		handler = middleware(handler, "UpdateVariation")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RenameVariationResponseObject); ok {
-		if err := validResponse.VisitRenameVariationResponse(w); err != nil {
+	} else if validResponse, ok := response.(UpdateVariationResponseObject); ok {
+		if err := validResponse.VisitUpdateVariationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -12,6 +12,19 @@ export function localToday(now = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * A month and day (MM-DD) in the device's current year, as YYYY-MM-DD; null
+ * when that day doesn't exist this year (02-29 outside a leap year).
+ */
+export function thisYearDate(monthDay: string, now = new Date()): string | null {
+  const m = /^(\d{2})-(\d{2})$/.exec(monthDay);
+  if (!m) return null;
+  const y = now.getFullYear();
+  const d = new Date(y, Number(m[1]) - 1, Number(m[2]));
+  if (d.getMonth() !== Number(m[1]) - 1 || d.getDate() !== Number(m[2])) return null;
+  return `${y}-${m[1]}-${m[2]}`;
+}
+
 const parseDate = (date: string) => {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(y, m - 1, d);

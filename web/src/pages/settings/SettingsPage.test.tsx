@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { PREFS_KEY } from "../../lib/prefs";
 import { renderApp } from "../../test/renderApp";
 import { groups } from "../../test/libraryFixtures";
@@ -18,6 +18,7 @@ function render(routes: Record<string, unknown> = {}) {
       "GET /v1/sessions": { items: sessions },
       "DELETE /v1/sessions/:id": [204, null],
       "POST /v1/sessions/revoke-others": [204, null],
+      "GET /v1/exports/status": { workouts_csv: null, backup_json: null },
       "GET /v1/muscle-groups": { items: muscleGroups },
       "POST /v1/muscle-groups/:id/deprecate": muscleGroups[4],
       "DELETE /v1/muscle-groups/:id": [204, null],
@@ -39,6 +40,7 @@ describe("Settings", () => {
       "Muscle groups",
       "Change password",
       "Signed-in devices",
+      "Export data",
       "Account",
     ]);
   });
@@ -101,5 +103,61 @@ describe("Settings", () => {
     expect(api.called("DELETE", "/v1/sessions/2")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Sign out everywhere else" }));
     expect(api.called("POST", "/v1/sessions/revoke-others")).toHaveLength(1);
+  });
+
+  it("downloads the workout log for a date range and shows when it was last exported", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:csv");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    let last: string | null = null;
+    const { user, api } = render({
+      "GET /v1/exports/status": () => ({ workouts_csv: last, backup_json: null }),
+      "GET /v1/exports/workouts.csv": () => {
+        last = "2026-11-28T10:00:00.000Z";
+        return new Response(new Blob(["Date,Routine,Name,Amount,Weight,Notes\n"]), { status: 200, headers: { "Content-Type": "text/csv" } });
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Export data" });
+    await waitFor(() => expect(within(section).getByTestId("last-csv")).toHaveTextContent("Never exported"));
+    await user.type(within(section).getByLabelText("From"), "2026-01-01");
+    await user.type(within(section).getByLabelText("To"), "2026-03-31");
+    await user.click(within(section).getByRole("button", { name: "Download CSV" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    const call = api.called("GET", "/v1/exports/workouts.csv")[0];
+    expect(call.query.get("from")).toBe("2026-01-01");
+    expect(call.query.get("to")).toBe("2026-03-31");
+    await waitFor(() => expect(within(section).getByTestId("last-csv")).toHaveTextContent(/Last exported Nov 28/));
+    click.mockRestore();
+  });
+
+  it("won't export when the range is backwards", async () => {
+    const { user } = render();
+    const section = await screen.findByRole("region", { name: "Export data" });
+    await user.type(within(section).getByLabelText("From"), "2026-05-01");
+    await user.type(within(section).getByLabelText("To"), "2026-04-01");
+    expect(within(section).getByRole("button", { name: "Download CSV" })).toBeDisabled();
+    expect(within(section).getByText("The start date is after the end date.")).toBeInTheDocument();
+  });
+
+  it("downloads the full JSON backup and shows when it was last made", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:json");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    let last: string | null = null;
+    const { user, api } = render({
+      "GET /v1/exports/status": () => ({ workouts_csv: null, backup_json: last }),
+      "GET /v1/exports/backup.json": () => {
+        last = "2026-11-29T09:30:00.000Z";
+        return new Response(new Blob(["{}"]), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Export data" });
+    await user.click(within(section).getByRole("button", { name: "Download backup" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(api.called("GET", "/v1/exports/backup.json")).toHaveLength(1);
+    expect(await within(section).findByText(/Last exported Nov 29/)).toBeInTheDocument();
+    // The CSV line is separate and still says never.
+    expect(within(section).getByTestId("last-csv")).toHaveTextContent("Never exported");
+    click.mockRestore();
   });
 });

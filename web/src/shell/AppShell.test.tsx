@@ -87,13 +87,6 @@ describe("sidebar navigation", () => {
     expect(within(nav()).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
-  // Screens of later milestones (M4) show a placeholder until they are built.
-  it.each(["Import"])("%s has a placeholder page", (label) => {
-    renderShell({ path: `/${label.toLowerCase()}` });
-    expect(heading()).toHaveTextContent(label);
-    expect(screen.getByText("This screen isn't built yet.")).toBeInTheDocument();
-  });
-
   it("shows a not-found page for unknown addresses", () => {
     renderShell({ path: "/nowhere" });
     expect(heading()).toHaveTextContent("Page not found");
@@ -163,6 +156,31 @@ describe("phone width", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(openButton()).toHaveFocus());
+  });
+
+  it("goes back to Today from the logo in the top bar", async () => {
+    const { user } = renderShell({ path: "/routines" });
+    expect(heading()).toHaveTextContent("Routines");
+    await user.click(screen.getByRole("link", { name: "Plate Pusher, go to Today" }));
+    expect(heading()).toHaveTextContent("Today");
+    await waitFor(() => expect(heading()).toHaveFocus());
+  });
+
+  it("opens the account menu from the avatar in the top bar", async () => {
+    const { user } = renderShell({ me: admin });
+    const avatar = screen.getByRole("button", { name: "Account menu for Alex Lee" });
+    expect(avatar).toHaveTextContent("AL");
+    expect(avatar).toHaveAttribute("aria-haspopup", "menu");
+
+    await user.click(avatar);
+    const menu = await screen.findByRole("menu", { name: "Account" });
+    expect(within(menu).getByText("@alex · Admin")).toBeInTheDocument();
+    const items = within(menu).getAllByRole("menuitem").map((item) => item.textContent);
+    expect(items).toEqual(["Settings", "AdminAdmins only", "Sign out"]);
+
+    await user.click(within(menu).getByRole("menuitem", { name: "Settings" }));
+    expect(heading()).toHaveTextContent("Settings");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
 

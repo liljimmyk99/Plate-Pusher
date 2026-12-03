@@ -3,15 +3,36 @@ package http
 import (
 	"context"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
 func toVariation(v store.Variation) api.Variation {
-	return api.Variation{
+	out := api.Variation{
 		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), Name: v.Name,
-		SortOrder: int(v.SortOrder), Archived: v.Archived,
+		SortOrder: int(v.SortOrder), Archived: v.Archived, Notes: nullableOf(v.Notes),
+		MuscleGroups: nullable.NewNullNullable[api.VariationMuscleGroups](),
 	}
+	if v.Groups != nil {
+		out.MuscleGroups = nullable.NewNullableWithValue(api.VariationMuscleGroups{
+			PrimaryMuscleGroupId: fmtID(v.Groups.Primary), SecondaryMuscleGroupIds: fmtIDs(v.Groups.Secondary),
+		})
+	}
+	return out
+}
+
+func groupChoiceFrom(g api.VariationMuscleGroups) (*store.GroupChoice, error) {
+	primary, err := parseIDs("muscle_groups.primary_muscle_group_id", []string{g.PrimaryMuscleGroupId})
+	if err != nil {
+		return nil, err
+	}
+	secondary, err := parseIDs("muscle_groups.secondary_muscle_group_ids", g.SecondaryMuscleGroupIds)
+	if err != nil {
+		return nil, err
+	}
+	return &store.GroupChoice{Primary: primary[0], Secondary: secondary}, nil
 }
 
 func toExercise(e store.Exercise) api.Exercise {
@@ -202,16 +223,67 @@ func (s *Server) ReorderVariations(ctx context.Context, req api.ReorderVariation
 	return api.ReorderVariations204Response{}, nil
 }
 
-func (s *Server) RenameVariation(ctx context.Context, req api.RenameVariationRequestObject) (api.RenameVariationResponseObject, error) {
+func (s *Server) UpdateVariation(ctx context.Context, req api.UpdateVariationRequestObject) (api.UpdateVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	v, err := store.RenameVariation(ctx, s.data, uid, id, req.Body.Name)
+	b := req.Body
+	p := store.VariationPatch{Name: b.Name}
+	if b.Notes.IsSpecified() {
+		p.NotesSet = true
+		if !b.Notes.IsNull() {
+			n := b.Notes.MustGet()
+			p.Notes = &n
+		}
+	}
+	if b.MuscleGroups.IsSpecified() {
+		p.GroupsSet = true
+		if !b.MuscleGroups.IsNull() {
+			if p.Groups, err = groupChoiceFrom(b.MuscleGroups.MustGet()); err != nil {
+				return nil, err
+			}
+		}
+	}
+	v, err := store.UpdateVariation(ctx, s.data, uid, id, p)
 	if err != nil {
 		return nil, err
 	}
-	return api.RenameVariation200JSONResponse(toVariation(v)), nil
+	return api.UpdateVariation200JSONResponse(toVariation(v)), nil
+}
+
+func (s *Server) MergeExercises(ctx context.Context, req api.MergeExercisesRequestObject) (api.MergeExercisesResponseObject, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := req.Body
+	in := store.MergeInput{Name: b.Name, Notes: b.Notes}
+	primary, err := parseIDs("primary_muscle_group_id", []string{b.PrimaryMuscleGroupId})
+	if err != nil {
+		return nil, err
+	}
+	in.PrimaryGroupID = primary[0]
+	if b.SecondaryMuscleGroupIds != nil {
+		if in.SecondaryGroupIDs, err = parseIDs("secondary_muscle_group_ids", *b.SecondaryMuscleGroupIds); err != nil {
+			return nil, err
+		}
+	}
+	if in.SourceIDs, err = parseIDs("sources", b.Sources); err != nil {
+		return nil, err
+	}
+	for _, v := range b.Variations {
+		ids, err := parseIDs("variations", []string{v.VariationId})
+		if err != nil {
+			return nil, err
+		}
+		in.Variations = append(in.Variations, store.MergeVariation{VariationID: ids[0], Name: v.Name})
+	}
+	e, err := store.MergeExercises(ctx, s.data, uid, in)
+	if err != nil {
+		return nil, err
+	}
+	return api.MergeExercises201JSONResponse(toExercise(e)), nil
 }
 
 func (s *Server) DeleteVariation(ctx context.Context, req api.DeleteVariationRequestObject) (api.DeleteVariationResponseObject, error) {

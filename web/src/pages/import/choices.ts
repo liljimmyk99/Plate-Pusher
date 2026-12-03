@@ -1,0 +1,128 @@
+import type { ImportCommit, ImportName, ImportReview, ImportResolution } from "@/api";
+
+/**
+ * The user's answer for one name in review, before it is sent. `same` maps the
+ * name to an existing exercise (saved as an alias), `new` creates an exercise.
+ */
+export interface Choice {
+  action?: "same" | "new";
+  exerciseId?: string;
+  muscleGroupId?: string;
+  variationId?: string;
+  /** A new variation to create on the exercise, typed inline. Set instead of `variationId`. */
+  variationName?: string;
+}
+
+export type Choices = Record<string, Choice>;
+
+/** A name needs an answer when it is similar or new (exact and alias matches don't). */
+export function needsAnswer(n: ImportName): boolean {
+  return n.kind === "similar" || n.kind === "new";
+}
+
+/** Whether the choice is complete: `same` knows its exercise, `new` its muscle group. */
+export function isAnswered(c: Choice | undefined): boolean {
+  if (!c?.action) return false;
+  return c.action === "same" ? Boolean(c.exerciseId) : Boolean(c.muscleGroupId);
+}
+
+/** The names still to decide, similar ones first (they are the review questions). */
+export function pendingNames(names: ImportName[], choices: Choices): ImportName[] {
+  return names.filter((n) => needsAnswer(n) && !isAnswered(choices[n.name]));
+}
+
+/** The names whose "New variation…" is chosen but not named yet (they block Import). */
+export function unnamedVariations(names: ImportName[], choices: Choices): ImportName[] {
+  return names.filter((n) => {
+    const c = choices[n.name];
+    if (c?.variationName === undefined) return false;
+    if (needsAnswer(n) && c.action !== "same") return false;
+    return c.variationName.trim() === "";
+  });
+}
+
+/** The variation part of a `same` resolution: a new name, or an existing id. */
+function variationOf(c: Choice): Pick<ImportResolution, "variation_id" | "variation_name"> {
+  if (c.variationName !== undefined && c.variationName.trim() !== "") return { variation_name: c.variationName.trim() };
+  return c.variationId ? { variation_id: c.variationId } : {};
+}
+
+/** What a file will create, for the summary and the Import button. */
+export function previewCounts(review: ImportReview) {
+  const ok = review.rows.filter((r) => r.status === "ok");
+  const workouts = review.needs_date
+    ? ok.length > 0
+      ? 1
+      : 0
+    : new Set(ok.map((r) => `${r.date ?? ""}\u0000${r.routine ?? ""}`)).size;
+  const sets = ok.reduce((n, r) => n + r.members.reduce((m, mem) => m + mem.sets.length, 0), 0);
+  return {
+    workouts,
+    sets,
+    similar: review.names.filter((n) => n.kind === "similar").length,
+    created: review.names.filter((n) => n.kind === "new").length,
+    problems: review.rows.length - ok.length,
+  };
+}
+
+/** Also save one imported workout as a routine. `from` picks the workout when the file has several. */
+export interface SaveRoutineChoice {
+  name: string;
+  groupId: string | null;
+  from?: { date: string; routine: string };
+}
+
+/** The workouts a file will create, in file order (date and the label they were imported under). */
+export function workoutsOf(review: ImportReview): { date: string; routine: string }[] {
+  if (review.needs_date) return [];
+  const seen = new Set<string>();
+  const out: { date: string; routine: string }[] = [];
+  for (const r of review.rows) {
+    if (r.status !== "ok" || !r.date) continue;
+    const key = `${r.date}\u0000${r.routine ?? ""}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push({ date: r.date, routine: r.routine ?? "" });
+    }
+  }
+  return out;
+}
+
+/** The commit body for the answers given. */
+export function buildCommit(
+  review: ImportReview,
+  choices: Choices,
+  file: { date: string; routine: string },
+  saveRoutine?: SaveRoutineChoice,
+): ImportCommit {
+  const resolutions: ImportResolution[] = [];
+  for (const n of review.names) {
+    const c = choices[n.name];
+    if (needsAnswer(n)) {
+      if (!isAnswered(c)) continue;
+      resolutions.push(
+        c!.action === "same"
+          ? { name: n.name, action: "same", exercise_id: c!.exerciseId, ...variationOf(c!) }
+          : { name: n.name, action: "new", muscle_group_id: c!.muscleGroupId },
+      );
+    } else if (c) {
+      // An exact or alias match only picks (or names) a variation.
+      const v = variationOf(c);
+      if (v.variation_id || v.variation_name) resolutions.push({ name: n.name, action: "same", ...v });
+    }
+  }
+  const body: ImportCommit = { resolutions };
+  if (review.needs_date) {
+    body.date = file.date;
+    if (file.routine.trim()) body.routine = file.routine.trim();
+  }
+  if (saveRoutine) {
+    body.save_routine = { name: saveRoutine.name.trim() };
+    if (saveRoutine.groupId) body.save_routine.group_id = saveRoutine.groupId;
+    if (saveRoutine.from) {
+      body.save_routine.from_date = saveRoutine.from.date;
+      if (saveRoutine.from.routine) body.save_routine.from_routine = saveRoutine.from.routine;
+    }
+  }
+  return body;
+}

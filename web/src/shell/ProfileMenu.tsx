@@ -39,13 +39,10 @@ export function UserAvatar({ name, size = "default" }: { name: string; size?: "d
  */
 export function ProfileMenu({ collapsed }: { collapsed: boolean }) {
   const me = useMe().data;
-  const session = useSession();
   const { isMobile, setOpenMobile } = useSidebar();
   const onSettings = useMatch({ path: SETTINGS_PATH, end: false }) !== null;
   const name = displayName(me);
   const role = roleLabel(me);
-  const admin = isAdmin(me);
-  const apple = isApplePlatform();
   const closeSheet = () => isMobile && setOpenMobile(false);
 
   return (
@@ -76,53 +73,79 @@ export function ProfileMenu({ collapsed }: { collapsed: boolean }) {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent
-            // Radix labels the menu by its trigger; "Account" reads better.
-            aria-label="Account"
-            aria-labelledby={undefined}
-            side="top"
-            align="start"
-            sideOffset={8}
-            collisionPadding={12}
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-[240px] rounded-xl p-1.5"
-          >
-            <div className="mb-1 border-b border-border px-2.5 pt-2.5 pb-3">
-              <div className="truncate text-sm font-semibold">{name}</div>
-              <div className="truncate text-xs text-muted-foreground">{`@${me?.username ?? ""} · ${role}`}</div>
-            </div>
-
-            <DropdownMenuItem asChild className={linkItem}>
-              <Link to={SETTINGS_PATH} onClick={closeSheet} aria-keyshortcuts={apple ? "Meta+," : "Control+,"}>
-                <Settings aria-hidden="true" />
-                Settings
-              </Link>
-            </DropdownMenuItem>
-            {admin && (
-              <DropdownMenuItem asChild className={linkItem}>
-                <Link to={ADMIN_PATH} onClick={closeSheet}>
-                  <Shield aria-hidden="true" />
-                  <span className="flex-1">Admin</span>
-                  <Badge variant="info" aria-hidden="true">
-                    Admins only
-                  </Badge>
-                </Link>
-              </DropdownMenuItem>
-            )}
-
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="min-h-11 text-danger-alert-foreground focus:text-danger-alert-foreground"
-              onSelect={() => {
-                // Revokes this session on the server; AuthGate then shows Sign in.
-                session.signOut().catch(() => {});
-              }}
-            >
-              <LogOut aria-hidden="true" className="text-current" />
-              Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
+          <AccountMenuContent side="top" align="start" onNavigate={closeSheet} />
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
+  );
+}
+
+/**
+ * The account menu's contents: name and @username, Settings, Admin (admins
+ * only) and Sign out. Shared by the sidebar's profile button and the phone
+ * top bar's avatar. `onNavigate` runs when a link is chosen.
+ */
+export function AccountMenuContent({
+  side,
+  align,
+  onNavigate,
+}: {
+  side: "top" | "bottom";
+  align: "start" | "end";
+  onNavigate?: () => void;
+}) {
+  const me = useMe().data;
+  const session = useSession();
+  const name = displayName(me);
+  const role = roleLabel(me);
+  const admin = isAdmin(me);
+  const apple = isApplePlatform();
+
+  return (
+    <DropdownMenuContent
+      // Radix labels the menu by its trigger; "Account" reads better.
+      aria-label="Account"
+      aria-labelledby={undefined}
+      side={side}
+      align={align}
+      sideOffset={8}
+      collisionPadding={12}
+      className="w-(--radix-dropdown-menu-trigger-width) min-w-[240px] rounded-xl p-1.5"
+    >
+      <div className="mb-1 border-b border-border px-2.5 pt-2.5 pb-3">
+        <div className="truncate text-sm font-semibold">{name}</div>
+        <div className="truncate text-xs text-muted-foreground">{`@${me?.username ?? ""} · ${role}`}</div>
+      </div>
+
+      <DropdownMenuItem asChild className={linkItem}>
+        <Link to={SETTINGS_PATH} onClick={onNavigate} aria-keyshortcuts={apple ? "Meta+," : "Control+,"}>
+          <Settings aria-hidden="true" />
+          Settings
+        </Link>
+      </DropdownMenuItem>
+      {admin && (
+        <DropdownMenuItem asChild className={linkItem}>
+          <Link to={ADMIN_PATH} onClick={onNavigate}>
+            <Shield aria-hidden="true" />
+            <span className="flex-1">Admin</span>
+            <Badge variant="info" aria-hidden="true">
+              Admins only
+            </Badge>
+          </Link>
+        </DropdownMenuItem>
+      )}
+
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        className="min-h-11 text-danger-alert-foreground focus:text-danger-alert-foreground"
+        onSelect={() => {
+          // Revokes this session on the server; AuthGate then shows Sign in.
+          session.signOut().catch(() => {});
+        }}
+      >
+        <LogOut aria-hidden="true" className="text-current" />
+        Sign out
+      </DropdownMenuItem>
+    </DropdownMenuContent>
   );
 }

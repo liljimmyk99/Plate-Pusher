@@ -1,0 +1,603 @@
+// Package imports reads workout files (Markdown tables, .xlsx and .csv) and
+// writes the CSV export. The readers yield rows of Date? · Routine? · Name ·
+// Amount · Weight · Notes?; one shared row parser turns each into sets (root
+// AGENTS.md §10, "Import format"). Nothing here touches the database, and no
+// file content is ever logged.
+package imports
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Tracking and style values, matching the schema.
+const (
+	TrackingWeightReps = "weight_reps"
+	TrackingDuration   = "duration"
+	StyleStraight      = "straight"
+	StyleDrop          = "drop"
+)
+
+// Limits that match the schema's checks.
+const (
+	maxSets    = 99
+	maxReps    = 999
+	maxSteps   = 10
+	maxSeconds = 86_400
+	maxWeight  = 1_000_000 // 10,000 lb in hundredths
+	maxName    = 80
+)
+
+// Row is one line of a file, before parsing. Raw is the line as it was read,
+// shown next to the parsed result in review.
+type Row struct {
+	Line    int
+	Raw     string
+	Date    string
+	Routine string
+	Name    string
+	Amount  string
+	Weight  string
+	Notes   string
+}
+
+// Segment is one part of a set: a weight (hundredths of a pound, exact) with
+// reps, or with seconds for a duration set.
+type Segment struct {
+	Weight  int64
+	Reps    int64
+	Seconds int64
+}
+
+// Set is one logged set; a drop set has several segments.
+type Set struct {
+	Segments []Segment
+}
+
+// Member is one exercise of a row: the only member of an ordinary row, or one
+// part of a superset row.
+type Member struct {
+	Name     string
+	Notes    []string
+	Tracking string
+	Style    string
+	Sets     []Set
+	// Bodyweight: the weight said BW (or BW + N); weights are added weight.
+	Bodyweight bool
+	// Assisted: the weight said "N pound assist"; weights are assistance.
+	Assisted bool
+	// BlankWeight: the weight cell was empty on a weight × reps row. That is
+	// BW on a bodyweight exercise and a problem row on any other.
+	BlankWeight bool
+}
+
+// Parsed is a row after parsing. Problem is set (and Members empty) for a row
+// the grammar can't read; the raw line stays in Row.
+type Parsed struct {
+	Row     Row
+	Date    string // YYYY-MM-DD, empty when the row has none
+	Routine string
+	Notes   []string
+	Members []Member
+	Problem string
+	// Edited: the row's cells were changed during review.
+	Edited bool `json:",omitempty"`
+}
+
+// Superset reports whether the row is a superset row.
+func (p Parsed) Superset() bool { return len(p.Members) > 1 }
+
+// ParseRows parses every row.
+func ParseRows(rows []Row) []Parsed {
+	out := make([]Parsed, len(rows))
+	for i, r := range rows {
+		out[i] = ParseRow(r)
+	}
+	return out
+}
+
+// ParseEdited reads a row whose cells were changed during review, with the
+// grammar of the text it came from: pasted text still reads an Amount of three
+// or more x-separated numbers as one drop set. Cells are trimmed and clipped
+// like a reader's.
+func ParseEdited(r Row, pasted bool) Parsed {
+	for _, c := range []*string{&r.Date, &r.Routine, &r.Name, &r.Amount, &r.Weight, &r.Notes} {
+		*c = strings.TrimSpace(clip(*c))
+	}
+	if pasted {
+		r.Amount = pastedAmount(r.Amount)
+	}
+	p := ParseRow(r)
+	p.Edited = true
+	return p
+}
+
+// ParseRow parses one row.
+func ParseRow(r Row) Parsed {
+	p := Parsed{Row: r, Routine: strings.TrimSpace(r.Routine)}
+	fail := func(format string, a ...any) Parsed {
+		p.Members = nil
+		p.Problem = fmt.Sprintf(format, a...)
+		return p
+	}
+	if d := strings.TrimSpace(r.Date); d != "" {
+		nd, ok := ParseDate(d)
+		if !ok {
+			return fail("The date %q isn't YYYY-MM-DD or M/D/YYYY.", d)
+		}
+		p.Date = nd
+	}
+	if n := strings.TrimSpace(r.Notes); n != "" {
+		p.Notes = append(p.Notes, n)
+	}
+	if strings.TrimSpace(r.Name) == "" {
+		return fail("The name is empty.")
+	}
+	names, amounts, weights, err := SplitSuperset(r.Name, r.Amount, r.Weight)
+	if err != nil {
+		return fail("%s", err.Error())
+	}
+	for i := range names {
+		m, err := parseMember(names[i], amounts[i], weights[i])
+		if err != nil {
+			return fail("%s", err.Error())
+		}
+		p.Members = append(p.Members, m)
+	}
+	return p
+}
+
+// SplitSuperset is the one place that knows the superset notation (root
+// AGENTS.md §10, Import format). A ` + ` in the Name (outside brackets)
+// makes a superset row, one member per part, and so does the whole word
+// "superset" between two names ("Iron Crosses Superset Pushups"). Amount and Weight then hold one value per member separated by ` ; `, or a single value
+// that applies to every member. A row without ` + ` is one member and its
+// Amount and Weight are returned as they are.
+func SplitSuperset(name, amount, weight string) (names, amounts, weights []string, err error) {
+	names = splitOutside(supersetWord(name), " + ")
+	if len(names) == 1 {
+		return []string{name}, []string{amount}, []string{weight}, nil
+	}
+	if len(names) > 8 {
+		return nil, nil, nil, fmt.Errorf("A superset has at most 8 members.")
+	}
+	spread := func(field, v string) ([]string, error) {
+		parts := splitOutside(v, " ; ")
+		switch len(parts) {
+		case 1:
+			out := make([]string, len(names))
+			for i := range out {
+				out[i] = parts[0]
+			}
+			return out, nil
+		case len(names):
+			return parts, nil
+		}
+		return nil, fmt.Errorf("The %s has %d parts but the name has %d members.", field, len(parts), len(names))
+	}
+	if amounts, err = spread("amount", amount); err != nil {
+		return nil, nil, nil, err
+	}
+	if weights, err = spread("weight", weight); err != nil {
+		return nil, nil, nil, err
+	}
+	return names, amounts, weights, nil
+}
+
+var reSupersetWord = regexp.MustCompile(`(?i)\s+superset\s+`)
+
+// supersetWord turns the word "superset" (outside brackets, with a name on
+// each side) into " + ".
+func supersetWord(name string) string {
+	var b strings.Builder
+	depth, last := 0, 0
+	for i := 0; i < len(name); i++ {
+		switch name[i] {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			if depth > 0 {
+				depth--
+			}
+		case ' ', '\t':
+			if depth != 0 {
+				continue
+			}
+			loc := reSupersetWord.FindStringIndex(name[i:])
+			if loc == nil || loc[0] != 0 {
+				continue
+			}
+			end := i + loc[1]
+			if strings.TrimSpace(name[last:i]) == "" || strings.TrimSpace(name[end:]) == "" {
+				continue
+			}
+			b.WriteString(name[last:i])
+			b.WriteString(" + ")
+			last = end
+			i = end - 1
+		}
+	}
+	b.WriteString(name[last:])
+	return b.String()
+}
+
+// splitOutside splits s on sep where it is not inside ( ) or [ ].
+func splitOutside(s, sep string) []string {
+	var parts []string
+	depth, start := 0, 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			if depth > 0 {
+				depth--
+			}
+		}
+		if depth == 0 && strings.HasPrefix(s[i:], sep) {
+			parts = append(parts, s[start:i])
+			start = i + len(sep)
+			i += len(sep) - 1
+		}
+	}
+	return append(parts, s[start:])
+}
+
+var (
+	reParen   = regexp.MustCompile(`\(([^()]*)\)`)
+	reBracket = regexp.MustCompile(`\[([^\[\]]*)\]`)
+	reSpaces  = regexp.MustCompile(`\s+`)
+)
+
+// extractNotes removes ( ) and [ ] text from s and returns it as notes.
+func extractNotes(s string) (string, []string) {
+	var notes []string
+	for _, re := range []*regexp.Regexp{reParen, reBracket} {
+		s = re.ReplaceAllStringFunc(s, func(m string) string {
+			if t := strings.TrimSpace(m[1 : len(m)-1]); t != "" {
+				notes = append(notes, t)
+			}
+			return " "
+		})
+	}
+	return s, notes
+}
+
+// CleanName trims a name, drops a trailing ":" and moves ( ) and [ ] text to
+// notes ("Reverse grip lat pull downs (go wide)" → name, note "go wide").
+func CleanName(raw string) (string, []string) {
+	s, notes := extractNotes(raw)
+	s = strings.TrimSpace(reSpaces.ReplaceAllString(s, " "))
+	s = strings.TrimSpace(strings.TrimRight(s, ": "))
+	return s, notes
+}
+
+func parseMember(rawName, amount, weight string) (Member, error) {
+	name, notes := CleanName(rawName)
+	if name == "" {
+		return Member{}, fmt.Errorf("The name is empty.")
+	}
+	if len([]rune(name)) > maxName {
+		return Member{}, fmt.Errorf("The name is longer than %d characters.", maxName)
+	}
+	m := Member{Name: name, Notes: notes}
+	sh, aNotes, err := parseAmount(amount)
+	if err != nil {
+		return Member{}, err
+	}
+	m.Notes = append(m.Notes, aNotes...)
+	m.Tracking, m.Style = sh.tracking, sh.style
+	w, err := parseWeight(weight)
+	if err != nil {
+		return Member{}, err
+	}
+	m.Bodyweight, m.Assisted = w.bodyweight, w.assisted
+	m.BlankWeight = w.blank && m.Tracking == TrackingWeightReps
+	if m.Bodyweight && m.Assisted {
+		return Member{}, fmt.Errorf("A weight can't be both BW and assisted.")
+	}
+	switch m.Style {
+	case StyleDrop:
+		// One weight per step, shared by every drop set of the row.
+		perSet := len(sh.stepReps)
+		weights, err := spread(w.terms, perSet, "step")
+		if err != nil {
+			return Member{}, err
+		}
+		for s := 0; s < sh.sets; s++ {
+			var set Set
+			for i, r := range sh.stepReps {
+				set.Segments = append(set.Segments, Segment{Weight: weights[i], Reps: r})
+			}
+			m.Sets = append(m.Sets, set)
+		}
+		if w.perSetList && sh.sets > 1 {
+			return Member{}, fmt.Errorf("Per-set weights (/) don't apply to drop sets; use > for the steps.")
+		}
+	default:
+		weights, err := spread(w.terms, sh.sets, "set")
+		if err != nil {
+			return Member{}, err
+		}
+		if w.stepList {
+			return Member{}, fmt.Errorf("Per-step weights (>) need a drop set (an amount like 12>10>8).")
+		}
+		for i := 0; i < sh.sets; i++ {
+			seg := Segment{Weight: weights[i]}
+			if m.Tracking == TrackingDuration {
+				seg.Seconds = sh.seconds
+			} else {
+				seg.Reps = sh.setReps[i]
+			}
+			m.Sets = append(m.Sets, Set{Segments: []Segment{seg}})
+		}
+	}
+	return m, nil
+}
+
+// spread expands a weight list to n values: one value applies to all, n
+// values apply one each, and an empty list is all zero.
+func spread(terms []int64, n int, what string) ([]int64, error) {
+	out := make([]int64, n)
+	switch len(terms) {
+	case 0:
+		return out, nil
+	case 1:
+		for i := range out {
+			out[i] = terms[0]
+		}
+		return out, nil
+	case n:
+		copy(out, terms)
+		return out, nil
+	}
+	return nil, fmt.Errorf("The weight has %d values but there are %d %ss.", len(terms), n, what)
+}
+
+// shape is what the Amount column says.
+type shape struct {
+	tracking string
+	style    string
+	sets     int
+	setReps  []int64 // straight weight × reps: reps of each set
+	stepReps []int64 // drop: reps of each step
+	seconds  int64   // duration: seconds of each set
+}
+
+var (
+	reDuration = regexp.MustCompile(`^(\d+)x(\d+)s(?:ec(?:onds?)?)?$`)
+	reDigits   = regexp.MustCompile(`^\d+(?:x\d+)+$`)
+	reDrop     = regexp.MustCompile(`^(?:(\d+)x)?(\d+(?:>\d+)+)$`)
+)
+
+func parseAmount(raw string) (shape, []string, error) {
+	s, notes := extractNotes(raw)
+	s = strings.ToLower(strings.ReplaceAll(strings.Join(strings.Fields(s), ""), "×", "x"))
+	if s == "" {
+		return shape{}, nil, fmt.Errorf("The amount is empty.")
+	}
+	bad := fmt.Errorf("The amount %q isn't SxR, per-set reps like 15x12x12, SxNs or a drop like 12>10>8.", strings.TrimSpace(raw))
+	if m := reDuration.FindStringSubmatch(s); m != nil {
+		sets, _ := strconv.Atoi(m[1])
+		sec, _ := strconv.ParseInt(m[2], 10, 64)
+		if sets < 1 || sets > maxSets || sec < 1 || sec > maxSeconds {
+			return shape{}, nil, fmt.Errorf("The sets or seconds are out of range.")
+		}
+		return shape{tracking: TrackingDuration, style: StyleStraight, sets: sets, seconds: sec}, notes, nil
+	}
+	if m := reDrop.FindStringSubmatch(s); m != nil {
+		sets := 1
+		if m[1] != "" {
+			sets, _ = strconv.Atoi(m[1])
+		}
+		steps, err := numbers(m[2], ">", maxReps)
+		if err != nil || sets < 1 || sets > maxSets || len(steps) > maxSteps {
+			return shape{}, nil, fmt.Errorf("The drop set's sets or reps are out of range.")
+		}
+		return shape{tracking: TrackingWeightReps, style: StyleDrop, sets: sets, stepReps: steps}, notes, nil
+	}
+	if reDigits.MatchString(s) {
+		nums, err := numbers(s, "x", maxReps)
+		if err != nil {
+			return shape{}, nil, fmt.Errorf("The sets or reps are out of range.")
+		}
+		if len(nums) == 2 {
+			sets := int(nums[0])
+			if sets < 1 || sets > maxSets {
+				return shape{}, nil, fmt.Errorf("The sets or reps are out of range.")
+			}
+			reps := make([]int64, sets)
+			for i := range reps {
+				reps[i] = nums[1]
+			}
+			return shape{tracking: TrackingWeightReps, style: StyleStraight, sets: sets, setReps: reps}, notes, nil
+		}
+		if len(nums) > maxSets {
+			return shape{}, nil, fmt.Errorf("The sets or reps are out of range.")
+		}
+		return shape{tracking: TrackingWeightReps, style: StyleStraight, sets: len(nums), setReps: nums}, notes, nil
+	}
+	return shape{}, nil, bad
+}
+
+func numbers(s, sep string, max int64) ([]int64, error) {
+	var out []int64
+	for _, p := range strings.Split(s, sep) {
+		n, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || n < 1 || n > max {
+			return nil, fmt.Errorf("out of range")
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// weightSpec is what the Weight column says.
+type weightSpec struct {
+	terms      []int64 // in hundredths; one value, or one per set or step
+	blank      bool
+	bodyweight bool
+	assisted   bool
+	perSetList bool // used "/"
+	stepList   bool // used ">"
+}
+
+var reAssist = regexp.MustCompile(`assist(?:ed|ance)?`)
+
+func parseWeight(raw string) (weightSpec, error) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	var w weightSpec
+	if s == "" {
+		w.blank = true
+		return w, nil
+	}
+	if reAssist.MatchString(s) {
+		w.assisted = true
+		s = strings.TrimSpace(reAssist.ReplaceAllString(s, " "))
+	}
+	var list []string
+	switch {
+	case strings.Contains(s, ">"):
+		w.stepList = true
+		list = strings.Split(s, ">")
+	case strings.Contains(s, "/"):
+		w.perSetList = true
+		list = strings.Split(s, "/")
+	default:
+		list = []string{s}
+	}
+	if len(list) > maxSets {
+		return weightSpec{}, fmt.Errorf("The weight has too many values.")
+	}
+	for _, term := range list {
+		v, bw, err := parseWeightTerm(term)
+		if err != nil {
+			return weightSpec{}, err
+		}
+		if bw {
+			w.bodyweight = true
+		}
+		w.terms = append(w.terms, v)
+	}
+	return w, nil
+}
+
+var reBar = regexp.MustCompile(`^bar\s*\((.*)\)$`)
+
+// parseWeightTerm reads one weight: a number with optional lb/lbs/pound(s),
+// BW, BW + N, or a sum A + B where a part may be bar(B) or a bare Bar (0).
+func parseWeightTerm(t string) (int64, bool, error) {
+	t = strings.TrimSpace(t)
+	if t == "" {
+		return 0, false, fmt.Errorf("The weight has an empty value.")
+	}
+	var total int64
+	bw := false
+	for _, part := range strings.Split(t, "+") {
+		part = strings.TrimSpace(part)
+		if m := reBar.FindStringSubmatch(part); m != nil {
+			part = strings.TrimSpace(m[1])
+		}
+		if part == "bw" || part == "bodyweight" {
+			bw = true
+			continue
+		}
+		if part == "bar" {
+			// A bare bar isn't counted: "Bar + 5" is 5 (bar(25) adds 25).
+			continue
+		}
+		v, ok := parseHundredths(part)
+		if !ok {
+			return 0, false, fmt.Errorf("The weight %q isn't a number, BW, a sum like 25 + bar(25) or Bar + 5, or an assistance.", strings.TrimSpace(t))
+		}
+		total += v
+	}
+	if total > maxWeight {
+		return 0, false, fmt.Errorf("The weight is too large.")
+	}
+	return total, bw, nil
+}
+
+var reUnit = regexp.MustCompile(`\s*(?:lbs?|pounds?)$`)
+
+// parseHundredths converts "135", "52.5" or "135 lb" to hundredths of a
+// pound with integer maths only; more than two decimals is refused unless the
+// extra digits are zeros.
+func parseHundredths(s string) (int64, bool) {
+	s = strings.TrimSpace(reUnit.ReplaceAllString(strings.TrimSpace(s), ""))
+	if s == "" {
+		return 0, false
+	}
+	whole, frac, _ := strings.Cut(s, ".")
+	if whole == "" {
+		whole = "0"
+	}
+	for _, r := range whole + frac {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	if len(whole) > 7 {
+		return 0, false
+	}
+	if len(frac) > 2 {
+		if strings.Trim(frac[2:], "0") != "" {
+			return 0, false
+		}
+		frac = frac[:2]
+	}
+	for len(frac) < 2 {
+		frac += "0"
+	}
+	w, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	f, _ := strconv.ParseInt(frac, 10, 64)
+	return w*100 + f, true
+}
+
+var (
+	reISO = regexp.MustCompile(`^(\d{4})-(\d{1,2})-(\d{1,2})$`)
+	reUS  = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$`)
+)
+
+// ParseDate reads YYYY-MM-DD or M/D/YYYY (a spreadsheet may give M/D/YY) and
+// returns YYYY-MM-DD.
+func ParseDate(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	var y, mo, d int
+	if m := reISO.FindStringSubmatch(s); m != nil {
+		y, _ = strconv.Atoi(m[1])
+		mo, _ = strconv.Atoi(m[2])
+		d, _ = strconv.Atoi(m[3])
+	} else if m := reUS.FindStringSubmatch(s); m != nil {
+		mo, _ = strconv.Atoi(m[1])
+		d, _ = strconv.Atoi(m[2])
+		y, _ = strconv.Atoi(m[3])
+		if len(m[3]) == 2 {
+			y += 2000
+		}
+	} else {
+		return "", false
+	}
+	if mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo) || y < 1900 || y > 2200 {
+		return "", false
+	}
+	return fmt.Sprintf("%04d-%02d-%02d", y, mo, d), true
+}
+
+func daysIn(y, m int) int {
+	switch m {
+	case 2:
+		if y%4 == 0 && (y%100 != 0 || y%400 == 0) {
+			return 29
+		}
+		return 28
+	case 4, 6, 9, 11:
+		return 30
+	}
+	return 31
+}

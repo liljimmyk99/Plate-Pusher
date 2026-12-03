@@ -20,6 +20,22 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetAdminStatus(context.Context, GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListAdminUsers(context.Context, ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CreateAdminUser(context.Context, CreateAdminUserRequestObject) (CreateAdminUserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ResetAdminUserPassword(context.Context, ResetAdminUserPasswordRequestObject) (ResetAdminUserPasswordResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetFrequency(context.Context, GetFrequencyRequestObject) (GetFrequencyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -52,6 +68,10 @@ func (Unimplemented) CreateExercise(context.Context, CreateExerciseRequestObject
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) MergeExercises(context.Context, MergeExercisesRequestObject) (MergeExercisesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) DeleteExercise(context.Context, DeleteExerciseRequestObject) (DeleteExerciseResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -81,6 +101,54 @@ func (Unimplemented) CreateVariation(context.Context, CreateVariationRequestObje
 }
 
 func (Unimplemented) ReorderVariations(context.Context, ReorderVariationsRequestObject) (ReorderVariationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ExportBackupJson(context.Context, ExportBackupJsonRequestObject) (ExportBackupJsonResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetExportStatus(context.Context, GetExportStatusRequestObject) (GetExportStatusResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ExportWorkoutsCsv(context.Context, ExportWorkoutsCsvRequestObject) (ExportWorkoutsCsvResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ListImports(context.Context, ListImportsRequestObject) (ListImportsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UploadImport(context.Context, UploadImportRequestObject) (UploadImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DownloadImportTemplate(context.Context, DownloadImportTemplateRequestObject) (DownloadImportTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteImport(context.Context, DeleteImportRequestObject) (DeleteImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetImport(context.Context, GetImportRequestObject) (GetImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) CommitImport(context.Context, CommitImportRequestObject) (CommitImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UpdateImportRow(context.Context, UpdateImportRowRequestObject) (UpdateImportRowResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UndoImport(context.Context, UndoImportRequestObject) (UndoImportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetImportUndoPreview(context.Context, GetImportUndoPreviewRequestObject) (GetImportUndoPreviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -264,7 +332,7 @@ func (Unimplemented) DeleteVariation(context.Context, DeleteVariationRequestObje
 	return nil, ErrNotImplemented
 }
 
-func (Unimplemented) RenameVariation(context.Context, RenameVariationRequestObject) (RenameVariationResponseObject, error) {
+func (Unimplemented) UpdateVariation(context.Context, UpdateVariationRequestObject) (UpdateVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

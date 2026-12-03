@@ -81,15 +81,35 @@ func newLimiters(l *Limits, now func() time.Time) *limiters {
 	}
 }
 
-// expensiveRoute: adding a user and resetting a password (both hash a
-// password). Import and export join this list in M4.
-func expensiveRoute(r *http.Request) bool {
-	return r.Method == http.MethodPost && (r.URL.Path == "/v1/admin/users" ||
-		(strings.HasPrefix(r.URL.Path, "/v1/admin/users/") && strings.HasSuffix(r.URL.Path, "/password")))
+// bodyLimit is the largest body a request may have: an import upload gets
+// maxUpload, everything else maxBody.
+func bodyLimit(r *http.Request) int64 {
+	if r.Method == http.MethodPost && r.URL.Path == "/v1/imports" {
+		return maxUpload
+	}
+	return maxBody
 }
 
-// streamingRoute: responses that can take minutes to write (export, M4). None yet.
-func streamingRoute(*http.Request) bool { return false }
+// expensiveRoute: adding a user and resetting a password (both hash a
+// password), and the routes that parse or write a whole file: uploading and
+// committing an import, undoing one, and the exports.
+func expensiveRoute(r *http.Request) bool {
+	p := r.URL.Path
+	switch r.Method {
+	case http.MethodPost:
+		return p == "/v1/admin/users" || p == "/v1/imports" ||
+			(strings.HasPrefix(p, "/v1/admin/users/") && strings.HasSuffix(p, "/password")) ||
+			(strings.HasPrefix(p, "/v1/imports/") && (strings.HasSuffix(p, "/commit") || strings.HasSuffix(p, "/undo")))
+	case http.MethodGet:
+		return strings.HasPrefix(p, "/v1/exports/")
+	}
+	return false
+}
+
+// streamingRoute: responses that can take minutes to write: the exports.
+func streamingRoute(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/exports/") && r.URL.Path != "/v1/exports/status"
+}
 
 // edge runs before authentication: it sets the connection deadlines for the
 // route, rejects oversized bodies, and applies the per-IP limit (so a flood
@@ -97,11 +117,12 @@ func streamingRoute(*http.Request) bool { return false }
 func (l *limiters) edge(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setDeadlines(w, r)
-		if r.ContentLength > maxBody {
+		limit := bodyLimit(r)
+		if r.ContentLength > limit {
 			writeTooLarge(w, r)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if l != nil && !l.allow(w, r, l.ip, clientip.From(r)) {
 			return
 		}

@@ -66,10 +66,16 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M3 | Weekly-goal and muscle-group streaks (primary group only), including a week below goal and the current week (below the goal, then reaching it) | `analytics.spec.ts` |
 | M3 | Exercise page: every variant listed and grouped (by variation, drop, in supersets) with its own best and trend; overview across variants; a variant's progression with the target as a step line and its history; comparing two variants; drop steps as separate lines | `exercise-page.spec.ts` |
 | M3 | On a phone, a variant's progression opens as its own view with a way back | `exercise-page.spec.ts` |
-| M4 | Import from a Markdown table, `.xlsx` and `.csv` in the Name · Amount · Weight layout: per-set reps, summed bar weights, assistance weights, superset rows and notes shown in review; a file without dates asks for one; import and undo | `import.spec.ts` |
-| M4 | Import similar names: Import blocked until answered; "Same" merges and saves an alias that matches on the next import; "Different" creates a new exercise | `import.spec.ts` |
-| M4 | Export: CSV for a date range re-imports to the same sets; JSON contains every entity; exporting changes nothing | `export.spec.ts` |
-| M4 | Admin adds a user and resets a password; members can't open Admin | `admin.spec.ts` |
+| M4 | Import from a Markdown table with a similar name: each parsed row beside its raw line (per-set reps, summed bar weights, assistance weights, notes), problem rows listed with the reason, Import blocked until the similar name is answered (and the new exercises have a muscle group), then imported and undone (the undo prompt names the exercises, variations, variants, supersets and aliases it will delete; workouts, new exercises and the alias are all removed), and undone with the exercises kept (only the workouts go) | `import.spec.ts` |
+| M4 | Import can also save a routine (named by the user, built from the workout's exercises in order, workouts linked to it); undo removes it, even when the exercises are kept | `import.spec.ts` |
+| M4 | Import similar names: "Same exercise" saves an alias that matches on the next import; "Different" creates a new exercise instead of merging | `import.spec.ts` |
+| M4 | Import an `.xlsx` with supersets (members, rounds, notes) and a drop set | `import.spec.ts` |
+| M4 | A file without dates asks for the workout's date and routine; the template downloads; a file that isn't a workout table is refused with a reason (`.csv`) | `import.spec.ts` |
+| M4 | Pasted text from Notes: the title prefills the date and routine, `15x12x10` is one drop set, `Bar + 5LBS` is 5, `A Superset B` is a superset | `import.spec.ts` |
+| M4 | Export: CSV for a date range re-imports to the same sets; JSON backup holds every entity as exact integers and no credentials; exporting changes nothing; another account's data never appears; Settings shows when each was last exported | `export.spec.ts` |
+| M4 | Admin adds a user who must change their password at first sign-in (generated initial password, taken username refused) and resets a password (their sessions end); Status shows version, uptime, database size and "None yet" for the backup; members can't open Admin or call its routes | `admin.spec.ts` |
+| M4 | Merge exercises: select two, rename the merged exercise, a "can't be undone" warning before anything changes; the sources are gone, their variations (ids unchanged) sit on the new exercise with the differing muscle group kept on its variation and its notes moved over, and the routine and logged workout still point at the same variants | `merge.spec.ts` |
+| M4 | A variation's own notes and muscle groups: edited on the exercise page, shown under its name, "same as the exercise" by default | `merge.spec.ts` |
 | M5 | Security headers, body limits, rate limits | `security.spec.ts` |
 | M5 | `api backup now` writes a snapshot; Status shows it | `backups.spec.ts` |
 | M5 | Accessibility (axe, every preset accent, focus, 44/48px targets) | `a11y.spec.ts` |
@@ -78,6 +84,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 
 - Log a real workout on the owner's phone over Tailscale (from M2).
 - Check charts look right with the default and a non-default accent (from M3).
+- Import a real file of your own notes and check each parsed row against its raw line in review; export the CSV, open it in a spreadsheet, and import it into a fresh account (M4).
 - Compare the built screens with the design canvas (root §1) at desktop and phone width (each gate).
 - Restore a backup to a fresh stack (M5).
 - Open the app on its own tailnet hostname from the phone and a laptop, with a valid certificate (M5).
