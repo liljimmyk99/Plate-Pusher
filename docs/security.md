@@ -76,6 +76,7 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Measure | Where |
 |---|---|
 | Dependabot opens weekly grouped update PRs for Go, npm (`web`, `e2e`), Docker images and Actions. | `.github/dependabot.yml` |
+| **Scanning:** `govulncheck` on the Go module, `npm audit` on `web` and `e2e`, and Trivy on both built images. High and critical findings fail the job (Trivy: only those with a fix available). Runs weekly, on every push to `master` and on demand; not on PRs, which must stay under 2 minutes. `make scan` runs the dependency scans locally. | `.github/workflows/security.yml`, `Makefile` |
 
 ## Pre-deployment checklist (root §8, M5)
 
@@ -88,6 +89,7 @@ Each box is ticked only when the measure is in the code or config and tested whe
 - [x] Ports on `127.0.0.1` only (Transport and headers)
 - [x] Passwords stored only as argon2id hashes; token checked on every request; data scoped by `user_id` (Authentication, Tenancy)
 - [x] Secrets only in a git-ignored `.env` (Secrets and logging)
+- [x] Dependency and image scanning in CI; high and critical findings fail (Dependencies)
 
 ## Still open
 
