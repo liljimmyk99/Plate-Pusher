@@ -12,12 +12,13 @@ Read the root `AGENTS.md` first. This file adds rules specific to the Go API.
 ## Suggested layout
 
 ```
-cmd/api/            main.go (wiring only); subcommands: serve, migrate, healthcheck, user add|set-password|revoke, backup now (M5)
+cmd/api/            main.go (wiring only); subcommands: serve, migrate, healthcheck, user add|set-password|revoke, backup now
 internal/api/       generated from /api/openapi.yaml (never edit by hand)
 internal/auth/      passwords (argon2id), middleware, identity, device labels
 internal/ratelimit/ token buckets and the sign-in lock-out
 internal/config/    environment settings
 internal/logging/   the redacting JSON logger and security-event names
+internal/backup/    nightly VACUUM INTO snapshots, rotation, latest snapshot
 internal/http/      handlers, routing, errors, request limits
 internal/store/     all SQL; the only package that touches the database
 internal/domain/    core types and rules: shorthand parsing, working weight, 1RM, PRs, name similarity (no HTTP, no SQL)
@@ -69,7 +70,7 @@ migrations/         numbered SQL migrations, embedded
   - **Pasted text** (`imports.ReadPasted`, the `text` field of `POST imports`): tab-separated or pipe rows, title lines (a full date dates the rows; a yearless `M/D` becomes `date_hint`/`routine_hint`, kept in the payload, and the import stays undated), and `AxBxC` Amounts rewritten to drops `A>B>C` (paste only). The whole word `superset` in a Name and a bare `Bar` (= 0) apply to every format.
   - Weights convert to hundredths exactly (never via float). Use `excelize` for `.xlsx`, with unzip size limits set. Never log file contents.
 - **Export:** CSV and JSON are written by streaming from the store (no full in-memory copy). The CSV uses the import columns (Date · Routine · Name · Amount · Weight · Notes) and the same grammar, written by the same code as the template, so it imports back; weights are exact decimal pound text from hundredths. Sets the grammar can't express exactly (an unplanned drop on a straight set) are written with per-set `>` notation, and the JSON backup is the lossless copy. JSON keeps raw integers. Exports are read-only and never log contents; record only the time and kind of the last export.
-- **Backups** (`internal/backup`): a nightly `VACUUM INTO` snapshot into `BACKUP_DIR` (a mounted folder), named by UTC timestamp, keeping the newest 14. Write to a temporary name and rename when complete, so a half-written file is never kept. The schedule runs inside the API process; `api backup now` runs one by hand. Without `BACKUP_DIR` set, backups are off and Status says so. Restore steps are in `docs/backups.md`.
+- **Backups** (`internal/backup`): a nightly `VACUUM INTO` snapshot into `BACKUP_DIR` (a mounted folder), named by UTC timestamp, keeping the newest 14. Write to a temporary name and rename when complete, so a half-written file is never kept. The schedule runs inside the API process; `api backup now` runs one by hand. The nightly run is at 03:00 UTC, plus one at start when the newest is missing or over a day old. Without `BACKUP_DIR` set, backups are off and Status says so (`backups_enabled: false`). Restore steps are in `docs/backups.md`.
 - **Network:** the API listens on a `127.0.0.1` port published by Compose; TLS and the tailnet hostname are handled outside the app (root §10). Never trust `Tailscale-User-*` headers.
 - **Logging:** never log weights, exercise names, aliases, notes or tokens. Log event types and ids only.
 - **Config** comes from environment variables. Never commit secrets.
