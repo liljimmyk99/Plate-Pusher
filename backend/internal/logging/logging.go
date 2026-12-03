@@ -6,6 +6,7 @@ package logging
 import (
 	"context"
 	"io"
+	"log"
 	"log/slog"
 	"strings"
 )
@@ -43,11 +44,48 @@ func (h redactHandler) WithAttrs(as []slog.Attr) slog.Handler {
 
 func (h redactHandler) WithGroup(n string) slog.Handler { return redactHandler{h.Handler.WithGroup(n)} }
 
+// redact blanks a sensitive attribute, and looks inside groups (slog.Group
+// and LogValuers that resolve to one) so nesting can't hide a value.
 func redact(a slog.Attr) slog.Attr {
 	if isSensitive(a.Key) {
 		return slog.String(a.Key, "[redacted]")
 	}
-	return a
+	v := a.Value.Resolve()
+	if v.Kind() != slog.KindGroup {
+		return slog.Attr{Key: a.Key, Value: v}
+	}
+	in := v.Group()
+	out := make([]slog.Attr, len(in))
+	for i, g := range in {
+		out[i] = redact(g)
+	}
+	return slog.Attr{Key: a.Key, Value: slog.GroupValue(out...)}
+}
+
+// ServerErrorLog is the http.Server's ErrorLog. The standard library writes
+// free text there (a panic's value, a client's TLS error), which no key-based
+// redaction can check, so the text is dropped: each line is logged as
+// "http server error" with only its kind.
+func ServerErrorLog(l *slog.Logger) *log.Logger {
+	return log.New(serverErrorWriter{l}, "", 0)
+}
+
+type serverErrorWriter struct{ l *slog.Logger }
+
+func (w serverErrorWriter) Write(p []byte) (int, error) {
+	kind := "other"
+	switch s := string(p); {
+	case strings.Contains(s, "panic serving"):
+		kind = "panic"
+	case strings.Contains(s, "TLS handshake"):
+		kind = "tls_handshake"
+	case strings.Contains(s, "Accept error"):
+		kind = "accept"
+	case strings.Contains(s, "superfluous response.WriteHeader"):
+		kind = "superfluous_write_header"
+	}
+	w.l.Warn("http server error", "kind", kind)
+	return len(p), nil
 }
 
 // New returns a JSON logger at the given level (debug|info|warn|error).
