@@ -8,10 +8,12 @@ export interface NavItem {
   description: string;
 }
 
+export const TODAY_PATH = "/";
+
 /** The sidebar, in the order root AGENTS.md §10 ("Navigation") fixes. */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
-    path: "/",
+    path: TODAY_PATH,
     label: "Today",
     Icon: House,
     description: "Your workout in progress, this week's goal and a routine to start.",
