@@ -91,6 +91,8 @@ func serve(cfg config.Config, log *slog.Logger) error {
 		// No WriteTimeout: the router sets write deadlines per route.
 		ReadTimeout: 2 * time.Minute,
 		IdleTimeout: 2 * time.Minute,
+		// The standard library's own error lines, without their free text.
+		ErrorLog: logging.ServerErrorLog(log),
 	}
 	go func() {
 		<-ctx.Done()
