@@ -68,6 +68,10 @@ func (Unimplemented) CreateExercise(context.Context, CreateExerciseRequestObject
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) MergeExercises(context.Context, MergeExercisesRequestObject) (MergeExercisesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) DeleteExercise(context.Context, DeleteExerciseRequestObject) (DeleteExerciseResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -328,7 +332,7 @@ func (Unimplemented) DeleteVariation(context.Context, DeleteVariationRequestObje
 	return nil, ErrNotImplemented
 }
 
-func (Unimplemented) RenameVariation(context.Context, RenameVariationRequestObject) (RenameVariationResponseObject, error) {
+func (Unimplemented) UpdateVariation(context.Context, UpdateVariationRequestObject) (UpdateVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

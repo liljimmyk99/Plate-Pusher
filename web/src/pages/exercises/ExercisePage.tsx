@@ -26,6 +26,7 @@ import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
 import { ExerciseOverview } from "./ExerciseOverview";
 import { VariantDetail } from "./VariantDetail";
+import { VariationDetailsDialog } from "./VariationDetailsDialog";
 import { VariationVariants } from "./VariationVariants";
 
 /**
@@ -225,7 +226,7 @@ function HowTo({ exercise }: { exercise: Exercise }) {
   );
 }
 
-/** One variation: its name with Rename, Move up/down and Archive, then its variants. */
+/** One variation: its name with Rename, Notes & groups, Move up/down and Archive, its own notes and groups, then its variants. */
 function VariationGroup({
   page,
   variation,
@@ -243,6 +244,16 @@ function VariationGroup({
 }) {
   const exercise = page.exercise;
   const [name, setName] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
+  const groups = useMuscleGroups(true).data ?? [];
+  const own = variation.muscle_groups;
+  const groupNames = own
+    ? [own.primary_muscle_group_id, ...own.secondary_muscle_group_ids].map((id) => groups.find((g) => g.id === id)?.name).filter(Boolean)
+    : [];
+  const noteLines = (variation.notes ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const rename = useLibMutation((api, n: string) =>
     unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: variation.id } }, body: { name: n } })),
   );
@@ -281,6 +292,9 @@ function VariationGroup({
           <Button size="sm" variant="ghost" onClick={() => setName(variation.name)} aria-label={`Rename ${variation.name}`}>
             Rename
           </Button>
+          <Button size="sm" variant="ghost" onClick={() => setDetails(true)} aria-label={`Notes & groups for ${variation.name}`}>
+            Notes & groups
+          </Button>
           <Button size="icon-sm" variant="ghost" aria-label={`Move ${variation.name} up`} disabled={first || move.isPending} onClick={() => move.mutate(-1)}>
             <ArrowUp aria-hidden />
           </Button>
@@ -291,6 +305,19 @@ function VariationGroup({
             {variation.archived ? "Unarchive" : "Archive"}
           </Button>
         </div>
+      )}
+      <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
+      {(!own || groupNames.length > 0) && (
+        <p className="m-0 text-[13px] text-muted-foreground">
+          {own ? `Muscle groups: ${groupNames.join(", ")} (only ${groupNames[0]} counts)` : "Muscle groups: same as the exercise"}
+        </p>
+      )}
+      {noteLines.length > 0 && (
+        <ul aria-label={`Notes for ${variation.name}`} className="m-0 flex flex-col gap-1 pl-5 text-sm">
+          {noteLines.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
       )}
       <VariationVariants page={page} variation={variation} showArchived={showArchived} openId={openId} />
     </div>

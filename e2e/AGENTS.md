@@ -74,6 +74,8 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M4 | Pasted text from Notes: the title prefills the date and routine, `15x12x10` is one drop set, `Bar + 5LBS` is 5, `A Superset B` is a superset | `import.spec.ts` |
 | M4 | Export: CSV for a date range re-imports to the same sets; JSON backup holds every entity as exact integers and no credentials; exporting changes nothing; another account's data never appears; Settings shows when each was last exported | `export.spec.ts` |
 | M4 | Admin adds a user who must change their password at first sign-in (generated initial password, taken username refused) and resets a password (their sessions end); Status shows version, uptime, database size and "None yet" for the backup; members can't open Admin or call its routes | `admin.spec.ts` |
+| M4 | Merge exercises: select two, rename the merged exercise, a "can't be undone" warning before anything changes; the sources are gone, their variations (ids unchanged) sit on the new exercise with the differing muscle group kept on its variation and its notes moved over, and the routine and logged workout still point at the same variants | `merge.spec.ts` |
+| M4 | A variation's own notes and muscle groups: edited on the exercise page, shown under its name, "same as the exercise" by default | `merge.spec.ts` |
 | M5 | Security headers, body limits, rate limits | `security.spec.ts` |
 | M5 | `api backup now` writes a snapshot; Status shows it | `backups.spec.ts` |
 | M5 | Accessibility (axe, every preset accent, focus, 44/48px targets) | `a11y.spec.ts` |

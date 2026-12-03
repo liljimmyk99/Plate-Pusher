@@ -228,7 +228,7 @@ export interface paths {
         };
         /**
          * List exercises
-         * @description Sorted by name. `muscle_group_id` matches the primary or a secondary group. Archived exercises only with `include_archived=true`.
+         * @description Sorted by name. `muscle_group_id` matches the primary or a secondary group, of the exercise or of any of its variations. Archived exercises only with `include_archived=true`.
          */
         get: operations["listExercises"];
         put?: never;
@@ -238,6 +238,35 @@ export interface paths {
          *     Names are unique per user ignoring case (`409 exercise_exists`). A deprecated muscle group can't be chosen for new data.
          */
         post: operations["createExercise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge two or three exercises into a new one
+         * @description Creates a new exercise and moves every variation of every source onto it (ids unchanged), renamed as `variations` says,
+         *     in that order. Variants, targets, routines, supersets, workouts and logged sets keep pointing at the same rows; no logged
+         *     set is written. A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups
+         *     (unless a variation already has its own), and a source's how-to notes are added to its variations' notes. Source names
+         *     and aliases become aliases of the new exercise, and the sources are deleted. Can't be undone.
+         *
+         *     `sources` lists 2–3 distinct exercises and `variations` lists every variation of every source exactly once
+         *     (`400 merge_sources` otherwise). The sources must share tracking (`409 merge_tracking_mismatch`) and load
+         *     (`409 merge_load_mismatch`). The name may equal a source's name; otherwise `409 exercise_exists`. Variation names must
+         *     be unique ignoring case (`409 variation_exists`).
+         */
+        post: operations["mergeExercises"];
         delete?: never;
         options?: never;
         head?: never;
@@ -378,10 +407,11 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename a variation
-         * @description Never changes a logged set.
+         * Edit a variation
+         * @description Only the fields sent change. `notes: null` clears the notes; `muscle_groups: null` makes the variation inherit the
+         *     exercise's groups again. A deprecated muscle group can only be kept, not newly chosen. Never changes a logged set.
          */
-        patch: operations["renameVariation"];
+        patch: operations["updateVariation"];
         trace?: never;
     };
     "/v1/variations/{id}/archive": {
@@ -1801,7 +1831,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "merge_tracking_mismatch" | "merge_load_mismatch";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -1857,7 +1887,7 @@ export interface components {
             name: string;
             sort_order: number;
             deprecated: boolean;
-            /** @description Exercises that use this group, as primary or secondary (archived ones included). */
+            /** @description Exercises that use this group, as primary or secondary, on the exercise or on one of its variations (archived ones included). */
             exercise_count: number;
         };
         MuscleGroupList: {
@@ -1880,6 +1910,12 @@ export interface components {
          * @enum {string}
          */
         Load: "weighted" | "bodyweight" | "assisted";
+        /** @description A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it. */
+        VariationMuscleGroups: {
+            primary_muscle_group_id: components["schemas"]["Id"];
+            /** @description No duplicates and never the primary. */
+            secondary_muscle_group_ids: components["schemas"]["Id"][];
+        };
         Variation: {
             id: components["schemas"]["Id"];
             exercise_id: components["schemas"]["Id"];
@@ -1887,6 +1923,30 @@ export interface components {
             name: string;
             sort_order: number;
             archived: boolean;
+            /** @description The variation's own how-to notes, one cue per line, shown after the exercise's. */
+            notes: string | null;
+            /** @description Its own muscle groups, or null when it inherits the exercise's. */
+            muscle_groups: components["schemas"]["VariationMuscleGroups"] | null;
+        };
+        VariationUpdate: {
+            name?: string;
+            notes?: string | null;
+            /** @description Null to inherit the exercise's groups. */
+            muscle_groups?: components["schemas"]["VariationMuscleGroups"] | null;
+        };
+        ExerciseMerge: {
+            name: string;
+            primary_muscle_group_id: components["schemas"]["Id"];
+            secondary_muscle_group_ids?: components["schemas"]["Id"][];
+            notes?: string;
+            /** @description The exercises to merge. */
+            sources: components["schemas"]["Id"][];
+            /** @description Every variation of every source, in the new order, each with its new name. */
+            variations: components["schemas"]["MergeVariation"][];
+        };
+        MergeVariation: {
+            variation_id: components["schemas"]["Id"];
+            name: string;
         };
         Exercise: {
             id: components["schemas"]["Id"];
@@ -2642,6 +2702,11 @@ export interface components {
             name: string;
             sort_order: number;
             archived: boolean;
+            notes: string | null;
+            /** @description The variation's own primary group, or null when it inherits the exercise's. */
+            primary_muscle_group_id: number | null;
+            /** @description Empty when it inherits. */
+            secondary_muscle_group_ids: number[];
         };
         BackupStep: {
             reps: number;
@@ -3328,6 +3393,35 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    mergeExercises: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseMerge"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     getExercise: {
         parameters: {
             query?: never;
@@ -3541,7 +3635,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    renameVariation: {
+    updateVariation: {
         parameters: {
             query?: never;
             header?: never;
@@ -3552,7 +3646,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NameInput"];
+                "application/json": components["schemas"]["VariationUpdate"];
             };
         };
         responses: {

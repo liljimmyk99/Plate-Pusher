@@ -321,7 +321,7 @@ paths:
       tags: [exercises]
       operationId: listExercises
       summary: List exercises
-      description: Sorted by name. `muscle_group_id` matches the primary or a secondary group. Archived exercises only with `include_archived=true`.
+      description: Sorted by name. `muscle_group_id` matches the primary or a secondary group, of the exercise or of any of its variations. Archived exercises only with `include_archived=true`.
       parameters:
         - name: muscle_group_id
           in: query
@@ -362,6 +362,39 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/exercises/merge:
+    post:
+      tags: [exercises]
+      operationId: mergeExercises
+      summary: Merge two or three exercises into a new one
+      description: |
+        Creates a new exercise and moves every variation of every source onto it (ids unchanged), renamed as `variations` says,
+        in that order. Variants, targets, routines, supersets, workouts and logged sets keep pointing at the same rows; no logged
+        set is written. A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups
+        (unless a variation already has its own), and a source's how-to notes are added to its variations' notes. Source names
+        and aliases become aliases of the new exercise, and the sources are deleted. Can't be undone.
+
+        `sources` lists 2–3 distinct exercises and `variations` lists every variation of every source exactly once
+        (`400 merge_sources` otherwise). The sources must share tracking (`409 merge_tracking_mismatch`) and load
+        (`409 merge_load_mismatch`). The name may equal a source's name; otherwise `409 exercise_exists`. Variation names must
+        be unique ignoring case (`409 variation_exists`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExerciseMerge' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/exercises/{id}:
@@ -502,14 +535,16 @@ paths:
       - $ref: '#/components/parameters/IdPath'
     patch:
       tags: [exercises]
-      operationId: renameVariation
-      summary: Rename a variation
-      description: Never changes a logged set.
+      operationId: updateVariation
+      summary: Edit a variation
+      description: |
+        Only the fields sent change. `notes: null` clears the notes; `muscle_groups: null` makes the variation inherit the
+        exercise's groups again. A deprecated muscle group can only be kept, not newly chosen. Never changes a logged set.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NameInput' }
+            schema: { $ref: '#/components/schemas/VariationUpdate' }
       responses:
         '200':
           description: OK
@@ -2393,6 +2428,9 @@ components:
                 - import_not_in_review
                 - import_not_undoable
                 - import_committed
+                - merge_sources
+                - merge_tracking_mismatch
+                - merge_load_mismatch
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -2485,7 +2523,7 @@ components:
         exercise_count:
           type: integer
           minimum: 0
-          description: Exercises that use this group, as primary or secondary (archived ones included).
+          description: Exercises that use this group, as primary or secondary, on the exercise or on one of its variations (archived ones included).
     MuscleGroupList:
       type: object
       required: [items]
@@ -2508,15 +2546,73 @@ components:
       description: |
         What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
         or assistance (`assisted`, lower is better, 0 is "Unassisted").
+    VariationMuscleGroups:
+      type: object
+      description: A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it.
+      required: [primary_muscle_group_id, secondary_muscle_group_ids]
+      properties:
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          maxItems: 20
+          description: No duplicates and never the primary.
+          items: { $ref: '#/components/schemas/Id' }
     Variation:
       type: object
-      required: [id, exercise_id, name, sort_order, archived]
+      required: [id, exercise_id, name, sort_order, archived, notes, muscle_groups]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         exercise_id: { $ref: '#/components/schemas/Id' }
         name: { type: string, examples: ['Incline bench'] }
         sort_order: { type: integer }
         archived: { type: boolean }
+        notes:
+          type: [string, 'null']
+          description: The variation's own how-to notes, one cue per line, shown after the exercise's.
+        muscle_groups:
+          description: Its own muscle groups, or null when it inherits the exercise's.
+          oneOf:
+            - $ref: '#/components/schemas/VariationMuscleGroups'
+            - type: 'null'
+    VariationUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        muscle_groups:
+          description: Null to inherit the exercise's groups.
+          oneOf:
+            - $ref: '#/components/schemas/VariationMuscleGroups'
+            - type: 'null'
+    ExerciseMerge:
+      type: object
+      required: [name, primary_muscle_group_id, sources, variations]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        primary_muscle_group_id: { $ref: '#/components/schemas/Id' }
+        secondary_muscle_group_ids:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Id' }
+        notes: { type: string, maxLength: 4000 }
+        sources:
+          type: array
+          minItems: 2
+          maxItems: 3
+          description: The exercises to merge.
+          items: { $ref: '#/components/schemas/Id' }
+        variations:
+          type: array
+          minItems: 2
+          maxItems: 500
+          description: Every variation of every source, in the new order, each with its new name.
+          items: { $ref: '#/components/schemas/MergeVariation' }
+    MergeVariation:
+      type: object
+      required: [variation_id, name]
+      properties:
+        variation_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, minLength: 1, maxLength: 80 }
     Exercise:
       type: object
       required: [id, name, tracking, load, notes, archived, primary_muscle_group_id, secondary_muscle_group_ids, variations, variant_count, last_done, created_at]
@@ -3709,12 +3805,20 @@ components:
         deprecated: { type: boolean }
     BackupVariation:
       type: object
-      required: [id, name, sort_order, archived]
+      required: [id, name, sort_order, archived, notes, primary_muscle_group_id, secondary_muscle_group_ids]
       properties:
         id: { type: integer }
         name: { type: string }
         sort_order: { type: integer }
         archived: { type: boolean }
+        notes: { type: [string, 'null'] }
+        primary_muscle_group_id:
+          type: [integer, 'null']
+          description: The variation's own primary group, or null when it inherits the exercise's.
+        secondary_muscle_group_ids:
+          type: array
+          description: Empty when it inherits.
+          items: { type: integer }
     BackupStep:
       type: object
       required: [reps, target_weight]

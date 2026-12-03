@@ -20,7 +20,7 @@ export function exercise(over: Partial<Exercise> & { name: string }): Exercise {
     archived: false,
     primary_muscle_group_id: gid("Arms"),
     secondary_muscle_group_ids: [],
-    variations: [{ id: `${id}-std`, exercise_id: id, name: "Standard", sort_order: 1, archived: false }],
+    variations: [{ id: `${id}-std`, exercise_id: id, name: "Standard", sort_order: 1, archived: false, notes: null, muscle_groups: null }],
     variant_count: 0,
     last_done: null,
     created_at: "2026-11-01T00:00:00.000Z",

@@ -114,6 +114,9 @@ const (
 	ErrorErrorCodeInvalidShorthand        ErrorErrorCode = "invalid_shorthand"
 	ErrorErrorCodeLastVariation           ErrorErrorCode = "last_variation"
 	ErrorErrorCodeLoadLocked              ErrorErrorCode = "load_locked"
+	ErrorErrorCodeMergeLoadMismatch       ErrorErrorCode = "merge_load_mismatch"
+	ErrorErrorCodeMergeSources            ErrorErrorCode = "merge_sources"
+	ErrorErrorCodeMergeTrackingMismatch   ErrorErrorCode = "merge_tracking_mismatch"
 	ErrorErrorCodeMuscleGroupExists       ErrorErrorCode = "muscle_group_exists"
 	ErrorErrorCodeMuscleGroupInUse        ErrorErrorCode = "muscle_group_in_use"
 	ErrorErrorCodeNegativeWeight          ErrorErrorCode = "negative_weight"
@@ -192,6 +195,12 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeLastVariation:
 		return true
 	case ErrorErrorCodeLoadLocked:
+		return true
+	case ErrorErrorCodeMergeLoadMismatch:
+		return true
+	case ErrorErrorCodeMergeSources:
+		return true
+	case ErrorErrorCodeMergeTrackingMismatch:
 		return true
 	case ErrorErrorCodeMuscleGroupExists:
 		return true
@@ -564,6 +573,9 @@ const (
 	VariantConflictErrorCodeInvalidShorthand        VariantConflictErrorCode = "invalid_shorthand"
 	VariantConflictErrorCodeLastVariation           VariantConflictErrorCode = "last_variation"
 	VariantConflictErrorCodeLoadLocked              VariantConflictErrorCode = "load_locked"
+	VariantConflictErrorCodeMergeLoadMismatch       VariantConflictErrorCode = "merge_load_mismatch"
+	VariantConflictErrorCodeMergeSources            VariantConflictErrorCode = "merge_sources"
+	VariantConflictErrorCodeMergeTrackingMismatch   VariantConflictErrorCode = "merge_tracking_mismatch"
 	VariantConflictErrorCodeMuscleGroupExists       VariantConflictErrorCode = "muscle_group_exists"
 	VariantConflictErrorCodeMuscleGroupInUse        VariantConflictErrorCode = "muscle_group_in_use"
 	VariantConflictErrorCodeNegativeWeight          VariantConflictErrorCode = "negative_weight"
@@ -642,6 +654,12 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeLastVariation:
 		return true
 	case VariantConflictErrorCodeLoadLocked:
+		return true
+	case VariantConflictErrorCodeMergeLoadMismatch:
+		return true
+	case VariantConflictErrorCodeMergeSources:
+		return true
+	case VariantConflictErrorCodeMergeTrackingMismatch:
 		return true
 	case VariantConflictErrorCodeMuscleGroupExists:
 		return true
@@ -943,10 +961,17 @@ type BackupVariant struct {
 
 // BackupVariation defines model for BackupVariation.
 type BackupVariation struct {
-	Archived  bool   `json:"archived"`
-	Id        int    `json:"id"`
-	Name      string `json:"name"`
-	SortOrder int    `json:"sort_order"`
+	Archived bool                      `json:"archived"`
+	Id       int                       `json:"id"`
+	Name     string                    `json:"name"`
+	Notes    nullable.Nullable[string] `json:"notes"`
+
+	// PrimaryMuscleGroupId The variation's own primary group, or null when it inherits the exercise's.
+	PrimaryMuscleGroupId nullable.Nullable[int] `json:"primary_muscle_group_id"`
+
+	// SecondaryMuscleGroupIds Empty when it inherits.
+	SecondaryMuscleGroupIds []int `json:"secondary_muscle_group_ids"`
+	SortOrder               int   `json:"sort_order"`
 }
 
 // BackupWorkout defines model for BackupWorkout.
@@ -1116,6 +1141,24 @@ type ExerciseCreate struct {
 // ExerciseList defines model for ExerciseList.
 type ExerciseList struct {
 	Items []Exercise `json:"items"`
+}
+
+// ExerciseMerge defines model for ExerciseMerge.
+type ExerciseMerge struct {
+	Name  string  `json:"name"`
+	Notes *string `json:"notes,omitempty"`
+
+	// PrimaryMuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	PrimaryMuscleGroupId    Id    `json:"primary_muscle_group_id"`
+	SecondaryMuscleGroupIds *[]Id `json:"secondary_muscle_group_ids,omitempty"`
+
+	// Sources The exercises to merge.
+	Sources []Id `json:"sources"`
+
+	// Variations Every variation of every source, in the new order, each with its new name.
+	Variations []MergeVariation `json:"variations"`
 }
 
 // ExerciseOverview defines model for ExerciseOverview.
@@ -1591,11 +1634,21 @@ type Me struct {
 // MeRole defines model for Me.Role.
 type MeRole string
 
+// MergeVariation defines model for MergeVariation.
+type MergeVariation struct {
+	Name string `json:"name"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId Id `json:"variation_id"`
+}
+
 // MuscleGroup defines model for MuscleGroup.
 type MuscleGroup struct {
 	Deprecated bool `json:"deprecated"`
 
-	// ExerciseCount Exercises that use this group, as primary or secondary (archived ones included).
+	// ExerciseCount Exercises that use this group, as primary or secondary, on the exercise or on one of its variations (archived ones included).
 	ExerciseCount int `json:"exercise_count"`
 
 	// Id Opaque identifier.
@@ -2220,9 +2273,34 @@ type Variation struct {
 	// Examples: 42
 	Id Id `json:"id"`
 
+	// MuscleGroups Its own muscle groups, or null when it inherits the exercise's.
+	MuscleGroups nullable.Nullable[VariationMuscleGroups] `json:"muscle_groups"`
+
 	// Name Examples: Incline bench
-	Name      string `json:"name"`
-	SortOrder int    `json:"sort_order"`
+	Name string `json:"name"`
+
+	// Notes The variation's own how-to notes, one cue per line, shown after the exercise's.
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+}
+
+// VariationMuscleGroups A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it.
+type VariationMuscleGroups struct {
+	// PrimaryMuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	PrimaryMuscleGroupId Id `json:"primary_muscle_group_id"`
+
+	// SecondaryMuscleGroupIds No duplicates and never the primary.
+	SecondaryMuscleGroupIds []Id `json:"secondary_muscle_group_ids"`
+}
+
+// VariationUpdate defines model for VariationUpdate.
+type VariationUpdate struct {
+	// MuscleGroups Null to inherit the exercise's groups.
+	MuscleGroups nullable.Nullable[VariationMuscleGroups] `json:"muscle_groups,omitempty"`
+	Name         *string                                  `json:"name,omitempty"`
+	Notes        nullable.Nullable[string]                `json:"notes,omitempty"`
 }
 
 // Volume Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
@@ -2571,6 +2649,9 @@ type ChangePasswordJSONRequestBody = ChangePasswordRequest
 // CreateExerciseJSONRequestBody defines body for CreateExercise for application/json ContentType.
 type CreateExerciseJSONRequestBody = ExerciseCreate
 
+// MergeExercisesJSONRequestBody defines body for MergeExercises for application/json ContentType.
+type MergeExercisesJSONRequestBody = ExerciseMerge
+
 // UpdateExerciseJSONRequestBody defines body for UpdateExercise for application/json ContentType.
 type UpdateExerciseJSONRequestBody = ExerciseUpdate
 
@@ -2646,8 +2727,8 @@ type CreateVariantJSONRequestBody = VariantCreate
 // UpdateVariantTargetJSONRequestBody defines body for UpdateVariantTarget for application/json ContentType.
 type UpdateVariantTargetJSONRequestBody = VariantTargetUpdate
 
-// RenameVariationJSONRequestBody defines body for RenameVariation for application/json ContentType.
-type RenameVariationJSONRequestBody = NameInput
+// UpdateVariationJSONRequestBody defines body for UpdateVariation for application/json ContentType.
+type UpdateVariationJSONRequestBody = VariationUpdate
 
 // StartWorkoutJSONRequestBody defines body for StartWorkout for application/json ContentType.
 type StartWorkoutJSONRequestBody = WorkoutStart
@@ -2720,6 +2801,9 @@ type ServerInterface interface {
 	// CreateExercise Add an exercise
 	// (POST /v1/exercises)
 	CreateExercise(w http.ResponseWriter, r *http.Request)
+	// MergeExercises Merge two or three exercises into a new one
+	// (POST /v1/exercises/merge)
+	MergeExercises(w http.ResponseWriter, r *http.Request)
 	// DeleteExercise Delete an unused exercise
 	// (DELETE /v1/exercises/{id})
 	DeleteExercise(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -2915,9 +2999,9 @@ type ServerInterface interface {
 	// DeleteVariation Delete an unused variation
 	// (DELETE /v1/variations/{id})
 	DeleteVariation(w http.ResponseWriter, r *http.Request, id IdPath)
-	// RenameVariation Rename a variation
+	// UpdateVariation Edit a variation
 	// (PATCH /v1/variations/{id})
-	RenameVariation(w http.ResponseWriter, r *http.Request, id IdPath)
+	UpdateVariation(w http.ResponseWriter, r *http.Request, id IdPath)
 	// ArchiveVariation Archive a variation
 	// (POST /v1/variations/{id}/archive)
 	ArchiveVariation(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -3308,6 +3392,20 @@ func (siw *ServerInterfaceWrapper) CreateExercise(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateExercise(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MergeExercises operation middleware
+func (siw *ServerInterfaceWrapper) MergeExercises(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MergeExercises(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4847,8 +4945,8 @@ func (siw *ServerInterfaceWrapper) DeleteVariation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// RenameVariation operation middleware
-func (siw *ServerInterfaceWrapper) RenameVariation(w http.ResponseWriter, r *http.Request) {
+// UpdateVariation operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVariation(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -4863,7 +4961,7 @@ func (siw *ServerInterfaceWrapper) RenameVariation(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RenameVariation(w, r, id)
+		siw.Handler.UpdateVariation(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5722,6 +5820,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/muscle-groups/{id}/restore", wrapper.RestoreMuscleGroup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises", wrapper.ListExercises)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/exercises", wrapper.CreateExercise)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/exercises/merge", wrapper.MergeExercises)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/exercises/{id}", wrapper.DeleteExercise)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises/{id}", wrapper.GetExercise)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/exercises/{id}", wrapper.UpdateExercise)
@@ -5730,7 +5829,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/exercises/{id}/variations", wrapper.CreateVariation)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/exercises/{id}/variations/order", wrapper.ReorderVariations)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/variations/{id}", wrapper.DeleteVariation)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variations/{id}", wrapper.RenameVariation)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variations/{id}", wrapper.UpdateVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/archive", wrapper.ArchiveVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/unarchive", wrapper.UnarchiveVariation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants", wrapper.ListVariants)
@@ -6635,6 +6734,98 @@ func (response CreateExercise403JSONResponse) VisitCreateExerciseResponse(w http
 type CreateExercise409JSONResponse struct{ ConflictJSONResponse }
 
 func (response CreateExercise409JSONResponse) VisitCreateExerciseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercisesRequestObject struct {
+	Body *MergeExercisesJSONRequestBody
+}
+
+type MergeExercisesResponseObject interface {
+	VisitMergeExercisesResponse(w http.ResponseWriter) error
+}
+
+type MergeExercises201JSONResponse Exercise
+
+func (response MergeExercises201JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MergeExercises400JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MergeExercises401JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response MergeExercises403JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MergeExercises404JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeExercises409JSONResponse struct{ ConflictJSONResponse }
+
+func (response MergeExercises409JSONResponse) VisitMergeExercisesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11170,18 +11361,18 @@ func (response DeleteVariation409JSONResponse) VisitDeleteVariationResponse(w ht
 	return err
 }
 
-type RenameVariationRequestObject struct {
+type UpdateVariationRequestObject struct {
 	Id   IdPath `json:"id"`
-	Body *RenameVariationJSONRequestBody
+	Body *UpdateVariationJSONRequestBody
 }
 
-type RenameVariationResponseObject interface {
-	VisitRenameVariationResponse(w http.ResponseWriter) error
+type UpdateVariationResponseObject interface {
+	VisitUpdateVariationResponse(w http.ResponseWriter) error
 }
 
-type RenameVariation200JSONResponse Variation
+type UpdateVariation200JSONResponse Variation
 
-func (response RenameVariation200JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation200JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11193,9 +11384,9 @@ func (response RenameVariation200JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation400JSONResponse struct{ BadRequestJSONResponse }
+type UpdateVariation400JSONResponse struct{ BadRequestJSONResponse }
 
-func (response RenameVariation400JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation400JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11207,9 +11398,9 @@ func (response RenameVariation400JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation401JSONResponse struct{ UnauthorizedJSONResponse }
+type UpdateVariation401JSONResponse struct{ UnauthorizedJSONResponse }
 
-func (response RenameVariation401JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation401JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11221,9 +11412,9 @@ func (response RenameVariation401JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation403JSONResponse struct{ ForbiddenJSONResponse }
+type UpdateVariation403JSONResponse struct{ ForbiddenJSONResponse }
 
-func (response RenameVariation403JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation403JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11235,9 +11426,9 @@ func (response RenameVariation403JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation404JSONResponse struct{ NotFoundJSONResponse }
+type UpdateVariation404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response RenameVariation404JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation404JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11249,9 +11440,9 @@ func (response RenameVariation404JSONResponse) VisitRenameVariationResponse(w ht
 	return err
 }
 
-type RenameVariation409JSONResponse struct{ ConflictJSONResponse }
+type UpdateVariation409JSONResponse struct{ ConflictJSONResponse }
 
-func (response RenameVariation409JSONResponse) VisitRenameVariationResponse(w http.ResponseWriter) error {
+func (response UpdateVariation409JSONResponse) VisitUpdateVariationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13034,6 +13225,9 @@ type StrictServerInterface interface {
 	// CreateExercise Add an exercise
 	// (POST /v1/exercises)
 	CreateExercise(ctx context.Context, request CreateExerciseRequestObject) (CreateExerciseResponseObject, error)
+	// MergeExercises Merge two or three exercises into a new one
+	// (POST /v1/exercises/merge)
+	MergeExercises(ctx context.Context, request MergeExercisesRequestObject) (MergeExercisesResponseObject, error)
 	// DeleteExercise Delete an unused exercise
 	// (DELETE /v1/exercises/{id})
 	DeleteExercise(ctx context.Context, request DeleteExerciseRequestObject) (DeleteExerciseResponseObject, error)
@@ -13229,9 +13423,9 @@ type StrictServerInterface interface {
 	// DeleteVariation Delete an unused variation
 	// (DELETE /v1/variations/{id})
 	DeleteVariation(ctx context.Context, request DeleteVariationRequestObject) (DeleteVariationResponseObject, error)
-	// RenameVariation Rename a variation
+	// UpdateVariation Edit a variation
 	// (PATCH /v1/variations/{id})
-	RenameVariation(ctx context.Context, request RenameVariationRequestObject) (RenameVariationResponseObject, error)
+	UpdateVariation(ctx context.Context, request UpdateVariationRequestObject) (UpdateVariationResponseObject, error)
 	// ArchiveVariation Archive a variation
 	// (POST /v1/variations/{id}/archive)
 	ArchiveVariation(ctx context.Context, request ArchiveVariationRequestObject) (ArchiveVariationResponseObject, error)
@@ -13689,6 +13883,37 @@ func (sh *strictHandler) CreateExercise(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateExerciseResponseObject); ok {
 		if err := validResponse.VisitCreateExerciseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MergeExercises operation middleware
+func (sh *strictHandler) MergeExercises(w http.ResponseWriter, r *http.Request) {
+	var request MergeExercisesRequestObject
+
+	var body MergeExercisesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MergeExercises(ctx, request.(MergeExercisesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MergeExercises")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MergeExercisesResponseObject); ok {
+		if err := validResponse.VisitMergeExercisesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -15524,13 +15749,13 @@ func (sh *strictHandler) DeleteVariation(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// RenameVariation operation middleware
-func (sh *strictHandler) RenameVariation(w http.ResponseWriter, r *http.Request, id IdPath) {
-	var request RenameVariationRequestObject
+// UpdateVariation operation middleware
+func (sh *strictHandler) UpdateVariation(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request UpdateVariationRequestObject
 
 	request.Id = id
 
-	var body RenameVariationJSONRequestBody
+	var body UpdateVariationJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -15538,18 +15763,18 @@ func (sh *strictHandler) RenameVariation(w http.ResponseWriter, r *http.Request,
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RenameVariation(ctx, request.(RenameVariationRequestObject))
+		return sh.ssi.UpdateVariation(ctx, request.(UpdateVariationRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RenameVariation")
+		handler = middleware(handler, "UpdateVariation")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RenameVariationResponseObject); ok {
-		if err := validResponse.VisitRenameVariationResponse(w); err != nil {
+	} else if validResponse, ok := response.(UpdateVariationResponseObject); ok {
+		if err := validResponse.VisitUpdateVariationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

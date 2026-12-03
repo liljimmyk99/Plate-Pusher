@@ -7,9 +7,11 @@ import { styleLabel, variantLabel } from "@/lib/scheme";
 import { SetRows } from "./SetRows";
 import type { Drafts } from "./useDrafts";
 
-/** How-to notes under the exercise name, as a collapsible line (use case 2). */
-export function HowTo({ exerciseId }: { exerciseId: string }) {
-  const notes = useExercise(exerciseId).data?.notes;
+/** How-to notes under the exercise name, as a collapsible line: the exercise's, then the variation's (use case 2). */
+export function HowTo({ exerciseId, variationId }: { exerciseId: string; variationId?: string }) {
+  const exercise = useExercise(exerciseId).data;
+  const own = exercise?.variations.find((x) => x.id === variationId)?.notes;
+  const notes = [exercise?.notes, own].filter(Boolean).join("\n");
   if (!notes) return null;
   const lines = notes.split("\n").filter((l) => l.trim());
   return (
@@ -81,7 +83,7 @@ export function EntryView({
         </div>
         {menu}
       </div>
-      <HowTo exerciseId={v.exercise_id} />
+      <HowTo exerciseId={v.exercise_id} variationId={v.variation_id} />
 
       {skipped ? (
         <p className="m-0 rounded-xl border border-dashed border-planned-border p-4 text-muted-foreground">Skipped.</p>

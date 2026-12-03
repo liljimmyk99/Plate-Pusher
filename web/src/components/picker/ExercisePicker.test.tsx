@@ -7,8 +7,8 @@ import type { PickResult } from "./pick";
 const curl = exercise({
   name: "Curl",
   variations: [
-    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false },
-    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false },
+    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null, muscle_groups: null },
+    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null, muscle_groups: null },
   ],
 });
 const s314 = variant(curl, { id: "s314", variation_id: "std", sets: 3, reps: 14, target_weight: 2500, used_by: [{ id: "r1", name: "Arms A" }] });
@@ -74,7 +74,7 @@ describe("variation-then-scheme picker", () => {
 
   it("Other… names and creates a new variation first", async () => {
     const { user, api } = render("routine", {
-      "POST /v1/exercises/:id/variations": [201, { id: "dec", exercise_id: "e-curl", name: "Decline", sort_order: 3, archived: false }],
+      "POST /v1/exercises/:id/variations": [201, { id: "dec", exercise_id: "e-curl", name: "Decline", sort_order: 3, archived: false, notes: null, muscle_groups: null }],
       "POST /v1/variants": [201, variant(curl, { id: "d1" })],
     });
     await chooseCurl(user);

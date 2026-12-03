@@ -1,7 +1,7 @@
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Combine, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { errorMessage, useExercises, useMuscleGroups } from "@/api";
+import { errorMessage, useExercises, useMuscleGroups, type Exercise } from "@/api";
 import { exerciseMeta } from "@/lib/library";
 import { LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
@@ -13,11 +13,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
+import { MergeExercisesDialog } from "./MergeExercisesDialog";
+
+const MAX_MERGE = 3;
 
 /**
  * The exercise library (use case 2): grouped by primary muscle group, with
  * search, a muscle-group filter that also matches secondary groups, and an
- * archived filter.
+ * archived filter. Select mode picks 2–3 exercises to merge (use case 19).
  */
 export function ExercisesPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -26,6 +29,11 @@ export function ExercisesPage() {
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  // A snapshot: once merged, the refetched list no longer has the sources,
+  // and the dialog must stay mounted until it has opened the new exercise.
+  const [mergeSources, setMergeSources] = useState<Exercise[] | null>(null);
   const navigate = useNavigate();
 
   const sections = useMemo(() => {
@@ -41,15 +49,38 @@ export function ExercisesPage() {
   }, [exercises.data, groups.data, query, groupFilter]);
 
   const total = exercises.data?.length ?? 0;
+  const chosen = selected.map((id) => exercises.data?.find((e) => e.id === id)).filter((e) => e !== undefined);
+  const toggle = (id: string) =>
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < MAX_MERGE ? [...s, id] : s));
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected([]);
+  };
   return (
     <Page
       title="Exercises"
       actions={
-        <Button onClick={() => setCreating(true)}>
-          <Plus aria-hidden /> New exercise
-        </Button>
+        <>
+          {total >= 2 && (
+            <Button variant="outline" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              <Combine aria-hidden /> Select to merge
+            </Button>
+          )}
+          <Button onClick={() => setCreating(true)}>
+            <Plus aria-hidden /> New exercise
+          </Button>
+        </>
       }
     >
+      <MergeExercisesDialog
+        sources={mergeSources ?? []}
+        open={mergeSources !== null}
+        onOpenChange={(o) => !o && setMergeSources(null)}
+        onMerged={(e) => {
+          stopSelecting();
+          navigate(`/exercises/${e.id}`);
+        }}
+      />
       <ExerciseDialog open={creating} onOpenChange={setCreating} onSaved={(e) => navigate(`/exercises/${e.id}`)} />
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-4">
@@ -104,24 +135,59 @@ export function ExercisesPage() {
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {items.map((e) => (
                   <li key={e.id}>
-                    <Link
-                      to={`/exercises/${e.id}`}
-                      className="flex min-h-15 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-foreground no-underline hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex items-center gap-2 font-semibold">
-                          {e.name}
-                          {e.archived && <Badge variant="archived">Archived</Badge>}
+                    {selecting ? (
+                      <label className="flex min-h-15 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 has-[[data-state=checked]]:border-primary">
+                        <Checkbox
+                          checked={selected.includes(e.id)}
+                          disabled={!selected.includes(e.id) && selected.length >= MAX_MERGE}
+                          onCheckedChange={() => toggle(e.id)}
+                          className="size-5"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex items-center gap-2 font-semibold">
+                            {e.name}
+                            {e.archived && <Badge variant="archived">Archived</Badge>}
+                          </span>
+                          <span className="text-[13px] text-muted-foreground">{exerciseMeta(e)}</span>
                         </span>
-                        <span className="text-[13px] text-muted-foreground">{exerciseMeta(e)}</span>
-                      </span>
-                      <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
-                    </Link>
+                      </label>
+                    ) : (
+                      <Link
+                        to={`/exercises/${e.id}`}
+                        className="flex min-h-15 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-foreground no-underline hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex items-center gap-2 font-semibold">
+                            {e.name}
+                            {e.archived && <Badge variant="archived">Archived</Badge>}
+                          </span>
+                          <span className="text-[13px] text-muted-foreground">{exerciseMeta(e)}</span>
+                        </span>
+                        <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
             </section>
           ))}
+        </div>
+      )}
+      {selecting && (
+        <div
+          role="region"
+          aria-label="Merge selection"
+          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-lg"
+        >
+          <p className="m-0 mr-auto text-sm text-muted-foreground">
+            {selected.length === 0 ? `Pick 2 or ${MAX_MERGE} exercises that are the same movement.` : `${selected.length} of ${MAX_MERGE} selected`}
+          </p>
+          <Button variant="outline" onClick={stopSelecting}>
+            Cancel
+          </Button>
+          <Button disabled={selected.length < 2} onClick={() => setMergeSources(chosen)}>
+            {selected.length >= 2 ? `Merge ${selected.length} exercises` : "Merge exercises"}
+          </Button>
         </div>
       )}
     </Page>
