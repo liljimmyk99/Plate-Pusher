@@ -1,6 +1,6 @@
 module github.com/liljimmyk99/plate-pusher/backend
 
-go 1.27.3
+go 1.27.4
 
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
