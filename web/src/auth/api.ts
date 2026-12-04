@@ -21,7 +21,7 @@ export interface ApiAuthOptions {
  */
 export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
   const client = createClient<paths>({
-    baseUrl: opts.baseUrl ?? window.location.origin,
+    baseUrl: opts.baseUrl ?? appOrigin(),
     // Resolve the global lazily so tests can stub it after this is created.
     fetch: (req) => (opts.fetch ?? globalThis.fetch)(req),
   });
@@ -98,4 +98,9 @@ function safeLocalStorage(): ApiAuthOptions["storage"] {
   } catch {
     return undefined;
   }
+}
+
+/** This page's origin plus the path the app is served under (no trailing slash). */
+function appOrigin(): string {
+  return window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
 }
