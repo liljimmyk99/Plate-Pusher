@@ -73,3 +73,20 @@ test("the expensive routes are rate limited per user with Retry-After", async ({
   expect(Number(retryAfter)).toBeGreaterThan(0);
   await api.dispose();
 });
+
+test("no server file, secret or source map is served", async ({ request }) => {
+  // The SPA fallback answers unknown paths with index.html; none of these may
+  // return its own content (docs/security.md, Exposure audit).
+  const index = await (await request.get("/")).text();
+  const js = /src="(\/assets\/index-[^"]+\.js)"/.exec(index)![1];
+  for (const path of ["/.env", "/.env.example", "/.git/config", "/package.json", "/package-lock.json", "/Caddyfile", "/Dockerfile", "/vite.config.ts", "/src/main.tsx", `${js}.map`]) {
+    const res = await request.get(path);
+    if (res.status() === 404) continue;
+    expect(res.status(), path).toBe(200);
+    expect(res.headers()["content-type"], path).toContain("text/html");
+    expect(await res.text(), path).toBe(index);
+  }
+  const bundle = await (await request.get(js)).text();
+  expect(bundle).not.toContain("sourceMappingURL");
+  expect(bundle).not.toMatch(/AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY/);
+});

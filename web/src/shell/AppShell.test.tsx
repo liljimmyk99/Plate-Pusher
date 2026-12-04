@@ -203,7 +203,7 @@ describe("profile menu", () => {
   it("offers Admin to admins", async () => {
     const { user } = renderShell({ me: admin });
     expect(profileButton()).toHaveTextContent("Alex Lee");
-    expect(profileButton()).toHaveTextContent("AL");
+    expect(profileButton().querySelector("[data-initials]")).toHaveAttribute("data-initials", "AL");
     expect(profileButton()).toHaveTextContent("Admin");
     const menu = await openProfileMenu(user);
     expect(within(menu).getByText("@alex · Admin")).toBeInTheDocument();
