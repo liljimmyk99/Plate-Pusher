@@ -112,6 +112,22 @@ Outside the server log: a startup failure prints its error to stderr (configurat
 
 Tests: `logging_test.go` (keys, groups, server error text), `security_log_test.go`, `auth_test.go` (`TestNoSecretsInResponsesOrLogs`, `TestLoginFailureLogsLeakNothing`) and `logging_audit_test.go` (a whole import, a failed parse, both exports and an undo, with marker names, notes, weights and file names, checked on an unredacted handler).
 
+## Exposure audit (2026-12-03, M5)
+
+A check of seven common exposures. None was found; each has a regression test.
+
+| Check | Result | Kept true by |
+|---|---|---|
+| `.env` in a served container | The web image holds only `dist/` and its Caddyfile (`web/.dockerignore` drops `.env`); the API image is distroless with only the binary. No `.env` is tracked. | `e2e/tests/security.spec.ts` ("no server file…") |
+| Source maps | `build.sourcemap: false` in `web/vite.config.ts`; the bundle has no `sourceMappingURL`. | same e2e test |
+| Keys in the front end | The web code reads no build-time env (`import.meta.env`/`VITE_`); the only credential is the session token held at runtime. | same e2e test scans the bundle for key patterns |
+| A quote in the search box | `?q=` is a bound parameter (`instr(lower(name), lower(?))`); dynamic SQL only joins fixed fragments. React escapes output. | `TestExerciseSearchTakesQuotesLiterally` |
+| Unchecked API routes | Every route passes `auth.Middleware`; only `GET /healthz` and `POST /v1/auth/login` skip it (`security: []` in the spec). Unclean admin paths are redirected to the clean path, which is checked. No debug routes. | `TestAdminCheckSurvivesUncleanPaths`, `TestMemberOnAdminRouteIs403` |
+| Debug error messages | Unexpected errors answer `500 internal` "Something went wrong." and log only the error type; malformed requests get a fixed message. | `TestNoSecretsInResponsesOrLogs`, logging audit above |
+| Fake packages | Every dependency is a known package; every npm lock entry resolves from `registry.npmjs.org` with an integrity hash (except six bundled inside `@tailwindcss/oxide-wasm32-wasi`'s checked tarball); Go modules are pinned in `go.sum`. | `security.yml` (govulncheck, npm audit, Trivy) |
+
+Unknown paths, `/.env` included, are answered with the app's `index.html` (the SPA fallback), so a scanner may report a `200` for them; the body is never the file.
+
 ## Still open
 
 - Tailscale Services (or a sidecar) for the app's own hostname, and how the host proxy sits with Tailscale's TLS (root §10, deferred). The host proxy's TLS on the home LAN is done: a path-based edge with an internal CA (`docs/shared-host.md`).
