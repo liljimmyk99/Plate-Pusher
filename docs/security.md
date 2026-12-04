@@ -6,7 +6,7 @@ A change that adds, removes or weakens a measure updates this page in the same c
 
 ## Threat model in one paragraph
 
-Plate Pusher holds personal workout data for a handful of admin-created users on one self-hosted Mac mini reached only over Tailscale. The main threats are someone on the tailnet (or a compromised device on it) reading or changing a user's data, one user seeing another's data, stolen sessions or passwords, workout data leaking into logs, and the server being taken over through a vulnerable dependency. The design doesn't try to protect a running server from someone who already has root on it.
+Plate Pusher holds personal workout data for a handful of admin-created users on one self-hosted Mac mini reached only over Tailscale or, for now, the home network (`docs/shared-host.md`). The main threats are someone on the tailnet (or a compromised device on it) reading or changing a user's data, one user seeing another's data, stolen sessions or passwords, workout data leaking into logs, and the server being taken over through a vulnerable dependency. The design doesn't try to protect a running server from someone who already has root on it.
 
 ## Measures in place
 
@@ -49,8 +49,8 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 
 | Measure | Where |
 |---|---|
-| HTTPS only, on the app's own tailnet hostname, with HSTS for one year (not for `localhost`). | `deploy/plate-pusher.caddy` |
-| The `api` and `web` containers publish ports on `127.0.0.1` only; nothing listens on a public interface. | `docker-compose.yml` |
+| HTTPS only, with HSTS for one year (not for `localhost`). On the Mac mini today the host's edge proxy terminates TLS for `https://macmini/plate-pusher/` with its internal CA, and serves this site block on loopback; the app's own tailnet hostname is the target (root §10). | `deploy/plate-pusher.caddy`, `docs/shared-host.md` |
+| The `api` and `web` containers publish ports on `127.0.0.1` only; nothing listens on a public interface. The edge proxy uses host networking and publishes no Docker port, so `ufw` (LAN only) applies to it; Docker-published ports would skip `ufw`. | `docker-compose.yml`, `docs/shared-host.md` |
 | The e2e/demo stack publishes its proxy on `127.0.0.1` only. The one exception is `scripts/web.sh --lan`, an opt-in for testing from a phone, which publishes it on every interface (`e2e/compose.lan.yml`) and warns that anyone on the network can reach it. Never used by the root Compose file or the server. | `e2e/compose.yml`, `e2e/compose.lan.yml` |
 | **Content-Security-Policy:** `'self'` only for scripts, styles, fonts and connections; no inline script, no `eval`, `frame-ancestors 'none'`. Fonts are self-hosted, so no font origin is allowed. Dependencies that would inject a `<style>` element are rewritten to constructed stylesheets. | `deploy/plate-pusher.caddy`, `web/plugins/cspSafeStyles.ts`, `web/src/lib/cspStyleSingleton.ts` |
 | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
@@ -81,10 +81,12 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 
 - `govulncheck`, `npm audit` and Trivy image scanning in CI.
 - Nightly `VACUUM INTO` backups and a tested restore.
-- Tailscale Services (or a sidecar) and the host proxy's TLS wiring (root §10).
+- Tailscale Services (or a sidecar) for the app's own hostname (root §10). The host proxy's TLS on the home LAN is done: a path-based edge with an internal CA (`docs/shared-host.md`).
 - E2E checks for every header, body limits and rate limits (`security.spec.ts`).
 
 ## Accepted risks
 
-- A known username can be locked out for 15 minutes by anyone who can reach the app (bounded by the per-IP limit; the app is tailnet-only).
+- A known username can be locked out for 15 minutes by anyone who can reach the app (bounded by the per-IP limit; the app is reachable only on the tailnet or home network). Behind the Mac mini's edge proxy the per-IP limit sees one address for the whole home network.
 - The session token sits in `localStorage`, readable by any script on the page; the CSP is what prevents such a script.
+- On the Mac mini the app shares the `https://macmini` origin with Penny Pincher, so a script in either app could read the other's token. Storage keys don't collide, and the CSP still blocks inline and third-party script. A hostname per app removes this (root §10, `docs/shared-host.md`).
+- Container logs stay on the Mac mini's unencrypted OS disk. They hold ids, IPs and paths only, never workout data.

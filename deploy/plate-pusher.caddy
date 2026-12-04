@@ -7,7 +7,9 @@
 #
 # The e2e stack imports this same file (e2e/Caddyfile), so the headers and CSP
 # tested there are the ones served. How the host proxy sits with Tailscale's
-# TLS is still open (root §10) and is settled at the start of M5.
+# TLS is still open (root §10) and is settled at the start of M5. Until then
+# the Mac mini's LAN edge imports it on a loopback site behind a path
+# (docs/shared-host.md).
 #
 # PLATE_PUSHER_UPSTREAM is the web container's published port; the web
 # container forwards /v1 and /healthz to the API itself.
