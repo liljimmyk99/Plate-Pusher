@@ -12,7 +12,7 @@ Requirements, scope and decisions live in [AGENTS.md](AGENTS.md); each folder ha
 | `web/` | React app (Vite, shadcn/ui, the Forge theme) |
 | `api/` | OpenAPI spec, the contract both sides generate code from |
 | `e2e/` | Playwright suite on the Docker stack (milestone gates) |
-| `docs/` | Running locally, demo data, first admin, security |
+| `docs/` | Running locally, demo data, first admin, security, hosting on the shared Mac mini (`shared-host.md`) |
 | `scripts/` | `web.sh`: run the app locally with a demo account |
 | `deploy/` | The site block for the Mac mini's host reverse proxy |
 

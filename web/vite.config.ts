@@ -5,6 +5,9 @@ import { defineConfig } from "vitest/config";
 import { cspSafeStyles } from "./plugins/cspSafeStyles.ts";
 
 export default defineConfig({
+  // The path the app is served under. "/" by default; a shared host that serves
+  // several apps on one origin builds with e.g. BASE_PATH=/plate-pusher/ (docker-compose.prod.yml).
+  base: process.env.BASE_PATH || "/",
   plugins: [cspSafeStyles(), react(), tailwindcss()],
   resolve: {
     alias: [
