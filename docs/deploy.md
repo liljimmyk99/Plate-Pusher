@@ -4,6 +4,8 @@ Policy: root `AGENTS.md` §3 and §10 (Hosting). The Mac mini runs Ubuntu Server
 
 > **Not settled yet:** how the app gets its own tailnet hostname and certificate (Tailscale Services or a sidecar), and how the host proxy sits with Tailscale's TLS (root §10, Open). This page covers everything else. Until that is decided, `<app-hostname>` below stands for the app's tailnet hostname (e.g. `plate-pusher.<tailnet>.ts.net`).
 
+> **In use today (since 2026-12-04):** until the mini is on Tailscale, the app is served at `https://macmini/plate-pusher/` by a path-based edge proxy on the home LAN. The checkout lives in `/opt/stacks/plate-pusher`, the database and `.env` on the encrypted `/srv/plate-pusher`, and `docker-compose.prod.yml` is turned on with `COMPOSE_FILE`. `docs/shared-host.md` describes that setup and where it differs from the steps below (the edge's site block replaces section 4, and `BASE_PATH=/plate-pusher/` is set in `.env`). The backup and restore steps here apply to both setups.
+
 ## 1. Check out the code
 
 ```bash
