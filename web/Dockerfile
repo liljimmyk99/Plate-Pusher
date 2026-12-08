@@ -4,7 +4,9 @@ WORKDIR /src
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# "/" unless the stack serves the app under a sub-path (BASE_PATH in compose).
+ARG BASE_PATH=/
+RUN BASE_PATH="$BASE_PATH" npm run build
 
 # Static files served by a tiny Caddy, which also forwards /v1 and /healthz to
 # the API container so the app is one origin.

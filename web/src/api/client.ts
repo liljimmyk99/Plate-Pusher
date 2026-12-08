@@ -25,7 +25,7 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 /** A typed client for every route in `api/openapi.yaml`. */
 export function createApiClient(opts: ApiClientOptions) {
   return createClient<paths>({
-    baseUrl: opts.baseUrl ?? window.location.origin,
+    baseUrl: opts.baseUrl ?? appOrigin(),
     fetch: authFetch(opts),
   });
 }
@@ -81,4 +81,9 @@ export async function unwrap<T>(
     throw ApiError.fromResponse(response.status, error, response.headers);
   }
   return data as T;
+}
+
+/** This page's origin plus the path the app is served under (no trailing slash). */
+function appOrigin(): string {
+  return window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
 }

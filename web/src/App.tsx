@@ -22,7 +22,7 @@ import { ADMIN_PATH, NAV_ITEMS, SETTINGS_PATH } from "./shell/navigation";
 /** The signed-in app (AuthGate has already loaded `/v1/me`). */
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AppRoutes />
     </BrowserRouter>
   );

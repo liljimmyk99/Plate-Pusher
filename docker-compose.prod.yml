@@ -1,0 +1,25 @@
+# Production host layout on the Mac mini. The checkout lives in
+# /opt/stacks/plate-pusher; the database and .env live on the encrypted /srv
+# volume in /srv/plate-pusher, which the host's srv-unlock script opens after
+# each reboot. Turn it on with COMPOSE_FILE in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+#
+# The checkout's .env must be a symlink to /srv/plate-pusher/.env, so that
+# Compose's ${VAR} interpolation in docker-compose.yml reads the same values.
+# While /srv is locked the link points at nothing and the stack can't start.
+services:
+  api:
+    env_file: /srv/plate-pusher/.env
+    volumes:
+      # Replaces the api-data volume (same container path). The folder must be
+      # owned by uid 65532, the image's nonroot user:
+      #   sudo install -d -o 65532 -g 65532 -m 700 /srv/plate-pusher/data
+      - /srv/plate-pusher/data:/data
+
+  web:
+    build:
+      args:
+        # The path the app is served under on the shared host's edge proxy,
+        # e.g. BASE_PATH=/plate-pusher/ for https://macmini/plate-pusher/.
+        # The edge strips it, so this container still serves from /.
+        BASE_PATH: ${BASE_PATH:-/}
