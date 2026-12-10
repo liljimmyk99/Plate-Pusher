@@ -54,3 +54,26 @@ func TestExercisesAPI(t *testing.T) {
 	wantError(t, a.call("GET", "/v1/exercises/"+e.Id, tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
 	a.jsonCall("DELETE", "/v1/exercises/"+e.Id, tokMember, nil, 204, nil)
 }
+
+// Search text is a bound parameter: quotes and SQL fragments only ever match
+// names (docs/security.md, Exposure audit).
+func TestExerciseSearchTakesQuotesLiterally(t *testing.T) {
+	a := newTestAPI(t)
+	g := firstGroup(t, a, tokMember)
+	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Farmer's Walk", "primary_muscle_group_id": g}, 201, nil)
+	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Squat", "primary_muscle_group_id": g}, 201, nil)
+	for q, want := range map[string]int{
+		"%27":                          1, // '
+		"Farmer%27s":                   1,
+		"%27%20OR%201%3D1%20--":        0, // ' OR 1=1 --
+		"%22":                          0, // "
+		"x%27)%20OR%20(%271%27%3D%271": 0, // x') OR ('1'='1
+		"%25":                          0, // %
+	} {
+		var list api.ExerciseList
+		a.jsonCall("GET", "/v1/exercises?q="+q, tokMember, nil, 200, &list)
+		if len(list.Items) != want {
+			t.Fatalf("q=%s: %d results, want %d", q, len(list.Items), want)
+		}
+	}
+}

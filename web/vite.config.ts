@@ -22,6 +22,9 @@ export default defineConfig({
     ],
   },
   build: {
+    // No source maps in the served build (docs/security.md, Exposure audit);
+    // e2e/tests/security.spec.ts checks the bundle has no sourceMappingURL.
+    sourcemap: false,
     // Never inline fonts as data: URIs: the CSP allows fonts from 'self' only
     // (deploy/plate-pusher.caddy). Other small assets keep Vite's default.
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),

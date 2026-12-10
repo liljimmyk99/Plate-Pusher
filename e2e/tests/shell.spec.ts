@@ -22,7 +22,8 @@ test("the profile menu shows who is signed in and opens Settings", async ({ page
   await signIn(page, account);
   await expect(heading(page)).toHaveText("Today");
 
-  await expect(profileButton(page)).toContainText("PE");
+  // The avatar's initials are drawn by CSS (decoration, not part of the label).
+  await expect(profileButton(page).locator("[data-initials]")).toHaveAttribute("data-initials", "PE");
   await expect(profileButton(page)).toContainText("Pat Example");
   await expect(profileButton(page)).toContainText("Member");
   await expect(profileButton(page)).toHaveAttribute("aria-haspopup", "menu");

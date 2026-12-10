@@ -2261,8 +2261,8 @@ paths:
       operationId: getAdminStatus
       summary: Server status (admin only)
       description: |
-        The running server's version and uptime, the size of the database and when the last backup was made. Backups arrive in M5, so
-        `last_backup` is null ("none yet") until the server takes them.
+        The running server's version and uptime, the size of the database, whether nightly backups are on, and the last backup.
+        Backups are on when the server has a backup folder (`BACKUP_DIR`); `last_backup` is null until the first one is made.
       responses:
         '200':
           description: OK
@@ -4049,7 +4049,7 @@ components:
         size_bytes: { type: integer, minimum: 0 }
     AdminStatus:
       type: object
-      required: [version, started_at, uptime_seconds, database_size_bytes, last_backup]
+      required: [version, started_at, uptime_seconds, database_size_bytes, backups_enabled, last_backup]
       properties:
         version:
           type: string
@@ -4060,8 +4060,11 @@ components:
           type: integer
           minimum: 0
           description: The database's pages in use (page count × page size), not counting the write-ahead log.
+        backups_enabled:
+          type: boolean
+          description: Whether the server takes nightly backups (it has a backup folder, `BACKUP_DIR`).
         last_backup:
-          description: The most recent backup, or null when there is none yet.
+          description: The newest snapshot in the backup folder, or null when there is none yet (or backups are off).
           oneOf:
             - $ref: '#/components/schemas/AdminBackup'
             - type: 'null'

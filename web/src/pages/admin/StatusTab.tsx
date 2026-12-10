@@ -37,7 +37,11 @@ export function StatusTab() {
             <dd className="m-0">{formatBytes(s.database_size_bytes)}</dd>
             <dt className="text-muted-foreground">Last backup</dt>
             <dd className="m-0">
-              {s.last_backup ? `${shortDate(s.last_backup.at)} · ${formatBytes(s.last_backup.size_bytes)}` : "None yet"}
+              {!s.backups_enabled
+                ? "Off (no backup folder set)"
+                : s.last_backup
+                  ? `${shortDate(s.last_backup.at)} · ${formatBytes(s.last_backup.size_bytes)}`
+                  : "None yet"}
             </dd>
           </dl>
         )

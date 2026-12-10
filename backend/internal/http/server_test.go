@@ -157,3 +157,24 @@ func TestHealthzNeedsNoToken(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 }
+
+// The admin check is a path prefix in the auth middleware. Unclean paths
+// never reach an admin handler: the router redirects them to the clean path,
+// which the check then refuses (docs/security.md, Exposure audit).
+func TestAdminCheckSurvivesUncleanPaths(t *testing.T) {
+	a := newTestAPI(t)
+	for _, p := range []string{"//v1/admin/status", "/v1//admin/status", "/v1/./admin/status", "/v1/admin/../admin/status", "/v1/x/../admin/status"} {
+		rec := a.call("GET", p, tokMember, "")
+		switch {
+		case rec.Code == http.StatusForbidden:
+		case rec.Code >= 300 && rec.Code < 400:
+			loc := rec.Header().Get("Location")
+			if loc != "/v1/admin/status" {
+				t.Fatalf("%s: redirect to %q", p, loc)
+			}
+			wantError(t, a.call("GET", loc, tokMember, ""), http.StatusForbidden, api.ErrorErrorCodeAdminRequired)
+		default:
+			t.Fatalf("%s: status %d (%s)", p, rec.Code, rec.Body)
+		}
+	}
+}

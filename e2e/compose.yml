@@ -18,6 +18,7 @@ services:
     build: ../backend
     volumes:
       - api-data:/data
+      - api-backups:/backups
     tmpfs:
       - /tmp
     mem_limit: 512m
@@ -25,10 +26,12 @@ services:
     environment:
       PORT: "8080"
       DB_PATH: /data/plate-pusher.db
+      BACKUP_DIR: /backups
       # Every test reaches the API from one Docker network address, so the
       # per-IP, per-user and per-username sign-in limits are raised. The
       # lock-out after 10 failures in a row keeps its production value
-      # (auth.spec.ts checks it).
+      # (auth.spec.ts checks it). The overrides apply only in test mode.
+      APP_TEST_MODE: "1"
       RATE_LIMIT_PER_IP: "500/1000"
       RATE_LIMIT_PER_USER: "500/1000"
       RATE_LIMIT_LOGIN: "500/1000"
@@ -87,6 +90,8 @@ services:
     network_mode: none
     volumes:
       - api-data:/data
+      - api-backups:/backups
 
 volumes:
   api-data:
+  api-backups:

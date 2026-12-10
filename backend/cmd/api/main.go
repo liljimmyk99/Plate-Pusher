@@ -6,6 +6,7 @@
 //	api migrate             apply pending migrations and exit
 //	api healthcheck         probe the local /healthz (container HEALTHCHECK)
 //	api user add|set-password|revoke   account management (no sign-up)
+//	api backup now          take a snapshot into BACKUP_DIR now
 package main
 
 import (
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/auth"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/backup"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/config"
 	apihttp "github.com/liljimmyk99/plate-pusher/backend/internal/http"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/logging"
@@ -61,10 +63,12 @@ func run() error {
 		}
 		defer db.Close()
 		return store.Migrate(context.Background(), db)
+	case "backup":
+		return backupNow(cfg, os.Args[2:])
 	case "", "serve":
 		return serve(cfg, log)
 	}
-	return fmt.Errorf("unknown command %q (want serve, migrate, healthcheck or user)", cmd)
+	return fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, user or backup)", cmd)
 }
 
 func serve(cfg config.Config, log *slog.Logger) error {
@@ -81,8 +85,13 @@ func serve(cfg config.Config, log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	deps := apihttp.Deps{Version: cfg.Version, DB: db, Data: db, Now: time.Now, Authn: authn, Limits: limits(cfg)}
+	deps := apihttp.Deps{Version: cfg.Version, DB: db, Data: db, Now: time.Now, Authn: authn, Limits: limits(cfg), BackupDir: cfg.BackupDir}
 	go sweepSessions(ctx, store.Sessions{DB: db}, time.Hour, log)
+	if cfg.BackupDir != "" {
+		go backup.Schedule(ctx, db, cfg.BackupDir, backupHour, time.Now, log)
+	} else {
+		log.Warn("backups are off: BACKUP_DIR is not set")
+	}
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
 		Handler:           apihttp.NewRouter(deps),
@@ -91,6 +100,8 @@ func serve(cfg config.Config, log *slog.Logger) error {
 		// No WriteTimeout: the router sets write deadlines per route.
 		ReadTimeout: 2 * time.Minute,
 		IdleTimeout: 2 * time.Minute,
+		// The standard library's own error lines, without their free text.
+		ErrorLog: logging.ServerErrorLog(log),
 	}
 	go func() {
 		<-ctx.Done()
@@ -103,6 +114,31 @@ func serve(cfg config.Config, log *slog.Logger) error {
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
+}
+
+// backupHour is when the nightly snapshot is taken, in UTC.
+const backupHour = 3
+
+// backupNow is `api backup now`: one snapshot into BACKUP_DIR, then the usual
+// pruning to the newest 14. Safe while the server runs (WAL).
+func backupNow(cfg config.Config, args []string) error {
+	if len(args) != 1 || args[0] != "now" {
+		return errors.New("usage: api backup now")
+	}
+	if cfg.BackupDir == "" {
+		return errors.New("backups are off: set BACKUP_DIR")
+	}
+	db, err := store.Open(cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	s, err := backup.Run(context.Background(), db, cfg.BackupDir, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("wrote %s (%d bytes)\n", s.Path, s.Size)
 	return nil
 }
 
@@ -121,9 +157,14 @@ func healthcheck(port int) error {
 	return nil
 }
 
-// limits are the default rate limits with any overrides from the environment.
+// limits are the default rate limits, with any RATE_LIMIT_* overrides applied
+// only in test mode (APP_TEST_MODE=1), so a production server can't have its
+// limits loosened by its environment (docs/security.md).
 func limits(cfg config.Config) *apihttp.Limits {
 	l := apihttp.DefaultLimits
+	if !cfg.TestMode {
+		return &l
+	}
 	if cfg.RateLimitPerIP.Rate > 0 {
 		l.PerIP = cfg.RateLimitPerIP
 	}

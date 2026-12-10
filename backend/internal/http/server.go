@@ -26,6 +26,7 @@ type Server struct {
 	lim      *limiters
 	now      func() time.Time
 	start    time.Time
+	backups  string
 }
 
 // Deps are the router's dependencies.
@@ -43,6 +44,8 @@ type Deps struct {
 	// Limits are the rate limits; nil turns them off. Body caps and write
 	// deadlines always apply.
 	Limits *Limits
+	// BackupDir is the nightly backup folder; empty means backups are off.
+	BackupDir string
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -65,6 +68,7 @@ func NewRouter(d Deps) http.Handler {
 		lim:      lim,
 		now:      d.Now,
 		start:    d.Now(),
+		backups:  d.BackupDir,
 	}
 	strict := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {

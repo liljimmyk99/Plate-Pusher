@@ -24,7 +24,13 @@ const linkItem = "min-h-11 text-inherit no-underline";
 export function UserAvatar({ name, size = "default" }: { name: string; size?: "default" | "lg" }) {
   return (
     <Avatar size={size} aria-hidden="true" className="size-9">
-      <AvatarFallback className="bg-primary text-sm font-bold text-primary-foreground">{initials(name)}</AvatarFallback>
+      {/* The initials are drawn by CSS, not page text: they're decoration, and
+          as text they'd count as part of the profile button's visible label
+          without being in its accessible name (WCAG 2.5.3, Label in Name). */}
+      <AvatarFallback
+        data-initials={initials(name)}
+        className="bg-primary text-sm font-bold text-primary-foreground after:content-[attr(data-initials)]"
+      />
     </Avatar>
   );
 }
@@ -52,7 +58,9 @@ export function ProfileMenu({ collapsed }: { collapsed: boolean }) {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={`Account menu for ${name}`}
+              // Includes the visible name and role, so speech input can say
+              // what's on screen (WCAG 2.5.3, Label in Name).
+              aria-label={`Account menu for ${name} ${role}`}
               title={collapsed ? name : undefined}
               data-active-page={onSettings || undefined}
               className={cn(
@@ -63,7 +71,7 @@ export function ProfileMenu({ collapsed }: { collapsed: boolean }) {
             >
               <UserAvatar name={name} />
               <span className="flex min-w-0 flex-1 flex-col gap-px group-data-[collapsible=icon]:sr-only">
-                <span className="truncate text-sm font-semibold">{name}</span>
+                <span className="truncate text-sm font-semibold">{name}</span>{" "}
                 <span className="text-xs text-sidebar-muted-foreground">{role}</span>
               </span>
               <ChevronsUpDown

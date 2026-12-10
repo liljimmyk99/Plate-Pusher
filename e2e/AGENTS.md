@@ -76,9 +76,10 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M4 | Admin adds a user who must change their password at first sign-in (generated initial password, taken username refused) and resets a password (their sessions end); Status shows version, uptime, database size and "None yet" for the backup; members can't open Admin or call its routes | `admin.spec.ts` |
 | M4 | Merge exercises: select two, rename the merged exercise, a "can't be undone" warning before anything changes; the sources are gone, their variations (ids unchanged) sit on the new exercise with the differing muscle group kept on its variation and its notes moved over, and the routine and logged workout still point at the same variants | `merge.spec.ts` |
 | M4 | A variation's own notes and muscle groups: edited on the exercise page, shown under its name, "same as the exercise" by default | `merge.spec.ts` |
-| M5 | Security headers, body limits, rate limits | `security.spec.ts` |
-| M5 | `api backup now` writes a snapshot; Status shows it | `backups.spec.ts` |
-| M5 | Accessibility (axe, every preset accent, focus, 44/48px targets) | `a11y.spec.ts` |
+| M5 | Every security header (full CSP, HSTS with `includeSubDomains`, Referrer-Policy, Permissions-Policy, COOP, CORP) on the app, assets, `/healthz` and the API; no plain HTTP; 413 for an oversized body with and without a token; the per-user expensive-route limit answers 429 with `Retry-After` | `security.spec.ts` |
+| M5 | `api backup now` writes a snapshot into the backup folder (no temporary file left); Status shows backups on and the newest snapshot | `backups.spec.ts` |
+| M5 | Restore from a snapshot with `scripts/restore.sh`: data and sign-in are as at the snapshot, and an account made after it is gone | `restore.spec.ts` |
+| M5 | Accessibility: axe (WCAG 2.0–2.2 A and AA) on sign-in and every main screen with each preset accent, and on the phone workout screen; keyboard focus always visible; set controls at least 48px tall | `a11y.spec.ts` |
 
 ### Manual checklist (each gate)
 

@@ -14,7 +14,10 @@ type Config struct {
 	Port     int
 	DBPath   string
 	LogLevel string
-	Version  string
+	// BackupDir is where nightly snapshots go (BACKUP_DIR); empty turns
+	// backups off.
+	BackupDir string
+	Version   string
 
 	// TestMode is APP_TEST_MODE=1, set only by the e2e stack. Any test-only
 	// relaxation must require it (docs/security.md).
@@ -22,8 +25,8 @@ type Config struct {
 
 	// RateLimitPerIP and RateLimitPerUser override the API's default rate
 	// limits (RATE_LIMIT_PER_IP / RATE_LIMIT_PER_USER, "requests-per-second/burst",
-	// e.g. "20/40"). Zero means the default. The e2e suite raises them because
-	// every test reaches the API from one IP; production leaves them unset.
+	// e.g. "20/40"). Zero means the default. They apply only in TestMode: the
+	// e2e suite raises them because every test reaches the API from one IP.
 	RateLimitPerIP   ratelimit.Rule
 	RateLimitPerUser ratelimit.Rule
 	// RateLimitLogin overrides the per-username sign-in limit (RATE_LIMIT_LOGIN).
@@ -47,6 +50,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if v := getenv("DB_PATH"); v != "" {
 		c.DBPath = v
 	}
+	c.BackupDir = getenv("BACKUP_DIR")
 	for name, dst := range map[string]*ratelimit.Rule{"RATE_LIMIT_PER_IP": &c.RateLimitPerIP, "RATE_LIMIT_PER_USER": &c.RateLimitPerUser, "RATE_LIMIT_LOGIN": &c.RateLimitLogin} {
 		if v := getenv(name); v != "" {
 			r, err := parseRule(v)

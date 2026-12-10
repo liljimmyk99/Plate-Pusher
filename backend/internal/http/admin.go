@@ -9,6 +9,7 @@ import (
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/auth"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/backup"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/logging"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
@@ -131,13 +132,23 @@ func (s *Server) GetAdminStatus(ctx context.Context, _ api.GetAdminStatusRequest
 	}
 	up := max(int(s.now().Sub(s.start).Seconds()), 0)
 	started := s.start.UTC()
+	var last *api.AdminBackup
+	if s.backups != "" {
+		snap, err := backup.Latest(s.backups)
+		if err != nil {
+			return nil, err
+		}
+		if snap != nil {
+			at := snap.At
+			last = &api.AdminBackup{At: &at, SizeBytes: int(snap.Size)}
+		}
+	}
 	return api.GetAdminStatus200JSONResponse(api.AdminStatus{
 		Version:           s.version,
 		StartedAt:         &started,
 		UptimeSeconds:     up,
 		DatabaseSizeBytes: int(size),
-		// Nightly backups arrive in M5 (backend/AGENTS.md, "Backups"); until
-		// then there is none to report.
-		LastBackup: nullableOf[api.AdminBackup](nil),
+		BackupsEnabled:    s.backups != "",
+		LastBackup:        nullableOf(last),
 	}), nil
 }

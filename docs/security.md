@@ -42,19 +42,19 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | **Body caps:** every request body is wrapped in `http.MaxBytesReader` (1 MB, or 5 MB for the import upload `POST /v1/imports`); over the cap is `413 request_too_large`. The proxy caps `/v1/*` at 12 MiB as a backstop. | `backend/internal/http/limits.go`, `deploy/plate-pusher.caddy` |
 | **Import files:** only `.md`, `.xlsx` and `.csv` are read, by extension, and only in memory; nothing is written to disk or executed. An `.xlsx` is checked for its declared uncompressed size before it is opened and read with excelize's unzip limits (32 MB in total, 16 MB per XML part), so a zip bomb is refused; a file has at most 5,000 rows and cells are clipped to 500 characters. Upload, commit, undo and the exports share the stricter per-user "expensive" rate limit. A file's name and contents (and the names, weights and notes parsed from them) are never logged; a failed parse logs only an error type. | `backend/internal/imports`, `backend/internal/http/limits.go`, `backend/internal/http/imports.go` |
 | **Exports:** read-only and scoped to the signed-in user in the query; only the kind and time of the last export are stored, never contents. The CSV writer prefixes a text cell that starts with `=`, `+`, `-` or `@` with an apostrophe so a spreadsheet can't run it as a formula. The JSON backup holds no password, hash, token or session and is read in one snapshot; an export that fails after it started aborts the connection so a short file never looks complete. Exports are streamed (no write deadline) and share the per-user "expensive" rate limit. | `backend/internal/imports/export.go`, `backend/internal/store/exports.go`, `backend/internal/http/limits.go` |
-| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, which only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set; never Compose or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
+| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, and **only in test mode** (`APP_TEST_MODE=1`): the server ignores them otherwise, so a production environment can't loosen them. Only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set test mode; never the root Compose file or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
 | Slow clients: `ReadHeaderTimeout` 5 s, read and idle timeouts 2 min, a 30 s write deadline per response. | `backend/cmd/api/main.go`, `backend/internal/http/limits.go` |
 
 ### Transport and headers
 
 | Measure | Where |
 |---|---|
-| HTTPS only, with HSTS for one year (not for `localhost`). On the Mac mini today the host's edge proxy terminates TLS for `https://macmini/plate-pusher/` with its internal CA, and serves this site block on loopback; the app's own tailnet hostname is the target (root §10). | `deploy/plate-pusher.caddy`, `docs/shared-host.md` |
+| HTTPS only, with HSTS for one year and `includeSubDomains` (not for `localhost`). On the Mac mini today the host's edge proxy terminates TLS for `https://macmini/plate-pusher/` with its internal CA, and serves this site block on loopback; the app's own tailnet hostname is the target (root §10). | `deploy/plate-pusher.caddy`, `docs/shared-host.md` |
 | The `api` and `web` containers publish ports on `127.0.0.1` only; nothing listens on a public interface. The edge proxy uses host networking and publishes no Docker port, so `ufw` (LAN only) applies to it; Docker-published ports would skip `ufw`. | `docker-compose.yml`, `docs/shared-host.md` |
 | The e2e/demo stack publishes its proxy on `127.0.0.1` only. The one exception is `scripts/web.sh --lan`, an opt-in for testing from a phone, which publishes it on every interface (`e2e/compose.lan.yml`) and warns that anyone on the network can reach it. Never used by the root Compose file or the server. | `e2e/compose.yml`, `e2e/compose.lan.yml` |
 | **Content-Security-Policy:** `'self'` only for scripts, styles, fonts and connections; no inline script, no `eval`, `frame-ancestors 'none'`. Fonts are self-hosted, so no font origin is allowed. Dependencies that would inject a `<style>` element are rewritten to constructed stylesheets. | `deploy/plate-pusher.caddy`, `web/plugins/cspSafeStyles.ts`, `web/src/lib/cspStyleSingleton.ts` |
-| `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
-| The e2e stack serves through exactly this site block and checks HTTPS and HSTS. | `e2e/compose.yml`, `e2e/tests/smoke.spec.ts` |
+| `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`; `Server` and `Via` removed; `Cache-Control: no-store` on the API. | `deploy/plate-pusher.caddy` |
+| The e2e stack serves through exactly this site block and checks every header, HSTS, the body cap and the rate limits. | `e2e/compose.yml`, `e2e/tests/smoke.spec.ts`, `e2e/tests/security.spec.ts` |
 
 ### Containers
 
@@ -68,7 +68,8 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Measure | Where |
 |---|---|
 | Secrets live in `.env`, which is git-ignored. | `.gitignore`, `.env.example` |
-| Logs are JSON through a **redacting handler** that blanks any attribute whose key looks like a password, token, secret, weight, reps, note or name. Handlers log only error types and ids, never workout contents. | `backend/internal/logging` |
+| Logs are JSON through a **redacting handler** that blanks any attribute whose key contains `token`, `authorization`, `cookie`, `password`, `secret`, `username`, `user_agent`, `weight`, `reps`, `note`, `exercise`, `alias` or `name`, including inside groups. Handlers log only error types and ids, never workout contents. | `backend/internal/logging` |
+| The `http.Server`'s own error lines (panics, TLS and accept errors) are free text, so they are logged as `http server error` with only their kind; the text is dropped. | `backend/internal/logging`, `backend/cmd/api/main.go` |
 | The proxy's access log drops query strings, `Authorization`, cookies and the Referer. | `deploy/plate-pusher.caddy` |
 
 ### Dependencies
@@ -76,13 +77,60 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Measure | Where |
 |---|---|
 | Dependabot opens weekly grouped update PRs for Go, npm (`web`, `e2e`), Docker images and Actions. | `.github/dependabot.yml` |
+| **Scanning:** `govulncheck` on the Go module, `npm audit` on `web` and `e2e`, and Trivy on both built images. High and critical findings fail the job (Trivy: only those with a fix available). Runs weekly, on every push to `master` and on demand; not on PRs, which must stay under 2 minutes. `make scan` runs the dependency scans locally. | `.github/workflows/security.yml`, `Makefile` |
 
-## Planned (M5 · Hardening & deploy)
+## Pre-deployment checklist (root §8, M5)
 
-- `govulncheck`, `npm audit` and Trivy image scanning in CI.
-- Nightly `VACUUM INTO` backups and a tested restore.
-- Tailscale Services (or a sidecar) for the app's own hostname (root §10). The host proxy's TLS on the home LAN is done: a path-based edge with an internal CA (`docs/shared-host.md`).
-- E2E checks for every header, body limits and rate limits (`security.spec.ts`).
+Each box is ticked only when the measure is in the code or config and tested where a test is possible.
+
+- [x] Security headers and CSP at the proxy, with HSTS (Transport and headers; `security.spec.ts`)
+- [x] Body size caps in the API and at the proxy (Input handling; `limits_test.go`, `security.spec.ts`)
+- [x] Rate limits beyond sign-in: per IP, per user and on expensive routes; overrides only in test mode (Input handling; `limits_test.go`, `cmd/api/main_test.go`, `security.spec.ts`)
+- [x] Least-privilege containers: non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, memory and pid limits (Containers)
+- [x] Ports on `127.0.0.1` only (Transport and headers)
+- [x] Passwords stored only as argon2id hashes; token checked on every request; data scoped by `user_id` (Authentication, Tenancy)
+- [x] Secrets only in a git-ignored `.env` (Secrets and logging)
+- [x] Dependency and image scanning in CI; high and critical findings fail (Dependencies)
+- [x] Logs never contain passwords, tokens or workout contents (Logging audit below)
+
+## Logging audit (2026-12-03, M5)
+
+Every place the API writes a log line, and what it carries. Nothing logs a request or response body; the API has no access log of its own (the proxy's is filtered, above).
+
+| Call site | Line | Fields |
+|---|---|---|
+| `cmd/api/main.go` serve | `listening` | port, version |
+| `cmd/api/main.go` sweepSessions | `session expiry failed` | err_type |
+| `cmd/api/main.go` http.Server ErrorLog | `http server error` | kind (panic, tls_handshake, accept, superfluous_write_header, other) |
+| `internal/auth/middleware.go` | `session lookup failed` | err_type |
+| `internal/auth/middleware.go` LogFailure (from auth, limits) | `auth failure` | event, reason, status, ip, method, path (no query), user_id when known |
+| `internal/http/server.go` | `handler failed` | err_type |
+| `internal/http/exports.go` | `export failed` | kind, err_type |
+| `internal/http/admin.go` | `admin action` | event, action, user_id, target_id |
+
+Outside the server log: a startup failure prints its error to stderr (configuration and database errors, no user data). The `api user` CLI prints usernames and password prompts to the admin's own terminal (`docker compose exec`), which isn't the container log.
+
+Tests: `logging_test.go` (keys, groups, server error text), `security_log_test.go`, `auth_test.go` (`TestNoSecretsInResponsesOrLogs`, `TestLoginFailureLogsLeakNothing`) and `logging_audit_test.go` (a whole import, a failed parse, both exports and an undo, with marker names, notes, weights and file names, checked on an unredacted handler).
+
+## Exposure audit (2026-12-03, M5)
+
+A check of seven common exposures. None was found; each has a regression test.
+
+| Check | Result | Kept true by |
+|---|---|---|
+| `.env` in a served container | The web image holds only `dist/` and its Caddyfile (`web/.dockerignore` drops `.env`); the API image is distroless with only the binary. No `.env` is tracked. | `e2e/tests/security.spec.ts` ("no server file…") |
+| Source maps | `build.sourcemap: false` in `web/vite.config.ts`; the bundle has no `sourceMappingURL`. | same e2e test |
+| Keys in the front end | The web code reads no build-time env (`import.meta.env`/`VITE_`); the only credential is the session token held at runtime. | same e2e test scans the bundle for key patterns |
+| A quote in the search box | `?q=` is a bound parameter (`instr(lower(name), lower(?))`); dynamic SQL only joins fixed fragments. React escapes output. | `TestExerciseSearchTakesQuotesLiterally` |
+| Unchecked API routes | Every route passes `auth.Middleware`; only `GET /healthz` and `POST /v1/auth/login` skip it (`security: []` in the spec). Unclean admin paths are redirected to the clean path, which is checked. No debug routes. | `TestAdminCheckSurvivesUncleanPaths`, `TestMemberOnAdminRouteIs403` |
+| Debug error messages | Unexpected errors answer `500 internal` "Something went wrong." and log only the error type; malformed requests get a fixed message. | `TestNoSecretsInResponsesOrLogs`, logging audit above |
+| Fake packages | Every dependency is a known package; every npm lock entry resolves from `registry.npmjs.org` with an integrity hash (except six bundled inside `@tailwindcss/oxide-wasm32-wasi`'s checked tarball); Go modules are pinned in `go.sum`. | `security.yml` (govulncheck, npm audit, Trivy) |
+
+Unknown paths, `/.env` included, are answered with the app's `index.html` (the SPA fallback), so a scanner may report a `200` for them; the body is never the file.
+
+## Still open
+
+- Tailscale Services (or a sidecar) for the app's own hostname, and how the host proxy sits with Tailscale's TLS (root §10, deferred). The host proxy's TLS on the home LAN is done: a path-based edge with an internal CA (`docs/shared-host.md`).
 
 ## Accepted risks
 

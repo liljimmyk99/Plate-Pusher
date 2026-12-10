@@ -1,5 +1,5 @@
 # One-command entry points. CI runs the same steps job by job.
-.PHONY: generate check-generate check backend-check web-check api-lint
+.PHONY: generate check-generate check backend-check web-check api-lint scan
 
 # Regenerate the Go server types and the web client types from api/openapi.yaml.
 generate:
@@ -22,3 +22,10 @@ web-check:
 
 # The PR checks, locally.
 check: api-lint backend-check web-check check-generate
+
+# Dependency scans (the go and npm jobs of .github/workflows/security.yml).
+# Image scanning needs Trivy and runs in that workflow.
+scan:
+	cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	cd web && npm audit --audit-level=high
+	cd e2e && npm audit --audit-level=high
