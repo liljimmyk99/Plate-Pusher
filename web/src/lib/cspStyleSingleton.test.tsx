@@ -2,7 +2,10 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { styleSingleton } from "./cspStyleSingleton";
 
-/** jsdom has no constructed stylesheets; this records what would be adopted. */
+/**
+ * Records what would be adopted. Each test gives the document its own
+ * `adoptedStyleSheets`, shadowing jsdom's (which only accepts real sheets).
+ */
 class FakeSheet {
   css = "";
   replaceSync(css: string) {
@@ -48,7 +51,7 @@ test("leaves stylesheets other code adopted in place", () => {
 });
 
 test("does nothing where constructed stylesheets aren't supported", () => {
-  delete (document as unknown as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
+  vi.stubGlobal("CSSStyleSheet", undefined);
   const Style = styleSingleton();
   const { unmount } = render(<Style styles="body { overflow: hidden; }" />);
   expect(document.querySelectorAll("style")).toHaveLength(0);
