@@ -111,7 +111,7 @@ function PasteText() {
           />
         </label>
         <p className="m-0 text-[13px] text-muted-foreground">
-          In pasted text, an amount like 15x12x10 is one drop set (15 → 12 → 10 reps), and “Bar + 5” is 5 lb. A name like “Fly Superset Push Up” is a superset.
+          In pasted text, an amount like 15x12x10 is one drop set (15 → 12 → 10 reps), and “Bar + 5” is 5 lb. A name like “Fly Superset Push Up” is a superset. F, Failure, AMRAP or Max means to failure (3xF, or 3x8F if you reached 8).
         </p>
         <Button type="submit" disabled={empty || upload.isPending}>
           <ClipboardPaste aria-hidden="true" />

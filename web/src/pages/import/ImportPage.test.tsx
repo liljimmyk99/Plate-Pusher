@@ -23,7 +23,7 @@ const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
 const bench = exercise({ name: "Bench Press" });
 const benchRef = { id: bench.id, name: bench.name, archived: false, tracking: "weight_reps", load: "weighted", variations: bench.variations.map((v) => ({ id: v.id, name: v.name, archived: false })) } as const;
 
-const seg = (weight: number, reps: number) => ({ weight, reps, seconds: null });
+const seg = (weight: number, reps: number) => ({ weight, reps, seconds: null, to_failure: false });
 const member = (name: string, over: Record<string, unknown> = {}) => ({
   name, notes: [], tracking: "weight_reps", style: "straight", bodyweight: false, assisted: false, blank_weight: false,
   sets: [0, 1, 2].map(() => ({ segments: [seg(13500, 10)] })), ...over,

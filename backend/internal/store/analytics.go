@@ -24,7 +24,7 @@ const segFactsSQL = `SELECT w.id AS workout_id, w.date AS date, w.started_at AS 
         COALESCE((SELECT vm.muscle_group_id FROM variation_muscle_groups vm WHERE vm.variation_id = v.variation_id AND vm.is_primary = 1),
                  (SELECT em.muscle_group_id FROM exercise_muscle_groups em WHERE em.exercise_id = v.exercise_id AND em.is_primary = 1)) AS group_id,
         x.load AS load, x.tracking AS tracking, g.position AS position,
-        g.weight AS weight, g.reps AS reps, g.seconds AS seconds,
+        g.weight AS weight, g.reps AS reps, g.seconds AS seconds, g.to_failure AS to_failure,
         COALESCE(g.reps, 0) AS rep_n,
         CASE WHEN x.load = 'assisted' OR g.reps IS NULL THEN 0 ELSE g.weight * g.reps END AS volume
    FROM workouts w

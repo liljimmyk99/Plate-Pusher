@@ -21,6 +21,8 @@ type Segment struct {
 	Weight  int64
 	Reps    *int64
 	Seconds *int64
+	// ToFailure: done until no more were possible; the count may be nil.
+	ToFailure bool
 }
 
 // LoggedSet is a set as it was done (history; never changed by the plan).
@@ -82,7 +84,7 @@ func entryPrompts(e Entry) []EntryPrompt {
 			}
 			segs := make([]domain.Seg, len(s.Segments))
 			for i, g := range s.Segments {
-				segs[i] = domain.Seg{Weight: g.Weight, Reps: g.Reps, Seconds: g.Seconds}
+				segs[i] = domain.Seg{Weight: g.Weight, Reps: g.Reps, Seconds: g.Seconds, ToFailure: g.ToFailure}
 			}
 			sets = append(sets, segs)
 		}
@@ -317,7 +319,7 @@ func loadEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]Ent
 func loadSets(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]LoggedSet, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT s.id, s.entry_id, s.variant_id, s.set_number, s.round_number, s.client_id,
-		        g.position, g.weight, g.reps, g.seconds
+		        g.position, g.weight, g.reps, g.seconds, g.to_failure
 		   FROM logged_sets s JOIN workout_entries we ON we.id = s.entry_id
 		   LEFT JOIN set_segments g ON g.logged_set_id = s.id
 		   LEFT JOIN superset_members m ON m.superset_id = we.superset_id AND m.variant_id = s.variant_id
@@ -334,8 +336,8 @@ func loadSets(ctx context.Context, q queryer, userID int64, where string, args .
 		var s LoggedSet
 		var round sql.NullInt64
 		var client sql.NullString
-		var pos, weight, reps, secs sql.NullInt64
-		if err := rows.Scan(&s.ID, &s.EntryID, &s.VariantID, &s.SetNumber, &round, &client, &pos, &weight, &reps, &secs); err != nil {
+		var pos, weight, reps, secs, fail sql.NullInt64
+		if err := rows.Scan(&s.ID, &s.EntryID, &s.VariantID, &s.SetNumber, &round, &client, &pos, &weight, &reps, &secs, &fail); err != nil {
 			return nil, err
 		}
 		i, ok := idx[s.ID]
@@ -347,7 +349,7 @@ func loadSets(ctx context.Context, q queryer, userID int64, where string, args .
 			out = append(out, s)
 		}
 		if pos.Valid {
-			out[i].Segments = append(out[i].Segments, Segment{Weight: weight.Int64, Reps: nullInt(reps), Seconds: nullInt(secs)})
+			out[i].Segments = append(out[i].Segments, Segment{Weight: weight.Int64, Reps: nullInt(reps), Seconds: nullInt(secs), ToFailure: fail.Int64 == 1})
 		}
 	}
 	return out, rows.Err()

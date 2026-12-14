@@ -1,5 +1,6 @@
 import { Check, Minus, Plus, RotateCw, X } from "lucide-react";
 import type { LoggedSet, Variant } from "@/api";
+import { FailureToggle } from "@/components/FailureToggle";
 import { Button } from "@/components/ui/button";
 import { setLabel, stepWeightText, type DraftRow, type DraftSegment } from "@/lib/logging";
 import { cn } from "@/lib/utils";
@@ -119,16 +120,23 @@ export function SetRows({
                   aria-label={`${timed ? "Seconds" : "Reps"}, ${name}${si ? ` step ${si + 1}` : ""}`}
                   inputMode="numeric"
                   value={seg.amount}
+                  placeholder={seg.failure ? "F" : undefined}
                   disabled={busy}
                   onChange={(e) => onChange(row.key, replace(row.segments, si, { ...seg, amount: e.target.value }))}
                   className={cn(
                     "h-[50px] rounded-[10px] border border-input bg-muted text-center text-lg font-bold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
-                    timed ? "min-w-0 flex-1" : "w-[72px]",
+                    timed ? "min-w-0 flex-1" : "w-14",
                   )}
+                />
+                <FailureToggle
+                  pressed={!!seg.failure}
+                  label={`${name}${si ? ` step ${si + 1}` : ""}`}
+                  disabled={busy}
+                  onChange={(failure) => onChange(row.key, replace(row.segments, si, { ...seg, failure }))}
                 />
                 {si === 0 ? (
                   <Button
-                    className="h-[50px] w-[76px] text-[15px] font-bold"
+                    className="h-[50px] w-16 text-[15px] font-bold"
                     disabled={busy}
                     aria-label={failed ? `Retry ${name}` : `Done, ${name}`}
                     onClick={() => onDone(row)}
@@ -138,7 +146,7 @@ export function SetRows({
                 ) : (
                   <Button
                     variant="ghost"
-                    className="h-12 w-[76px] text-muted-foreground"
+                    className="h-12 w-16 text-muted-foreground"
                     aria-label={`Remove step ${si + 1}, ${name}`}
                     disabled={busy}
                     onClick={() => onRemoveSegment?.(row.key, si)}

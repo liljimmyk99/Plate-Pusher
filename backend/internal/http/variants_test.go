@@ -40,7 +40,7 @@ func TestVariantsAPI(t *testing.T) {
 	a.jsonCall("POST", "/v1/variants", tokMember, map[string]any{"variation_id": std, "style": "drop", "sets": 1,
 		"steps": []map[string]any{{"reps": 6, "target_weight": 5000}, {"reps": 8, "target_weight": 6000}}}, 201, &d)
 	a.jsonCall("PATCH", "/v1/variants/"+d.Id, tokMember, map[string]any{"step_weights": []int{4000, 3000}}, 200, &d)
-	if d.Steps[0].TargetWeight != 4000 || d.Steps[1].Reps != 8 {
+	if d.Steps[0].TargetWeight != 4000 || d.Steps[1].Reps.MustGet() != 8 {
 		t.Fatalf("drop target = %+v", d.Steps)
 	}
 	a.jsonCall("PATCH", "/v1/variants/"+v.Id, tokMember, map[string]any{"target_weight": 10000}, 200, &v)

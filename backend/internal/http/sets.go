@@ -20,7 +20,7 @@ func entryPath(ctx context.Context, workoutID, entryID string) (uid, wid, eid in
 func segmentsFrom(in []api.SegmentInput) []store.Segment {
 	out := make([]store.Segment, len(in))
 	for i, g := range in {
-		out[i] = store.Segment{Weight: g.Weight, Reps: int64p(g.Reps), Seconds: int64p(g.Seconds)}
+		out[i] = store.Segment{Weight: g.Weight, Reps: int64p(g.Reps), Seconds: int64p(g.Seconds), ToFailure: g.ToFailure != nil && *g.ToFailure}
 	}
 	return out
 }

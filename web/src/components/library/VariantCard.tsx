@@ -65,9 +65,12 @@ export function VariantCard({
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm text-info tabular-nums">{target ? `Target ${target}` : "Timed sets"}</span>
+          {/* A timed set to failure has no target to edit. */}
+          {!(variant.to_failure && variant.tracking === "duration") && (
           <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${variant.variation_name} ${scheme}`}>
             Edit target
           </Button>
+          )}
         </div>
       )}
       <p className="m-0 text-[13px] leading-normal text-muted-foreground">

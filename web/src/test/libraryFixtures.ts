@@ -42,6 +42,7 @@ export function variant(e: Exercise, over: Partial<Variant> = {}): Variant {
     style: "straight",
     sets: 3,
     reps: 10,
+    to_failure: false,
     steps: [],
     target_weight: 5000,
     target_seconds: null,

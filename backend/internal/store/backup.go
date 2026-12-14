@@ -33,8 +33,9 @@ type backupVariation struct {
 }
 
 type backupStep struct {
-	Reps         int64 `json:"reps"`
-	TargetWeight int64 `json:"target_weight"`
+	Reps         *int64 `json:"reps"`
+	TargetWeight int64  `json:"target_weight"`
+	ToFailure    bool   `json:"to_failure"`
 }
 
 type backupTarget struct {
@@ -54,6 +55,7 @@ type backupVariant struct {
 	Steps         []backupStep   `json:"steps"`
 	TargetWeight  *int64         `json:"target_weight"`
 	TargetSeconds *int64         `json:"target_seconds"`
+	ToFailure     bool           `json:"to_failure"`
 	SchemeKey     string         `json:"scheme_key"`
 	Archived      bool           `json:"archived"`
 	Targets       []backupTarget `json:"targets"`
@@ -103,10 +105,11 @@ type backupRoutine struct {
 }
 
 type backupSegment struct {
-	Position int64  `json:"position"`
-	Weight   int64  `json:"weight"`
-	Reps     *int64 `json:"reps"`
-	Seconds  *int64 `json:"seconds"`
+	Position  int64  `json:"position"`
+	Weight    int64  `json:"weight"`
+	Reps      *int64 `json:"reps"`
+	Seconds   *int64 `json:"seconds"`
+	ToFailure bool   `json:"to_failure"`
 }
 
 type backupSet struct {
@@ -348,13 +351,13 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 	// Variants with their steps and target history.
 	vidx := map[int64][2]int{} // variant id → (exercise index, variant index)
 	if err := each(ctx, q,
-		`SELECT exercise_id, id, variation_id, superset_id, style, sets, reps, target_weight, target_seconds, scheme_key, archived
+		`SELECT exercise_id, id, variation_id, superset_id, style, sets, reps, target_weight, target_seconds, to_failure, scheme_key, archived
 		   FROM variants WHERE user_id = ? ORDER BY exercise_id, id`, userID,
 		func(sc func(...any) error) error {
 			var eid int64
 			var v backupVariant
 			var sup, reps, tw, ts sql.NullInt64
-			if err := sc(&eid, &v.ID, &v.VariationID, &sup, &v.Style, &v.Sets, &reps, &tw, &ts, &v.SchemeKey, &v.Archived); err != nil {
+			if err := sc(&eid, &v.ID, &v.VariationID, &sup, &v.Style, &v.Sets, &reps, &tw, &ts, &v.ToFailure, &v.SchemeKey, &v.Archived); err != nil {
 				return err
 			}
 			v.SupersetID, v.Reps, v.TargetWeight, v.TargetSeconds = nullInt(sup), nullInt(reps), nullInt(tw), nullInt(ts)
@@ -367,14 +370,16 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		return nil, err
 	}
 	if err := each(ctx, q,
-		`SELECT s.variant_id, s.reps, s.target_weight FROM variant_steps s JOIN variants v ON v.id = s.variant_id
+		`SELECT s.variant_id, s.reps, s.target_weight, s.to_failure FROM variant_steps s JOIN variants v ON v.id = s.variant_id
 		  WHERE v.user_id = ? ORDER BY s.variant_id, s.position`, userID,
 		func(sc func(...any) error) error {
 			var vid int64
 			var st backupStep
-			if err := sc(&vid, &st.Reps, &st.TargetWeight); err != nil {
+			var reps sql.NullInt64
+			if err := sc(&vid, &reps, &st.TargetWeight, &st.ToFailure); err != nil {
 				return err
 			}
+			st.Reps = nullInt(reps)
 			p := vidx[vid]
 			v := &out[p[0]].Variants[p[1]]
 			v.Steps = append(v.Steps, st)
@@ -562,7 +567,7 @@ func backupEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]b
 		return nil, err
 	}
 	srows, err := q.QueryContext(ctx,
-		`SELECT s.entry_id, s.id, s.variant_id, s.set_number, s.round_number, g.position, g.weight, g.reps, g.seconds
+		`SELECT s.entry_id, s.id, s.variant_id, s.set_number, s.round_number, g.position, g.weight, g.reps, g.seconds, g.to_failure
 		   FROM logged_sets s JOIN workout_entries e ON e.id = s.entry_id
 		   JOIN set_segments g ON g.logged_set_id = s.id
 		  WHERE e.workout_id = ? AND s.user_id = ? ORDER BY s.entry_id, s.id, g.position`, workoutID, userID)
@@ -575,7 +580,7 @@ func backupEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]b
 		var eid, sid, vid, num int64
 		var round, reps, secs sql.NullInt64
 		var seg backupSegment
-		if err := srows.Scan(&eid, &sid, &vid, &num, &round, &seg.Position, &seg.Weight, &reps, &secs); err != nil {
+		if err := srows.Scan(&eid, &sid, &vid, &num, &round, &seg.Position, &seg.Weight, &reps, &secs, &seg.ToFailure); err != nil {
 			return nil, err
 		}
 		seg.Reps, seg.Seconds = nullInt(reps), nullInt(secs)

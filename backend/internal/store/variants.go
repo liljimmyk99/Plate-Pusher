@@ -31,6 +31,7 @@ type Variant struct {
 	Steps         []domain.Step
 	TargetWeight  *int64
 	TargetSeconds *int64
+	ToFailure     bool
 	SchemeKey     string
 	Archived      bool
 	UsedBy        []RoutineRef
@@ -59,7 +60,7 @@ func schemeErr(e *domain.SchemeError) error {
 }
 
 const variantSelect = `SELECT v.id, v.exercise_id, e.name, e.tracking, e.load, v.variation_id, va.name, v.superset_id,
-       v.style, v.sets, v.reps, v.target_weight, v.target_seconds, v.scheme_key, v.archived,
+       v.style, v.sets, v.reps, v.target_weight, v.target_seconds, v.to_failure, v.scheme_key, v.archived,
        (SELECT max(w.date) FROM logged_sets s JOIN workout_entries we ON we.id = s.entry_id
           JOIN workouts w ON w.id = we.workout_id WHERE s.variant_id = v.id AND w.finished_at IS NOT NULL)
   FROM variants v
@@ -70,7 +71,7 @@ const variantSelect = `SELECT v.id, v.exercise_id, e.name, e.tracking, e.load, v
 // their steps and routine usage, in a fixed number of queries.
 func loadVariants(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Variant, error) {
 	rows, err := q.QueryContext(ctx, variantSelect+` WHERE v.user_id = ? `+where+
-		` ORDER BY va.sort_order, va.id, v.superset_id IS NOT NULL, v.style DESC, v.sets, v.reps, v.id`,
+		` ORDER BY va.sort_order, va.id, v.superset_id IS NOT NULL, v.style DESC, v.sets, v.to_failure, v.reps, v.id`,
 		append([]any{userID}, args...)...)
 	if err != nil {
 		return nil, err
@@ -82,7 +83,7 @@ func loadVariants(ctx context.Context, q queryer, userID int64, where string, ar
 		var ss, reps, tw, tsec sql.NullInt64
 		var last sql.NullString
 		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.ExerciseName, &v.Tracking, &v.Load, &v.VariationID, &v.VariationName,
-			&ss, &v.Style, &v.Sets, &reps, &tw, &tsec, &v.SchemeKey, &v.Archived, &last); err != nil {
+			&ss, &v.Style, &v.Sets, &reps, &tw, &tsec, &v.ToFailure, &v.SchemeKey, &v.Archived, &last); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -108,7 +109,7 @@ func loadVariants(ctx context.Context, q queryer, userID int64, where string, ar
 
 func fillSteps(ctx context.Context, q queryer, userID int64, out []Variant, idx map[int64]int) error {
 	rows, err := q.QueryContext(ctx,
-		`SELECT s.variant_id, s.reps, s.target_weight FROM variant_steps s JOIN variants v ON v.id = s.variant_id
+		`SELECT s.variant_id, coalesce(s.reps, 0), s.target_weight, s.to_failure FROM variant_steps s JOIN variants v ON v.id = s.variant_id
 		  WHERE v.user_id = ? AND v.style = 'drop' ORDER BY s.variant_id, s.position`, userID)
 	if err != nil {
 		return err
@@ -117,7 +118,7 @@ func fillSteps(ctx context.Context, q queryer, userID int64, out []Variant, idx 
 	for rows.Next() {
 		var id int64
 		var st domain.Step
-		if err := rows.Scan(&id, &st.Reps, &st.Weight); err != nil {
+		if err := rows.Scan(&id, &st.Reps, &st.Weight, &st.ToFailure); err != nil {
 			return err
 		}
 		if i, ok := idx[id]; ok {
@@ -217,17 +218,21 @@ func getOrCreateVariant(ctx context.Context, tx *sql.Tx, userID int64, spec Vari
 		reps = *spec.Reps
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO variants (user_id, exercise_id, variation_id, superset_id, style, sets, reps, scheme_key, target_weight, target_seconds)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		userID, exerciseID, spec.VariationID, supersetID, spec.Style, spec.Sets, reps, key, spec.TargetWeight, spec.TargetSeconds)
+		`INSERT INTO variants (user_id, exercise_id, variation_id, superset_id, style, sets, reps, scheme_key, target_weight, target_seconds, to_failure)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		userID, exerciseID, spec.VariationID, supersetID, spec.Style, spec.Sets, reps, key, spec.TargetWeight, spec.TargetSeconds, spec.Style == domain.StyleStraight && spec.ToFailure)
 	if err != nil {
 		return 0, false, err
 	}
 	id, _ = res.LastInsertId()
 	for i, st := range spec.Steps {
+		var stepReps any
+		if !st.ToFailure {
+			stepReps = st.Reps
+		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO variant_steps (variant_id, position, reps, target_weight) VALUES (?, ?, ?, ?)`,
-			id, i+1, st.Reps, st.Weight); err != nil {
+			`INSERT INTO variant_steps (variant_id, position, reps, target_weight, to_failure) VALUES (?, ?, ?, ?, ?)`,
+			id, i+1, stepReps, st.Weight, st.ToFailure); err != nil {
 			return 0, false, err
 		}
 	}
@@ -286,6 +291,8 @@ func UpdateVariantTarget(ctx context.Context, db *sql.DB, userID, id int64, p Ta
 				return Variant{}, err
 			}
 		}
+	case v.Tracking == domain.TrackingDuration && v.ToFailure:
+		return Variant{}, invalid("target_seconds", "a timed set to failure has no target time")
 	case v.Tracking == domain.TrackingDuration:
 		if p.Seconds == nil || p.Weight != nil || p.StepWeights != nil {
 			return Variant{}, invalid("target_seconds", "is required for a duration exercise")

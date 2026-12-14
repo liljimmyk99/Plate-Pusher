@@ -903,9 +903,10 @@ type BackupRoutineItem struct {
 
 // BackupSegment defines model for BackupSegment.
 type BackupSegment struct {
-	Position int                    `json:"position"`
-	Reps     nullable.Nullable[int] `json:"reps"`
-	Seconds  nullable.Nullable[int] `json:"seconds"`
+	Position  int                    `json:"position"`
+	Reps      nullable.Nullable[int] `json:"reps"`
+	Seconds   nullable.Nullable[int] `json:"seconds"`
+	ToFailure bool                   `json:"to_failure"`
 
 	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
 	Weight Weight `json:"weight"`
@@ -922,10 +923,11 @@ type BackupSet struct {
 
 // BackupStep defines model for BackupStep.
 type BackupStep struct {
-	Reps int `json:"reps"`
+	Reps nullable.Nullable[int] `json:"reps"`
 
 	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
 	TargetWeight Weight `json:"target_weight"`
+	ToFailure    bool   `json:"to_failure"`
 }
 
 // BackupSuperset defines model for BackupSuperset.
@@ -959,6 +961,7 @@ type BackupVariant struct {
 	TargetSeconds nullable.Nullable[int]    `json:"target_seconds"`
 	TargetWeight  nullable.Nullable[Weight] `json:"target_weight"`
 	Targets       []BackupTarget            `json:"targets"`
+	ToFailure     bool                      `json:"to_failure"`
 	VariationId   int                       `json:"variation_id"`
 }
 
@@ -1032,6 +1035,7 @@ type E1rmPoint struct {
 type EntryCreate struct {
 	// Scheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
 	// Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+	// To failure: straight sets send `to_failure` with no `reps` or `target_seconds`; a drop step sends it with null `reps`.
 	Scheme *VariantScheme `json:"scheme,omitempty"`
 
 	// SupersetId Opaque identifier.
@@ -1049,6 +1053,7 @@ type EntryCreate struct {
 type EntrySwap struct {
 	// Scheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
 	// Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+	// To failure: straight sets send `to_failure` with no `reps` or `target_seconds`; a drop step sends it with null `reps`.
 	Scheme *VariantScheme `json:"scheme,omitempty"`
 
 	// VariantId Opaque identifier.
@@ -1494,8 +1499,9 @@ type ImportSaveRoutine struct {
 
 // ImportSegment defines model for ImportSegment.
 type ImportSegment struct {
-	Reps    nullable.Nullable[int] `json:"reps"`
-	Seconds nullable.Nullable[int] `json:"seconds"`
+	Reps      nullable.Nullable[int] `json:"reps"`
+	Seconds   nullable.Nullable[int] `json:"seconds"`
+	ToFailure bool                   `json:"to_failure"`
 
 	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
 	Weight Weight `json:"weight"`
@@ -1921,10 +1927,14 @@ type RoutineUpdate struct {
 	Notes   nullable.Nullable[string] `json:"notes,omitempty"`
 }
 
-// SegmentInput Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises).
+// SegmentInput Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). With `to_failure` the count
+// is optional: send neither when it isn't known.
 type SegmentInput struct {
 	Reps    *int `json:"reps,omitempty"`
 	Seconds *int `json:"seconds,omitempty"`
+
+	// ToFailure Done until no more reps are possible; absent means false.
+	ToFailure *bool `json:"to_failure,omitempty"`
 
 	// Weight Hundredths of a pound; never negative.
 	Weight int64 `json:"weight"`
@@ -1963,10 +1973,12 @@ type SetCreate struct {
 	VariantId *Id `json:"variant_id,omitempty"`
 }
 
-// SetSegment One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises).
+// SetSegment One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises),
+// except with `to_failure`, where the count is optional and both may be null.
 type SetSegment struct {
-	Reps    nullable.Nullable[int] `json:"reps"`
-	Seconds nullable.Nullable[int] `json:"seconds"`
+	Reps      nullable.Nullable[int] `json:"reps"`
+	Seconds   nullable.Nullable[int] `json:"seconds"`
+	ToFailure bool                   `json:"to_failure"`
 
 	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
 	Weight Weight `json:"weight"`
@@ -2033,6 +2045,7 @@ type SupersetMember struct {
 
 	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 	// Drop: `sets` of the `steps`, each with its reps and target weight.
+	// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
 	Variant Variant `json:"variant"`
 }
 
@@ -2040,6 +2053,7 @@ type SupersetMember struct {
 type SupersetMemberInput struct {
 	// Scheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
 	// Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+	// To failure: straight sets send `to_failure` with no `reps` or `target_seconds`; a drop step sends it with null `reps`.
 	Scheme *VariantScheme `json:"scheme,omitempty"`
 
 	// VariantId Opaque identifier.
@@ -2102,6 +2116,7 @@ type TrendPoint struct {
 
 // Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 // Drop: `sets` of the `steps`, each with its reps and target weight.
+// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
 type Variant struct {
 	Archived bool `json:"archived"`
 
@@ -2122,7 +2137,7 @@ type Variant struct {
 	Load Load                   `json:"load"`
 	Reps nullable.Nullable[int] `json:"reps"`
 
-	// SchemeKey Canonical scheme text ("3x14", "3" for 3 timed sets, "1x10>8>6").
+	// SchemeKey Canonical scheme text ("3x14", "3" for 3 timed sets, "3xF" to failure, "1x10>8>F").
 	SchemeKey string `json:"scheme_key"`
 	Sets      int    `json:"sets"`
 
@@ -2136,6 +2151,7 @@ type Variant struct {
 
 	// TargetWeight Straight weight × reps only.
 	TargetWeight nullable.Nullable[Weight] `json:"target_weight"`
+	ToFailure    bool                      `json:"to_failure"`
 
 	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
 	Tracking Tracking `json:"tracking"`
@@ -2167,6 +2183,7 @@ type VariantConflict struct {
 
 	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 	// Drop: `sets` of the `steps`, each with its reps and target weight.
+	// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
 	Variant Variant `json:"variant"`
 }
 
@@ -2175,6 +2192,7 @@ type VariantConflictErrorCode string
 
 // VariantCreate A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
 // Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+// To failure: straight sets send `to_failure` with no `reps` or `target_seconds`; a drop step sends it with null `reps`.
 type VariantCreate = VariantScheme
 
 // VariantHistory defines model for VariantHistory.
@@ -2196,11 +2214,13 @@ type VariantProgression struct {
 
 	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 	// Drop: `sets` of the `steps`, each with its reps and target weight.
+	// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
 	Variant Variant `json:"variant"`
 }
 
 // VariantScheme A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
 // Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+// To failure: straight sets send `to_failure` with no `reps` or `target_seconds`; a drop step sends it with null `reps`.
 type VariantScheme struct {
 	Reps          *int           `json:"reps,omitempty"`
 	Sets          int            `json:"sets"`
@@ -2208,6 +2228,9 @@ type VariantScheme struct {
 	Style         Style          `json:"style"`
 	TargetSeconds *int           `json:"target_seconds,omitempty"`
 	TargetWeight  *int64         `json:"target_weight,omitempty"`
+
+	// ToFailure Done until no more reps are possible; absent means false.
+	ToFailure *bool `json:"to_failure,omitempty"`
 
 	// VariationId Opaque identifier.
 	//
@@ -2234,10 +2257,14 @@ type VariantStats struct {
 
 // VariantStep defines model for VariantStep.
 type VariantStep struct {
-	Reps int `json:"reps"`
+	// Reps Null only for a step to failure.
+	Reps nullable.Nullable[int] `json:"reps"`
 
 	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
 	TargetWeight Weight `json:"target_weight"`
+
+	// ToFailure Done until no more reps are possible; absent means false.
+	ToFailure *bool `json:"to_failure,omitempty"`
 }
 
 // VariantTargetUpdate defines model for VariantTargetUpdate.

@@ -15,7 +15,7 @@ var (
 	// longer date or a number list.
 	reYearless = regexp.MustCompile(`(^|[^\d/])(\d{1,2})/(\d{1,2})($|[^\d/])`)
 	// rePerSetReps is an Amount of three or more x-separated numbers.
-	rePerSetReps = regexp.MustCompile(`^\d+(?:x\d+){2,}$`)
+	rePerSetReps = regexp.MustCompile(`^` + countPattern + `(?:x` + countPattern + `){2,}$`)
 )
 
 // ReadPasted reads text pasted into the Import page: a table copied from
@@ -137,7 +137,7 @@ func yearless(title string) (hint, rest string, ok bool) {
 // kept.
 func pastedAmount(a string) string {
 	s, _ := extractNotes(a)
-	s = strings.ToLower(strings.ReplaceAll(strings.Join(strings.Fields(s), ""), "×", "x"))
+	s = normalizeAmount(s)
 	if !rePerSetReps.MatchString(s) {
 		return a
 	}

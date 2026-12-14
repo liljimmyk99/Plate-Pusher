@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -92,6 +93,58 @@ func TestParseShorthandErrors(t *testing.T) {
 		}
 		if err.Pos != c.pos {
 			t.Errorf("%q: position %d (%s), want %d", c.in, err.Pos, err.Issue, c.pos)
+		}
+	}
+}
+
+func TestShorthandFailure(t *testing.T) {
+	for in, want := range map[string]string{
+		"3xF @135":       "F|F|F either",
+		"2x8F BW":        "8F|8F",
+		"2 x max @20":    "F|F either",
+		"10@135 > F@95":  "10,F",
+		"F@135 > 8F@95":  "F,8F",
+		"@135 10>8>F":    "10,8,F",
+		"2xFs":           "F|F timed",
+		"1x45sF @25":     "45F timed",
+		"1x8 AMRAP @100": "8F",
+	} {
+		exp, err := ParseShorthand(in)
+		if err != nil {
+			t.Errorf("%q: %v", in, err)
+			continue
+		}
+		sets := make([]string, len(exp.Sets))
+		for i, set := range exp.Sets {
+			parts := make([]string, len(set))
+			for j, g := range set {
+				n := g.Reps
+				if exp.Duration {
+					n = g.Seconds
+				}
+				if n != nil {
+					parts[j] = strconv.FormatInt(*n, 10)
+				}
+				if g.ToFailure {
+					parts[j] += "F"
+				}
+			}
+			sets[i] = strings.Join(parts, ",")
+		}
+		got := strings.Join(sets, "|")
+		if exp.Duration {
+			got += " timed"
+		}
+		if exp.Either {
+			got += " either"
+		}
+		if got != want {
+			t.Errorf("%q = %q, want %q", in, got, want)
+		}
+	}
+	for _, bad := range []string{"Fx10 @5", "F", "10@135 > F", "3xF"} {
+		if _, err := ParseShorthand(bad); err == nil {
+			t.Errorf("%q should fail", bad)
 		}
 	}
 }

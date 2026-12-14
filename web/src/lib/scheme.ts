@@ -5,16 +5,17 @@
 import type { Schemas } from "@/api";
 import { formatDuration, formatWeight } from "./weight";
 
-type Variant = Pick<Schemas["Variant"], "style" | "sets" | "reps" | "target_weight" | "target_seconds" | "tracking" | "load"> & {
+type Variant = Pick<Schemas["Variant"], "style" | "sets" | "reps" | "to_failure" | "target_weight" | "target_seconds" | "tracking" | "load"> & {
   steps: readonly Schemas["VariantStep"][];
 };
 
-/** The scheme alone: "3 × 14", "10 → 8 → 6" (or "2 × 10 → 8"), "3 × 60s" for timed sets. */
+/** The scheme alone: "3 × 14", "10 → 8 → Failure" (or "2 × 10 → 8"), "3 × 60s" for timed sets, "3 × Failure". */
 export function schemeLabel(v: Variant): string {
   if (v.style === "drop") {
-    const reps = v.steps.map((s) => s.reps).join(" → ");
+    const reps = v.steps.map((s) => (s.to_failure ? "Failure" : s.reps)).join(" → ");
     return v.sets > 1 ? `${v.sets} × ${reps}` : reps;
   }
+  if (v.to_failure) return `${v.sets} × Failure`;
   if (v.tracking === "duration") return `${v.sets} × ${formatDuration(v.target_seconds ?? 0)}`;
   return `${v.sets} × ${v.reps ?? 0}`;
 }

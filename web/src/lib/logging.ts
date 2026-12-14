@@ -6,8 +6,8 @@
 import type { LoggedSet, SegmentInput, Variant, Workout, WorkoutEntry } from "@/api";
 import { formatDuration, formatPounds, formatWeight, type LoadType } from "./weight";
 
-/** One segment of a set being edited: weight as typed, reps or seconds as typed. */
-export type DraftSegment = { weight: string; amount: string };
+/** One segment of a set being edited: weight as typed, reps or seconds as typed. To failure, the amount may be empty. */
+export type DraftSegment = { weight: string; amount: string; failure?: boolean };
 
 /** A set row that isn't saved yet: pending, saving, or failed with a message. */
 export type DraftRow = {
@@ -28,9 +28,15 @@ const timed = (v: Pick<Variant, "tracking">) => v.tracking === "duration";
 
 /** The segments a variant plans for one set: one, or each drop step. */
 export function planSegments(v: Variant): DraftSegment[] {
-  if (v.style === "drop") return v.steps.map((s) => ({ weight: formatPounds(s.target_weight), amount: String(s.reps) }));
-  if (timed(v)) return [{ weight: "0", amount: String(v.target_seconds ?? 60) }];
-  return [{ weight: formatPounds(v.target_weight ?? 0), amount: String(v.reps ?? 10) }];
+  if (v.style === "drop") {
+    return v.steps.map((s) => ({
+      weight: formatPounds(s.target_weight),
+      ...(s.to_failure ? { amount: "", failure: true } : { amount: String(s.reps) }),
+    }));
+  }
+  const weight = timed(v) ? "0" : formatPounds(v.target_weight ?? 0);
+  if (v.to_failure) return [{ weight, amount: "", failure: true }];
+  return [{ weight, amount: String(timed(v) ? (v.target_seconds ?? 60) : (v.reps ?? 10)) }];
 }
 
 /** Draft rows for the sets still to do: the scheme's sets minus those logged. */
@@ -42,7 +48,7 @@ export function initialRows(v: Variant, loggedCount: number): DraftRow[] {
 /** A segment that drops below the last one: the weight step lighter (never below 0), same reps. */
 export function dropSegment(last: DraftSegment, stepHundredths: number): DraftSegment {
   const w = parseWeightText(last.weight) ?? 0;
-  return { weight: formatPounds(Math.max(w - stepHundredths, 0)), amount: last.amount };
+  return { ...last, weight: formatPounds(Math.max(w - stepHundredths, 0)) };
 }
 
 const WEIGHT_RE = /^(\d{1,5})(?:\.(\d{1,2}))?$/;
@@ -69,12 +75,17 @@ export function rowToSegments(row: DraftRow, v: Pick<Variant, "tracking">): Segm
     const weight = parseWeightText(s.weight);
     if (weight === null) return "Enter a weight in pounds, such as 135 or 2.5.";
     const amount = Number(s.amount.trim());
+    if (s.failure && s.amount.trim() === "") {
+      out.push({ weight, to_failure: true });
+      continue;
+    }
+    const failure = s.failure ? { to_failure: true } : {};
     if (!/^\d{1,5}$/.test(s.amount.trim())) return timed(v) ? "Enter the seconds, such as 60." : "Enter the reps, such as 10.";
     if (timed(v)) {
       if (amount < 1) return "Enter the seconds, such as 60.";
-      out.push({ weight, seconds: amount });
+      out.push({ weight, seconds: amount, ...failure });
     } else {
-      out.push({ weight, reps: amount });
+      out.push({ weight, reps: amount, ...failure });
     }
   }
   return out;
@@ -82,19 +93,42 @@ export function rowToSegments(row: DraftRow, v: Pick<Variant, "tracking">): Segm
 
 /** The draft segments of a logged set (to put an undone set back as a row). */
 export function setToSegments(s: LoggedSet): DraftSegment[] {
-  return s.segments.map((g) => ({ weight: formatPounds(g.weight), amount: String(g.reps ?? g.seconds ?? "") }));
+  return s.segments.map((g) => ({
+    weight: formatPounds(g.weight),
+    amount: String(g.reps ?? g.seconds ?? ""),
+    ...(g.to_failure ? { failure: true } : {}),
+  }));
 }
 
-/** One segment as text: "135 × 10", "BW + 25 × 8", "60s", "25 × 60s". */
+/**
+ * What the sets still to do take from the one just done: the weights, and the
+ * counts except where either side is to failure (that count is never carried on).
+ */
+export function followSegments(done: DraftSegment[], own: DraftSegment[]): DraftSegment[] {
+  return done.map((d, i) => {
+    const o = own[i] ?? d;
+    return { ...o, weight: d.weight, amount: o.failure || d.failure ? o.amount : d.amount };
+  });
+}
+
+/** One segment as text: "135 × 10", "BW + 25 × 8", "60s", "135 × Failure", "135 × 8 (failure)". */
 export function segmentLabel(g: LoggedSet["segments"][number], load: LoadType): string {
-  if (g.seconds != null) return g.weight > 0 ? `${formatWeight(g.weight, load)} × ${formatDuration(g.seconds)}` : formatDuration(g.seconds);
-  return `${formatWeight(g.weight, load)} × ${g.reps ?? 0}`;
+  const timedSet = g.reps == null && (g.seconds != null || g.weight === 0);
+  const n = g.seconds != null ? formatDuration(g.seconds) : g.reps;
+  const count = g.to_failure ? (n == null ? "Failure" : `${n} (failure)`) : `${n ?? 0}`;
+  if (timedSet && g.weight === 0) return count;
+  return `${formatWeight(g.weight, load)} × ${count}`;
 }
 
 /** A logged set: "135 × 10", or a drop as "12@140 > 10@120 > 8@100". */
 export function setLabel(s: LoggedSet, load: LoadType): string {
   if (s.segments.length > 1) {
-    return s.segments.map((g) => `${g.reps ?? formatDuration(g.seconds ?? 0)}@${formatWeight(g.weight, load)}`).join(" > ");
+    return s.segments
+      .map((g) => {
+        const n = g.reps ?? (g.seconds != null ? formatDuration(g.seconds) : "");
+        return `${n}${g.to_failure ? "F" : ""}@${formatWeight(g.weight, load)}`;
+      })
+      .join(" > ");
   }
   return s.segments[0] ? segmentLabel(s.segments[0], load) : "";
 }
@@ -102,7 +136,7 @@ export function setLabel(s: LoggedSet, load: LoadType): string {
 /** "Last: 135 × 10, 10, 9" (one weight), or each set in full; empty with no last time. */
 export function lastTimeLabel(sets: LoggedSet[], load: LoadType): string {
   if (sets.length === 0) return "";
-  const single = sets.every((s) => s.segments.length === 1 && s.segments[0].reps != null);
+  const single = sets.every((s) => s.segments.length === 1 && s.segments[0].reps != null && !s.segments[0].to_failure);
   const weights = new Set(sets.map((s) => s.segments[0]?.weight));
   if (single && weights.size === 1) {
     return `Last: ${formatWeight(sets[0].segments[0].weight, load)} × ${sets.map((s) => s.segments[0].reps).join(", ")}`;

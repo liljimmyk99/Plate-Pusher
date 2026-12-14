@@ -80,6 +80,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M5 | `api backup now` writes a snapshot into the backup folder (no temporary file left); Status shows backups on and the newest snapshot | `backups.spec.ts` |
 | M5 | Restore from a snapshot with `scripts/restore.sh`: data and sign-in are as at the snapshot, and an account made after it is gone | `restore.spec.ts` |
 | M5 | Accessibility: axe (WCAG 2.0–2.2 A and AA) on sign-in and every main screen with each preset accent, and on the phone workout screen; keyboard focus always visible; set controls at least 48px tall | `a11y.spec.ts` |
+| Post-M5 | Sets to failure: a 3 × Failure routine logged with and without a count; importing `12x10xMax` and exporting it back | `failure.spec.ts` |
 
 ### Manual checklist (each gate)
 

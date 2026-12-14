@@ -17,6 +17,8 @@ type Seg struct {
 	Weight  int64
 	Reps    *int64
 	Seconds *int64
+	// ToFailure: done until no more were possible; the count may be nil.
+	ToFailure bool
 }
 
 // Plan is a variant's style, tracking, load type and current target load.

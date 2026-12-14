@@ -1,17 +1,6 @@
 import { exercise, variant } from "../test/libraryFixtures";
 import { isoEntry, loggedSet, workout } from "../test/workoutFixtures";
-import {
-  dropSegment,
-  elapsedLabel,
-  entryProgress,
-  firstOpenEntry,
-  initialRows,
-  lastTimeLabel,
-  parseWeightText,
-  rowToSegments,
-  setLabel,
-  stepWeightText,
-} from "./logging";
+import { dropSegment, elapsedLabel, entryProgress, firstOpenEntry, initialRows, lastTimeLabel, parseWeightText, rowToSegments, setLabel, stepWeightText, followSegments, segmentLabel } from "./logging";
 
 const bench = exercise({ name: "Bench" });
 
@@ -70,5 +59,26 @@ describe("logging helpers", () => {
     expect(firstOpenEntry(w)).toBe(2);
     expect(elapsedLabel("2026-11-28T10:00:00Z", Date.parse("2026-11-28T10:18:24Z"))).toBe("18:24");
     expect(elapsedLabel("2026-11-28T10:00:00Z", Date.parse("2026-11-28T11:02:03Z"))).toBe("1:02:03");
+  });
+});
+
+describe("sets to failure", () => {
+  const timed = { tracking: "weight_reps" } as const;
+
+  it("saves a blank count as failure, and a typed one with the mark", () => {
+    const row = (amount: string) => ({ key: "r", status: "pending" as const, segments: [{ weight: "135", amount, failure: true }] });
+    expect(rowToSegments(row(""), timed)).toEqual([{ weight: 13500, to_failure: true }]);
+    expect(rowToSegments(row("8"), timed)).toEqual([{ weight: 13500, reps: 8, to_failure: true }]);
+  });
+
+  it("reads them back", () => {
+    const seg = { weight: 13500, reps: null, seconds: null, to_failure: true };
+    expect(segmentLabel(seg, "weighted")).toBe("135 × Failure");
+    expect(segmentLabel({ ...seg, reps: 8 }, "weighted")).toBe("135 × 8 (failure)");
+  });
+
+  it("never carries a failure count to the next row", () => {
+    const done = [{ weight: "140", amount: "9", failure: true }];
+    expect(followSegments(done, [{ weight: "135", amount: "", failure: true }])).toEqual([{ weight: "140", amount: "", failure: true }]);
   });
 });

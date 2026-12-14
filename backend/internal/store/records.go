@@ -37,9 +37,10 @@ type PR struct {
 
 // prCandidatesSQL is each workout's best per scope, kind (and weight, for
 // most_reps). It takes the user id once per UNION branch (six times).
-// Only weight × reps segments with at least one rep count.
+// Only weight × reps segments with at least one rep, or done to failure with
+// the count not recorded (those count for heaviest only).
 func prCandidatesSQL() string {
-	facts := `(SELECT * FROM (` + segFactsSQL + `) WHERE tracking = 'weight_reps' AND reps >= 1)`
+	facts := `(SELECT * FROM (` + segFactsSQL + `) WHERE tracking = 'weight_reps' AND (reps >= 1 OR (reps IS NULL AND to_failure = 1)))`
 	best := `CASE WHEN MIN(load) = 'assisted' THEN MIN(weight) ELSE MAX(weight) END`
 	cols := `MIN(exercise_id) AS exercise_id, workout_id, MIN(date) AS date, MIN(started_at) AS started_at, MIN(load) AS load`
 	return `
@@ -56,10 +57,10 @@ func prCandidatesSQL() string {
 	  FROM ` + facts + ` WHERE load <> 'assisted' GROUP BY exercise_id, workout_id HAVING MAX(` + e1rmSQL + `) IS NOT NULL
 	UNION ALL
 	SELECT 'variant', variant_id, variant_id, 'most_reps', weight, MAX(reps), ` + cols + `
-	  FROM ` + facts + ` GROUP BY variant_id, workout_id, weight
+	  FROM ` + facts + ` WHERE reps IS NOT NULL GROUP BY variant_id, workout_id, weight
 	UNION ALL
 	SELECT 'exercise', exercise_id, NULL, 'most_reps', weight, MAX(reps), ` + cols + `
-	  FROM ` + facts + ` GROUP BY exercise_id, workout_id, weight`
+	  FROM ` + facts + ` WHERE reps IS NOT NULL GROUP BY exercise_id, workout_id, weight`
 }
 
 // prEventsSQL selects every PR event, with names, filtered by where (on the

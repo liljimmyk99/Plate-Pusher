@@ -65,20 +65,22 @@ func checkSegments(tracking string, segs []Segment) error {
 		}
 		switch tracking {
 		case domain.TrackingDuration:
-			if g.Reps != nil || g.Seconds == nil {
+			if g.Reps != nil || (g.Seconds == nil && !g.ToFailure) {
 				return invalid("segments", "need seconds (not reps) for a duration exercise")
 			}
-			if e := domain.CheckSeconds("segments.seconds", *g.Seconds); e != nil {
-				return schemeErr(e)
+			if g.Seconds != nil {
+				if e := domain.CheckSeconds("segments.seconds", *g.Seconds); e != nil {
+					return schemeErr(e)
+				}
 			}
 			if len(segs) != 1 {
 				return invalid("segments", "a duration set has one segment")
 			}
 		default:
-			if g.Seconds != nil || g.Reps == nil {
+			if g.Seconds != nil || (g.Reps == nil && !g.ToFailure) {
 				return invalid("segments", "need reps (not seconds) for a weight × reps exercise")
 			}
-			if *g.Reps < 0 || *g.Reps > domain.MaxReps {
+			if g.Reps != nil && (*g.Reps < 0 || *g.Reps > domain.MaxReps) {
 				return invalid("segments.reps", "must be between 0 and 999")
 			}
 		}
@@ -92,8 +94,8 @@ func writeSegments(ctx context.Context, tx *sql.Tx, setID int64, segs []Segment)
 	}
 	for i, g := range segs {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO set_segments (logged_set_id, position, weight, reps, seconds) VALUES (?, ?, ?, ?, ?)`,
-			setID, i+1, g.Weight, g.Reps, g.Seconds); err != nil {
+			`INSERT INTO set_segments (logged_set_id, position, weight, reps, seconds, to_failure) VALUES (?, ?, ?, ?, ?, ?)`,
+			setID, i+1, g.Weight, g.Reps, g.Seconds, g.ToFailure); err != nil {
 			return err
 		}
 	}

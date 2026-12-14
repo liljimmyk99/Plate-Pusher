@@ -243,6 +243,7 @@ type nameUse struct {
 	name     string
 	rows     int
 	duration bool
+	counted  bool // some row says reps or time
 	bw       bool
 	assisted bool
 }
@@ -269,6 +270,7 @@ func namesInRows(rows []imports.Parsed) []*nameUse {
 				seen[k] = true
 			}
 			u.duration = u.duration || m.Tracking == imports.TrackingDuration
+			u.counted = u.counted || m.Tracking != ""
 			u.bw = u.bw || m.Bodyweight
 			u.assisted = u.assisted || m.Assisted
 		}
@@ -335,7 +337,8 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 
 func warningsFor(u *nameUse, e ImportExercise) []string {
 	w := []string{}
-	if e.Tracking != u.tracking() {
+	// Only bare "3xF" rows: they follow the exercise, so nothing to flag.
+	if u.counted && e.Tracking != u.tracking() {
 		w = append(w, WarnTracking)
 	}
 	if u.assisted && e.Load != LoadAssisted {
@@ -697,10 +700,10 @@ type memberPlan struct {
 // problem (ok false).
 func planMember(m imports.Member, t importTarget) (memberPlan, bool) {
 	p := memberPlan{m: m, t: t}
-	if m.Tracking != t.tracking {
+	if m.Tracking != "" && m.Tracking != t.tracking {
 		return p, false
 	}
-	if m.BlankWeight && t.load != LoadBodyweight {
+	if m.BlankWeight && t.tracking == imports.TrackingWeightReps && t.load != LoadBodyweight {
 		return p, false
 	}
 	if len(m.Sets) == 0 {
@@ -711,16 +714,22 @@ func planMember(m imports.Member, t importTarget) (memberPlan, bool) {
 	switch {
 	case m.Style == imports.StyleDrop:
 		for _, g := range first {
-			sc.Steps = append(sc.Steps, domain.Step{Reps: g.Reps, Weight: g.Weight})
+			st := domain.Step{Reps: g.Reps, Weight: g.Weight, ToFailure: g.ToFailure}
+			if g.ToFailure {
+				st.Reps = 0
+			}
+			sc.Steps = append(sc.Steps, st)
 		}
-	case m.Tracking == imports.TrackingDuration:
+	case t.tracking == imports.TrackingDuration:
+		if sc.ToFailure = first[0].ToFailure; sc.ToFailure {
+			break
+		}
 		var longest int64
 		for _, s := range m.Sets {
 			longest = max(longest, s.Segments[0].Seconds)
 		}
 		sc.TargetSeconds = &longest
 	default:
-		reps := first[0].Reps
 		w := first[0].Weight
 		for _, s := range m.Sets {
 			g := s.Segments[0].Weight
@@ -730,7 +739,11 @@ func planMember(m imports.Member, t importTarget) (memberPlan, bool) {
 				w = max(w, g)
 			}
 		}
-		sc.Reps, sc.TargetWeight = &reps, &w
+		sc.TargetWeight = &w
+		if sc.ToFailure = first[0].ToFailure; !sc.ToFailure {
+			reps := first[0].Reps
+			sc.Reps = &reps
+		}
 	}
 	key, serr := domain.Validate(t.tracking, sc)
 	if serr != nil {
@@ -860,14 +873,17 @@ func (w *importWriter) writeRow(p imports.Parsed, date, routine string, targets 
 			setID, _ := sres.LastInsertId()
 			for pos, g := range set.Segments {
 				var reps, secs any
-				if pl.m.Tracking == imports.TrackingDuration {
-					secs = g.Seconds
-				} else {
+				switch {
+				case pl.t.tracking == imports.TrackingDuration:
+					if !g.ToFailure || g.Seconds > 0 {
+						secs = g.Seconds
+					}
+				case !g.ToFailure || g.Reps > 0:
 					reps = g.Reps
 				}
 				if _, err := w.tx.ExecContext(w.ctx,
-					`INSERT INTO set_segments (logged_set_id, position, weight, reps, seconds) VALUES (?, ?, ?, ?, ?)`,
-					setID, pos+1, g.Weight, reps, secs); err != nil {
+					`INSERT INTO set_segments (logged_set_id, position, weight, reps, seconds, to_failure) VALUES (?, ?, ?, ?, ?, ?)`,
+					setID, pos+1, g.Weight, reps, secs, g.ToFailure); err != nil {
 					return false, err
 				}
 			}
