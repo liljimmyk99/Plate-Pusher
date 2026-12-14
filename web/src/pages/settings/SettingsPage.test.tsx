@@ -64,10 +64,11 @@ describe("Settings", () => {
   });
 
   it("shows the Server group to admins only", async () => {
-    render("/settings/backups", {}, { ...testMe, role: "admin" });
+    const backups = { enabled: true, folder: "/backups", host_folder: null, running: null, next_nightly_at: null, snapshots: [] };
+    render("/settings/backups", { "GET /v1/admin/backups": backups }, { ...testMe, role: "admin" });
     expect(await screen.findByText("Server · admins only")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Backups" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("region", { name: "Backups" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Backups Nightly on" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("region", { name: "Backups" })).toBeInTheDocument();
   });
 
   it("sends a member from Backups to Account, with no Server group", async () => {

@@ -1,12 +1,16 @@
 /** Admin-only queries and mutations (use case 13). Members get 403 from every one of them. */
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { useApi } from "./context";
+import { readServerEvents } from "./sse";
 import type { Schemas } from "./types";
 
 export type AdminUser = Schemas["AdminUser"];
 export type AdminUserCreate = Schemas["AdminUserCreate"];
 export type AdminStatus = Schemas["AdminStatus"];
+export type BackupList = Schemas["BackupList"];
+export type BackupRun = Schemas["BackupRun"];
 
 export const adminUsersKey = ["admin", "users"] as const;
 
@@ -51,4 +55,91 @@ export function useAdminStatus() {
     queryKey: adminStatusKey,
     queryFn: ({ signal }) => unwrap(api.GET("/v1/admin/status", { signal })),
   });
+}
+
+export const adminBackupsKey = ["admin", "backups"] as const;
+
+/** Backups: on or off, the folders, the run in progress, the next nightly and the snapshots (newest first). */
+export function useAdminBackups(refetchInterval?: number | ((q: { state: { data?: BackupList; dataUpdatedAt: number } }) => number | false)) {
+  const api = useApi();
+  return useQuery({
+    queryKey: adminBackupsKey,
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/admin/backups", { signal })),
+    refetchInterval,
+  });
+}
+
+/** Back up now. The answer is the running backup; follow it with `useBackupEvents`. */
+export function useStartBackup() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/v1/admin/backups")),
+    onSuccess: (run) => {
+      queryClient.setQueryData<BackupList>(adminBackupsKey, (list) => list && { ...list, running: run });
+      void queryClient.invalidateQueries({ queryKey: adminBackupsKey });
+    },
+    // 409 backup_running: one is already going (maybe nightly); the list shows it.
+    onError: () => void queryClient.invalidateQueries({ queryKey: adminBackupsKey }),
+  });
+}
+
+/** How often the list is checked after the event stream drops. */
+export const BACKUP_POLL_MS = 3000;
+
+/**
+ * Follows backup `id` live from `GET /v1/admin/backups/{id}/events` (Server-Sent
+ * Events, read with fetch so the bearer token goes along). Until the first event
+ * it shows the run from the list. If the stream drops before `finished`, it
+ * checks the list every few seconds until the run isn't running: then the run is
+ * its snapshot, or `lost` (it failed, or the server restarted) when there's none.
+ */
+export function useBackupEvents(id: string | undefined): { run?: BackupRun; lost: boolean } {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const [streamed, setStreamed] = useState<{ id: string; run?: BackupRun; droppedAt?: number }>();
+  const current = streamed?.id === id ? streamed : undefined;
+  const droppedAt = current?.droppedAt;
+  const list = useAdminBackups((q) =>
+    droppedAt !== undefined && (q.state.dataUpdatedAt < droppedAt || q.state.data?.running?.id === id) ? BACKUP_POLL_MS : false,
+  );
+
+  useEffect(() => {
+    if (!id) return;
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
+        const { response } = await api.GET("/v1/admin/backups/{id}/events", {
+          params: { path: { id } },
+          parseAs: "stream",
+          signal: ctrl.signal,
+        });
+        if (!response.ok || !response.body) throw new Error(`events: HTTP ${response.status}`);
+        for await (const { event, data } of readServerEvents(response.body)) {
+          if (event !== "progress" && event !== "finished") continue;
+          setStreamed({ id, run: JSON.parse(data) as BackupRun });
+          if (event === "finished") {
+            void queryClient.invalidateQueries({ queryKey: adminBackupsKey });
+            return;
+          }
+        }
+        throw new Error("events: stream ended early");
+      } catch {
+        if (ctrl.signal.aborted) return;
+        setStreamed((s) => ({ id, run: s?.id === id ? s.run : undefined, droppedAt: Date.now() }));
+        void queryClient.invalidateQueries({ queryKey: adminBackupsKey });
+      }
+    })();
+    return () => ctrl.abort();
+  }, [api, queryClient, id]);
+
+  if (!id) return { lost: false };
+  const data = list.data;
+  const listRun = data?.running?.id === id ? data.running : undefined;
+  if (droppedAt !== undefined && data && list.dataUpdatedAt >= droppedAt) {
+    if (listRun) return { run: listRun, lost: false };
+    const snapshot = data.snapshots.find((s) => s.id === id);
+    return snapshot ? { run: snapshot, lost: false } : { run: current?.run, lost: true };
+  }
+  return { run: current?.run ?? listRun, lost: false };
 }

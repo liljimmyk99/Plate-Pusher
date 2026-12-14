@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, Database, History, List, SlidersHorizontal, User, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
-import { SectionCard } from "@/components/SectionCard";
 import { SectionLabel } from "@/components/SectionLabel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import { GoalSection } from "./GoalSection";
 import { LoggingSection } from "./LoggingSection";
 import { MuscleGroupsSection } from "./MuscleGroupsSection";
 import { RecentImportsSection } from "./RecentImportsSection";
+import { BackupHealthBadge, BackupHealthValue, BackupsSection } from "./backups/BackupsSection";
 
 type SectionId = "account" | "preferences" | "muscle-groups" | "data" | "backups";
 
@@ -51,12 +51,7 @@ const SECTIONS: Record<SectionId, { label: string; Icon: LucideIcon; render: () 
   backups: {
     label: "Backups",
     Icon: History,
-    // shortcut: placeholder until #182 builds Back up now and the snapshot list.
-    render: () => (
-      <SectionCard title="Backups" description="Nightly snapshots of the database on the Mac mini.">
-        <p className="m-0 text-muted-foreground">Back up now and the list of snapshots arrive here soon. Admins only.</p>
-      </SectionCard>
-    ),
+    render: () => <BackupsSection />,
   },
 };
 
@@ -136,7 +131,7 @@ function SectionMenu({ admin }: { admin: boolean }) {
           <SectionLabel as="p" className="m-0 mx-3 mt-4 mb-1.5 border-t border-sidebar-border pt-3.5">
             Server · admins only
           </SectionLabel>
-          {item("backups")}
+          {item("backups", <BackupHealthBadge />)}
         </>
       )}
       <p className="m-0 mx-3 mt-3.5 text-xs text-muted-foreground">
@@ -151,7 +146,7 @@ const rowLink =
 const groupBox = "flex flex-col overflow-hidden rounded-xl border border-border bg-card";
 
 /** A phone row: the section's name, a short summary and a chevron. */
-function Row({ id, value }: { id: SectionId; value?: string }) {
+function Row({ id, value }: { id: SectionId; value?: ReactNode }) {
   return (
     <Link to={sectionPath(id)} className={rowLink}>
       <span className="flex-1">{SECTIONS[id].label}</span>{" "}
@@ -198,7 +193,7 @@ function PhoneList({ admin }: { admin: boolean }) {
               Server · admins only
             </SectionLabel>
             <div className={groupBox}>
-              <Row id="backups" />
+              <Row id="backups" value={<BackupHealthValue />} />
             </div>
           </>
         )}
