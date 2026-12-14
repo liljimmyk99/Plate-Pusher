@@ -26,6 +26,9 @@ const (
 var (
 	maxEditSteps     = 100
 	maxEditSnapshots = 200_000
+	// maxEditedPayload caps the stored rows of an import an edit may grow to:
+	// a short Amount can expand into many sets on every selected row.
+	maxEditedPayload = 16 << 20
 )
 
 // RowChanges are the cells an edit sets, in the import grammar. A nil field is
@@ -187,10 +190,10 @@ func rowIndex(rows []imports.Parsed) map[int]int {
 func stillWithProblem(p imports.Parsed) bool { return p.Problem != "" && !p.Skipped }
 
 // saveRows stores the rows of an import in review and its skipped count.
-func saveRows(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored) error {
+func saveRows(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored) (int, error) {
 	payload, err := json.Marshal(importPayload{Rows: rec.Rows, DateHint: rec.DateHint, RoutineHint: rec.RoutineHint, Pasted: rec.Pasted})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	skipped := 0
 	for _, p := range rec.Rows {
@@ -200,7 +203,7 @@ func saveRows(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored) e
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE imports SET payload = ?, skipped_rows = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'review'`,
 		string(payload), skipped, nowTS(), rec.ID, userID)
-	return err
+	return len(payload), err
 }
 
 // applyToRows runs an action on the named rows in one transaction and records
@@ -253,8 +256,12 @@ func applyToRows(ctx context.Context, db *sql.DB, userID, id int64, action strin
 		if err := addStep(ctx, tx, userID, id, action, names, before); err != nil {
 			return res, err
 		}
-		if err := saveRows(ctx, tx, userID, rec); err != nil {
+		size, err := saveRows(ctx, tx, userID, rec)
+		if err != nil {
 			return res, err
+		}
+		if action == editActionEdit && size > maxEditedPayload {
+			return res, badRequest("import_too_large", "That edit would make the import too large. Use fewer sets or change fewer rows.")
 		}
 	}
 	if res.History, err = historyState(ctx, tx, userID, id); err != nil {
@@ -414,7 +421,7 @@ func swapStep(ctx context.Context, db *sql.DB, userID, id int64, redo bool) (Edi
 		string(other), !redo, stepID, userID); err != nil {
 		return res, err
 	}
-	if err := saveRows(ctx, tx, userID, rec); err != nil {
+	if _, err := saveRows(ctx, tx, userID, rec); err != nil {
 		return res, err
 	}
 	if res.History, err = historyState(ctx, tx, userID, id); err != nil {

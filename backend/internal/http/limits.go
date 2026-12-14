@@ -99,7 +99,8 @@ func expensiveRoute(r *http.Request) bool {
 	case http.MethodPost:
 		return p == "/v1/admin/users" || p == "/v1/imports" ||
 			(strings.HasPrefix(p, "/v1/admin/users/") && strings.HasSuffix(p, "/password")) ||
-			(strings.HasPrefix(p, "/v1/imports/") && (strings.HasSuffix(p, "/commit") || strings.HasSuffix(p, "/undo")))
+			(strings.HasPrefix(p, "/v1/imports/") && (strings.HasSuffix(p, "/commit") ||
+				(strings.HasSuffix(p, "/undo") && !strings.HasSuffix(p, "/edits/undo"))))
 	case http.MethodGet:
 		return strings.HasPrefix(p, "/v1/exports/")
 	}

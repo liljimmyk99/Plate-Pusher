@@ -302,3 +302,20 @@ func TestRowEditsAreScopedToTheUser(t *testing.T) {
 		t.Fatalf("%+v %v", h, err)
 	}
 }
+
+func TestEditThatGrowsTheImportTooLargeIsRefused(t *testing.T) {
+	was := maxEditedPayload
+	t.Cleanup(func() { maxEditedPayload = was })
+	ctx := context.Background()
+	f := newImportFixture(t)
+	rec := upload(t, f.h, f.u, importFile)
+	maxEditedPayload = 1
+	_, err := EditImportRows(ctx, f.h.db, f.u, rec.ID, []int{rec.Rows[0].Row.Line}, RowChanges{Amount: ptr("9x9")})
+	var re *RuleError
+	if !errors.As(err, &re) || re.Code != "import_too_large" {
+		t.Fatalf("err = %v", err)
+	}
+	if got := rowsOf(t, f, rec.ID)[0]; got.Edited {
+		t.Fatalf("row was changed: %+v", got)
+	}
+}

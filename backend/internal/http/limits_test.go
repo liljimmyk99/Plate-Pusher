@@ -141,6 +141,17 @@ func TestExpensiveRoutesHaveATighterLimit(t *testing.T) {
 	notLimited(a.send("POST", "/v1/admin/users/2/password", tokAdmin, "", nil, 0))
 }
 
+func TestEditUndoIsNotAnExpensiveRoute(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/v1/imports/1/undo": true, "/v1/imports/1/commit": true,
+		"/v1/imports/1/edits/undo": false, "/v1/imports/1/edits/redo": false,
+	} {
+		if got := expensiveRoute(httptest.NewRequest("POST", path, nil)); got != want {
+			t.Errorf("%s = %v, want %v", path, got, want)
+		}
+	}
+}
+
 func wantOK(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
 	if rec.Code != http.StatusOK {
