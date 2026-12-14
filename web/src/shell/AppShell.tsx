@@ -20,6 +20,7 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const mainRef = useMainFocusOnNavigation();
   useSettingsShortcut();
+  useSearchShortcut();
 
   const onOpenChange = (open: boolean) => {
     setCollapsed(!open);
@@ -100,19 +101,21 @@ function PhoneTopBar() {
 
 /**
  * After moving to another page, focus its heading so keyboard and screen
- * reader users land on the new content. Not on first load.
+ * reader users land on the new content. Not on first load, nor when the
+ * navigation asked the page to focus something itself ("/" to Search).
  */
 function useMainFocusOnNavigation() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const previous = useRef(pathname);
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (previous.current === pathname) return;
     previous.current = pathname;
+    if ((state as { focus?: boolean } | null)?.focus) return;
     const main = mainRef.current;
     (main?.querySelector<HTMLElement>("h1[tabindex]") ?? main)?.focus();
-  }, [pathname]);
+  }, [pathname, state]);
 
   return mainRef;
 }
@@ -126,6 +129,30 @@ function useSettingsShortcut() {
       if (!(event.metaKey || event.ctrlKey)) return;
       event.preventDefault();
       navigate(SETTINGS_PATH);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navigate]);
+}
+
+/** Typing in a field, or with a dialog or menu open: keys belong there. */
+function typingOrModal(target: EventTarget | null): boolean {
+  const el = target instanceof Element ? target : null;
+  if (el?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return true;
+  return document.querySelector("[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']") !== null;
+}
+
+/** "/" jumps to Search with the box focused (use case 20). */
+function useSearchShortcut() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (typingOrModal(event.target)) return;
+      event.preventDefault();
+      const box = document.getElementById("search-q");
+      if (box) box.focus();
+      else navigate("/search", { state: { focus: true } });
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { errorMessage, unwrap, useExercisePage, useLibMutation, useMuscleGroups, type Exercise, type ExercisePageData, type Variation } from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
@@ -60,7 +60,28 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  // `?variation=` (a search result) moves to that variation, archived or not.
+  const [params] = useSearchParams();
+  const linked = exercise.variations.find((v) => v.id === params.get("variation"));
+  const { key: locationKey } = useLocation();
+  const linkedKey = linked ? `${locationKey}:${linked.id}` : null;
+  const [showArchived, setShowArchived] = useState(Boolean(linked?.archived));
+  const [seenLink, setSeenLink] = useState(linkedKey);
+  if (seenLink !== linkedKey) {
+    setSeenLink(linkedKey);
+    if (linked?.archived) setShowArchived(true);
+  }
+  const linkedId = linked?.id;
+  useEffect(() => {
+    if (!linkedId) return;
+    // After the shell focuses the page heading on navigation, as below.
+    const t = setTimeout(() => {
+      const group = document.getElementById(`variation-${linkedId}`);
+      group?.focus({ preventScroll: true });
+      group?.scrollIntoView?.({ block: "start" });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [linkedId, locationKey]);
   const primary = groups.find((g) => g.id === exercise.primary_muscle_group_id)?.name ?? "";
   const tracking = exercise.tracking === "duration" ? "duration" : "weight × reps";
 
@@ -267,7 +288,13 @@ function VariationGroup({
     return unwrap(api.PUT("/v1/exercises/{id}/variations/order", { params: { path: { id: exercise.id } }, body: { ids } }));
   });
   return (
-    <div className="flex flex-col gap-2 border-l-2 pl-3.5" role="group" aria-label={`Variation ${variation.name}`}>
+    <div
+      id={`variation-${variation.id}`}
+      tabIndex={-1}
+      className="flex scroll-mt-4 flex-col gap-2 border-l-2 pl-3.5 focus:border-ring focus:outline-none"
+      role="group"
+      aria-label={`Variation ${variation.name}`}
+    >
       {name !== null ? (
         <form
           className="flex flex-wrap items-center gap-2"

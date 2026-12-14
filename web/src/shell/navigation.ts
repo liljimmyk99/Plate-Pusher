@@ -1,4 +1,4 @@
-import { ChartLine, Dumbbell, History, House, ListChecks, Upload, type LucideIcon } from "lucide-react";
+import { ChartLine, Dumbbell, History, House, ListChecks, Search, Upload, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   path: string;
@@ -35,6 +35,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "History",
     Icon: History,
     description: "Every workout you've logged, week by week. Coming in M2.",
+  },
+  {
+    path: "/search",
+    label: "Search",
+    Icon: Search,
+    description: "Find exercises, routines and workouts.",
   },
   {
     path: "/analytics",
