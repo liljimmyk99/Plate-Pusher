@@ -9,7 +9,7 @@ import { Api, compose, createAccount } from "../support/stack";
 /** Runs `api backup now` in the stack and returns the file it wrote. */
 function backupNow(): { path: string; size: number } {
   const out = compose("exec", "-T", "api", "/api", "backup", "now");
-  const m = /wrote (\/backups\/plate-pusher-\d{8}T\d{6}Z\.db) \((\d+) bytes\)/.exec(out);
+  const m = /wrote (\/backups\/plate-pusher-\d{8}T\d{6}Z-manual\.db) \((\d+) bytes\)/.exec(out);
   if (!m) throw new Error(`unexpected backup output: ${out}`);
   return { path: m[1], size: Number(m[2]) };
 }
@@ -21,7 +21,8 @@ test("`api backup now` writes a snapshot and Status shows it", async ({ page }) 
   // The snapshot is a finished file in the backup folder; no temporary file is left.
   const files = listBackups();
   expect(files).toContain(snap.path.replace("/backups/", ""));
-  expect(files.every((f) => /^plate-pusher-\d{8}T\d{6}Z\.db$/.test(f))).toBe(true);
+  // Manual snapshots (`api backup now`, Settings → Backups) end in -manual; nightly ones don't.
+  expect(files.every((f) => /^plate-pusher-\d{8}T\d{6}Z(-manual)?\.db$/.test(f))).toBe(true);
   expect(files.length).toBeLessThanOrEqual(14);
 
   const api = await Api.as(admin);

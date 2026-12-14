@@ -27,6 +27,10 @@ services:
       PORT: "8080"
       DB_PATH: /data/plate-pusher.db
       BACKUP_DIR: /backups
+      # Made-up host folder and SSH name, so Settings → Backups shows the
+      # "Saved on the Mac mini to" path and the scp line (admin.spec.ts).
+      BACKUP_HOST_DIR: /srv/e2e-backups
+      BACKUP_SSH_HOST: e2e-host
       # Every test reaches the API from one Docker network address, so the
       # per-IP, per-user and per-username sign-in limits are raised. The
       # lock-out after 10 failures in a row keeps its production value

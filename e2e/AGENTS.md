@@ -82,6 +82,8 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M5 | Accessibility: axe (WCAG 2.0–2.2 A and AA) on sign-in and every main screen with each preset accent, and on the phone workout screen; keyboard focus always visible; set controls at least 48px tall | `a11y.spec.ts` |
 | Post-M5 | Sets to failure: a 3 × Failure routine logged with and without a count; importing `12x10xMax` and exporting it back | `failure.spec.ts` |
 | Post-M5 | Global search: an exercise and a variation (archived too) link to the exercise page; a routine and a finished workout are found by an exercise inside them ("Includes …"); every word must match; "/" focuses the box; `?q=` survives a reload; the no-results message; usable at phone width. `/search` with results is in the axe pass | `search.spec.ts`, `a11y.spec.ts` |
+| Post-M5 | Settings sections (#184): the section menu and deep links (an unknown section lands on Account); on `phone`, the grouped list opens each section with a way back; the weekly goal follows the account while accent and weight step stay on the device; add, rename and reorder muscle groups (deprecate and delete ask first); undo an import from Data after its confirm; members see no Server group and `/settings/backups` sends them to Account | `settings.spec.ts`, `muscle-groups.spec.ts` |
+| Post-M5 | Settings → Backups (admins only): **Back up now** shows its busy state, then "Saved on the Mac mini to" with the stack's `BACKUP_HOST_DIR` path and the `scp` line for `BACKUP_SSH_HOST`; the snapshot is listed as Manual and is in the API's `/backups`; the Server group on `phone`; a member gets `403` on `/v1/admin/backups` | `admin.spec.ts` |
 | Post-M5 | Import review edits: one bulk edit fixes several problem rows, skip with undo and redo, revert to file and undo it, the history sheet, the changes kept after reload; the import leaves the skipped row out and history shows the fixed sets | `import-edit.spec.ts` |
 
 ### Manual checklist (each gate)
@@ -92,6 +94,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 - Compare the built screens with the design canvas (root §1) at desktop and phone width (each gate).
 - Restore a backup to a fresh stack (M5).
 - Open the app on its own tailnet hostname from the phone and a laptop, with a valid certificate (M5).
+- Settings → Backups on the Mac mini with `BACKUP_GROUP_GID` set: Back up now, run the shown `scp` line from a Mac without `sudo`, and restore that file with `scripts/restore.sh` on a test stack; record it in `docs/backups.md`'s restore log (#183).
 
 ## Rules
 

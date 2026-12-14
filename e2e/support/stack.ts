@@ -13,7 +13,7 @@ import { request, type APIRequestContext } from "@playwright/test";
 /** The e2e stack; `E2E_BASE_URL` points the seed at another API (scripts/web.sh). */
 export const BASE_URL = process.env.E2E_BASE_URL ?? "https://localhost:18443";
 /** The same stack under a name that isn't `localhost`, which gets HSTS. */
-export const HSTS_URL = "https://plate-pusher.localhost:18443";
+export const HSTS_URL = BASE_URL.replace("//localhost:", "//plate-pusher.localhost:");
 const E2E_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** `docker compose ...` for this stack (project plate-pusher-e2e). */

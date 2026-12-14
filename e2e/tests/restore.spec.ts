@@ -24,7 +24,7 @@ test("a snapshot restores the data and sign-in as they were", async ({ page }) =
   await keptApi.dispose();
 
   const out = compose("exec", "-T", "api", "/api", "backup", "now");
-  const snapshot = /\/backups\/(plate-pusher-\d{8}T\d{6}Z\.db)/.exec(out)![1];
+  const snapshot = /\/backups\/(plate-pusher-\d{8}T\d{6}Z-manual\.db)/.exec(out)![1];
 
   // After the snapshot: a new account, and a change to the kept one's data.
   const later = createAccount("later");
