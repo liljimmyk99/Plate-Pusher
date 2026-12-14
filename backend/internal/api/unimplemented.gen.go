@@ -20,6 +20,18 @@ func (Unimplemented) GetHealth(context.Context, GetHealthRequestObject) (GetHeal
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListAdminBackups(context.Context, ListAdminBackupsRequestObject) (ListAdminBackupsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) StartAdminBackup(context.Context, StartAdminBackupRequestObject) (StartAdminBackupResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) StreamAdminBackupEvents(context.Context, StreamAdminBackupEventsRequestObject) (StreamAdminBackupEventsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) GetAdminStatus(context.Context, GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error) {
 	return nil, ErrNotImplemented
 }
