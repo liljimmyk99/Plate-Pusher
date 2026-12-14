@@ -96,7 +96,7 @@ function History({ variant }: { variant: Variant }) {
   if (history.isError) return <LoadError message={errorMessage(history.error)} onRetry={() => void history.refetch()} />;
   if (!history.data) return <LoadingSection label="history" />;
   const items = history.data.pages.flatMap((p) => p.items);
-  if (items.length === 0) return <p className="m-0 text-sm text-muted-foreground">Planned · no history yet.</p>;
+  if (items.length === 0) return <p className="m-0 text-sm text-muted-foreground">Planned · no history yet</p>;
   return (
     <div className="flex flex-col gap-2">
       <ul aria-label={`${nameOf(variant)} history`} className="m-0 flex list-none flex-col gap-2 p-0">

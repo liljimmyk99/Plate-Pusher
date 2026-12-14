@@ -210,7 +210,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
             )}
           </div>
         ) : (
-          <p className="m-0 text-meta text-muted-foreground">Off: the file is only logged as workouts.</p>
+          <p className="m-0 text-meta text-muted-foreground">Off: the file is only logged as workouts</p>
         )}
       </SectionCard>
 
@@ -242,7 +242,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
       )}
 
       {matched.length > 0 && (
-        <SectionCard title="Matched exercises" description="Found in your library by name or saved alias.">
+        <SectionCard title="Matched exercises" description="Found in your library by name or saved alias">
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {matched.map((n) => (
               <li key={n.name} aria-label={n.name} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">

@@ -33,7 +33,7 @@ describe("Deviations", () => {
     const { user, api } = setup();
     await user.click(await screen.findByRole("button", { name: "Entry menu, Bench Press" }));
     await user.click(await screen.findByRole("menuitem", { name: "Skip" }));
-    expect(await screen.findByText("Skipped.")).toBeInTheDocument();
+    expect(await screen.findByText("Skipped")).toBeInTheDocument();
     expect(api.called("POST", "/v1/workouts/w1/entries/e1/skip")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Entry menu, Bench Press" }));
     await user.click(await screen.findByRole("menuitem", { name: "Undo skip" }));

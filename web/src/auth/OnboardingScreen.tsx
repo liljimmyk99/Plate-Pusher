@@ -79,7 +79,7 @@ export function OnboardingScreen() {
           <h2 id="goal-heading" className="m-0 text-base font-semibold">
             Weekly workout goal
           </h2>
-          <p className="m-0 text-sm text-muted-foreground">Your streak counts weeks that hit this goal.</p>
+          <p className="m-0 text-sm text-muted-foreground">Your streak counts weeks that hit this goal</p>
           <GoalStepper value={goal} onChange={setGoal} labelledBy="goal-heading" />
         </section>
         {done.isError && <ErrorAlert>{errorMessage(done.error)}</ErrorAlert>}

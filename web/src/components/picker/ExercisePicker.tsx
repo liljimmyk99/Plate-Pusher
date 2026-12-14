@@ -67,7 +67,7 @@ export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPic
             ))}
           </div>
         ))}
-        {exercises.isSuccess && sections.length === 0 && <p className="m-0 text-sm text-muted-foreground">No exercises match.</p>}
+        {exercises.isSuccess && sections.length === 0 && <p className="m-0 text-sm text-muted-foreground">No exercises match</p>}
       </div>
       <Button variant="outline" className="border-dashed" onClick={() => setCreating(true)}>
         <Plus aria-hidden /> Can't find it? New exercise

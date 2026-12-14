@@ -14,7 +14,7 @@ export function StatusTab() {
   return (
     <SectionCard
       title="Status"
-      description="Read from the running server."
+      description="Read from the running server"
       action={
         <Button variant="outline" onClick={() => void status.refetch()} disabled={status.isFetching}>
           <RefreshCw aria-hidden="true" />

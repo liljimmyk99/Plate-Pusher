@@ -69,7 +69,7 @@ function Tiles({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
 function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
   const groups = weekly.weeks.at(-1)?.muscle_groups ?? [];
   return (
-    <SectionCard title="Muscle groups" description="This week's volume by primary muscle group, and weekly streaks.">
+    <SectionCard title="Muscle groups" description="This week's volume by primary muscle group, and weekly streaks">
       <BarChart
         horizontal
         title="Volume by muscle group this week"
@@ -143,7 +143,7 @@ function Progression() {
       {exercises.isError ? (
         <LoadError message={errorMessage(exercises.error)} onRetry={() => void exercises.refetch()} />
       ) : list.length === 0 ? (
-        <p className="m-0 text-muted-foreground">{exercises.isPending ? "Loading…" : "No exercises yet."}</p>
+        <p className="m-0 text-muted-foreground">{exercises.isPending ? "Loading…" : "No exercises yet"}</p>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-3">
@@ -207,7 +207,7 @@ function Progression() {
               note={assisted ? "No estimated 1RM for assisted exercises" : duration ? "No estimated 1RM for timed exercises" : undefined}
             />
           ) : !chosen ? (
-            <p className="m-0 text-muted-foreground">No workouts of this exercise yet.</p>
+            <p className="m-0 text-muted-foreground">No workouts of this exercise yet</p>
           ) : !prog.data ? (
             prog.isError ? <LoadError message={errorMessage(prog.error)} onRetry={() => void prog.refetch()} /> : <LoadingSection label="progression" />
           ) : (
@@ -264,7 +264,7 @@ export function AnalyticsPage() {
         <>
           <Tiles freq={freq.data} weekly={weekly.data} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SectionCard title="Workouts per week" description={`The last ${WEEKS} weeks against your goal; this week is lighter.`}>
+            <SectionCard title="Workouts per week" description={`The last ${WEEKS} weeks against your goal; this week is lighter`}>
               <BarChart
                 title="Workouts per week"
                 valueHeader="Workouts"
@@ -279,7 +279,7 @@ export function AnalyticsPage() {
                 reference={{ value: freq.data.goal, label: `Goal: ${freq.data.goal} a week` }}
               />
             </SectionCard>
-            <SectionCard title="Weekly volume and reps" description="Bodyweight counts added weight only; assisted and timed sets add no volume.">
+            <SectionCard title="Weekly volume and reps" description="Bodyweight counts added weight only; assisted and timed sets add no volume">
               <div className="flex flex-col gap-6">
                 <LineChart
                   title="Volume per week"

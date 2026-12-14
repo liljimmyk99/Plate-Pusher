@@ -194,7 +194,7 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
 
         {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-3">
-          {!canSave && <p className="m-0 mr-auto text-meta text-muted-foreground">Save turns on once there's a name and at least one item.</p>}
+          {!canSave && <p className="m-0 mr-auto text-meta text-muted-foreground">Save turns on once there's a name and at least one item</p>}
           {routine && (
             <>
               <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>

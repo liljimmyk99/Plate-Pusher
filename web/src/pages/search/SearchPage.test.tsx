@@ -47,14 +47,14 @@ describe("Search page", () => {
 
   it("searches once typing rests, and searches nothing while empty", async () => {
     const { user, api } = render("/search");
-    expect(screen.getByText("Search your exercises, routines and workouts.")).toBeInTheDocument();
+    expect(screen.getByText("Search your exercises, routines and workouts")).toBeInTheDocument();
     expect(box()).toHaveAttribute("maxlength", "100");
     await user.type(box(), "curl");
     await screen.findByRole("region", { name: "Exercises (1)" });
     expect(api.called("GET", "/v1/search").map((c) => c.query.get("q"))).toEqual(["curl"]);
 
     await user.clear(box());
-    await screen.findByText("Search your exercises, routines and workouts.");
+    await screen.findByText("Search your exercises, routines and workouts");
   });
 
   it("follows the URL when the sidebar link clears it", async () => {

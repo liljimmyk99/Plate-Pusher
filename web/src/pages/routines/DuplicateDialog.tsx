@@ -38,7 +38,7 @@ export function DuplicateDialog({
         >
           <DialogHeader>
             <DialogTitle>{`Duplicate ${routine.name}`}</DialogTitle>
-            <DialogDescription>The copy gets the same items and its own created and modified dates.</DialogDescription>
+            <DialogDescription>The copy gets the same items and its own created and modified dates</DialogDescription>
           </DialogHeader>
           <StackedLabel>
             Name

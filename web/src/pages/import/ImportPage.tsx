@@ -142,7 +142,7 @@ function PastImports() {
   const [confirm, setConfirm] = useState<ImportSummary | null>(null);
 
   return (
-    <SectionCard title="Past imports" description="Undo removes the workouts an import added, and the exercises it created that nothing else uses.">
+    <SectionCard title="Past imports" description="Undo removes the workouts an import added, and the exercises it created that nothing else uses">
       {imports.isPending ? (
         <LoadingSection label="imports" rows={2} />
       ) : imports.isError ? (

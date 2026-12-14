@@ -94,7 +94,7 @@ export function ChangePasswordForm({
       {input("repeat", "Repeat new password", repeat, setRepeat, "new-password")}
 
       <PasswordRequirements rules={checks} />
-      <p className="m-0 text-meta text-muted-foreground">Changing your password signs you out on your other devices.</p>
+      <p className="m-0 text-meta text-muted-foreground">Changing your password signs you out on your other devices</p>
 
       <div className="flex justify-end gap-2.5">
         {secondary}

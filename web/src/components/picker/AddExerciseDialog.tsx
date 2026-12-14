@@ -21,7 +21,7 @@ export function AddExerciseDialog({
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Pick the exercise, then which variation and scheme.</DialogDescription>
+          <DialogDescription>Pick the exercise, then which variation and scheme</DialogDescription>
         </DialogHeader>
         {open && (
           <ExercisePicker

@@ -103,7 +103,7 @@ export function EntryMenu({ workoutId, entry }: { workoutId: string; entry: Work
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{`Note for ${name}`}</DialogTitle>
-            <DialogDescription>Saved with this workout only.</DialogDescription>
+            <DialogDescription>Saved with this workout only</DialogDescription>
           </DialogHeader>
           <Textarea aria-label="Note" value={note} maxLength={4000} onChange={(e) => setNote(e.target.value)} />
           <DialogFooter>
@@ -202,7 +202,7 @@ function ReorderSheet({ workout, onClose }: { workout: Workout; onClose: () => v
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Reorder</SheetTitle>
-          <SheetDescription>Changes this workout only; the routine keeps its order.</SheetDescription>
+          <SheetDescription>Changes this workout only; the routine keeps its order</SheetDescription>
         </SheetHeader>
         <ol aria-label="Order" className="m-0 flex list-none flex-col gap-2 px-4 py-0">
           {order.map((e, i) => (
