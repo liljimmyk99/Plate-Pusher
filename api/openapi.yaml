@@ -49,6 +49,8 @@ security:
   - bearerAuth: []
 
 tags:
+  - name: search
+    description: One search over exercises, routines and finished workouts.
   - name: system
     description: Health check. No auth.
   - name: auth
@@ -1892,6 +1894,42 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/search:
+    get:
+      tags: [search]
+      operationId: search
+      summary: Search exercises, routines and workouts
+      description: |
+        Case-insensitive. `q` is split on white space and every word must appear somewhere in an item's searched text.
+        - **Exercises** (archived ones included): name, aliases, how-to notes, variation names and variation notes.
+          `matched_variations` lists the variations that, together with the exercise's name and aliases, hold every word,
+          and whose own name or notes hold at least one.
+        - **Routines:** name, notes, group name, superset names, and the exercises and variations in their items.
+        - **Workouts** (finished only): routine name ("Empty workout" without one), workout and entry notes, and the
+          exercises and variations of the entries that were done (not skipped, and not the swapped-out variant).
+
+        `matched_in` is null when the item's own text (for a workout or routine: its name and notes) holds every word;
+        otherwise it names the first exercise · variation that holds one of them.
+        Exercises and routines are all returned, ordered by name. Workouts are newest first, 20 from `workouts_offset`,
+        with `workout_total` matching in all.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: workouts_offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResults' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/imports/template:
     get:
       tags: [imports]
@@ -3301,6 +3339,58 @@ components:
           minimum: 0
           description: Finished workouts that week, whatever the filters.
         goal: { type: integer, minimum: 1, maximum: 7 }
+    SearchResults:
+      type: object
+      required: [exercises, routines, workouts, workout_total]
+      properties:
+        exercises:
+          type: array
+          items: { $ref: '#/components/schemas/SearchExercise' }
+        routines:
+          type: array
+          items: { $ref: '#/components/schemas/SearchRoutine' }
+        workouts:
+          type: array
+          items: { $ref: '#/components/schemas/SearchWorkout' }
+        workout_total: { type: integer, minimum: 0 }
+    SearchExercise:
+      type: object
+      required: [id, name, archived, matched_variations]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        archived: { type: boolean }
+        matched_variations:
+          type: array
+          items: { $ref: '#/components/schemas/SearchVariation' }
+    SearchVariation:
+      type: object
+      required: [id, name, archived]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        archived: { type: boolean }
+    SearchRoutine:
+      type: object
+      required: [id, name, group_name, matched_in]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        group_name: { type: [string, 'null'] }
+        matched_in:
+          type: [string, 'null']
+          description: The exercise · variation that matched, when the name and notes alone didn't.
+          examples: ['Curl · Incline bench']
+    SearchWorkout:
+      type: object
+      required: [id, routine_name, date, matched_in]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        routine_name:
+          type: [string, 'null']
+          description: Null for an empty workout.
+        date: { $ref: '#/components/schemas/Date' }
+        matched_in: { type: [string, 'null'] }
     WorkoutPage:
       type: object
       required: [items, weeks, next_cursor]

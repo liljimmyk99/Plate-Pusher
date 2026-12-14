@@ -174,6 +174,11 @@ Rules:
     - A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups, so analytics don't shift. A source's how-to notes become its variations' notes.
     - Source names and their aliases become aliases of the new exercise, so imports still match them. The source exercises are removed.
     - The sources must share tracking and load type. The dialog warns that **a merge can't be undone** before it runs.
+20. **Search** everything from one box, on its own page in the sidebar ("/" jumps to it). Results are exercises, routines and workouts. Matching ignores case, and every word typed must be found somewhere in the item ("incline curl" finds Curl · Incline bench).
+    - **Exercises:** name, aliases, how-to notes, and variation names and notes. Matching variations are listed under their exercise. Archived ones are included and marked.
+    - **Routines:** name, notes, group name, and the exercises and variations in them, including superset names and members.
+    - **Workouts** (finished only): routine name ("Empty workout" without one), workout and entry notes, and the exercises and variations logged (never skipped or swapped-out ones). Newest first, 20 at a time.
+    - A result found through its contents says why ("Includes Curl · Incline bench"). Muscle group names and dates aren't searched, and there are no filters or editing from results.
 
 ## 7. Scope
 
@@ -248,7 +253,7 @@ Rules:
 - **SQLite** (decided 2026-11-26): WAL mode, `modernc.org/sqlite` (pure Go, no CGO), per-connection pragmas in the DSN (`foreign_keys(1)`, `busy_timeout(5000)`, `synchronous(NORMAL)`, `journal_mode(WAL)`), a small in-house migration runner on `embed.FS` that runs on API startup and as a `migrate` subcommand (same as Penny Pincher). Keep SQL plain so a later move to Postgres stays possible.
 - **Web UI: shadcn/ui** on Tailwind CSS v4, `new-york` style, components owned in `web/src/components/ui/` (same as Penny Pincher).
 - **Visual design: "Forge"** (decided 2026-11-26), per the design canvas (§1): a near-black, blue-tinted dark theme; **orange is the action colour** (main buttons, Done, progress, streaks, PRs) and **blue is information** (targets, the target prompt, charts, links, focus rings). Headings Space Grotesk, body Inter, shorthand and numbers in code JetBrains Mono. Tokens are in `web/AGENTS.md`. **Dark only:** there is no light theme and no theme setting (decided 2026-11-26).
-- **Navigation** (decided 2026-11-26): the sidebar holds Today, Routines, Exercises, History, Analytics and Import. **Settings and Admin live in the profile menu** at the bottom left (avatar, display name, role), with Sign out.
+- **Navigation** (decided 2026-11-26): the sidebar holds Today, Routines, Exercises, History, Search, Analytics and Import (Search added 2026-12-14). **Settings and Admin live in the profile menu** at the bottom left (avatar, display name, role), with Sign out.
 - **Accent colour** (decided 2026-11-26): Orange (default), Blue, Green, Red or a custom hex, saved **per device in localStorage**. It drives `--primary` and `--chart-1`; button text switches to black or white for contrast. Red moves destructive actions to an outlined style, and Blue moves the info colour to teal, so roles stay distinct.
 - **Charts are hand-built** React/SVG components on the design tokens, no charting library (same as Penny Pincher). Revisit only if line charts prove painful, and record the change here.
 - **Plan vs log** (decided 2026-11-26): one variant per exercise, variation, context, style and scheme, each with its own target load; logs never change retroactively (§5).
