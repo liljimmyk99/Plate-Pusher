@@ -82,7 +82,7 @@ export function SupersetView({
             const last = lastTimeLabel(entry.last_sets.filter((s) => s.variant_id === v.id), v.load);
             const note = variationNote(v);
             return (
-              <div key={v.id} className="flex flex-col gap-2 rounded-xl border bg-card p-3">
+              <div key={v.id} className="flex flex-col gap-2 rounded-xl border bg-card p-2 sm:p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-semibold">{`${letter} · ${v.exercise_name}${note ? ` · ${note}` : ""}`}</span>
                   {v.style === "drop" ? (
