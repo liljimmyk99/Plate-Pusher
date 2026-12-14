@@ -4,7 +4,7 @@
  * exercises, variants and aliases, so committing or undoing one refreshes
  * every query that shows them.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { useApi } from "./context";
 import { analyticsKey } from "./analytics";
@@ -23,6 +23,8 @@ export type ImportCommit = Schemas["ImportCommit"];
 export type ImportUndoPreview = Schemas["ImportUndoPreview"];
 export type ImportRowChanges = Schemas["ImportRowChanges"];
 export type ImportRowsResult = Schemas["ImportRowsResult"];
+export type ImportEditHistory = Schemas["ImportEditHistory"];
+export type ImportEditAction = Schemas["ImportEditAction"];
 
 export const importsKey = ["imports"] as const;
 export const importKey = (id: string) => [...importsKey, "one", id] as const;
@@ -66,13 +68,72 @@ export function useUploadImport() {
   });
 }
 
+const editsKey = (id: string) => [...importKey(id), "edits"] as const;
+/** Every change to a review's rows runs under this key, so the page can wait for it. */
+const rowsMutationKey = (id: string) => ["import-rows", id] as const;
+
+/** Stores the review a row change answered with, and marks the history list stale. */
+function useApplyRowsResult(id: string) {
+  const queryClient = useQueryClient();
+  return (res: ImportRowsResult) => {
+    queryClient.setQueryData(importKey(id), res.review);
+    return queryClient.invalidateQueries({ queryKey: editsKey(id), exact: true });
+  };
+}
+
 /** Sets the given cells on rows during review; the answer carries the review, read again. */
 export function useEditImportRows(id: string) {
   const api = useApi();
-  const queryClient = useQueryClient();
+  const apply = useApplyRowsResult(id);
   return useMutation({
+    mutationKey: rowsMutationKey(id),
     mutationFn: (body: Schemas["ImportRowsEdit"]) => unwrap(api.POST("/v1/imports/{id}/rows/edit", { params: { path: { id } }, body })),
-    onSuccess: (res) => queryClient.setQueryData(importKey(id), res.review),
+    onSuccess: (res) => void apply(res),
+  });
+}
+
+/** Skip, restore or revert the named rows, or undo or redo the latest step. */
+export type ImportRowsAction = { action: "skip" | "restore" | "revert"; lines: number[] } | { action: "undo" | "redo" };
+
+export function useImportRowsAction(id: string) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const apply = useApplyRowsResult(id);
+  return useMutation({
+    mutationKey: rowsMutationKey(id),
+    mutationFn: (v: ImportRowsAction) => {
+      const params = { path: { id } };
+      switch (v.action) {
+        case "skip":
+          return unwrap(api.POST("/v1/imports/{id}/rows/skip", { params, body: { lines: v.lines } }));
+        case "restore":
+          return unwrap(api.POST("/v1/imports/{id}/rows/restore", { params, body: { lines: v.lines } }));
+        case "revert":
+          return unwrap(api.POST("/v1/imports/{id}/rows/revert", { params, body: { lines: v.lines } }));
+        case "undo":
+          return unwrap(api.POST("/v1/imports/{id}/edits/undo", { params }));
+        case "redo":
+          return unwrap(api.POST("/v1/imports/{id}/edits/redo", { params }));
+      }
+    },
+    onSuccess: (res) => void apply(res),
+    // Another tab may have changed the review; read it again.
+    onError: () => void queryClient.invalidateQueries({ queryKey: importKey(id) }),
+  });
+}
+
+/** Whether a change to the review's rows is on its way. */
+export function useImportRowsBusy(id: string): boolean {
+  return useIsMutating({ mutationKey: rowsMutationKey(id) }) > 0;
+}
+
+/** The review's steps, newest first; fetched only while the history is open. */
+export function useImportEdits(id: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: editsKey(id),
+    enabled,
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/imports/{id}/edits", { params: { path: { id } }, signal })),
   });
 }
 

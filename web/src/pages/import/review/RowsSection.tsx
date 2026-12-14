@@ -1,19 +1,38 @@
 import { useState } from "react";
-import type { ImportReview } from "@/api";
+import { errorMessage, useImportRowsAction, useImportRowsBusy, type ImportReview, type ImportRowsAction, type ImportRowsResult } from "@/api";
+import { ErrorAlert } from "@/components/LoadError";
 import { SectionCard } from "@/components/SectionCard";
 import { EditRowsDialog } from "./EditRowsDialog";
+import { HistoryControls } from "./HistoryControls";
 import { RowFilters } from "./RowFilters";
 import { RowsTable } from "./RowsTable";
 import { filterRows, selectRows, toggleLine, toggleRows, type Selection, type StatusFilter } from "./selection";
 import { SelectionBar } from "./SelectionBar";
 
-/** The review's rows: filter, search, select, and edit one or many. */
+const DONE: Record<ImportRowsAction["action"], (rows: string) => string> = {
+  skip: (rows) => `Skipped ${rows}.`,
+  restore: (rows) => `Restored ${rows}.`,
+  revert: (rows) => `Reverted ${rows} to the file.`,
+  undo: (rows) => `Undone: ${rows} changed back.`,
+  redo: (rows) => `Redone: ${rows} changed again.`,
+};
+
+function outcome(action: ImportRowsAction["action"], res: ImportRowsResult): string {
+  if (res.changed === 0) return "No rows needed changing.";
+  const n = res.still_with_problems;
+  const problems = action === "skip" || n === 0 ? "" : ` ${n} ${n === 1 ? "has a problem" : "have problems"}.`;
+  return DONE[action](`${res.changed} row${res.changed === 1 ? "" : "s"}`) + problems;
+}
+
+/** The review's rows: filter, search, select, edit, skip, revert, and undo. */
 export function RowsSection({ review }: { review: ImportReview }) {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState<Selection>(new Set<number>());
   const [editing, setEditing] = useState<readonly number[] | null>(null); // the lines in the dialog
   const [announcement, setAnnouncement] = useState("");
+  const rowsAction = useImportRowsAction(review.import.id);
+  const busy = useImportRowsBusy(review.import.id);
   const shown = filterRows(review.rows, status, search);
   const shownSelected = shown.filter((r) => selection.has(r.line)).length;
   const editRows = editing ? review.rows.filter((r) => editing.includes(r.line)) : [];
@@ -23,13 +42,26 @@ export function RowsSection({ review }: { review: ImportReview }) {
     setAnnouncement("");
   }
 
+  function run(v: ImportRowsAction) {
+    setAnnouncement(""); // so the same message twice is announced twice
+    rowsAction.mutate(v, { onSuccess: (res) => setAnnouncement(outcome(v.action, res)) });
+  }
+  const runSelected = (action: "skip" | "restore" | "revert") => run({ action, lines: [...selection] });
+
   return (
     <SectionCard
       title="Rows"
-      description="Each line of your file beside how it was read. Edit any that are wrong. Rows with a problem are not imported."
+      description="Each line of your file beside how it was read. Edit any that are wrong, or skip any to leave out. Skipped rows and rows with a problem are not imported."
       flush
     >
       <div className="flex flex-col gap-3 px-5">
+        <HistoryControls
+          importId={review.import.id}
+          history={review.history}
+          busy={busy}
+          onUndo={() => run({ action: "undo" })}
+          onRedo={() => run({ action: "redo" })}
+        />
         <RowFilters rows={review.rows} status={status} search={search} onStatus={setStatus} onSearch={setSearch} />
         <SelectionBar
           count={selection.size}
@@ -40,10 +72,16 @@ export function RowsSection({ review }: { review: ImportReview }) {
           onSelectMatching={() => select(selectRows(selection, shown))}
           onEdit={() => {
             setAnnouncement("");
+            rowsAction.reset();
             setEditing([...selection]);
           }}
+          busy={busy}
+          onSkip={() => runSelected("skip")}
+          onRestore={() => runSelected("restore")}
+          onRevert={() => runSelected("revert")}
           onClear={() => select(new Set())}
         />
+        {rowsAction.isError && <ErrorAlert>{errorMessage(rowsAction.error)}</ErrorAlert>}
       </div>
       <RowsTable
         rows={shown}
@@ -52,6 +90,7 @@ export function RowsSection({ review }: { review: ImportReview }) {
         onToggleShown={() => select(toggleRows(selection, shown))}
         onEdit={(line) => {
           setAnnouncement("");
+          rowsAction.reset();
           setEditing([line]);
         }}
       />
