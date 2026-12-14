@@ -119,15 +119,18 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
           </div>
         </div>
       )}
-      <dl aria-label="This week's numbers" className="m-0 mt-4 grid grid-cols-3 gap-2.5">
+      <dl aria-label="This week's numbers" className="m-0 mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {[
           ["Streak", streak === undefined ? "—" : `${streak} ${streak === 1 ? "week" : "weeks"}`],
           ["Volume", totals ? formatVolume(totals.volume) : "—"],
           ["Reps", totals ? formatCount(totals.reps) : "—"],
         ].map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-0.5 rounded-xl border bg-background px-3 py-2">
+          <div
+            key={label}
+            className={cn("flex min-w-0 flex-col gap-0.5 rounded-xl border bg-background px-3 py-2", label === "Streak" && "col-span-2 sm:col-span-1")}
+          >
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={cn("m-0 font-heading text-lg font-bold tabular-nums", label === "Streak" && streak ? "text-primary" : undefined)}>{value}</dd>
+            <dd className={cn("m-0 font-heading text-lg font-bold whitespace-nowrap tabular-nums", label === "Streak" && streak ? "text-primary" : undefined)}>{value}</dd>
           </div>
         ))}
       </dl>

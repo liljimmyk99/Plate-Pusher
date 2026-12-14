@@ -100,18 +100,18 @@ export function EntryView({
             onRemoveSegment={drafts.removeSegment}
           />
           <div className="flex gap-2">
-            <Button variant="outline" className="h-12 flex-1 border-dashed border-planned-border bg-transparent" onClick={drafts.addSet}>
+            <Button variant="outline" className="h-12 min-w-0 flex-1 px-2 border-dashed border-planned-border bg-transparent" onClick={drafts.addSet}>
               + Add set
             </Button>
             {drafts.rows.length > 0 && (
-              <Button variant="outline" className="h-12 flex-1 border-dashed border-planned-border bg-transparent" onClick={drafts.removeSet}>
+              <Button variant="outline" className="h-12 min-w-0 flex-1 px-2 border-dashed border-planned-border bg-transparent" onClick={drafts.removeSet}>
                 − Remove set
               </Button>
             )}
             {v.tracking === "weight_reps" && drafts.rows.length > 0 && (
               <Button
                 variant="outline"
-                className="h-12 flex-1 border-dashed border-drop-border bg-transparent text-drop-foreground"
+                className="h-12 min-w-0 flex-1 px-2 border-dashed border-drop-border bg-transparent text-drop-foreground"
                 onClick={drafts.addDrop}
               >
                 ↓ Add drop

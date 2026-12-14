@@ -45,7 +45,7 @@ export function SetRows({
   const timed = variant.tracking === "duration";
   const prefix = label ? `${label}, ` : "";
   return (
-    <ol aria-label={`${prefix}Sets`} className="m-0 flex list-none flex-col gap-2 p-0">
+    <ol aria-label={`${prefix}Sets`} className="@container m-0 flex list-none flex-col gap-2 p-0">
       {sets.map((s, i) => {
         const n = firstNumber + i;
         return (
@@ -82,8 +82,8 @@ export function SetRows({
             )}
           >
             {row.segments.map((seg, si) => (
-              <div key={si} className="flex items-center gap-1.5">
-                <span className="w-6 text-center font-bold text-muted-foreground tabular-nums" aria-hidden>
+              <div key={si} className="flex items-center gap-1">
+                <span className="w-5 shrink-0 text-center font-bold text-muted-foreground tabular-nums" aria-hidden>
                   {si === 0 ? n : "↳"}
                 </span>
                 {!timed && (
@@ -103,7 +103,7 @@ export function SetRows({
                       value={seg.weight}
                       disabled={busy}
                       onChange={(e) => onChange(row.key, replace(row.segments, si, { ...seg, weight: e.target.value }))}
-                      className="w-10 min-w-0 flex-1 border-0 bg-transparent text-center text-lg font-bold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
+                      className="w-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-center text-lg font-bold @max-[21rem]:text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
                     />
                     <Button
                       variant="ghost"
@@ -125,7 +125,7 @@ export function SetRows({
                   onChange={(e) => onChange(row.key, replace(row.segments, si, { ...seg, amount: e.target.value }))}
                   className={cn(
                     "h-[50px] rounded-[10px] border border-input bg-muted text-center text-lg font-bold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
-                    timed ? "min-w-0 flex-1" : "w-14",
+                    timed ? "min-w-0 flex-1" : "w-10 shrink-0",
                   )}
                 />
                 <FailureToggle
@@ -136,17 +136,17 @@ export function SetRows({
                 />
                 {si === 0 ? (
                   <Button
-                    className="h-[50px] w-16 text-[15px] font-bold"
+                    className="h-[50px] w-14 gap-1 px-1 text-[15px] font-bold"
                     disabled={busy}
                     aria-label={failed ? `Retry ${name}` : `Done, ${name}`}
                     onClick={() => onDone(row)}
                   >
-                    {busy ? "Saving" : failed ? <><RotateCw aria-hidden /> Retry</> : "Done"}
+                    {busy ? "Saving" : failed ? <><RotateCw aria-hidden className="size-3.5" /><span className="text-[13px]">Retry</span></> : "Done"}
                   </Button>
                 ) : (
                   <Button
                     variant="ghost"
-                    className="h-12 w-16 text-muted-foreground"
+                    className="h-12 w-14 text-muted-foreground"
                     aria-label={`Remove step ${si + 1}, ${name}`}
                     disabled={busy}
                     onClick={() => onRemoveSegment?.(row.key, si)}
