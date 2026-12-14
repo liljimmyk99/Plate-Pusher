@@ -65,6 +65,7 @@ Read the root `AGENTS.md` first. This folder holds the OpenAPI spec (`openapi.ya
   - `PUT imports/{id}/decisions` records, for each similar name, `same` (with the exercise id) or `different`, and for each new exercise a muscle group or an existing exercise to match. Start is `409 import_decisions_pending` until every similar name has an answer.
   - Starting an import saves an alias for every `same` answer.
   - `PUT imports/{id}/rows/{line}` fixes or changes one row during review (cells in the import grammar), reads it again and returns the live review; each row returns its `cells` and `edited`.
+  - `POST imports/{id}/rows/edit` sets the sent cells on the named lines; `…/rows/skip`, `/restore` and `/revert` take lines. `GET imports/{id}/edits` is the history, `POST …/edits/undo` and `/redo` walk it. Each write returns `{review, changed, still_with_problems, history}`.
 - `export`: `GET export.csv?from=&to=` (the workout log, one row per entry with Date · Routine · Name · Amount · Weight · Notes in the import grammar, weights as pounds text converted exactly from hundredths) and `GET export.json` (full backup: muscle groups, exercises with variations, variants, targets and aliases, supersets, routines, workouts; weights as integers). Both stream a file with `Content-Disposition: attachment`. `GET export/last` returns the time and kind of the last export.
 - `admin` (admins only): `GET`/`POST admin/users`, `POST admin/users/{id}/password`, `GET admin/status` (version, uptime, database size, last backup time and size)
 - `/healthz` (no auth)

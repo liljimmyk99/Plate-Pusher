@@ -17,6 +17,7 @@ const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
   exercises_created: 0,
   aliases_created: 0,
   routines_created: 0,
+  skipped_rows: 0,
   ...over,
 });
 
@@ -38,6 +39,7 @@ function review(over: Partial<ImportReview> = {}): ImportReview {
   return {
     import: summary(),
     needs_date: false,
+    history: { can_undo: false, can_redo: false },
     rows: [
       row(3, "| 2025-03-14 | Bench-Press | 3x10 | 135 |", "Bench-Press"),
       row(4, "| 2025-03-14 | Cable Fly | 3x12 | 30 |", "Cable Fly"),

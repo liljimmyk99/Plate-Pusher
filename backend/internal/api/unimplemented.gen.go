@@ -140,6 +140,34 @@ func (Unimplemented) CommitImport(context.Context, CommitImportRequestObject) (C
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) ListImportEdits(context.Context, ListImportEditsRequestObject) (ListImportEditsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RedoImportEdit(context.Context, RedoImportEditRequestObject) (RedoImportEditResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) UndoImportEdit(context.Context, UndoImportEditRequestObject) (UndoImportEditResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) EditImportRows(context.Context, EditImportRowsRequestObject) (EditImportRowsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RestoreImportRows(context.Context, RestoreImportRowsRequestObject) (RestoreImportRowsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) RevertImportRows(context.Context, RevertImportRowsRequestObject) (RevertImportRowsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) SkipImportRows(context.Context, SkipImportRowsRequestObject) (SkipImportRowsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UpdateImportRow(context.Context, UpdateImportRowRequestObject) (UpdateImportRowResponseObject, error) {
 	return nil, ErrNotImplemented
 }

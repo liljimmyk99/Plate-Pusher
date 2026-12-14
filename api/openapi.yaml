@@ -1971,7 +1971,7 @@ paths:
         Uploads a Markdown table (`.md`), `.xlsx` (first sheet) or `.csv` with **Name · Amount · Weight** columns and optional
         **Date**, **Routine** and **Notes**. Nothing is written to the log: the file is parsed and the review comes back
         with every row as it was parsed next to its raw line, how each exercise name matched, and any problem rows.
-        Any row can then be fixed during review with `PUT imports/{id}/rows/{line}`.
+        Rows can then be fixed during review (`POST imports/{id}/rows/edit`) or left out (`…/rows/skip`).
         This route accepts a body of up to **5 MB** (the usual 1 MB cap does not apply to it).
         A file that isn't one of these formats is `400 unsupported_format`; one that can't be read, lacks the three columns or has
         more than 5,000 rows is `400 invalid_import_file`. File contents are never logged.
@@ -2071,6 +2071,183 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ImportReview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/rows/edit:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: editImportRows
+      summary: Set cells on one or many rows
+      description: |
+        Sets only the fields sent in `changes` on every row in `lines` and reads each again with the same grammar as the file (in
+        pasted text, three or more `x`-separated numbers in Amount are still one drop set). An absent field is left alone; `""`
+        clears it. When the import has no dates (`needs_date`), `date` is ignored. A row whose cells do not change is left as it
+        is; one edited back to the file's cells is no longer `edited`. Skipped rows stay skipped. One history step. An unknown
+        line is `400 invalid_request`. Only an import in `review` can be changed (`409 import_not_in_review`). Nothing is written
+        to the log, and cell contents are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowsEdit' }
+      responses:
+        '200':
+          description: What changed, with the live review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRowsResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/rows/skip:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: skipImportRows
+      summary: Leave rows out of the import
+      description: |
+        Skipped rows are not imported, and their names need no answer. Rows already skipped are unchanged. One history step.
+        Only an import in `review` (`409 import_not_in_review`). An unknown line is `400 invalid_request`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowSelection' }
+      responses:
+        '200':
+          description: What changed, with the live review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRowsResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/rows/restore:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: restoreImportRows
+      summary: Put skipped rows back
+      description: |
+        Clears the skipped mark. Rows that are not skipped are unchanged. One history step. Only an import in `review`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowSelection' }
+      responses:
+        '200':
+          description: What changed, with the live review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRowsResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/rows/revert:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: revertImportRows
+      summary: Put rows back to what the file said
+      description: |
+        Restores the uploaded cells, reads them again and clears `edited`. The skipped mark is kept. Rows that were not edited
+        are unchanged. One history step. Only an import in `review`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRowSelection' }
+      responses:
+        '200':
+          description: What changed, with the live review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRowsResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/edits:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [imports]
+      operationId: listImportEdits
+      summary: Review history
+      description: |
+        The steps taken in this review, newest first. Up to 100 steps and 200,000 stored row snapshots are kept per import;
+        the oldest are dropped and `trimmed` says so. History is deleted when the import is committed or cancelled. Only an
+        import in `review` (`409 import_not_in_review`).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportEditHistory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/edits/undo:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: undoImportEdit
+      summary: Undo the latest step
+      description: |
+        Puts the rows of the latest step back as they were. Only that step can be redone: undoing again drops it. With nothing
+        to undo it is `400 invalid_request`. Only an import in `review`.
+      responses:
+        '200':
+          description: What changed, with the live review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRowsResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/imports/{id}/edits/redo:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [imports]
+      operationId: redoImportEdit
+      summary: Redo the step just undone
+      description: |
+        Brings back the step that was just undone. A new action drops it. With nothing to redo it is `400 invalid_request`. Only
+        an import in `review`.
+      responses:
+        '200':
+          description: What changed, with the live review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportRowsResult' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -3674,7 +3851,7 @@ components:
       enum: [markdown, xlsx, csv]
     ImportSummary:
       type: object
-      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created]
+      required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created, skipped_rows]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         file_name: { type: string }
@@ -3684,10 +3861,11 @@ components:
         workouts: { type: integer, minimum: 0, description: 'Workouts created (0 until imported, and after undo).' }
         entries: { type: integer, minimum: 0 }
         sets: { type: integer, minimum: 0 }
-        problem_rows: { type: integer, minimum: 0, description: 'Rows that were skipped.' }
+        problem_rows: { type: integer, minimum: 0, description: "Rows left out on commit because they couldn't be imported (not those skipped in review)." }
         exercises_created: { type: integer, minimum: 0 }
         aliases_created: { type: integer, minimum: 0 }
         routines_created: { type: integer, minimum: 0, description: 'Routines saved from the import (0 or 1).' }
+        skipped_rows: { type: integer, minimum: 0, description: 'Rows left out by hand during review.' }
     ImportList:
       type: object
       required: [items]
@@ -3727,7 +3905,8 @@ components:
           items: { $ref: '#/components/schemas/ImportSet' }
     ImportRowStatus:
       type: string
-      enum: [ok, problem]
+      enum: [ok, problem, skipped]
+      description: "`skipped`: left out during review, whether or not it reads."
     ImportRowCells:
       type: object
       description: The text of each column the row is read from (after any edit), to prefill an editor.
@@ -3750,6 +3929,78 @@ components:
         amount: { type: string, maxLength: 500 }
         weight: { type: string, maxLength: 500 }
         notes: { type: string, maxLength: 500 }
+    ImportRowSelection:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          description: The rows, by their `line`.
+          minItems: 1
+          maxItems: 5000
+          items: { type: integer, minimum: 1 }
+    ImportRowChanges:
+      type: object
+      description: The cells to set, in the import grammar. An absent field is left alone; an empty string clears it.
+      minProperties: 1
+      properties:
+        date: { type: string, maxLength: 500 }
+        routine: { type: string, maxLength: 500 }
+        name: { type: string, maxLength: 500 }
+        amount: { type: string, maxLength: 500 }
+        weight: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 500 }
+    ImportRowsEdit:
+      type: object
+      required: [lines, changes]
+      properties:
+        lines:
+          type: array
+          description: The rows, by their `line`.
+          minItems: 1
+          maxItems: 5000
+          items: { type: integer, minimum: 1 }
+        changes: { $ref: '#/components/schemas/ImportRowChanges' }
+    ImportHistoryState:
+      type: object
+      required: [can_undo, can_redo]
+      properties:
+        can_undo: { type: boolean }
+        can_redo: { type: boolean }
+    ImportRowsResult:
+      type: object
+      required: [review, changed, still_with_problems, history]
+      properties:
+        review: { $ref: '#/components/schemas/ImportReview' }
+        changed: { type: integer, minimum: 0, description: 'Rows the action changed.' }
+        still_with_problems: { type: integer, minimum: 0, description: "Changed rows, not skipped, that still can't be read." }
+        history: { $ref: '#/components/schemas/ImportHistoryState' }
+    ImportEditAction:
+      type: string
+      enum: [edit, skip, restore, revert]
+    ImportEditStep:
+      type: object
+      required: [id, action, fields, rows_changed, created_at, undone]
+      properties:
+        id: { type: integer, minimum: 1, description: 'Increasing within the import.' }
+        action: { $ref: '#/components/schemas/ImportEditAction' }
+        fields:
+          type: array
+          description: The cells an `edit` set; empty otherwise.
+          items: { type: string, enum: [date, routine, name, amount, weight, notes] }
+        rows_changed: { type: integer, minimum: 1 }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        undone: { type: boolean, description: 'Undone, and can be redone.' }
+    ImportEditHistory:
+      type: object
+      required: [items, can_undo, can_redo, trimmed]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ImportEditStep' }
+        can_undo: { type: boolean }
+        can_redo: { type: boolean }
+        trimmed: { type: boolean, description: 'The oldest steps have been dropped.' }
     ImportRow:
       type: object
       description: A row as it was parsed, next to the raw line.
@@ -3760,7 +4011,7 @@ components:
         cells: { $ref: '#/components/schemas/ImportRowCells' }
         edited: { type: boolean, description: 'The row was changed during review.' }
         status: { $ref: '#/components/schemas/ImportRowStatus' }
-        problem: { type: [string, 'null'], description: "Why the row can't be read; the row is skipped." }
+        problem: { type: [string, 'null'], description: "Why the row can't be read; such a row is not imported." }
         date:
           oneOf:
             - $ref: '#/components/schemas/Date'
@@ -3828,8 +4079,9 @@ components:
           items: { $ref: '#/components/schemas/ImportWarning' }
     ImportReview:
       type: object
-      required: [import, needs_date, rows, names]
+      required: [import, needs_date, rows, names, history]
       properties:
+        history: { $ref: '#/components/schemas/ImportHistoryState' }
         import: { $ref: '#/components/schemas/ImportSummary' }
         needs_date:
           type: boolean
