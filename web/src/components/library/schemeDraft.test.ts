@@ -37,3 +37,22 @@ describe("scheme drafts", () => {
     expect(sameWeightFewerReps(steps)).toEqual([{ reps: "10", weight: "100" }, { reps: "8", weight: "100" }, { reps: "6", weight: "100" }]);
   });
 });
+
+describe("to failure", () => {
+  const weighted = { tracking: "weight_reps", load: "weighted" } as const;
+
+  it("sends no reps for straight sets, and marks a drop step", () => {
+    const d = { ...newDraft(), weight: "135", failure: true };
+    expect(draftToScheme(d, "v", weighted).scheme).toEqual({ variation_id: "v", style: "straight", sets: 3, to_failure: true, target_weight: 13500 });
+    const drop = { ...newDraft(), style: "drop" as const, sets: "1", steps: [{ reps: "12", weight: "40" }, { reps: "", weight: "30", failure: true }] };
+    expect(draftToScheme(drop, "v", weighted).scheme?.steps).toEqual([
+      { reps: 12, target_weight: 4000 },
+      { reps: null, target_weight: 3000, to_failure: true },
+    ]);
+  });
+
+  it("needs no time for a timed hold", () => {
+    const d = { ...newDraft(), seconds: "", failure: true };
+    expect(draftToScheme(d, "v", { tracking: "duration", load: "weighted" }).scheme).toEqual({ variation_id: "v", style: "straight", sets: 3, to_failure: true });
+  });
+});

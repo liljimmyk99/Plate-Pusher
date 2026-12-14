@@ -118,7 +118,7 @@ test("shorthand, a planned drop, an unplanned drop, and superset rounds with a d
   expect(e1.sets).toHaveLength(7);
   expect(e1.sets[2].segments.map((s: any) => s.weight)).toEqual([8000, 7000, 6000]);
   expect(e1.sets[5].segments.map((s: any) => s.weight)).toEqual([6000, 7000]);
-  expect(e2.sets[0].segments).toEqual([{ weight: 5000, reps: 12, seconds: null }, { weight: 4000, reps: 10, seconds: null }]);
+  expect(e2.sets[0].segments).toEqual([{ weight: 5000, reps: 12, seconds: null, to_failure: false }, { weight: 4000, reps: 10, seconds: null, to_failure: false }]);
   expect(e3.sets.map((s: any) => s.round_number)).toEqual([1, 1, 2, 2]);
   expect(e3.sets[1].segments).toHaveLength(2);
   await api.dispose();

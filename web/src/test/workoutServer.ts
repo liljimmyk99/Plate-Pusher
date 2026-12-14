@@ -1,7 +1,7 @@
 import type { LoggedSet, Variant, Workout, WorkoutEntry } from "../api";
 import type { FakeRequest } from "./fakeApi";
 
-type SetBody = { client_id?: string; variant_id?: string; round_number?: number; segments: { weight: number; reps?: number; seconds?: number }[] };
+type SetBody = { client_id?: string; variant_id?: string; round_number?: number; segments: { weight: number; reps?: number; seconds?: number ; to_failure?: boolean}[] };
 
 /**
  * A small in-memory server for the workout screen's routes: logs, deletes
@@ -25,7 +25,7 @@ export function workoutServer(initial: Workout, variants: Variant[] = []) {
       set_number: body.round_number ?? mine.length + 1,
       round_number: e.superset ? (body.round_number ?? mine.length + 1) : null,
       client_id: body.client_id ?? null,
-      segments: body.segments.map((g) => ({ weight: g.weight, reps: g.reps ?? null, seconds: g.seconds ?? null })),
+      segments: body.segments.map((g) => ({ weight: g.weight, reps: g.reps ?? null, seconds: g.seconds ?? null, to_failure: g.to_failure ?? false })),
     };
     e.sets.push(s);
     return s;

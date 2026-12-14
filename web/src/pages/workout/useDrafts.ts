@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { errorMessage, newClientId, useDeleteSet, useLogSet, type LoggedSet, type Variant, type WorkoutEntry } from "@/api";
 import {
   dropSegment,
+  followSegments,
   initialRows,
   newRowKey,
   planSegments,
@@ -76,7 +77,7 @@ export function useDraftStore(workoutId: string, weightStep: number) {
             })
             .then(
               // The saved set now shows as logged; rows not touched yet follow what was done.
-              () => update((rs) => rs.filter((r) => r.key !== row.key).map((r) => (r.edited ? r : { ...r, segments: row.segments }))),
+              () => update((rs) => rs.filter((r) => r.key !== row.key).map((r) => (r.edited ? r : { ...r, segments: followSegments(row.segments, r.segments) }))),
               (err) => patch(row.key, { status: "failed", error: errorMessage(err) }),
             );
         },

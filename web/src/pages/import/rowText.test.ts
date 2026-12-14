@@ -49,3 +49,12 @@ describe("import row manual entry", () => {
     expect(isSupersetText("Curl", "3x12", "25 + bar(25)")).toBe(false);
   });
 });
+
+describe("failure in the Amount", () => {
+  it("round-trips the manual forms", () => {
+    for (const text of ["3xF", "3x8F", "3xFs", "3x45sF", "12>10>F"]) {
+      expect(amountText(readAmount(text)!)).toBe(text);
+    }
+    expect(amountText(readAmount("2 x Max")!)).toBe("2xF");
+  });
+});

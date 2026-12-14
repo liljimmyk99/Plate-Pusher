@@ -59,7 +59,7 @@ func ExpandShorthand(ctx context.Context, db *sql.DB, userID, workoutID, entryID
 	switch {
 	case exp.Duration && tracking != domain.TrackingDuration:
 		return Entry{}, false, shorthandErr("this exercise is logged in reps, like 3x10 @135")
-	case !exp.Duration && tracking == domain.TrackingDuration:
+	case !exp.Duration && !exp.Either && tracking == domain.TrackingDuration:
 		return Entry{}, false, shorthandErr("this exercise is timed, like 3x60s")
 	case exp.Bodyweight && load != domain.LoadBodyweight:
 		return Entry{}, false, shorthandErr("BW is for bodyweight exercises")
@@ -73,7 +73,7 @@ func ExpandShorthand(ctx context.Context, db *sql.DB, userID, workoutID, entryID
 	for i, set := range exp.Sets {
 		segs := make([]Segment, len(set))
 		for j, g := range set {
-			segs[j] = Segment{Weight: g.Weight, Reps: g.Reps, Seconds: g.Seconds}
+			segs[j] = Segment{Weight: g.Weight, Reps: g.Reps, Seconds: g.Seconds, ToFailure: g.ToFailure}
 		}
 		if err := checkSegments(tracking, segs); err != nil {
 			return Entry{}, false, err

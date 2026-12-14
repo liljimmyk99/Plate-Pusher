@@ -1318,6 +1318,8 @@ export interface paths {
          *     `3x10 @135` (three sets), `3x10 BW` or `3x10 BW+25` (bodyweight exercises), `3x60s` (duration), `10@135` (one set),
          *     and one drop set as `10@135 > 8@115 > 6@95`, `10 @135>115>95` (same reps) or `@135 10>8>6` (same weight), in any
          *     direction. Case-insensitive; weights take up to two decimals and an optional `lb`/`lbs`. Unreadable input is
+         *     `F` (or `Failure`, `AMRAP`, `Max`) stands for a count to failure, and `8F` for 8 reps reached to failure:
+         *     `3xF @135`, `3x8F BW`, `10@135 > F@95`, `3xFs` or `3x45sF` (timed).
          *     `400 invalid_shorthand`, with the 1-based position of the problem in `details`. Weights in the wrong form for the
          *     exercise (`BW` on a weighted one, seconds on a weight × reps one) are `400 invalid_shorthand` too.
          *     With `client_id`, the sets are saved as `<client_id>-1`, `<client_id>-2`, ...; a retry returns the entry unchanged (`200`).
@@ -1996,7 +1998,10 @@ export interface components {
         /** @enum {string} */
         Style: "straight" | "drop";
         VariantStep: {
-            reps: number;
+            /** @description Null only for a step to failure. */
+            reps: number | null;
+            /** @description Done until no more reps are possible; absent means false. */
+            to_failure?: boolean;
             target_weight: components["schemas"]["Weight"];
         };
         RoutineRef: {
@@ -2006,6 +2011,7 @@ export interface components {
         /**
          * @description Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
          *     Drop: `sets` of the `steps`, each with its reps and target weight.
+         *     `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
          */
         Variant: {
             id: components["schemas"]["Id"];
@@ -2025,7 +2031,8 @@ export interface components {
             /** @description Straight weight × reps only. */
             target_weight: components["schemas"]["Weight"] | null;
             target_seconds: number | null;
-            /** @description Canonical scheme text ("3x14", "3" for 3 timed sets, "1x10>8>6"). */
+            to_failure: boolean;
+            /** @description Canonical scheme text ("3x14", "3" for 3 timed sets, "3xF" to failure, "1x10>8>F"). */
             scheme_key: string;
             archived: boolean;
             /** @description Routines that use this variant, directly or through a superset. */
@@ -2038,6 +2045,7 @@ export interface components {
         /**
          * @description A scheme and its target load. Straight weight × reps: `sets`, `reps`, `target_weight`. Straight duration: `sets`, `target_seconds`.
          *     Drop: `sets` (usually 1) and `steps` (at least two, any direction).
+         *     To failure: straight sets send `to_failure` with no `reps` or `target_seconds`; a drop step sends it with null `reps`.
          */
         VariantScheme: {
             variation_id: components["schemas"]["Id"];
@@ -2048,6 +2056,8 @@ export interface components {
             /** Format: int64 */
             target_weight?: number;
             target_seconds?: number;
+            /** @description Done until no more reps are possible; absent means false. */
+            to_failure?: boolean;
         };
         VariantCreate: components["schemas"]["VariantScheme"];
         VariantTargetUpdate: {
@@ -2192,11 +2202,15 @@ export interface components {
             routine_id?: components["schemas"]["Id"];
             date: components["schemas"]["Date"];
         };
-        /** @description One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
+        /**
+         * @description One part of a logged set. Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises),
+         *     except with `to_failure`, where the count is optional and both may be null.
+         */
         SetSegment: {
             weight: components["schemas"]["Weight"];
             reps: number | null;
             seconds: number | null;
+            to_failure: boolean;
         };
         /** @description A set as it was done. A drop set is one set with several segments, in the order they were done. */
         LoggedSet: {
@@ -2268,7 +2282,10 @@ export interface components {
             /** @description Entries with target prompts not yet answered, in workout order; answer them with `target-decision`. */
             unanswered_prompts: components["schemas"]["WorkoutEntry"][];
         };
-        /** @description Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). */
+        /**
+         * @description Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). With `to_failure` the count
+         *     is optional: send neither when it isn't known.
+         */
         SegmentInput: {
             /**
              * Format: int64
@@ -2277,6 +2294,8 @@ export interface components {
             weight: number;
             reps?: number;
             seconds?: number;
+            /** @description Done until no more reps are possible; absent means false. */
+            to_failure?: boolean;
         };
         SetCreate: {
             /** @description An idempotency key chosen by the client (for example a UUID). The same key on the same entry never logs twice. */
@@ -2555,6 +2574,7 @@ export interface components {
             weight: components["schemas"]["Weight"];
             reps: number | null;
             seconds: number | null;
+            to_failure: boolean;
         };
         ImportSet: {
             segments: components["schemas"]["ImportSegment"][];
@@ -2709,8 +2729,9 @@ export interface components {
             secondary_muscle_group_ids: number[];
         };
         BackupStep: {
-            reps: number;
+            reps: number | null;
             target_weight: components["schemas"]["Weight"];
+            to_failure: boolean;
         };
         /** @description One value a variant's target load has had (the plan's history; never read into logged sets). */
         BackupTarget: {
@@ -2729,6 +2750,7 @@ export interface components {
             steps: components["schemas"]["BackupStep"][];
             target_weight: components["schemas"]["Weight"] | null;
             target_seconds: number | null;
+            to_failure: boolean;
             scheme_key: string;
             archived: boolean;
             targets: components["schemas"]["BackupTarget"][];
@@ -2778,6 +2800,7 @@ export interface components {
             weight: components["schemas"]["Weight"];
             reps: number | null;
             seconds: number | null;
+            to_failure: boolean;
         };
         BackupSet: {
             id: number;

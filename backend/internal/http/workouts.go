@@ -13,7 +13,7 @@ import (
 func toSet(s store.LoggedSet) api.LoggedSet {
 	segs := make([]api.SetSegment, len(s.Segments))
 	for i, g := range s.Segments {
-		segs[i] = api.SetSegment{Weight: g.Weight, Reps: nullableInt(g.Reps), Seconds: nullableInt(g.Seconds)}
+		segs[i] = api.SetSegment{Weight: g.Weight, Reps: nullableInt(g.Reps), Seconds: nullableInt(g.Seconds), ToFailure: g.ToFailure}
 	}
 	return api.LoggedSet{
 		Id: fmtID(s.ID), VariantId: fmtID(s.VariantID), SetNumber: int(s.SetNumber),

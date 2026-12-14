@@ -321,7 +321,7 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
           <span className={`text-sm tabular-nums ${variant.style === "drop" ? "text-drop-foreground" : "text-info"}`}>{label}</span>
         </span>
         {variant.style === "drop" && <Badge variant="drop">{styleLabel(variant)}</Badge>}
-        {!editing && (
+        {!editing && !(variant.to_failure && variant.tracking === "duration") && (
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${variant.exercise_name} ${label}`}>
             Edit target
           </Button>

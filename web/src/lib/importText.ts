@@ -10,25 +10,26 @@ function loadOf(m: ImportMember): LoadType {
 
 /**
  * What the parser made of a row's Amount and Weight, in words:
- * `3 × 10 @ 135`, `3 sets: 15, 12, 12 @ 85`, `3 × 60s`, `12 @ 40 → 10 @ 30 → 8 @ 20`.
+ * `3 × 10 @ 135`, `3 sets: 15, 12, 12 @ 85`, `3 × 60s`, `12 @ 40 → 10 @ 30 → 8 @ 20`,
+ * `3 × Failure @ 135`, `3 sets: 12, 10, 8 (failure)`.
  */
 export function describeMember(m: ImportMember): string {
   const load = loadOf(m);
   const w = (hundredths: number) => (m.blank_weight ? "no weight" : formatWeight(hundredths, load));
   const sets = m.sets;
   if (sets.length === 0) return "";
+  const count = (n: number | null | undefined, failure: boolean | undefined, text: (n: number) => string = String) =>
+    failure ? (n == null ? "Failure" : `${text(n)} (failure)`) : text(n ?? 0);
   if (m.style === "drop") {
-    const steps = sets[0].segments.map((g) => `${g.reps ?? 0} @ ${w(g.weight)}`).join(" → ");
+    const steps = sets[0].segments.map((g) => `${count(g.reps, g.to_failure)} @ ${w(g.weight)}`).join(" → ");
     return sets.length > 1 ? `${sets.length} × ${steps}` : steps;
   }
   const seg = sets.map((s) => s.segments[0]);
   if (m.tracking === "duration") {
-    const secs = seg.map((g) => g.seconds ?? 0);
-    return secs.every((s) => s === secs[0])
-      ? `${sets.length} × ${formatDuration(secs[0])}`
-      : `${sets.length} sets: ${secs.map(formatDuration).join(", ")}`;
+    const secs = seg.map((g) => count(g.seconds, g.to_failure, formatDuration));
+    return secs.every((s) => s === secs[0]) ? `${sets.length} × ${secs[0]}` : `${sets.length} sets: ${secs.join(", ")}`;
   }
-  const reps = seg.map((g) => g.reps ?? 0);
+  const reps = seg.map((g) => count(g.reps, g.to_failure));
   const weights = seg.map((g) => g.weight);
   const sameWeight = weights.every((x) => x === weights[0]);
   const weightText = sameWeight ? w(weights[0]) : weights.map((x) => w(x)).join(" / ");

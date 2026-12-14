@@ -29,7 +29,7 @@ export function loggedSet(variantId: string, segs: [number, number][], over: Par
     set_number: 1,
     round_number: null,
     client_id: null,
-    segments: segs.map(([weight, reps]) => ({ weight, reps, seconds: null })),
+    segments: segs.map(([weight, reps]) => ({ weight, reps, seconds: null, to_failure: false })),
     ...over,
   };
 }

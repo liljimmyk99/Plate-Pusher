@@ -44,11 +44,13 @@ type Row struct {
 }
 
 // Segment is one part of a set: a weight (hundredths of a pound, exact) with
-// reps, or with seconds for a duration set.
+// reps, or with seconds for a duration set. ToFailure marks a count done until
+// no more were possible; its Reps or Seconds is 0 when it wasn't written down.
 type Segment struct {
-	Weight  int64
-	Reps    int64
-	Seconds int64
+	Weight    int64
+	Reps      int64
+	Seconds   int64
+	ToFailure bool `json:",omitempty"`
 }
 
 // Set is one logged set; a drop set has several segments.
@@ -59,8 +61,10 @@ type Set struct {
 // Member is one exercise of a row: the only member of an ordinary row, or one
 // part of a superset row.
 type Member struct {
-	Name     string
-	Notes    []string
+	Name  string
+	Notes []string
+	// Tracking is empty when the Amount can't say (a bare "3xF"): the matched
+	// exercise's tracking applies.
 	Tracking string
 	Style    string
 	Sets     []Set
@@ -294,7 +298,7 @@ func parseMember(rawName, amount, weight string) (Member, error) {
 		return Member{}, err
 	}
 	m.Bodyweight, m.Assisted = w.bodyweight, w.assisted
-	m.BlankWeight = w.blank && m.Tracking == TrackingWeightReps
+	m.BlankWeight = w.blank && m.Tracking != TrackingDuration
 	if m.Bodyweight && m.Assisted {
 		return Member{}, fmt.Errorf("A weight can't be both BW and assisted.")
 	}
@@ -308,8 +312,8 @@ func parseMember(rawName, amount, weight string) (Member, error) {
 		}
 		for s := 0; s < sh.sets; s++ {
 			var set Set
-			for i, r := range sh.stepReps {
-				set.Segments = append(set.Segments, Segment{Weight: weights[i], Reps: r})
+			for i, c := range sh.stepReps {
+				set.Segments = append(set.Segments, Segment{Weight: weights[i], Reps: c.n, ToFailure: c.fail})
 			}
 			m.Sets = append(m.Sets, set)
 		}
@@ -327,9 +331,9 @@ func parseMember(rawName, amount, weight string) (Member, error) {
 		for i := 0; i < sh.sets; i++ {
 			seg := Segment{Weight: weights[i]}
 			if m.Tracking == TrackingDuration {
-				seg.Seconds = sh.seconds
+				seg.Seconds, seg.ToFailure = sh.seconds, sh.toFailure
 			} else {
-				seg.Reps = sh.setReps[i]
+				seg.Reps, seg.ToFailure = sh.setReps[i].n, sh.setReps[i].fail
 			}
 			m.Sets = append(m.Sets, Set{Segments: []Segment{seg}})
 		}
@@ -361,75 +365,117 @@ type shape struct {
 	tracking string
 	style    string
 	sets     int
-	setReps  []int64 // straight weight × reps: reps of each set
-	stepReps []int64 // drop: reps of each step
-	seconds  int64   // duration: seconds of each set
+	setReps  []count // straight weight × reps: reps of each set
+	stepReps []count // drop: reps of each step
+	seconds  int64   // duration: seconds of each set, 0 if not written
+	// toFailure: the timed sets were held to failure.
+	toFailure bool
+}
+
+// count is a number of reps: "10", "F" (to failure, not counted) or "8F"
+// (8 reps reached, to failure).
+type count struct {
+	n    int64
+	fail bool
 }
 
 var (
-	reDuration = regexp.MustCompile(`^(\d+)x(\d+)s(?:ec(?:onds?)?)?$`)
-	reDigits   = regexp.MustCompile(`^\d+(?:x\d+)+$`)
-	reDrop     = regexp.MustCompile(`^(?:(\d+)x)?(\d+(?:>\d+)+)$`)
+	// Amounts are matched after failureWords, so a failure count is "f".
+	reDuration     = regexp.MustCompile(`^(\d+)x(\d+)s(?:ec(?:onds?)?)?(f)?$`)
+	reHoldFailure  = regexp.MustCompile(`^(\d+)xfs(?:ec(?:onds?)?)?$`)
+	reDigits       = regexp.MustCompile(`^` + countPattern + `(?:x` + countPattern + `)+$`)
+	reDrop         = regexp.MustCompile(`^(?:(\d+)x)?(` + countPattern + `(?:>` + countPattern + `)+)$`)
+	reFailureWords = regexp.MustCompile(`failure|amrap|max`)
 )
+
+const countPattern = `(?:\d+f?|f)`
+
+// normalizeAmount lowercases an Amount, drops spaces and writes every word for
+// failure as "f", before anything splits on "x" ("max" has one).
+func normalizeAmount(s string) string {
+	s = strings.ToLower(strings.Join(strings.Fields(s), ""))
+	return strings.ReplaceAll(reFailureWords.ReplaceAllString(s, "f"), "×", "x")
+}
 
 func parseAmount(raw string) (shape, []string, error) {
 	s, notes := extractNotes(raw)
-	s = strings.ToLower(strings.ReplaceAll(strings.Join(strings.Fields(s), ""), "×", "x"))
+	s = normalizeAmount(s)
 	if s == "" {
 		return shape{}, nil, fmt.Errorf("The amount is empty.")
 	}
-	bad := fmt.Errorf("The amount %q isn't SxR, per-set reps like 15x12x12, SxNs or a drop like 12>10>8.", strings.TrimSpace(raw))
+	bad := fmt.Errorf("The amount %q isn't SxR, per-set reps like 15x12x12, SxNs or a drop like 12>10>8 (F for failure).", strings.TrimSpace(raw))
 	if m := reDuration.FindStringSubmatch(s); m != nil {
 		sets, _ := strconv.Atoi(m[1])
 		sec, _ := strconv.ParseInt(m[2], 10, 64)
 		if sets < 1 || sets > maxSets || sec < 1 || sec > maxSeconds {
 			return shape{}, nil, fmt.Errorf("The sets or seconds are out of range.")
 		}
-		return shape{tracking: TrackingDuration, style: StyleStraight, sets: sets, seconds: sec}, notes, nil
+		return shape{tracking: TrackingDuration, style: StyleStraight, sets: sets, seconds: sec, toFailure: m[3] != ""}, notes, nil
+	}
+	if m := reHoldFailure.FindStringSubmatch(s); m != nil {
+		sets, _ := strconv.Atoi(m[1])
+		if sets < 1 || sets > maxSets {
+			return shape{}, nil, fmt.Errorf("The sets or seconds are out of range.")
+		}
+		return shape{tracking: TrackingDuration, style: StyleStraight, sets: sets, toFailure: true}, notes, nil
 	}
 	if m := reDrop.FindStringSubmatch(s); m != nil {
 		sets := 1
 		if m[1] != "" {
 			sets, _ = strconv.Atoi(m[1])
 		}
-		steps, err := numbers(m[2], ">", maxReps)
+		steps, err := counts(m[2], ">")
 		if err != nil || sets < 1 || sets > maxSets || len(steps) > maxSteps {
 			return shape{}, nil, fmt.Errorf("The drop set's sets or reps are out of range.")
 		}
 		return shape{tracking: TrackingWeightReps, style: StyleDrop, sets: sets, stepReps: steps}, notes, nil
 	}
 	if reDigits.MatchString(s) {
-		nums, err := numbers(s, "x", maxReps)
+		nums, err := counts(s, "x")
 		if err != nil {
 			return shape{}, nil, fmt.Errorf("The sets or reps are out of range.")
 		}
 		if len(nums) == 2 {
-			sets := int(nums[0])
+			sets := int(nums[0].n)
+			if nums[0].fail {
+				return shape{}, nil, bad
+			}
 			if sets < 1 || sets > maxSets {
 				return shape{}, nil, fmt.Errorf("The sets or reps are out of range.")
 			}
-			reps := make([]int64, sets)
+			reps := make([]count, sets)
 			for i := range reps {
 				reps[i] = nums[1]
 			}
-			return shape{tracking: TrackingWeightReps, style: StyleStraight, sets: sets, setReps: reps}, notes, nil
+			nums = reps
 		}
 		if len(nums) > maxSets {
 			return shape{}, nil, fmt.Errorf("The sets or reps are out of range.")
 		}
-		return shape{tracking: TrackingWeightReps, style: StyleStraight, sets: len(nums), setReps: nums}, notes, nil
+		tracking := ""
+		for _, c := range nums {
+			if c.n > 0 || !c.fail {
+				tracking = TrackingWeightReps
+			}
+		}
+		return shape{tracking: tracking, style: StyleStraight, sets: len(nums), setReps: nums}, notes, nil
 	}
 	return shape{}, nil, bad
 }
 
-func numbers(s, sep string, max int64) ([]int64, error) {
-	var out []int64
+func counts(s, sep string) ([]count, error) {
+	var out []count
 	for _, p := range strings.Split(s, sep) {
-		n, err := strconv.ParseInt(p, 10, 64)
-		if err != nil || n < 1 || n > max {
-			return nil, fmt.Errorf("out of range")
+		c := count{}
+		p, c.fail = strings.CutSuffix(p, "f")
+		if p != "" || !c.fail {
+			n, err := strconv.ParseInt(p, 10, 64)
+			if err != nil || n < 1 || n > maxReps {
+				return nil, fmt.Errorf("out of range")
+			}
+			c.n = n
 		}
-		out = append(out, n)
+		out = append(out, c)
 	}
 	return out, nil
 }

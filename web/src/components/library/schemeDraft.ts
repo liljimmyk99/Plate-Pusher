@@ -9,6 +9,8 @@ import { formatPounds, parseDuration, parsePounds } from "@/lib/weight";
 export interface StepDraft {
   reps: string;
   weight: string;
+  /** This step runs to failure; its reps are ignored. */
+  failure?: boolean;
 }
 
 export interface SchemeDraft {
@@ -18,6 +20,8 @@ export interface SchemeDraft {
   weight: string;
   seconds: string;
   steps: StepDraft[];
+  /** Straight sets to failure; reps and seconds are ignored. */
+  failure?: boolean;
 }
 
 export function newDraft(): SchemeDraft {
@@ -45,7 +49,10 @@ export function draftFromVariant(v: Variant): SchemeDraft {
     reps: v.reps != null ? String(v.reps) : d.reps,
     weight: v.target_weight != null ? formatPounds(v.target_weight) : "",
     seconds: v.target_seconds != null ? String(v.target_seconds) : d.seconds,
-    steps: v.steps.length ? v.steps.map((s) => ({ reps: String(s.reps), weight: formatPounds(s.target_weight) })) : d.steps,
+    failure: v.to_failure,
+    steps: v.steps.length
+      ? v.steps.map((s) => ({ reps: s.reps != null ? String(s.reps) : "", weight: formatPounds(s.target_weight), failure: !!s.to_failure }))
+      : d.steps,
   };
 }
 
@@ -66,24 +73,26 @@ export function draftToScheme(d: SchemeDraft, variationId: string, ex: Pick<Exer
   const sets = int(d.sets, 1, 99);
   if (sets === null) return { problem: "Sets must be a whole number from 1 to 99." };
   if (ex.tracking === "duration") {
+    if (d.failure) return { scheme: { variation_id: variationId, style: "straight", sets, to_failure: true } };
     const seconds = parseDuration(d.seconds);
     if (seconds === null || seconds > 86400) return { problem: "Enter a time, such as 45 or 1:30." };
     return { scheme: { variation_id: variationId, style: "straight", sets, target_seconds: seconds } };
   }
   if (d.style === "straight") {
-    const reps = int(d.reps, 1, 999);
-    if (reps === null) return { problem: "Reps must be a whole number from 1 to 999." };
+    const reps = d.failure ? null : int(d.reps, 1, 999);
+    if (!d.failure && reps === null) return { problem: "Reps must be a whole number from 1 to 999." };
     const weight = weightOf(d.weight, ex.load);
     if (weight === null) return { problem: "Enter the target weight in pounds, such as 135 or 2.5." };
-    return { scheme: { variation_id: variationId, style: "straight", sets, reps, target_weight: weight } };
+    const count = reps === null ? { to_failure: true } : { reps };
+    return { scheme: { variation_id: variationId, style: "straight", sets, ...count, target_weight: weight } };
   }
   if (d.steps.length < 2) return { problem: "A drop set needs at least two steps." };
   const steps = [];
   for (const [i, s] of d.steps.entries()) {
-    const reps = int(s.reps, 1, 999);
+    const reps = s.failure ? null : int(s.reps, 1, 999);
     const weight = weightOf(s.weight, ex.load);
-    if (reps === null || weight === null) return { problem: `Step ${i + 1} needs reps and a weight.` };
-    steps.push({ reps, target_weight: weight });
+    if ((!s.failure && reps === null) || weight === null) return { problem: `Step ${i + 1} needs reps and a weight.` };
+    steps.push({ reps, target_weight: weight, ...(s.failure ? { to_failure: true } : {}) });
   }
   return { scheme: { variation_id: variationId, style: "drop", sets, steps } };
 }
@@ -93,6 +102,7 @@ export function sameRepsLessWeight(steps: StepDraft[]): StepDraft[] {
   const first = parsePounds(steps[0]?.weight ?? "");
   return steps.map((s, i) => ({
     reps: steps[0].reps,
+    failure: steps[0].failure,
     weight: first === null ? s.weight : formatPounds(Math.max(0, Math.round((first * (10 - i)) / 10 / 500) * 500)),
   }));
 }
@@ -101,6 +111,7 @@ export function sameRepsLessWeight(steps: StepDraft[]): StepDraft[] {
 export function sameWeightFewerReps(steps: StepDraft[]): StepDraft[] {
   const first = int(steps[0]?.reps ?? "", 1, 999);
   return steps.map((s, i) => ({
+    failure: s.failure,
     weight: steps[0].weight,
     reps: first === null ? s.reps : String(Math.max(1, first - 2 * i)),
   }));

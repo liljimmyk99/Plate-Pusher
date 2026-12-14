@@ -85,6 +85,28 @@ func sameSegments(a, b Set) bool {
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
+// repsText is a segment's count: "10", "F" or "8F".
+func repsText(g Segment) string {
+	switch {
+	case !g.ToFailure:
+		return itoa(g.Reps)
+	case g.Reps == 0:
+		return "F"
+	}
+	return itoa(g.Reps) + "F"
+}
+
+// holdText is a timed segment's count: "60s", "Fs" or "45sF".
+func holdText(g Segment) string {
+	switch {
+	case !g.ToFailure:
+		return itoa(g.Seconds) + "s"
+	case g.Seconds == 0:
+		return "Fs"
+	}
+	return itoa(g.Seconds) + "sF"
+}
+
 // perSetWeight is one weight for every set when they match, else one per set.
 func perSetWeight(ws []int64, load string) string {
 	if allSame(ws) {
@@ -109,7 +131,7 @@ func chunksOf(m ExportMember) []chunk {
 			reps := make([]string, len(s.Segments))
 			ws := make([]int64, len(s.Segments))
 			for k, g := range s.Segments {
-				reps[k], ws[k] = itoa(g.Reps), g.Weight
+				reps[k], ws[k] = repsText(g), g.Weight
 			}
 			amount := strings.Join(reps, ">")
 			if n := j - i; n > 1 {
@@ -117,38 +139,34 @@ func chunksOf(m ExportMember) []chunk {
 			}
 			out = append(out, chunk{amount, formatWeights(ws, ">", m.Load)})
 		case m.Tracking == TrackingDuration:
-			for j < len(sets) && len(sets[j].Segments) == 1 && sets[j].Segments[0].Seconds == s.Segments[0].Seconds {
+			for j < len(sets) && len(sets[j].Segments) == 1 && holdText(sets[j].Segments[0]) == holdText(s.Segments[0]) {
 				j++
 			}
 			ws := make([]int64, j-i)
 			for k := range ws {
 				ws[k] = sets[i+k].Segments[0].Weight
 			}
-			out = append(out, chunk{itoa(int64(j-i)) + "x" + itoa(s.Segments[0].Seconds) + "s", perSetWeight(ws, m.Load)})
+			out = append(out, chunk{itoa(int64(j-i)) + "x" + holdText(s.Segments[0]), perSetWeight(ws, m.Load)})
 		default:
 			for j < len(sets) && len(sets[j].Segments) == 1 {
 				j++
 			}
 			run := sets[i:j]
-			reps := make([]int64, len(run))
+			reps := make([]string, len(run))
 			ws := make([]int64, len(run))
 			for k, r := range run {
-				reps[k], ws[k] = r.Segments[0].Reps, r.Segments[0].Weight
+				reps[k], ws[k] = repsText(r.Segments[0]), r.Segments[0].Weight
 			}
 			switch {
 			case len(run) == 2 && reps[0] != reps[1]:
 				// "15x12" would read as 15 sets of 12, so write two one-set rows.
 				for k := range run {
-					out = append(out, chunk{"1x" + itoa(reps[k]), formatWeights(ws[k:k+1], "/", m.Load)})
+					out = append(out, chunk{"1x" + reps[k], formatWeights(ws[k:k+1], "/", m.Load)})
 				}
 			case allSame(reps):
-				out = append(out, chunk{itoa(int64(len(run))) + "x" + itoa(reps[0]), perSetWeight(ws, m.Load)})
+				out = append(out, chunk{itoa(int64(len(run))) + "x" + reps[0], perSetWeight(ws, m.Load)})
 			default:
-				parts := make([]string, len(reps))
-				for k, r := range reps {
-					parts[k] = itoa(r)
-				}
-				out = append(out, chunk{strings.Join(parts, "x"), perSetWeight(ws, m.Load)})
+				out = append(out, chunk{strings.Join(reps, "x"), perSetWeight(ws, m.Load)})
 			}
 		}
 		i = j

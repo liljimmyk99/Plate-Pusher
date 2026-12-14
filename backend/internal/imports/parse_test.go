@@ -44,19 +44,19 @@ var grammar = []struct {
 	{"decimal weight", "Curl", "3x12", "52.5", want{members: 1, name: "Curl", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(12, 5250, 3)}},
 	{"capital X and ×", "Curl", "3×12", "30", want{members: 1, name: "Curl", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(12, 3000, 3)}},
 	{"per-set reps", "Fly", "15x12x12", "40", want{members: 1, name: "Fly", tracking: TrackingWeightReps, style: StyleStraight,
-		sets: []Set{{[]Segment{{4000, 15, 0}}}, {[]Segment{{4000, 12, 0}}}, {[]Segment{{4000, 12, 0}}}}}},
+		sets: []Set{{[]Segment{{4000, 15, 0, false}}}, {[]Segment{{4000, 12, 0, false}}}, {[]Segment{{4000, 12, 0, false}}}}}},
 	{"four per-set reps", "Fly", "15x15x12x12", "40", want{members: 1, name: "Fly", tracking: TrackingWeightReps, style: StyleStraight,
-		sets: []Set{{[]Segment{{4000, 15, 0}}}, {[]Segment{{4000, 15, 0}}}, {[]Segment{{4000, 12, 0}}}, {[]Segment{{4000, 12, 0}}}}}},
+		sets: []Set{{[]Segment{{4000, 15, 0, false}}}, {[]Segment{{4000, 15, 0, false}}}, {[]Segment{{4000, 12, 0, false}}}, {[]Segment{{4000, 12, 0, false}}}}}},
 	{"duration", "Plank", "3x60s", "", want{members: 1, name: "Plank", tracking: TrackingDuration, style: StyleStraight,
-		sets: []Set{{[]Segment{{0, 0, 60}}}, {[]Segment{{0, 0, 60}}}, {[]Segment{{0, 0, 60}}}}}},
+		sets: []Set{{[]Segment{{0, 0, 60, false}}}, {[]Segment{{0, 0, 60, false}}}, {[]Segment{{0, 0, 60, false}}}}}},
 	{"drop set", "Curl", "12>10>8", "40>30>20", want{members: 1, name: "Curl", tracking: TrackingWeightReps, style: StyleDrop,
-		sets: []Set{{[]Segment{{4000, 12, 0}, {3000, 10, 0}, {2000, 8, 0}}}}}},
+		sets: []Set{{[]Segment{{4000, 12, 0, false}, {3000, 10, 0, false}, {2000, 8, 0, false}}}}}},
 	{"drop set one weight", "Curl", "12>10>8", "30", want{members: 1, name: "Curl", tracking: TrackingWeightReps, style: StyleDrop,
-		sets: []Set{{[]Segment{{3000, 12, 0}, {3000, 10, 0}, {3000, 8, 0}}}}}},
+		sets: []Set{{[]Segment{{3000, 12, 0, false}, {3000, 10, 0, false}, {3000, 8, 0, false}}}}}},
 	{"rising drop (no direction rule)", "Curl", "8>10", "20>30", want{members: 1, name: "Curl", tracking: TrackingWeightReps, style: StyleDrop,
-		sets: []Set{{[]Segment{{2000, 8, 0}, {3000, 10, 0}}}}}},
+		sets: []Set{{[]Segment{{2000, 8, 0, false}, {3000, 10, 0, false}}}}}},
 	{"two drop sets", "Curl", "2x10>8", "30>20", want{members: 1, name: "Curl", tracking: TrackingWeightReps, style: StyleDrop,
-		sets: []Set{{[]Segment{{3000, 10, 0}, {2000, 8, 0}}}, {[]Segment{{3000, 10, 0}, {2000, 8, 0}}}}}},
+		sets: []Set{{[]Segment{{3000, 10, 0, false}, {2000, 8, 0, false}}}, {[]Segment{{3000, 10, 0, false}, {2000, 8, 0, false}}}}}},
 	{"sum with bar", "Bench", "3x8", "25 + bar(25)", want{members: 1, name: "Bench", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(8, 5000, 3)}},
 	{"sum", "Bench", "3x8", "45 + 25", want{members: 1, name: "Bench", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(8, 7000, 3)}},
 	{"bodyweight", "Pull Up", "3x8", "BW", want{members: 1, name: "Pull Up", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(8, 0, 3), bodyweight: true}},
@@ -64,7 +64,7 @@ var grammar = []struct {
 	{"assist", "Assisted Pull Up", "3x8", "5 pound assist", want{members: 1, name: "Assisted Pull Up", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(8, 500, 3), assisted: true}},
 	{"assist first", "Assisted Pull Up", "3x8", "assist 5", want{members: 1, name: "Assisted Pull Up", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(8, 500, 3), assisted: true}},
 	{"per-set weights", "Squat", "3x5", "85/75/65", want{members: 1, name: "Squat", tracking: TrackingWeightReps, style: StyleStraight,
-		sets: []Set{{[]Segment{{8500, 5, 0}}}, {[]Segment{{7500, 5, 0}}}, {[]Segment{{6500, 5, 0}}}}}},
+		sets: []Set{{[]Segment{{8500, 5, 0, false}}}, {[]Segment{{7500, 5, 0, false}}}, {[]Segment{{6500, 5, 0, false}}}}}},
 	{"blank weight", "Push Up", "3x15", "", want{members: 1, name: "Push Up", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(15, 0, 3), blank: true}},
 	{"trailing colon", "Bench Press:", "3x10", "135", want{members: 1, name: "Bench Press", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(10, 13500, 3)}},
 	{"paren note in name", "Reverse grip lat pull downs (go wide)", "3x10", "100", want{members: 1, name: "Reverse grip lat pull downs", notes: []string{"go wide"}, tracking: TrackingWeightReps, style: StyleStraight, sets: straight(10, 10000, 3)}},
@@ -353,6 +353,72 @@ func TestFormatHundredths(t *testing.T) {
 	for in, want := range map[int64]string{0: "0", 13500: "135", 250: "2.5", 5: "0.05", 1025: "10.25", 10: "0.1", 100: "1"} {
 		if got := FormatHundredths(in); got != want {
 			t.Errorf("%d = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestFailureGrammar(t *testing.T) {
+	f := func(reps int64) Segment { return Segment{Weight: 4000, Reps: reps, ToFailure: true} }
+	n := func(reps int64) Segment { return Segment{Weight: 4000, Reps: reps} }
+	for _, c := range []struct {
+		amount, tracking, style string
+		sets                    []Set
+	}{
+		{"3xF", "", StyleStraight, []Set{{[]Segment{f(0)}}, {[]Segment{f(0)}}, {[]Segment{f(0)}}}},
+		{"2 x Max", "", StyleStraight, []Set{{[]Segment{f(0)}}, {[]Segment{f(0)}}}},
+		{"2x8 AMRAP", TrackingWeightReps, StyleStraight, []Set{{[]Segment{f(8)}}, {[]Segment{f(8)}}}},
+		{"12x10xFailure", TrackingWeightReps, StyleStraight, []Set{{[]Segment{n(12)}}, {[]Segment{n(10)}}, {[]Segment{f(0)}}}},
+		{"12>10>F", TrackingWeightReps, StyleDrop, []Set{{[]Segment{n(12), n(10), f(0)}}}},
+		{"1xFs", TrackingDuration, StyleStraight, []Set{{[]Segment{{Weight: 4000, ToFailure: true}}}}},
+		{"1x45sF", TrackingDuration, StyleStraight, []Set{{[]Segment{{Weight: 4000, Seconds: 45, ToFailure: true}}}}},
+	} {
+		p := ParseRow(Row{Name: "Curl", Amount: c.amount, Weight: "40"})
+		if p.Problem != "" {
+			t.Errorf("%q: %s", c.amount, p.Problem)
+			continue
+		}
+		m := p.Members[0]
+		if m.Tracking != c.tracking || m.Style != c.style || !reflect.DeepEqual(m.Sets, c.sets) {
+			t.Errorf("%q = %q %q %+v", c.amount, m.Tracking, m.Style, m.Sets)
+		}
+	}
+	for _, bad := range []string{"Fx10", "3x", "3xFF", "F"} {
+		if p := ParseRow(Row{Name: "Curl", Amount: bad, Weight: "40"}); p.Problem == "" {
+			t.Errorf("%q should be a problem", bad)
+		}
+	}
+	if got := pastedAmount("12x10xMax"); got != "12>10>f" {
+		t.Errorf("pasted = %q", got)
+	}
+}
+
+// Failure sets survive a CSV export and re-import.
+func TestFailureExportRoundTrip(t *testing.T) {
+	sets := []Set{
+		{[]Segment{{Weight: 3000, Reps: 12}}},
+		{[]Segment{{Weight: 3000, Reps: 8, ToFailure: true}}},
+		{[]Segment{{Weight: 3000, ToFailure: true}}},
+		{[]Segment{{Weight: 3000, Reps: 10}, {Weight: 2000, ToFailure: true}}},
+	}
+	for _, c := range []struct {
+		tracking string
+		sets     []Set
+	}{
+		{TrackingWeightReps, sets},
+		{TrackingWeightReps, sets[:2]},
+		{TrackingWeightReps, []Set{sets[2], sets[2], sets[2]}},
+		{TrackingDuration, []Set{{[]Segment{{ToFailure: true}}}, {[]Segment{{Seconds: 45, ToFailure: true}}}, {[]Segment{{Seconds: 45}}}}},
+	} {
+		var got []Set
+		for _, ch := range chunksOf(ExportMember{Name: "Curl", Tracking: c.tracking, Load: "weighted", Sets: c.sets}) {
+			p := ParseRow(Row{Name: "Curl", Amount: ch.amount, Weight: ch.weight})
+			if p.Problem != "" {
+				t.Fatalf("%q: %s", ch.amount, p.Problem)
+			}
+			got = append(got, p.Members[0].Sets...)
+		}
+		if !reflect.DeepEqual(got, c.sets) {
+			t.Errorf("round trip = %+v, want %+v", got, c.sets)
 		}
 	}
 }

@@ -86,7 +86,7 @@ test("imports a Markdown table with a similar name, then undoes it", async ({ si
   const byName = Object.fromEntries(workout.entries.map((e: any) => [e.variant.exercise_name, e]));
   expect(Object.keys(byName).sort()).toEqual(["Bench Press", "Cable Fly", "Chin Up", "Lat Row"]);
   expect(byName["Bench Press"].variant.exercise_id).toBe(bench.id);
-  expect(byName["Bench Press"].sets.map((s: any) => s.segments[0])).toEqual(Array(3).fill({ weight: 13500, reps: 10, seconds: null }));
+  expect(byName["Bench Press"].sets.map((s: any) => s.segments[0])).toEqual(Array(3).fill({ weight: 13500, reps: 10, seconds: null, to_failure: false }));
   expect(byName["Lat Row"].sets.map((s: any) => s.segments[0].reps)).toEqual([15, 12, 12]);
   expect(byName["Lat Row"].sets[0].segments[0].weight).toBe(5000);
   expect(byName["Cable Fly"].notes).toContain("slow");

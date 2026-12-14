@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { errorMessage, useExercises, useUpdateImportRow, type ImportRow, type ImportRowEdit } from "@/api";
 import { ErrorAlert } from "@/components/LoadError";
+import { FailureToggle } from "@/components/FailureToggle";
 import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,7 +139,7 @@ export function RowEditor({
           {manual("amount") ? (
             <AmountManual line={label} draft={amount} onChange={setAmountDraft} />
           ) : (
-            <Input aria-label={`Amount for ${label}`} value={cells.amount} maxLength={500} placeholder="3x10, 15x12x12, 3x60s, 12>10>8" onChange={(e) => put("amount", e.target.value)} className="font-mono" />
+            <Input aria-label={`Amount for ${label}`} value={cells.amount} maxLength={500} placeholder="3x10, 15x12x12, 3x60s, 12>10>8, 3xF" onChange={(e) => put("amount", e.target.value)} className="font-mono" />
           )}
         </CellField>
 
@@ -235,6 +236,13 @@ function AmountManual({ line, draft, onChange }: { line: string; draft: AmountDr
           <span aria-hidden>×</span>
           <NumberBox label={`Reps for ${line}`} value={draft.reps} onChange={(reps) => onChange({ ...draft, reps })} />
           <span className="text-[13px] text-muted-foreground">reps</span>
+          <FailureToggle
+            pressed={!!draft.failure}
+            label={`sets for ${line}`}
+            // To failure the count is optional: the planned reps aren't what was reached.
+            onChange={(failure) => onChange({ ...draft, failure, reps: failure ? "" : "10" })}
+            className="h-9"
+          />
         </div>
       )}
       {draft.kind === "timed" && (
@@ -243,6 +251,12 @@ function AmountManual({ line, draft, onChange }: { line: string; draft: AmountDr
           <span aria-hidden>×</span>
           <NumberBox label={`Seconds for ${line}`} value={draft.seconds} onChange={(seconds) => onChange({ ...draft, seconds })} />
           <span className="text-[13px] text-muted-foreground">seconds</span>
+          <FailureToggle
+            pressed={!!draft.failure}
+            label={`sets for ${line}`}
+            onChange={(failure) => onChange({ ...draft, failure, seconds: failure ? "" : "60" })}
+            className="h-9"
+          />
         </div>
       )}
       {draft.kind === "drop" && (
@@ -252,9 +266,15 @@ function AmountManual({ line, draft, onChange }: { line: string; draft: AmountDr
               {i > 0 && <span aria-hidden className="text-muted-foreground">→</span>}
               <NumberBox
                 label={`Step ${i + 1} reps for ${line}`}
-                value={s}
+                value={s.replace(/F/g, "")}
                 className="w-16"
-                onChange={(v) => onChange({ kind: "drop", steps: draft.steps.map((x, j) => (j === i ? v : x)) })}
+                onChange={(v) => onChange({ kind: "drop", steps: draft.steps.map((x, j) => (j === i ? `${v}${s.includes("F") ? "F" : ""}` : x)) })}
+              />
+              <FailureToggle
+                pressed={s.includes("F")}
+                label={`step ${i + 1} for ${line}`}
+                onChange={(f) => onChange({ kind: "drop", steps: draft.steps.map((x, j) => (j === i ? (f ? "F" : "10") : x)) })}
+                className="h-9 w-9"
               />
             </span>
           ))}

@@ -174,8 +174,8 @@ function SchemeOption({ checked, onSelect, title, meta, drop, dashed }: { checke
 
 function sameScheme(v: Variant, s: VariantScheme): boolean {
   if (v.style !== s.style || v.sets !== s.sets) return false;
-  if (s.style === "drop") return v.steps.map((x) => x.reps).join(">") === (s.steps ?? []).map((x) => x.reps).join(">");
-  return (v.reps ?? null) === (s.reps ?? null);
+  if (s.style === "drop") return v.steps.map((x) => x.reps ?? "F").join(">") === (s.steps ?? []).map((x) => x.reps ?? "F").join(">");
+  return v.to_failure === !!s.to_failure && (v.reps ?? null) === (s.reps ?? null);
 }
 
 function variantLabelOf(s: VariantScheme, e: Exercise): string {
@@ -183,6 +183,7 @@ function variantLabelOf(s: VariantScheme, e: Exercise): string {
     style: s.style,
     sets: s.sets,
     reps: s.reps ?? null,
+    to_failure: !!s.to_failure,
     steps: s.steps ?? [],
     target_weight: s.target_weight ?? null,
     target_seconds: s.target_seconds ?? null,

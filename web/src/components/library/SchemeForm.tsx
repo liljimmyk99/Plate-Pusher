@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import type { Exercise } from "@/api";
+import { FailureToggle } from "@/components/FailureToggle";
 import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,13 +49,15 @@ export function SchemeForm({
         <div className="flex flex-wrap items-end gap-2">
           <NumberField label="Sets" value={value.sets} onChange={(v) => set("sets", v)} />
           <span className="pb-3 text-muted-foreground">×</span>
-          <NumberField label="Seconds" value={value.seconds} onChange={(v) => set("seconds", v)} inputMode="numeric" wide info />
+          <NumberField label="Seconds" value={value.failure ? "" : value.seconds} onChange={(v) => set("seconds", v)} inputMode="numeric" wide info disabled={value.failure} />
+          <FailureToggle pressed={!!value.failure} label="every set" onChange={(f) => set("failure", f)} className="h-11" />
         </div>
       ) : value.style === "straight" ? (
         <div className="flex flex-wrap items-end gap-2">
           <NumberField label="Sets" value={value.sets} onChange={(v) => set("sets", v)} />
           <span className="pb-3 text-muted-foreground">×</span>
-          <NumberField label="Reps" value={value.reps} onChange={(v) => set("reps", v)} />
+          <NumberField label="Reps" value={value.failure ? "" : value.reps} onChange={(v) => set("reps", v)} disabled={value.failure} />
+          <FailureToggle pressed={!!value.failure} label="every set" onChange={(f) => set("failure", f)} className="h-11" />
           <span className="pb-3 text-muted-foreground">@</span>
           <NumberField label={wlabel} value={value.weight} onChange={(v) => set("weight", v)} inputMode="decimal" wide info />
         </div>
@@ -64,7 +67,13 @@ export function SchemeForm({
           {value.steps.map((s, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <span className="w-14 text-[13px] text-muted-foreground tabular-nums">{`Step ${i + 1}`}</span>
-              <Input aria-label={`Reps, step ${i + 1}`} inputMode="numeric" value={s.reps} onChange={(e) => setStep(i, "reps", e.target.value)} className={numField} />
+              <Input aria-label={`Reps, step ${i + 1}`} inputMode="numeric" value={s.failure ? "" : s.reps} placeholder={s.failure ? "F" : undefined} disabled={s.failure} onChange={(e) => setStep(i, "reps", e.target.value)} className={numField} />
+              <FailureToggle
+                pressed={!!s.failure}
+                label={`step ${i + 1}`}
+                onChange={(failure) => set("steps", value.steps.map((x, j) => (j === i ? { ...x, failure } : x)))}
+                className="h-11"
+              />
               <span className="text-muted-foreground">@</span>
               <Input aria-label={`Weight, step ${i + 1}`} inputMode="decimal" placeholder="lb" value={s.weight} onChange={(e) => setStep(i, "weight", e.target.value)} className={`${numField} w-24`} />
               {value.steps.length > 2 && (
@@ -100,6 +109,7 @@ function NumberField({
   inputMode = "numeric",
   wide = false,
   info = false,
+  disabled = false,
 }: {
   label: string;
   value: string;
@@ -107,11 +117,12 @@ function NumberField({
   inputMode?: "numeric" | "decimal";
   wide?: boolean;
   info?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <label className={`flex flex-col gap-1.5 text-xs font-semibold ${info ? "text-info" : "text-muted-foreground"}`}>
       {label}
-      <Input inputMode={inputMode} value={value} onChange={(e) => onChange(e.target.value)} className={`${numField} ${wide ? "w-28" : ""}`} />
+      <Input inputMode={inputMode} value={value} disabled={disabled} placeholder={disabled ? "F" : undefined} onChange={(e) => onChange(e.target.value)} className={`${numField} ${wide ? "w-28" : ""}`} />
     </label>
   );
 }

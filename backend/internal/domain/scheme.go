@@ -24,10 +24,12 @@ const (
 	MaxSeconds = 86_400
 )
 
-// Step is one step of a drop set: reps at a target weight (hundredths of a pound).
+// Step is one step of a drop set: reps at a target weight (hundredths of a
+// pound). A step to failure has ToFailure set and Reps 0.
 type Step struct {
-	Reps   int64
-	Weight int64
+	Reps      int64
+	Weight    int64
+	ToFailure bool
 }
 
 // Scheme is a variant's scheme and target load as sent by a client.
@@ -38,6 +40,8 @@ type Scheme struct {
 	Steps         []Step // drop only
 	TargetWeight  *int64 // straight weight_reps only
 	TargetSeconds *int64 // straight duration only
+	// ToFailure: straight only, with no Reps and no TargetSeconds.
+	ToFailure bool
 }
 
 // SchemeError is a scheme that breaks a rule. Code is the API error code
@@ -74,8 +78,8 @@ func CheckSeconds(field string, s int64) *SchemeError {
 }
 
 // Validate checks a scheme for an exercise's tracking type and returns its
-// canonical key: "3x14" (straight sets × reps), "3" (straight duration sets)
-// or "1x10>8>6" (drop: sets, then each step's reps). Drop steps have no
+// canonical key: "3x14" (straight sets × reps), "3" (straight duration sets),
+// "3xF" (straight to failure) or "1x10>8>F" (drop: sets, then each step's reps). Drop steps have no
 // direction rule; weights and reps may rise, fall or stay the same.
 func Validate(tracking string, s Scheme) (string, *SchemeError) {
 	if s.Sets < 1 || s.Sets > MaxSets {
@@ -89,7 +93,10 @@ func Validate(tracking string, s Scheme) (string, *SchemeError) {
 		}
 		switch tracking {
 		case TrackingWeightReps:
-			if s.Reps == nil || *s.Reps < 1 || *s.Reps > MaxReps {
+			switch {
+			case s.ToFailure && s.Reps != nil:
+				return "", bad("reps", "are not set for sets to failure")
+			case !s.ToFailure && (s.Reps == nil || *s.Reps < 1 || *s.Reps > MaxReps):
 				return "", bad("reps", "must be between 1 and 999")
 			}
 			if s.TargetSeconds != nil {
@@ -101,6 +108,9 @@ func Validate(tracking string, s Scheme) (string, *SchemeError) {
 			if err := CheckWeight("target_weight", *s.TargetWeight); err != nil {
 				return "", err
 			}
+			if s.ToFailure {
+				return sets + "xF", nil
+			}
 			return sets + "x" + strconv.FormatInt(*s.Reps, 10), nil
 		case TrackingDuration:
 			if s.Reps != nil {
@@ -108,6 +118,12 @@ func Validate(tracking string, s Scheme) (string, *SchemeError) {
 			}
 			if s.TargetWeight != nil {
 				return "", bad("target_weight", "is not used by duration exercises")
+			}
+			if s.ToFailure {
+				if s.TargetSeconds != nil {
+					return "", bad("target_seconds", "is not set for sets to failure")
+				}
+				return sets + "xF", nil
 			}
 			if s.TargetSeconds == nil {
 				return "", bad("target_seconds", "is required")
@@ -123,6 +139,9 @@ func Validate(tracking string, s Scheme) (string, *SchemeError) {
 		if tracking != TrackingWeightReps {
 			return "", &SchemeError{Code: "drop_needs_weight_reps", Field: "style", Issue: "drop sets need a weight × reps exercise"}
 		}
+		if s.ToFailure {
+			return "", bad("to_failure", "is set on a drop set's steps")
+		}
 		if s.Reps != nil || s.TargetWeight != nil || s.TargetSeconds != nil {
 			return "", bad("steps", "carry a drop set's reps and weights")
 		}
@@ -134,13 +153,19 @@ func Validate(tracking string, s Scheme) (string, *SchemeError) {
 		}
 		parts := make([]string, len(s.Steps))
 		for i, st := range s.Steps {
-			if st.Reps < 1 || st.Reps > MaxReps {
+			if st.ToFailure && st.Reps != 0 {
+				return "", bad("steps", "a step to failure has no reps")
+			}
+			if !st.ToFailure && (st.Reps < 1 || st.Reps > MaxReps) {
 				return "", bad("steps", "reps must be between 1 and 999")
 			}
 			if err := CheckWeight("steps", st.Weight); err != nil {
 				return "", err
 			}
 			parts[i] = strconv.FormatInt(st.Reps, 10)
+			if st.ToFailure {
+				parts[i] = "F"
+			}
 		}
 		return sets + "x" + strings.Join(parts, ">"), nil
 	default:

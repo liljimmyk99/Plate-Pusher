@@ -28,14 +28,14 @@ func TestExportRecords(t *testing.T) {
 		{"bodyweight", one("Dip", "bodyweight", set(2500, 8), set(0, 8)), []string{"2x8"}, []string{"BW + 25/BW"}},
 		{"bodyweight plain", one("Pull Up", "bodyweight", set(0, 8), set(0, 8)), []string{"2x8"}, []string{"BW"}},
 		{"assisted", one("Assisted Pull Up", "assisted", set(500, 8), set(500, 8)), []string{"2x8"}, []string{"5 pound assist"}},
-		{"drop", one("Curl", "weighted", Set{[]Segment{{4000, 12, 0}, {3000, 10, 0}, {2000, 8, 0}}}), []string{"12>10>8"}, []string{"40>30>20"}},
-		{"two drops", one("Curl", "weighted", Set{[]Segment{{3000, 10, 0}, {2000, 8, 0}}}, Set{[]Segment{{3000, 10, 0}, {2000, 8, 0}}}), []string{"2x10>8"}, []string{"30>20"}},
-		{"unplanned drop on one set", one("Curl", "weighted", set(3000, 10), Set{[]Segment{{3000, 10, 0}, {2000, 8, 0}}}, set(3000, 10)),
+		{"drop", one("Curl", "weighted", Set{[]Segment{{4000, 12, 0, false}, {3000, 10, 0, false}, {2000, 8, 0, false}}}), []string{"12>10>8"}, []string{"40>30>20"}},
+		{"two drops", one("Curl", "weighted", Set{[]Segment{{3000, 10, 0, false}, {2000, 8, 0, false}}}, Set{[]Segment{{3000, 10, 0, false}, {2000, 8, 0, false}}}), []string{"2x10>8"}, []string{"30>20"}},
+		{"unplanned drop on one set", one("Curl", "weighted", set(3000, 10), Set{[]Segment{{3000, 10, 0, false}, {2000, 8, 0, false}}}, set(3000, 10)),
 			[]string{"1x10", "10>8", "1x10"}, []string{"30", "30>20", "30"}},
 		{"duration", ExportEntry{Date: "d", Members: []ExportMember{{Name: "Plank", Tracking: TrackingDuration, Load: "weighted", Sets: []Set{
-			{[]Segment{{0, 0, 60}}}, {[]Segment{{0, 0, 60}}}, {[]Segment{{0, 0, 60}}}}}}}, []string{"3x60s"}, []string{"0"}},
+			{[]Segment{{0, 0, 60, false}}}, {[]Segment{{0, 0, 60, false}}}, {[]Segment{{0, 0, 60, false}}}}}}}, []string{"3x60s"}, []string{"0"}},
 		{"duration varying", ExportEntry{Date: "d", Members: []ExportMember{{Name: "Plank", Tracking: TrackingDuration, Load: "weighted", Sets: []Set{
-			{[]Segment{{0, 0, 60}}}, {[]Segment{{0, 0, 45}}}}}}}, []string{"1x60s", "1x45s"}, []string{"0", "0"}},
+			{[]Segment{{0, 0, 60, false}}}, {[]Segment{{0, 0, 45, false}}}}}}}, []string{"1x60s", "1x45s"}, []string{"0", "0"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.title, func(t *testing.T) {
@@ -62,8 +62,8 @@ func TestExportedRowsParseBackToTheSameSets(t *testing.T) {
 		one("Dip", "bodyweight", set(2500, 8), set(0, 8)),
 		one("Assisted Pull Up", "assisted", set(500, 8), set(300, 8)),
 		one("Curl", "weighted", set(5250, 12), set(5, 12)),
-		one("Curl", "weighted", set(3000, 10), Set{[]Segment{{3000, 10, 0}, {2000, 8, 0}}}, set(3000, 10)),
-		one("Curl", "weighted", Set{[]Segment{{2000, 8, 0}, {3000, 10, 0}}}, Set{[]Segment{{2000, 8, 0}, {3000, 10, 0}}}),
+		one("Curl", "weighted", set(3000, 10), Set{[]Segment{{3000, 10, 0, false}, {2000, 8, 0, false}}}, set(3000, 10)),
+		one("Curl", "weighted", Set{[]Segment{{2000, 8, 0, false}, {3000, 10, 0, false}}}, Set{[]Segment{{2000, 8, 0, false}, {3000, 10, 0, false}}}),
 	}
 	for _, e := range entries {
 		var got []Set

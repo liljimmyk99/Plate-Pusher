@@ -34,6 +34,10 @@ func toImportSummary(s store.ImportSummary) api.ImportSummary {
 }
 
 func toImportMember(m imports.Member) api.ImportMember {
+	// A bare "3xF" leaves tracking to the matched exercise; review shows reps.
+	if m.Tracking == "" {
+		m.Tracking = imports.TrackingWeightReps
+	}
 	out := api.ImportMember{
 		Name: m.Name, Notes: nonNil(m.Notes), Tracking: api.Tracking(m.Tracking), Style: api.Style(m.Style),
 		Bodyweight: m.Bodyweight, Assisted: m.Assisted, BlankWeight: m.BlankWeight, Sets: make([]api.ImportSet, len(m.Sets)),
@@ -42,9 +46,13 @@ func toImportMember(m imports.Member) api.ImportMember {
 		segs := make([]api.ImportSegment, len(set.Segments))
 		for j, g := range set.Segments {
 			segs[j] = api.ImportSegment{Weight: g.Weight, Reps: nullable.NewNullNullable[int](), Seconds: nullable.NewNullNullable[int]()}
-			if m.Tracking == imports.TrackingDuration {
-				segs[j].Seconds.Set(int(g.Seconds))
-			} else {
+			segs[j].ToFailure = g.ToFailure
+			switch {
+			case m.Tracking == imports.TrackingDuration:
+				if !g.ToFailure || g.Seconds > 0 {
+					segs[j].Seconds.Set(int(g.Seconds))
+				}
+			case !g.ToFailure || g.Reps > 0:
 				segs[j].Reps.Set(int(g.Reps))
 			}
 		}

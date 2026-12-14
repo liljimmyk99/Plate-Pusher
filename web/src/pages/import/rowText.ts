@@ -8,9 +8,9 @@
 import { formatPounds, parsePounds, type LoadType } from "@/lib/weight";
 
 export type AmountDraft =
-  | { kind: "reps"; sets: string; reps: string }
+  | { kind: "reps"; sets: string; reps: string; failure?: boolean }
   | { kind: "drop"; steps: string[] }
-  | { kind: "timed"; sets: string; seconds: string };
+  | { kind: "timed"; sets: string; seconds: string; failure?: boolean };
 
 export type WeightDraft = { load: LoadType; values: string[] };
 
@@ -23,9 +23,11 @@ const clean = (s: string) => s.trim();
 export function amountText(d: AmountDraft): string {
   switch (d.kind) {
     case "reps":
-      return `${clean(d.sets)}x${clean(d.reps)}`;
+      return `${clean(d.sets)}x${clean(d.reps)}${d.failure ? "F" : ""}`;
     case "timed":
-      return `${clean(d.sets)}x${clean(d.seconds)}s`;
+      // "Fs" and "45sF": held to failure, without and with the seconds.
+      if (d.failure && !clean(d.seconds)) return `${clean(d.sets)}xFs`;
+      return `${clean(d.sets)}x${clean(d.seconds)}s${d.failure ? "F" : ""}`;
     case "drop":
       return d.steps.map(clean).join(">");
   }
@@ -33,12 +35,15 @@ export function amountText(d: AmountDraft): string {
 
 /** A draft for the simple Amount forms, or null when only text can say it. */
 export function readAmount(text: string): AmountDraft | null {
-  const t = text.trim().toLowerCase().replace(/×/g, "x");
-  let m = /^(\d+)\s*x\s*(\d+)\s*s$/.exec(t);
-  if (m) return { kind: "timed", sets: m[1], seconds: m[2] };
-  m = /^(\d+)\s*x\s*(\d+)$/.exec(t);
-  if (m) return { kind: "reps", sets: m[1], reps: m[2] };
-  if (/^\d+(\s*>\s*\d+)+$/.test(t)) return { kind: "drop", steps: t.split(">").map(clean) };
+  // Every word for failure reads as "f", before "x" is looked for ("max" has one).
+  const t = text.trim().toLowerCase().replace(/failure|amrap|max/g, "f").replace(/×/g, "x");
+  let m = /^(\d+)\s*x\s*(\d+)\s*s\s*(f?)$/.exec(t);
+  if (m) return { kind: "timed", sets: m[1], seconds: m[2], ...(m[3] ? { failure: true } : {}) };
+  m = /^(\d+)\s*x\s*f\s*s$/.exec(t);
+  if (m) return { kind: "timed", sets: m[1], seconds: "", failure: true };
+  m = /^(\d+)\s*x\s*(\d*)\s*(f?)$/.exec(t);
+  if (m && (m[2] || m[3])) return { kind: "reps", sets: m[1], reps: m[2], ...(m[3] ? { failure: true } : {}) };
+  if (/^(\d+\s*f?|f)(\s*>\s*(\d+\s*f?|f))+$/.test(t)) return { kind: "drop", steps: t.split(">").map((s) => clean(s).replace(/\s+/g, "").toUpperCase()) };
   return null;
 }
 

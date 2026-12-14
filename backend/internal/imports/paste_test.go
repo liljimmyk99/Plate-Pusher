@@ -31,7 +31,7 @@ func TestReadPastedNotesTable(t *testing.T) {
 	}
 	ps := ParseRows(tbl.Rows)
 	checkParsed(t, ps[0], want{members: 1, name: "Cable Raise", tracking: TrackingWeightReps, style: StyleDrop,
-		sets: []Set{{[]Segment{{1000, 15, 0}, {1000, 12, 0}, {1000, 10, 0}}}}})
+		sets: []Set{{[]Segment{{1000, 15, 0, false}, {1000, 12, 0, false}, {1000, 10, 0, false}}}}})
 	checkParsed(t, ps[1], want{members: 1, name: "Incline Press", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(14, 3500, 3)})
 	checkParsed(t, ps[2], want{members: 1, name: "Face Pull", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(20, 6000, 3)})
 	checkParsed(t, ps[3], want{members: 1, name: "Military Press", tracking: TrackingWeightReps, style: StyleStraight, sets: straight(14, 500, 3)})

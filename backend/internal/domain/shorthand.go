@@ -14,6 +14,10 @@ import (
 //	10@135 > 8@115 > 6@95   one drop set, one segment per step, any direction
 //	10 @135>115>95  a drop with the same reps each step
 //	@135 10>8>6     a drop with the same weight each step
+//	3xF @135        three sets to failure (F, Failure, AMRAP or Max)
+//	3x8F @135       the same, having reached 8 reps
+//	10@135 > F@95   a drop ending in failure
+//	3xFs, 3x45sF    timed sets held to failure
 //
 // Case-insensitive with flexible spaces; "x" or "×"; weights may carry up to
 // two decimals and an optional lb/lbs unit, and convert to hundredths exactly.
@@ -33,6 +37,9 @@ type Expanded struct {
 	Sets       [][]Seg
 	Bodyweight bool
 	Duration   bool
+	// Either: an uncounted "F" says neither reps nor time, so it fits the
+	// entry's exercise whichever way it is tracked.
+	Either bool
 }
 
 type scanner struct {
@@ -135,7 +142,37 @@ func (sc *scanner) end() *ShorthandError {
 	return nil
 }
 
-func repsSeg(reps, weight int64) Seg { r := reps; return Seg{Weight: weight, Reps: &r} }
+// count is a number of reps: "10", "F" (to failure, not counted) or "8F".
+type count struct {
+	n    int64
+	has  bool // a number was written
+	fail bool
+}
+
+// failure eats a word for "to failure".
+func (sc *scanner) failure() bool {
+	return sc.word("failure") || sc.word("amrap") || sc.word("max") || sc.word("f")
+}
+
+func (sc *scanner) count(what string) (count, *ShorthandError) {
+	if sc.failure() {
+		return count{fail: true}, nil
+	}
+	n, err := sc.integer(what)
+	if err != nil {
+		return count{}, err
+	}
+	return count{n: n, has: true, fail: sc.failure()}, nil
+}
+
+func repsSeg(c count, weight int64) Seg {
+	s := Seg{Weight: weight, ToFailure: c.fail}
+	if c.has {
+		n := c.n
+		s.Reps = &n
+	}
+	return s
+}
 
 // ParseShorthand expands shorthand into sets.
 func ParseShorthand(input string) (Expanded, *ShorthandError) {
@@ -151,7 +188,7 @@ func ParseShorthand(input string) (Expanded, *ShorthandError) {
 		}
 		var set []Seg
 		for {
-			r, err := sc.integer("reps")
+			r, err := sc.count("reps")
 			if err != nil {
 				return Expanded{}, err
 			}
@@ -165,13 +202,13 @@ func ParseShorthand(input string) (Expanded, *ShorthandError) {
 		}
 		return Expanded{Sets: [][]Seg{set}}, sc.end()
 	}
-	first, err := sc.integer("a number")
+	first, err := sc.count("a number")
 	if err != nil {
 		return Expanded{}, err
 	}
 	switch {
-	case sc.eat('x') || sc.eat('×'):
-		return sc.setsTail(first)
+	case !first.fail && (sc.eat('x') || sc.eat('×')):
+		return sc.setsTail(first.n)
 	case sc.eat('@'):
 		return sc.dropTail(first)
 	default:
@@ -185,7 +222,7 @@ func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
 	if n < 1 || n > MaxSets {
 		return Expanded{}, &ShorthandError{Pos: 1, Issue: "sets must be between 1 and 99"}
 	}
-	v, err := sc.integer("reps or seconds")
+	v, err := sc.count("reps or seconds")
 	if err != nil {
 		return Expanded{}, err
 	}
@@ -193,17 +230,21 @@ func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
 	sc.ws()
 	if sc.peek() == 's' {
 		sc.pos++
+		v.fail = sc.failure() || v.fail
 		var w int64
 		if sc.eat('@') {
 			if w, err = sc.weight(); err != nil {
 				return Expanded{}, err
 			}
 		}
-		secs := v
 		out.Duration = true
 		for i := int64(0); i < n; i++ {
-			s := secs
-			out.Sets = append(out.Sets, []Seg{{Weight: w, Seconds: &s}})
+			seg := Seg{Weight: w, ToFailure: v.fail}
+			if v.has {
+				s := v.n
+				seg.Seconds = &s
+			}
+			out.Sets = append(out.Sets, []Seg{seg})
 		}
 		return out, sc.end()
 	}
@@ -224,6 +265,7 @@ func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
 		sc.ws()
 		return Expanded{}, sc.fail("add a weight, like @135 or BW")
 	}
+	out.Either = !v.has
 	for i := int64(0); i < n; i++ {
 		out.Sets = append(out.Sets, []Seg{repsSeg(v, w)})
 	}
@@ -232,7 +274,7 @@ func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
 
 // dropTail parses what follows "R @": "W" (one set), then "> R@W" steps or
 // "> W" steps with the same reps.
-func (sc *scanner) dropTail(reps int64) (Expanded, *ShorthandError) {
+func (sc *scanner) dropTail(reps count) (Expanded, *ShorthandError) {
 	w, err := sc.weight()
 	if err != nil {
 		return Expanded{}, err
@@ -240,9 +282,24 @@ func (sc *scanner) dropTail(reps int64) (Expanded, *ShorthandError) {
 	set := []Seg{repsSeg(reps, w)}
 	for sc.eat('>') {
 		start := sc.pos
+		if sc.failure() { // F@W
+			if !sc.eat('@') {
+				return Expanded{}, sc.fail("add a weight, like F@95")
+			}
+			sw, err := sc.weight()
+			if err != nil {
+				return Expanded{}, err
+			}
+			set = append(set, repsSeg(count{fail: true}, sw))
+			continue
+		}
 		n, err := sc.weight()
 		if err != nil {
 			return Expanded{}, err
+		}
+		fail := sc.failure()
+		if fail && !strings.ContainsRune(string(sc.s[sc.pos:]), '@') {
+			return Expanded{}, sc.fail("add a weight, like 8F@95")
 		}
 		if sc.eat('@') { // R@W: the number read was reps
 			if n%100 != 0 {
@@ -254,7 +311,7 @@ func (sc *scanner) dropTail(reps int64) (Expanded, *ShorthandError) {
 			if err != nil {
 				return Expanded{}, err
 			}
-			set = append(set, repsSeg(n/100, sw))
+			set = append(set, repsSeg(count{n: n / 100, has: true, fail: fail}, sw))
 		} else { // W: same reps as the first step
 			set = append(set, repsSeg(reps, n))
 		}

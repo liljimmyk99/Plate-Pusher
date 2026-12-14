@@ -36,7 +36,7 @@ export function NewExerciseForm({
     const variation = ex.variations[0];
     const scheme = { ...check.scheme, variation_id: variation.id };
     if (target === "superset") {
-      const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: ex.tracking, load: ex.load });
+      const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, to_failure: !!scheme.to_failure, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: ex.tracking, load: ex.load });
       return { kind: "scheme", scheme, exerciseName: ex.name, variationName: variation.name, label };
     }
     return { kind: "variant", variant: await unwrap(api.POST("/v1/variants", { body: scheme })) };

@@ -28,7 +28,12 @@ func nullableInt(p *int64) nullable.Nullable[int] {
 func toVariant(v store.Variant) api.Variant {
 	steps := make([]api.VariantStep, len(v.Steps))
 	for i, s := range v.Steps {
-		steps[i] = api.VariantStep{Reps: int(s.Reps), TargetWeight: s.Weight}
+		reps := nullable.NewNullNullable[int]()
+		if !s.ToFailure {
+			reps.Set(int(s.Reps))
+		}
+		fail := s.ToFailure
+		steps[i] = api.VariantStep{Reps: reps, TargetWeight: s.Weight, ToFailure: &fail}
 	}
 	used := make([]api.RoutineRef, len(v.UsedBy))
 	for i, r := range v.UsedBy {
@@ -41,7 +46,7 @@ func toVariant(v store.Variant) api.Variant {
 		SupersetId: nullableOf(fmtIDp(v.SupersetID)), Style: api.Style(v.Style),
 		Sets: int(v.Sets), Reps: nullableInt(v.Reps), Steps: steps,
 		TargetWeight: nullableOf(v.TargetWeight), TargetSeconds: nullableInt(v.TargetSeconds),
-		SchemeKey: v.SchemeKey, Archived: v.Archived, UsedBy: used, LastDone: dateOf(v.LastDone),
+		ToFailure: v.ToFailure, SchemeKey: v.SchemeKey, Archived: v.Archived, UsedBy: used, LastDone: dateOf(v.LastDone),
 	}
 }
 
@@ -54,10 +59,15 @@ func variantSpecFrom(b api.VariantScheme) (store.VariantSpec, error) {
 	spec := store.VariantSpec{VariationID: ids[0], Scheme: domain.Scheme{
 		Style: string(b.Style), Sets: int64(b.Sets), Reps: int64p(b.Reps),
 		TargetWeight: b.TargetWeight, TargetSeconds: int64p(b.TargetSeconds),
+		ToFailure: b.ToFailure != nil && *b.ToFailure,
 	}}
 	if b.Steps != nil {
 		for _, s := range *b.Steps {
-			spec.Steps = append(spec.Steps, domain.Step{Reps: int64(s.Reps), Weight: s.TargetWeight})
+			st := domain.Step{Weight: s.TargetWeight, ToFailure: s.ToFailure != nil && *s.ToFailure}
+			if s.Reps.IsSpecified() && !s.Reps.IsNull() {
+				st.Reps = int64(s.Reps.MustGet())
+			}
+			spec.Steps = append(spec.Steps, st)
 		}
 	}
 	return spec, nil

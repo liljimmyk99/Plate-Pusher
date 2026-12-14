@@ -21,7 +21,7 @@ const (
 func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to string, fn func(imports.ExportEntry) error) error {
 	q := `SELECT w.id, w.date, w.routine_name, e.id, e.notes,
 	             s.variant_id, ex.name, ex.tracking, ex.load, s.set_number,
-	             g.weight, g.reps, g.seconds
+	             g.weight, g.reps, g.seconds, g.to_failure
 	        FROM workouts w
 	        JOIN workout_entries e ON e.workout_id = w.id
 	        JOIN logged_sets s ON s.entry_id = e.id
@@ -67,8 +67,9 @@ func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to
 			routine, notes               sql.NullString
 			name, tracking, load         string
 			reps, seconds                sql.NullInt64
+			toFailure                    bool
 		)
-		if err := rows.Scan(&wid, &date, &routine, &eid, &notes, &vid, &name, &tracking, &load, &setNo, &weight, &reps, &seconds); err != nil {
+		if err := rows.Scan(&wid, &date, &routine, &eid, &notes, &vid, &name, &tracking, &load, &setNo, &weight, &reps, &seconds, &toFailure); err != nil {
 			return err
 		}
 		_ = wid
@@ -89,7 +90,7 @@ func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to
 			setNumber = setNo
 		}
 		set := &m.Sets[len(m.Sets)-1]
-		set.Segments = append(set.Segments, imports.Segment{Weight: weight, Reps: reps.Int64, Seconds: seconds.Int64})
+		set.Segments = append(set.Segments, imports.Segment{Weight: weight, Reps: reps.Int64, Seconds: seconds.Int64, ToFailure: toFailure})
 	}
 	if err := rows.Err(); err != nil {
 		return err

@@ -26,6 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FailureToggle } from "@/components/FailureToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,7 +88,14 @@ function SetEditor({ workoutId, entry, set, variant }: { workoutId: string; entr
               inputMode="numeric"
               className="w-16"
               value={g.amount}
+              placeholder={g.failure ? "F" : undefined}
               onChange={(e) => setSegs(segs.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
+            />
+            <FailureToggle
+              pressed={!!g.failure}
+              label={`${label}${i ? ` step ${i + 1}` : ""}`}
+              onChange={(failure) => setSegs(segs.map((x, j) => (j === i ? { ...x, failure } : x)))}
+              className="h-9 w-9"
             />
           </span>
         ))}
