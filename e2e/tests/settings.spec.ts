@@ -1,9 +1,85 @@
 /**
- * M1 gate: Settings (use case 15): accent colour, logging prefs (per device)
- * and signed-in devices.
+ * Settings (use case 15, #183): the section menu and deep links, the phone
+ * list, the weekly goal (server) beside accent and logging (this device),
+ * signed-in devices, and undoing an import from Data. Admin-only Backups is
+ * in admin.spec.ts.
  */
-import { expect, test } from "../support/fixtures";
+import { expect, heading, signIn, test } from "../support/fixtures";
+import { makeExercise } from "../support/library";
 import { Api } from "../support/stack";
+
+const menu = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Settings sections" });
+
+test("the section menu opens each section, deep links work, and members see no Server group", async ({ signedIn: page }) => {
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(heading(page)).toHaveText("Settings");
+  await expect(menu(page).getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Signed-in devices" })).toBeVisible();
+
+  await menu(page).getByRole("link", { name: "Preferences" }).click();
+  await expect(page).toHaveURL(/\/settings\/preferences$/);
+  await expect(page.getByRole("region", { name: "Weekly workout goal" })).toBeVisible();
+  await menu(page).getByRole("link", { name: /^Muscle groups/ }).click();
+  await expect(page.getByRole("listitem", { name: "Legs" })).toBeVisible();
+  await menu(page).getByRole("link", { name: "Data" }).click();
+  await expect(page.getByRole("region", { name: "Export", exact: true })).toBeVisible();
+
+  // A deep link opens its section; an unknown one lands on Account.
+  await page.goto("/settings/muscle-groups");
+  await expect(menu(page).getByRole("link", { name: /^Muscle groups/ })).toHaveAttribute("aria-current", "page");
+  await page.goto("/settings/nothing-here");
+  await expect(page).toHaveURL(/\/settings\/account$/);
+
+  // Members never see the Server group, and Backups sends them to Account.
+  await expect(menu(page).getByText("Server · admins only")).toHaveCount(0);
+  await expect(menu(page).getByRole("link", { name: /Backups/ })).toHaveCount(0);
+  await page.goto("/settings/backups");
+  await expect(page).toHaveURL(/\/settings\/account$/);
+});
+
+test("on a phone, Settings is a list that opens each section with a way back @phone", async ({ signedIn: page }) => {
+  await page.goto("/settings");
+  await expect(heading(page)).toHaveText("Settings");
+  await expect(page.getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Preferences/ })).toContainText("Goal 3");
+  await expect(page.getByRole("link", { name: /^Muscle groups/ })).toContainText("6 active");
+  await expect(page.getByText("Server · admins only")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Backups/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: /^Preferences/ }).click();
+  await expect(page).toHaveURL(/\/settings\/preferences$/);
+  await expect(heading(page)).toHaveText("Preferences");
+  await expect(page.getByRole("region", { name: "Weekly workout goal" })).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByRole("link", { name: /^Data/ }).click();
+  await expect(heading(page)).toHaveText("Data");
+  await page.goBack();
+  await expect(heading(page)).toHaveText("Settings");
+  await expect(page.getByRole("link", { name: /^Data/ })).toBeVisible();
+});
+
+test("the weekly goal follows the account; accent and logging stay on this device", async ({ signedIn: page, account, browser }) => {
+  await page.goto("/settings/preferences");
+  const goal = page.getByRole("region", { name: "Weekly workout goal" });
+  await goal.getByRole("button", { name: "More workouts per week" }).click();
+  const api = await Api.as(account);
+  await expect.poll(async () => (await api.json("GET", "/v1/settings")).weekly_goal).toBe(4);
+  await api.dispose();
+  await page.getByRole("radio", { name: "Green" }).click();
+  await page.getByRole("radio", { name: "10 lb" }).click();
+
+  // Another browser: the goal comes along, the device preferences don't.
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL, ignoreHTTPSErrors: true });
+  const other = await ctx.newPage();
+  await signIn(other, account, "/settings/preferences");
+  await expect(other.getByRole("region", { name: "Weekly workout goal" })).toContainText("4");
+  await expect(other.getByRole("radio", { name: "Orange" })).toHaveAttribute("aria-checked", "true");
+  await expect(other.getByRole("radio", { name: "5 lb", exact: true })).toHaveAttribute("aria-checked", "true");
+  await ctx.close();
+});
 
 const primary = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.style.getPropertyValue("--primary").toLowerCase());
@@ -59,4 +135,31 @@ test("signed-in devices: sign out another device, then everywhere else", async (
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   await phone.dispose();
   await tablet.dispose();
+});
+
+test("Data: undo a recent import, after a confirm that says what it deletes", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  await makeExercise(api, "Generic Press", "Chest");
+  await page.goto("/import");
+  const file = ["| Date | Routine | Name | Amount | Weight |", "|---|---|---|---|---|", "| 2026-03-02 | Push | Generic Press | 3x10 | 95 |"].join("\n");
+  await page.getByLabel("Choose a file to import").setInputFiles({ name: "log.md", mimeType: "text/plain", buffer: Buffer.from(file + "\n") });
+  await page.getByRole("button", { name: "Import 1 workout" }).click();
+  await expect(heading(page)).toHaveText("Import done");
+
+  await page.goto("/settings/data");
+  const row = page.getByRole("row", { name: "log.md" });
+  await row.getByRole("button", { name: "Undo import log.md" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Undo import of log.md?" });
+  await expect(confirm).toContainText("This deletes 1 workout (3 sets) it added.");
+  // Cancel changes nothing.
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(1);
+
+  await row.getByRole("button", { name: "Undo import log.md" }).click();
+  await confirm.getByRole("button", { name: "Undo import" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(row).toContainText("Undone");
+  await expect(row.getByRole("button", { name: "Undo import log.md" })).toHaveCount(0);
+  expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(0);
+  await api.dispose();
 });

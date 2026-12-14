@@ -42,3 +42,32 @@ test("deprecate, restore and delete muscle groups", async ({ signedIn: page, acc
   expect(Object.keys(await groupIds(api))).not.toContain("Cardio");
   await api.dispose();
 });
+
+test("add, rename and reorder muscle groups", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  const names = async () =>
+    (await api.json<{ items: { name: string }[] }>("GET", "/v1/muscle-groups?include_deprecated=true")).items.map((g) => g.name);
+
+  await page.goto("/settings/muscle-groups");
+  await page.getByRole("textbox", { name: "New muscle group" }).fill("Core");
+  await page.getByRole("button", { name: "Add group" }).click();
+  await expect(page.getByRole("listitem", { name: "Core" })).toContainText("Not used");
+  await expect(page.getByRole("textbox", { name: "New muscle group" })).toHaveValue("");
+
+  await page.getByRole("button", { name: "Rename Core" }).click();
+  await page.getByRole("textbox", { name: "New name for Core" }).fill("Abs");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("listitem", { name: "Abs" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Core" })).toHaveCount(0);
+
+  // New groups go last; Move up swaps it with Cardio, Move down on Legs swaps the first two.
+  await expect.poll(names).toEqual(["Legs", "Chest", "Back", "Shoulders", "Arms", "Cardio", "Abs"]);
+  await page.getByRole("button", { name: "Move Abs up" }).click();
+  await expect.poll(names).toEqual(["Legs", "Chest", "Back", "Shoulders", "Arms", "Abs", "Cardio"]);
+  await page.getByRole("button", { name: "Move Legs down" }).click();
+  await expect.poll(names).toEqual(["Chest", "Legs", "Back", "Shoulders", "Arms", "Abs", "Cardio"]);
+  await expect(page.getByRole("button", { name: "Move Chest up" })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Muscle groups" }).getByRole("listitem")).toHaveText([/^Chest/, /^Legs/, /^Back/, /^Shoulders/, /^Arms/, /^Abs/, /^Cardio/]);
+  await api.dispose();
+});

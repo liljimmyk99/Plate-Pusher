@@ -3,7 +3,7 @@
  * through the app's real site block from /deploy (docs/security.md, issue #61).
  */
 import { expect, test } from "../support/fixtures";
-import { Api, HSTS_URL } from "../support/stack";
+import { Api, BASE_URL, HSTS_URL } from "../support/stack";
 
 const CSP =
   "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; " +
@@ -33,7 +33,7 @@ for (const path of ["/", "/assets/does-not-exist.js", "/healthz", "/v1/me"]) {
 
 test("plain HTTP is not served", async ({ request }) => {
   // The stack only listens for TLS; a plain-HTTP request to the TLS port fails.
-  const res = await request.get("http://localhost:18443/healthz").catch(() => null);
+  const res = await request.get(`${BASE_URL.replace("https:", "http:")}/healthz`).catch(() => null);
   expect(res === null || res.status() >= 400).toBe(true);
 });
 
