@@ -126,6 +126,11 @@ function PasteText() {
 
 const STATUS_LABEL: Record<ImportSummary["status"], string> = { review: "In review", imported: "Imported", undone: "Undone" };
 
+/** An import's status as a badge (also on Settings → Data). */
+export function ImportStatusBadge({ status }: { status: ImportSummary["status"] }) {
+  return <Badge variant={status === "imported" ? "info" : status === "undone" ? "archived" : "planned"}>{STATUS_LABEL[status]}</Badge>;
+}
+
 function summaryLine(i: ImportSummary): string {
   if (i.status === "review") return "Waiting for review";
   if (i.status === "undone") return "Everything it added was removed";
@@ -156,7 +161,7 @@ function PastImports() {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   <span className="truncate">{i.file_name}</span>
-                  <Badge variant={i.status === "imported" ? "info" : i.status === "undone" ? "archived" : "planned"}>{STATUS_LABEL[i.status]}</Badge>
+                  <ImportStatusBadge status={i.status} />
                 </span>
                 <span className="text-meta text-muted-foreground">{`${shortDate(i.created_at)} · ${summaryLine(i)}`}</span>
               </span>

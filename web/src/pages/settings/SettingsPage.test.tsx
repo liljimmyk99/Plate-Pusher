@@ -9,7 +9,14 @@ const sessions = [
   { id: "1", device_label: "Mac · Chrome", created_at: "2026-11-20T10:00:00.000Z", last_used_at: "2026-11-28T10:00:00.000Z", current: true },
   { id: "2", device_label: "iPhone · Safari", created_at: "2026-11-21T10:00:00.000Z", last_used_at: "2026-11-27T10:00:00.000Z", current: false },
 ];
-const muscleGroups = groups.map((g) => (g.name === "Arms" ? { ...g, exercise_count: 3 } : g));
+const muscleGroups = groups.map((g) =>
+  g.name === "Arms" ? { ...g, exercise_count: 3 } : g.name === "Legs" ? { ...g, exercise_count: 2, deprecated: true } : g,
+);
+const importSummary = { format: "xlsx", entries: 0, sets: 0, problem_rows: 0, exercises_created: 0, aliases_created: 0, routines_created: 0, skipped_rows: 0 } as const;
+const imports = [
+  { ...importSummary, id: "i1", file_name: "workouts-2025.xlsx", status: "imported", created_at: "2026-12-03T10:00:00.000Z", workouts: 48, sets: 300 },
+  { ...importSummary, id: "i2", file_name: "notes-export.md", format: "markdown", status: "undone", created_at: "2026-11-30T10:00:00.000Z", workouts: 0 },
+];
 
 function render(path = "/settings", routes: Record<string, unknown> = {}, me?: Schemas["Me"]) {
   return renderApp({
@@ -24,6 +31,8 @@ function render(path = "/settings", routes: Record<string, unknown> = {}, me?: S
       "GET /v1/exports/status": { workouts_csv: null, backup_json: null },
       "GET /v1/muscle-groups": { items: muscleGroups },
       "POST /v1/muscle-groups/:id/deprecate": muscleGroups[4],
+      "POST /v1/muscle-groups/:id/restore": muscleGroups[0],
+      "GET /v1/imports": { items: imports },
       "DELETE /v1/muscle-groups/:id": [204, null],
       ...routes,
     },
@@ -39,8 +48,8 @@ describe("Settings", () => {
     expect(within(menu).getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Profile", "Change password", "Signed-in devices", "Sign out"]);
-    // Six active groups in the fixtures.
-    expect(await within(menu).findByRole("link", { name: "Muscle groups 6" })).toBeInTheDocument();
+    // Five active groups in the fixtures (Legs is deprecated).
+    expect(await within(menu).findByRole("link", { name: "Muscle groups 5" })).toBeInTheDocument();
 
     await user.click(within(menu).getByRole("link", { name: "Preferences" }));
     expect(within(menu).getByRole("link", { name: "Preferences" })).toHaveAttribute("aria-current", "page");
@@ -50,7 +59,7 @@ describe("Settings", () => {
 
   it("opens a deep-linked section", async () => {
     render("/settings/data");
-    expect(await screen.findByRole("region", { name: "Export data" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Export" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -73,6 +82,26 @@ describe("Settings", () => {
     const goal = await screen.findByRole("region", { name: "Weekly workout goal" });
     await user.click(await within(goal).findByRole("button", { name: "More workouts per week" }));
     expect(api.called("PATCH", "/v1/settings")[0].body).toEqual({ weekly_goal: 4 });
+    expect(screen.getByText("Plate Pusher is always dark, so there is no theme setting.")).toBeInTheDocument();
+  });
+
+  it("clamps the weekly goal at 1 and 7", async () => {
+    render("/settings/preferences", { "GET /v1/settings": { weekly_goal: 7 } });
+    const goal = await screen.findByRole("region", { name: "Weekly workout goal" });
+    expect(await within(goal).findByRole("button", { name: "More workouts per week" })).toBeDisabled();
+    expect(within(goal).getByRole("button", { name: "Fewer workouts per week" })).toBeEnabled();
+  });
+
+  it("won't go below one workout a week", async () => {
+    render("/settings/preferences", { "GET /v1/settings": { weekly_goal: 1 } });
+    const goal = await screen.findByRole("region", { name: "Weekly workout goal" });
+    expect(await within(goal).findByRole("button", { name: "Fewer workouts per week" })).toBeDisabled();
+  });
+
+  it("tags Accent colour and Logging as this device", async () => {
+    render("/settings/preferences");
+    expect(within(await screen.findByRole("region", { name: "Accent colour" })).getByText("This device")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Logging" })).getByText("This device")).toBeInTheDocument();
   });
 
   it("applies and remembers a preset accent on this device", async () => {
@@ -106,15 +135,72 @@ describe("Settings", () => {
     expect(prefs()).toMatchObject({ weightStep: 250, keepAwake: false });
   });
 
-  it("deprecates groups and deletes only unused ones", async () => {
+  it("deprecates and deletes after confirming, restores, and offers Delete only for unused groups", async () => {
     const { user, api } = render("/settings/muscle-groups");
     const arms = await screen.findByRole("listitem", { name: "Arms" });
     expect(within(arms).getByText("3 exercises")).toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Cardio" })).getByText("Not used")).toBeInTheDocument();
     expect(within(arms).queryByRole("button", { name: "Delete Arms" })).not.toBeInTheDocument();
+
     await user.click(within(arms).getByRole("button", { name: "Deprecate Arms" }));
+    const deprecate = screen.getByRole("alertdialog", { name: "Deprecate Arms?" });
+    expect(deprecate).toHaveTextContent("3 exercises use Arms.");
+    await user.click(within(deprecate).getByRole("button", { name: "Deprecate" }));
     expect(api.called("POST", "/v1/muscle-groups/g5/deprecate")).toHaveLength(1);
+
+    const legs = screen.getByRole("listitem", { name: "Legs" });
+    expect(within(legs).getByText("Deprecated")).toBeInTheDocument();
+    await user.click(within(legs).getByRole("button", { name: "Restore Legs" }));
+    expect(api.called("POST", "/v1/muscle-groups/g1/restore")).toHaveLength(1);
+
     await user.click(within(screen.getByRole("listitem", { name: "Cardio" })).getByRole("button", { name: "Delete Cardio" }));
+    const del = screen.getByRole("alertdialog", { name: "Delete Cardio?" });
+    await user.click(within(del).getByRole("button", { name: "Keep it" }));
+    expect(api.called("DELETE", "/v1/muscle-groups/g6")).toHaveLength(0);
+    await user.click(within(screen.getByRole("listitem", { name: "Cardio" })).getByRole("button", { name: "Delete Cardio" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete group" }));
     expect(api.called("DELETE", "/v1/muscle-groups/g6")).toHaveLength(1);
+  });
+
+  it("adds a muscle group", async () => {
+    const { user, api } = render("/settings/muscle-groups", { "POST /v1/muscle-groups": { ...muscleGroups[0], id: "g7", name: "Core" } });
+    await user.type(await screen.findByRole("textbox", { name: "New muscle group" }), "Core");
+    await user.click(screen.getByRole("button", { name: "Add group" }));
+    expect(api.called("POST", "/v1/muscle-groups")[0].body).toEqual({ name: "Core" });
+  });
+
+  it("shows an error with Try again when the muscle groups don't load", async () => {
+    render("/settings/muscle-groups", { "GET /v1/muscle-groups": [500, { code: "internal", message: "Something went wrong" }] });
+    const section = await screen.findByRole("region", { name: "Muscle groups" });
+    expect(await within(section).findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("lists recent imports and undoes one after confirming with the undo preview's counts", async () => {
+    const { user, api } = render("/settings/data", {
+      "GET /v1/imports/:id/undo-preview": { workouts: 48, sets: 300, exercises: [], variations: [], variants: [], supersets: [], aliases: [], routines: [] },
+      "POST /v1/imports/:id/undo": { ...imports[0], status: "undone", workouts: 0 },
+    });
+    const section = await screen.findByRole("region", { name: "Import" });
+    expect(within(section).getByRole("link", { name: "Open Import" })).toHaveAttribute("href", "/import");
+    const row = await within(section).findByRole("row", { name: "workouts-2025.xlsx" });
+    expect(row).toHaveTextContent("Dec 3");
+    expect(row).toHaveTextContent("48");
+    expect(row).toHaveTextContent("Imported");
+    expect(within(section).getByRole("row", { name: "notes-export.md" })).toHaveTextContent("Undone");
+    expect(within(section).getAllByRole("button", { name: /Undo import/ })).toHaveLength(1);
+
+    await user.click(within(row).getByRole("button", { name: "Undo import workouts-2025.xlsx" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Undo import of workouts-2025.xlsx?" });
+    expect(await within(dialog).findByText("This deletes 48 workouts (300 sets) it added.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Undo import" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/undo")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/undo")[0].body).toEqual({ keep_exercises: false });
+  });
+
+  it("says when there are no imports yet", async () => {
+    render("/settings/data", { "GET /v1/imports": { items: [] } });
+    const section = await screen.findByRole("region", { name: "Import" });
+    expect(await within(section).findByText(/No imports yet/)).toBeInTheDocument();
   });
 
   it("signs a device out, and everywhere else, after confirming", async () => {
@@ -156,7 +242,7 @@ describe("Settings", () => {
         return new Response(new Blob(["Date,Routine,Name,Amount,Weight,Notes\n"]), { status: 200, headers: { "Content-Type": "text/csv" } });
       },
     });
-    const section = await screen.findByRole("region", { name: "Export data" });
+    const section = await screen.findByRole("region", { name: "Export" });
     await waitFor(() => expect(within(section).getByTestId("last-csv")).toHaveTextContent("Never exported"));
     await user.type(within(section).getByLabelText("From"), "2026-01-01");
     await user.type(within(section).getByLabelText("To"), "2026-03-31");
@@ -171,7 +257,7 @@ describe("Settings", () => {
 
   it("won't export when the range is backwards", async () => {
     const { user } = render("/settings/data");
-    const section = await screen.findByRole("region", { name: "Export data" });
+    const section = await screen.findByRole("region", { name: "Export" });
     await user.type(within(section).getByLabelText("From"), "2026-05-01");
     await user.type(within(section).getByLabelText("To"), "2026-04-01");
     expect(within(section).getByRole("button", { name: "Download CSV" })).toBeDisabled();
@@ -190,8 +276,8 @@ describe("Settings", () => {
         return new Response(new Blob(["{}"]), { status: 200, headers: { "Content-Type": "application/json" } });
       },
     });
-    const section = await screen.findByRole("region", { name: "Export data" });
-    await user.click(within(section).getByRole("button", { name: "Download backup" }));
+    const section = await screen.findByRole("region", { name: "Export" });
+    await user.click(within(section).getByRole("button", { name: "Download JSON" }));
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(api.called("GET", "/v1/exports/backup.json")).toHaveLength(1);
     expect(await within(section).findByText(/Last exported Nov 29/)).toBeInTheDocument();
@@ -216,7 +302,7 @@ describe("Settings on a phone", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
     expect(screen.queryByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
     expect(screen.queryByText("Server · admins only")).not.toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /Muscle groups 6 active/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Muscle groups 5 active/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Preferences/ }));
@@ -228,6 +314,20 @@ describe("Settings on a phone", () => {
     await user.click(screen.getByRole("link", { name: /Account · password, devices/ }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Account");
     expect(await screen.findByRole("listitem", { name: "Mac · Chrome" })).toBeInTheDocument();
+  });
+
+  it("puts each muscle group's actions in a ⋯ menu", async () => {
+    const { user, api } = render("/settings/muscle-groups");
+    const cardio = await screen.findByRole("listitem", { name: "Cardio" });
+    expect(within(cardio).queryByRole("button", { name: "Delete Cardio" })).not.toBeInTheDocument();
+    await user.click(within(cardio).getByRole("button", { name: "More for Cardio" }));
+    expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Delete Cardio?" })).getByRole("button", { name: "Delete group" }));
+    expect(api.called("DELETE", "/v1/muscle-groups/g6")).toHaveLength(1);
+
+    await user.click(within(screen.getByRole("listitem", { name: "Arms" })).getByRole("button", { name: "More for Arms" }));
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   it("shows the Server group to admins", async () => {

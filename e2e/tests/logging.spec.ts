@@ -17,7 +17,7 @@ test("log a full routine with one-tap Done; the weight stepper follows the weigh
   const before = await api.json("GET", `/v1/routines/${r.id}`);
 
   // Weight step 2.5 lb, chosen in Settings on this device.
-  await page.goto("/settings");
+  await page.goto("/settings/preferences");
   await page.getByRole("radio", { name: "2.5 lb" }).click();
   await page.goto("/");
   await page.getByRole("button", { name: "Start Push A" }).click();

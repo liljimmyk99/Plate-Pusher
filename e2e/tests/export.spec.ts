@@ -33,7 +33,7 @@ async function arrange(api: Api) {
   return { routine };
 }
 
-const section = (page: Page) => page.getByRole("region", { name: "Export data" });
+const section = (page: Page) => page.getByRole("region", { name: "Export", exact: true });
 
 async function downloadText(page: Page, button: string): Promise<string> {
   const [download] = await Promise.all([page.waitForEvent("download"), section(page).getByRole("button", { name: button }).click()]);
@@ -92,7 +92,7 @@ test("the JSON backup holds every entity as exact integers, and changes nothing"
 
   await page.goto("/settings/data");
   await expect(section(page).getByTestId("last-backup")).toHaveText("Never exported");
-  const text = await downloadText(page, "Download backup");
+  const text = await downloadText(page, "Download JSON");
   const backup = JSON.parse(text);
   expect(backup.version).toBe(1);
   expect(backup.muscle_groups).toHaveLength(6);
@@ -127,7 +127,7 @@ test("another account's data never appears in an export", async ({ signedIn: pag
   await page.goto("/settings/data");
   const csv = await downloadText(page, "Download CSV");
   expect(csv.trim()).toBe("Date,Routine,Name,Amount,Weight,Notes");
-  const backup = JSON.parse(await downloadText(page, "Download backup"));
+  const backup = JSON.parse(await downloadText(page, "Download JSON"));
   expect(backup.exercises).toEqual([]);
   expect(backup.workouts).toEqual([]);
   await other.dispose();
