@@ -13,7 +13,7 @@ export function PasswordRequirements({ rules, className }: { rules: PasswordRule
     <ul
       aria-label="Password requirements"
       aria-live="polite"
-      className={cn("m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] text-muted-foreground", className)}
+      className={cn("m-0 flex list-none flex-col gap-1.5 p-0 text-meta text-muted-foreground", className)}
     >
       {rules.map((rule) => (
         <li key={rule.label} className={cn("flex items-center gap-2", rule.ok && "text-success-alert-foreground")}>

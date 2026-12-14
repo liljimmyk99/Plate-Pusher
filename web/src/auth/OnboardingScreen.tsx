@@ -44,7 +44,7 @@ export function OnboardingScreen() {
       <div className="flex w-full max-w-3xl flex-col gap-7">
         <Brand />
         <div className="flex flex-col gap-1.5">
-          <h1 className="m-0 font-heading text-3xl font-bold tracking-[-0.02em]">Which split do you follow?</h1>
+          <h1 className="m-0 font-heading text-3xl font-semibold tracking-[-0.02em]">Which split do you follow?</h1>
           <p className="m-0 text-muted-foreground">We'll create an empty routine group for each day of it. Rename, delete or add to them any time.</p>
         </div>
         <div role="radiogroup" aria-label="Split" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

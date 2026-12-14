@@ -102,7 +102,7 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {members.map((m, i) => (
               <li key={i} aria-label={`${memberLetter(i + 1)} · ${memberTitle(m)}`} className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2">
-                <span className="w-5 font-bold text-muted-foreground">{memberLetter(i + 1)}</span>
+                <span className="w-5 font-semibold text-muted-foreground">{memberLetter(i + 1)}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-medium">{memberTitle(m)}</span>
                   <span className="text-xs text-info tabular-nums">{memberScheme(m)}</span>
@@ -122,7 +122,7 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
           <Button type="button" variant="outline" className="self-start border-dashed" onClick={() => setAdding(true)}>
             <Plus aria-hidden /> Add member
           </Button>
-          {members.length < 2 && <p className="m-0 text-[13px] text-muted-foreground">A superset needs at least two members.</p>}
+          {members.length < 2 && <p className="m-0 text-meta text-muted-foreground">A superset needs at least two members.</p>}
           {save.isError && (
             <ErrorAlert>
               {save.error instanceof ApiError && save.error.code === "superset_duplicate_member"

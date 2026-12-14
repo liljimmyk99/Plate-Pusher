@@ -10,7 +10,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-0.5">
       <SectionLabel>{label}</SectionLabel>
-      <span className="font-heading text-xl font-bold tabular-nums">{value}</span>
+      <span className="font-heading text-xl font-semibold tabular-nums">{value}</span>
     </div>
   );
 }

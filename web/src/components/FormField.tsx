@@ -61,5 +61,5 @@ export function FormField({
  * would not fit.
  */
 export function StackedLabel({ className, ...props }: ComponentProps<"label">) {
-  return <label className={cn("flex flex-col gap-1.5 text-[13px] font-medium text-muted-foreground", className)} {...props} />;
+  return <label className={cn("flex flex-col gap-1.5 text-meta font-medium text-muted-foreground", className)} {...props} />;
 }

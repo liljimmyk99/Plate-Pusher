@@ -15,7 +15,7 @@ export function Chip({
     <button
       type="button"
       className={cn(
-        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors",
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-meta font-semibold whitespace-nowrap transition-colors",
         "focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none disabled:opacity-50",
         selected
           ? "border-primary bg-primary/10 text-foreground"

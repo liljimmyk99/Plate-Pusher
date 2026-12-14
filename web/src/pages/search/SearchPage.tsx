@@ -111,7 +111,7 @@ export function SearchPage() {
 /** How matching works and the "/" key, with every shortcut a click away. */
 function SearchHint() {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 text-[13px] text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 text-meta text-muted-foreground">
       <p className="m-0 py-2">
         Every word must match, in any case: “incline curl” finds Curl · Incline bench.
         {/* No keyboard to speak of on a phone. */}
@@ -244,8 +244,8 @@ function ResultLink({
     <Link to={to} className={cn(row, className)}>
       <span className="min-w-0 font-semibold break-words">{title}</span>
       {archived && <Badge variant="archived">Archived</Badge>}
-      {detail && <span className="text-[13px] text-muted-foreground">{detail}</span>}
-      {includes && <span className="basis-full text-[13px] break-words text-muted-foreground">{`Includes ${includes}`}</span>}
+      {detail && <span className="text-meta text-muted-foreground">{detail}</span>}
+      {includes && <span className="basis-full text-meta break-words text-muted-foreground">{`Includes ${includes}`}</span>}
     </Link>
   );
 }

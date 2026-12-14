@@ -236,7 +236,7 @@ function HowTo({ exercise }: { exercise: Exercise }) {
           </div>
         </form>
       ) : lines.length > 0 ? (
-        <ul className="m-0 flex flex-col gap-1.5 pl-5 text-[15px] leading-normal">
+        <ul className="m-0 flex flex-col gap-1.5 pl-5 text-base leading-normal">
           {lines.map((l, i) => (
             <li key={i}>{l}</li>
           ))}
@@ -315,7 +315,7 @@ function VariationGroup({
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="mr-2 text-[15px] font-semibold">{variation.name}</span>
+          <span className="mr-2 text-base font-semibold">{variation.name}</span>
           {variation.archived && <Badge variant="archived">Archived</Badge>}
           <Button size="sm" variant="ghost" onClick={() => setName(variation.name)} aria-label={`Rename ${variation.name}`}>
             Rename
@@ -336,7 +336,7 @@ function VariationGroup({
       )}
       <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
       {(!own || groupNames.length > 0) && (
-        <p className="m-0 text-[13px] text-muted-foreground">
+        <p className="m-0 text-meta text-muted-foreground">
           {own ? `Muscle groups: ${groupNames.join(", ")} (only ${groupNames[0]} counts)` : "Muscle groups: same as the exercise"}
         </p>
       )}

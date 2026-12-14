@@ -28,7 +28,7 @@ export function Page({
         <div className="flex flex-col gap-1.5">
           {eyebrow && <SectionLabel as="p" className="m-0">{eyebrow}</SectionLabel>}
           {/* Focused by code after navigation, not something to operate: no focus outline. */}
-          <h1 className="m-0 text-[32px] leading-[1.2] font-semibold tracking-[-0.02em] focus:outline-none" tabIndex={-1}>
+          <h1 className="m-0 text-3xl leading-[1.2] font-semibold tracking-[-0.02em] focus:outline-none" tabIndex={-1}>
             {title}
           </h1>
         </div>

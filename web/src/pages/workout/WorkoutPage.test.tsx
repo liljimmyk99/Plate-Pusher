@@ -129,7 +129,7 @@ describe("Workout screen", () => {
     const list = await screen.findByRole("list", { name: "Entries" });
     await user.click(within(list).getByRole("button", { name: /Cable Fly/ }));
     expect(screen.getByRole("heading", { name: "Cable Fly" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Done, set 1" }).className).toMatch(/h-\[50px\]/);
+    expect(screen.getByRole("button", { name: "Done, set 1" }).className).toMatch(/\bh-12\b/);
   });
 
   it("asks for a wake lock while open, unless turned off", async () => {

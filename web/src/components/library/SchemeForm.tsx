@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { weightFieldLabel } from "@/lib/weight";
 import { sameRepsLessWeight, sameWeightFewerReps, type SchemeDraft } from "./schemeDraft";
 
-const numField = "h-11 w-20 text-center font-bold tabular-nums";
+const numField = "h-11 w-20 text-center font-semibold tabular-nums";
 
 /**
  * Sets, reps and target load for a new scheme: a Straight / Drop set toggle
@@ -66,7 +66,7 @@ export function SchemeForm({
           <NumberField label="Sets" value={value.sets} onChange={(v) => set("sets", v)} />
           {value.steps.map((s, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <span className="w-14 text-[13px] text-muted-foreground tabular-nums">{`Step ${i + 1}`}</span>
+              <span className="w-14 text-meta text-muted-foreground tabular-nums">{`Step ${i + 1}`}</span>
               <Input aria-label={`Reps, step ${i + 1}`} inputMode="numeric" value={s.failure ? "" : s.reps} placeholder={s.failure ? "F" : undefined} disabled={s.failure} onChange={(e) => setStep(i, "reps", e.target.value)} className={numField} />
               <FailureToggle
                 pressed={!!s.failure}

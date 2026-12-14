@@ -95,7 +95,7 @@ export function AccentSection() {
             Use colour
           </Button>
         </form>
-        <p role="status" className="m-0 text-[13px] text-muted-foreground">
+        <p role="status" className="m-0 text-meta text-muted-foreground">
           {hex !== "" && !hexOk
             ? "Enter a 6-digit hex colour, like #ff7a1a."
             : lightened
@@ -107,7 +107,7 @@ export function AccentSection() {
             Start workout
           </Button>
           <Badge>New PR</Badge>
-          <span className="font-heading text-lg font-bold text-primary">5 weeks</span>
+          <span className="font-heading text-lg font-semibold text-primary">5 weeks</span>
         </div>
       </div>
     </SectionCard>

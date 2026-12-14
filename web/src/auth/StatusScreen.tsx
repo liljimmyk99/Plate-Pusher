@@ -15,7 +15,7 @@ export function StatusScreen({ children }: { children: ReactNode }) {
 /** A short explanation on the status screen, in the sidebar's muted text. */
 export function StatusMessage({ children, role }: { children: ReactNode; role?: "alert" }) {
   return (
-    <p role={role} className="m-0 max-w-[420px] text-[15px] leading-normal text-sidebar-muted-foreground">
+    <p role={role} className="m-0 max-w-[420px] text-base leading-normal text-sidebar-muted-foreground">
       {children}
     </p>
   );
@@ -30,7 +30,7 @@ export function StatusActions({ children }: { children: ReactNode }) {
 export function Splash() {
   return (
     <StatusScreen>
-      <div role="status" className="flex items-center gap-3.5 text-[15px] font-semibold text-sidebar-muted-foreground">
+      <div role="status" className="flex items-center gap-3.5 text-base font-semibold text-sidebar-muted-foreground">
         <LoaderCircle aria-hidden="true" className="size-9 text-brand-on-sidebar motion-safe:animate-spin" />
         Checking your session…
       </div>

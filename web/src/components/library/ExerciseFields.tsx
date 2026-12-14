@@ -60,7 +60,7 @@ export function ExerciseFields({
           onChange={(l) => set("load", l)}
           className="self-start"
         />
-        <p className="m-0 text-[13px] text-muted-foreground">{LOAD_HINTS[value.load]}</p>
+        <p className="m-0 text-meta text-muted-foreground">{LOAD_HINTS[value.load]}</p>
       </div>
       <FormField label="How to do it (optional)" description="One cue per line. Shown under the exercise name while you log it." error={errors.notes}>
         {(c) => <Textarea {...c} value={value.notes} rows={3} maxLength={4000} onChange={(e) => set("notes", e.target.value)} />}

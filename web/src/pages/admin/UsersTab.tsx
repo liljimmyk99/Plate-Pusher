@@ -57,7 +57,7 @@ export function UsersTab() {
                   <Badge variant={u.role === "admin" ? "info" : "archived"}>{u.role === "admin" ? "Admin" : "Member"}</Badge>
                   {u.must_change_password && <Badge variant="planned">Must change password</Badge>}
                 </span>
-                <span className="text-[13px] text-muted-foreground">
+                <span className="text-meta text-muted-foreground">
                   {`@${u.username} · ${u.last_active ? `last active ${shortDate(u.last_active)}` : "never signed in"}`}
                 </span>
               </span>

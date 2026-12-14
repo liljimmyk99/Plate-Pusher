@@ -65,7 +65,7 @@ export function ImportPage() {
             <Upload aria-hidden="true" />
             {upload.isPending ? "Reading…" : "Choose a file"}
           </Button>
-          <p className="m-0 text-[13px] text-muted-foreground">
+          <p className="m-0 text-meta text-muted-foreground">
             Nothing is saved to your log until you review it and press Import. Files are read once and never kept as files.
           </p>
           {upload.isError && <ErrorAlert>{errorMessage(upload.error)}</ErrorAlert>}
@@ -108,10 +108,10 @@ function PasteText() {
             rows={10}
             spellCheck={false}
             placeholder={PASTE_PLACEHOLDER}
-            className="font-mono text-[13px] [tab-size:16]"
+            className="font-mono text-meta [tab-size:16]"
           />
         </StackedLabel>
-        <p className="m-0 text-[13px] text-muted-foreground">
+        <p className="m-0 text-meta text-muted-foreground">
           In pasted text, an amount like 15x12x10 is one drop set (15 → 12 → 10 reps), and “Bar + 5” is 5 lb. A name like “Fly Superset Push Up” is a superset. F, Failure, AMRAP or Max means to failure (3xF, or 3x8F if you reached 8).
         </p>
         <Button type="submit" disabled={empty || upload.isPending}>
@@ -158,7 +158,7 @@ function PastImports() {
                   <span className="truncate">{i.file_name}</span>
                   <Badge variant={i.status === "imported" ? "info" : i.status === "undone" ? "archived" : "planned"}>{STATUS_LABEL[i.status]}</Badge>
                 </span>
-                <span className="text-[13px] text-muted-foreground">{`${shortDate(i.created_at)} · ${summaryLine(i)}`}</span>
+                <span className="text-meta text-muted-foreground">{`${shortDate(i.created_at)} · ${summaryLine(i)}`}</span>
               </span>
               {i.status === "review" && (
                 <Button asChild size="sm" variant="outline">

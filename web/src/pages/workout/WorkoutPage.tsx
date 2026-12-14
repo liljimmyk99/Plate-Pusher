@@ -88,7 +88,7 @@ export function WorkoutPage() {
     return (
       <Frame>
         <div className="flex flex-col items-start gap-3 p-6">
-          <h1 className="m-0 font-heading text-2xl font-bold">No workout in progress</h1>
+          <h1 className="m-0 font-heading text-2xl font-semibold">No workout in progress</h1>
           <p className="m-0 text-muted-foreground">Start one from a routine, or an empty workout, on Today.</p>
           <Button asChild>
             <Link to="/">Go to Today</Link>
@@ -148,14 +148,14 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
           }
         />
         <div className="min-w-0 flex-1 text-center">
-          <h1 className="m-0 truncate font-heading text-[17px] font-semibold">{title}</h1>
+          <h1 className="m-0 truncate font-heading text-lg font-semibold">{title}</h1>
           <p className="m-0 text-xs text-muted-foreground tabular-nums">
             {[elapsedLabel(workout.started_at, now), entries.length ? `entry ${i + 1} of ${entries.length}` : "no entries yet"]
               .filter(Boolean)
               .join(" · ")}
           </p>
         </div>
-        <Button variant="ghost" className="bg-accent px-3.5 font-bold text-drop-foreground" disabled={finish.isPending} onClick={onFinish}>
+        <Button variant="ghost" className="bg-accent px-3.5 font-semibold text-drop-foreground" disabled={finish.isPending} onClick={onFinish}>
           Finish
         </Button>
       </header>
@@ -170,7 +170,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
 
-      <main className="flex flex-1 flex-col gap-3.5 px-4 py-[18px]">
+      <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
         {prompt && (
           <TargetPromptCard
             key={prompt.id}
@@ -219,12 +219,12 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
               {next.superset && <Badge variant="superset">Superset</Badge>}
             </div>
             <div className="font-semibold">{entryName(next)}</div>
-            {next.variant && <div className="font-mono text-[13px] text-drop-foreground tabular-nums">{variantLabel(next.variant)}</div>}
+            {next.variant && <div className="font-mono text-meta text-drop-foreground tabular-nums">{variantLabel(next.variant)}</div>}
           </div>
         )}
       </main>
 
-      <footer className="sticky bottom-0 flex gap-2 border-t border-sidebar-border bg-sidebar px-3 pt-2.5 pb-[22px]">
+      <footer className="sticky bottom-0 flex gap-2 border-t border-sidebar-border bg-sidebar px-3 pt-2.5 pb-6">
         <Button variant="outline" className="h-12 w-14 bg-transparent" aria-label="Previous entry" disabled={i <= 0} onClick={() => setIndex(i - 1)}>
           <ChevronLeft aria-hidden />
         </Button>
@@ -304,7 +304,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{entryName(e)}</span>
-                      <span className="block text-[13px] text-muted-foreground tabular-nums">
+                      <span className="block text-meta text-muted-foreground tabular-nums">
                         {e.status === "skipped" ? "Skipped" : `${p.logged} of ${p.planned} sets`}
                       </span>
                     </span>

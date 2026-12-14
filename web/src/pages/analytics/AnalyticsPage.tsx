@@ -34,7 +34,7 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1 rounded-xl border bg-card p-4">
       <SectionLabel>{label}</SectionLabel>
-      <span className="font-heading text-2xl font-bold tabular-nums">{value}</span>
+      <span className="font-heading text-2xl font-semibold tabular-nums">{value}</span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
     </div>
   );
@@ -86,7 +86,7 @@ function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalyti
             aria-label={`${m.name}: ${weeksLabel(m.streak)} streak${m.trained_this_week ? ", trained this week" : ""}`}
           >
             <span className="font-semibold">{m.name}</span>
-            <span className={m.streak > 0 ? "font-bold text-primary tabular-nums" : "text-muted-foreground tabular-nums"}>{`${m.streak} wk`}</span>
+            <span className={m.streak > 0 ? "font-semibold text-primary tabular-nums" : "text-muted-foreground tabular-nums"}>{`${m.streak} wk`}</span>
           </li>
         ))}
       </ul>

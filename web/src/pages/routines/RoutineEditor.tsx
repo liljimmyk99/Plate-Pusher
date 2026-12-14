@@ -144,11 +144,11 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
       >
         <StackedLabel>
           Routine name
-          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-14 font-heading text-2xl font-bold text-foreground" />
+          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-14 font-heading text-2xl font-semibold text-foreground" />
         </StackedLabel>
         <GroupSelect groups={groups} value={group} onChange={setGroup} />
-        {!routine && group === null && <p className="-mt-2 m-0 text-[13px] text-muted-foreground">No group picked yet · optional, defaults to No group</p>}
-        {routine && <p className="m-0 text-[13px] text-muted-foreground">{routineDates(routine)}</p>}
+        {!routine && group === null && <p className="-mt-2 m-0 text-meta text-muted-foreground">No group picked yet · optional, defaults to No group</p>}
+        {routine && <p className="m-0 text-meta text-muted-foreground">{routineDates(routine)}</p>}
 
         {items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-planned-border p-6 text-center">
@@ -194,7 +194,7 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
 
         {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-3">
-          {!canSave && <p className="m-0 mr-auto text-[13px] text-muted-foreground">Save turns on once there's a name and at least one item.</p>}
+          {!canSave && <p className="m-0 mr-auto text-meta text-muted-foreground">Save turns on once there's a name and at least one item.</p>}
           {routine && (
             <>
               <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>
@@ -286,9 +286,9 @@ function ItemCard({
   return (
     <article aria-label={`${index + 1}. ${title}`} className={`flex flex-col gap-3 rounded-2xl border bg-card p-4 ${item.superset ? "border-superset-border" : ""}`}>
       <div className="flex items-center gap-2">
-        <span className="flex size-6.5 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-muted-foreground tabular-nums">{index + 1}</span>
+        <span className="flex size-6.5 items-center justify-center rounded-full bg-accent text-meta font-semibold text-muted-foreground tabular-nums">{index + 1}</span>
         {item.superset && <Badge variant="superset">Superset</Badge>}
-        <span className="min-w-0 flex-1 text-[17px] font-semibold">{title}</span>
+        <span className="min-w-0 flex-1 text-lg font-semibold">{title}</span>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => onMove(-1)}>
           <ArrowUp aria-hidden />
         </Button>
@@ -316,7 +316,7 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        {letter && <span className="w-5 font-bold text-muted-foreground">{letter}</span>}
+        {letter && <span className="w-5 font-semibold text-muted-foreground">{letter}</span>}
         <span className="flex min-w-0 flex-1 flex-col">
           {letter && <span className="text-sm font-medium">{variant.exercise_name}</span>}
           <span className={`text-sm tabular-nums ${variant.style === "drop" ? "text-drop-foreground" : "text-info"}`}>{label}</span>
@@ -334,7 +334,7 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
         )}
       </div>
       {editing && <TargetEditor variant={variant} onDone={() => setEditing(false)} onSaved={onChange} />}
-      {others.length > 0 && <span className="text-[13px] text-info">{`Shared target · also in ${others.join(", ")}`}</span>}
+      {others.length > 0 && <span className="text-meta text-info">{`Shared target · also in ${others.join(", ")}`}</span>}
       {changing && <ChangeSchemeDialog variant={variant} onClose={() => setChanging(false)} onPicked={onChange} />}
     </div>
   );

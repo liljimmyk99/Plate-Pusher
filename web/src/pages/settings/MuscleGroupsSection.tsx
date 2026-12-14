@@ -98,7 +98,7 @@ function GroupRow({ group, all, index }: { group: MuscleGroup; all: MuscleGroup[
       ) : (
         <div className="flex flex-wrap items-center gap-1">
           <span className="font-medium">{group.name}</span>
-          <span className="ml-1 text-[13px] text-muted-foreground tabular-nums">{`${group.exercise_count} ${group.exercise_count === 1 ? "exercise" : "exercises"}`}</span>
+          <span className="ml-1 text-meta text-muted-foreground tabular-nums">{`${group.exercise_count} ${group.exercise_count === 1 ? "exercise" : "exercises"}`}</span>
           {group.deprecated && <Badge variant="archived" className="ml-1">Deprecated</Badge>}
           <span className="flex-1" />
           <Button size="icon-sm" variant="ghost" aria-label={`Move ${group.name} up`} disabled={index === 0} onClick={() => move.mutate(-1)}>

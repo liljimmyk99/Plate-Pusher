@@ -126,7 +126,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
               {(c) => <Input {...c} value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
             </FormField>
             <MuscleGroupPicker groups={groups} value={choice} onChange={setChoice} />
-            <p className="m-0 -mt-3 text-[13px] text-muted-foreground">
+            <p className="m-0 -mt-3 text-meta text-muted-foreground">
               An exercise tagged with other groups keeps them on its variations, so analytics don't shift.
             </p>
             <FormField label="How-to notes" description="Each exercise's own notes move to its variations.">
@@ -145,7 +145,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
                         autoComplete="off"
                         onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                       />
-                      <span className="text-[13px] text-muted-foreground">{`From ${r.source} · ${r.from}`}</span>
+                      <span className="text-meta text-muted-foreground">{`From ${r.source} · ${r.from}`}</span>
                     </div>
                     <Button
                       type="button"
@@ -174,7 +174,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
               </ol>
             </fieldset>
             <DialogFooter>
-              {problem && !mismatch && <p className="m-0 mr-auto self-center text-[13px] text-muted-foreground">{problem}</p>}
+              {problem && !mismatch && <p className="m-0 mr-auto self-center text-meta text-muted-foreground">{problem}</p>}
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
               </Button>

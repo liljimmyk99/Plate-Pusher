@@ -25,7 +25,7 @@ export function FailureToggle({
       title="To failure"
       disabled={disabled}
       onClick={() => onChange(!pressed)}
-      className={cn("h-12 w-11 shrink-0 text-base font-bold", className)}
+      className={cn("h-12 w-11 shrink-0 text-base font-semibold", className)}
     >
       F
     </Button>

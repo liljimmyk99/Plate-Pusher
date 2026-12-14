@@ -38,7 +38,7 @@ export function SelectionBar({
         <p className="m-0 font-semibold">
           {count === 0 ? "No rows selected" : `${count} row${count === 1 ? "" : "s"} selected${hidden > 0 ? ` (${hidden} not shown)` : ""}`}
         </p>
-        {announcement && <p className="m-0 text-[13px] text-muted-foreground">{announcement}</p>}
+        {announcement && <p className="m-0 text-meta text-muted-foreground">{announcement}</p>}
       </div>
       <Button variant="outline" disabled={matching === 0 || allMatchingSelected} onClick={onSelectMatching}>
         {`Select all ${matching} matching`}

@@ -61,7 +61,7 @@ export function AmountManual({ line, draft, onChange }: { line: string; draft: A
           <NumberBox label={`Sets for ${line}`} value={draft.sets} onChange={(sets) => onChange({ ...draft, sets })} />
           <span aria-hidden>×</span>
           <NumberBox label={`Reps for ${line}`} value={draft.reps} onChange={(reps) => onChange({ ...draft, reps })} />
-          <span className="text-[13px] text-muted-foreground">reps</span>
+          <span className="text-meta text-muted-foreground">reps</span>
           <FailureToggle
             pressed={!!draft.failure}
             label={`sets for ${line}`}
@@ -76,7 +76,7 @@ export function AmountManual({ line, draft, onChange }: { line: string; draft: A
           <NumberBox label={`Sets for ${line}`} value={draft.sets} onChange={(sets) => onChange({ ...draft, sets })} />
           <span aria-hidden>×</span>
           <NumberBox label={`Seconds for ${line}`} value={draft.seconds} onChange={(seconds) => onChange({ ...draft, seconds })} />
-          <span className="text-[13px] text-muted-foreground">seconds</span>
+          <span className="text-meta text-muted-foreground">seconds</span>
           <FailureToggle
             pressed={!!draft.failure}
             label={`sets for ${line}`}
@@ -137,7 +137,7 @@ export function WeightManual({ line, draft, onChange }: { line: string; draft: W
             />
           </span>
         ))}
-        <span className="text-[13px] text-muted-foreground">{unit}</span>
+        <span className="text-meta text-muted-foreground">{unit}</span>
       </div>
     </div>
   );

@@ -59,10 +59,10 @@ export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; o
             inputMode={timed ? "numeric" : "decimal"}
             value={f}
             onChange={(e) => setFields(fields.map((x, j) => (j === i ? e.target.value : x)))}
-            className="h-11 w-20 text-center font-bold tabular-nums"
+            className="h-11 w-20 text-center font-semibold tabular-nums"
           />
         ))}
-        <span className="text-[13px] text-muted-foreground">{timed ? "s" : "lb"}</span>
+        <span className="text-meta text-muted-foreground">{timed ? "s" : "lb"}</span>
       </div>
       {(problem || save.isError) && <ErrorAlert>{problem ?? errorMessage(save.error)}</ErrorAlert>}
       <div className="flex gap-2">

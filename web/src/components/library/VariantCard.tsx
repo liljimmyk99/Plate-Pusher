@@ -53,7 +53,7 @@ export function VariantCard({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-heading text-[19px] font-bold tabular-nums">{scheme}</span>
+        <span className="font-heading text-xl font-semibold tabular-nums">{scheme}</span>
         {tag ? (
           <Badge variant="superset">{tag}</Badge>
         ) : (
@@ -73,7 +73,7 @@ export function VariantCard({
           )}
         </div>
       )}
-      <p className="m-0 text-[13px] leading-normal text-muted-foreground">
+      <p className="m-0 text-meta leading-normal text-muted-foreground">
         {[usedByLabel(variant), planned ? "Planned · no history yet" : `last done ${variant.last_done}`].join(" · ")}
       </p>
       {stats && (

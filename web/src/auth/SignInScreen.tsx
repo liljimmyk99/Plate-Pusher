@@ -63,7 +63,7 @@ export function SignInScreen({ notice }: { notice: SessionNotice | null }) {
         </div>
       }
     >
-      <form className="flex flex-col gap-[22px]" onSubmit={(e) => void onSubmit(e)}>
+      <form className="flex flex-col gap-5" onSubmit={(e) => void onSubmit(e)}>
         <AuthHeading title="Sign in">Welcome back. Sign in to pick up your training.</AuthHeading>
 
         {failed ? (
@@ -107,7 +107,7 @@ export function SignInScreen({ notice }: { notice: SessionNotice | null }) {
           {busy ? "Signing in…" : "Sign in"}
         </Button>
 
-        <p className="m-0 text-center text-[13px] leading-normal text-muted-foreground">
+        <p className="m-0 text-center text-meta leading-normal text-muted-foreground">
           New here, or forgot your password? Accounts are created and passwords are reset by an admin. Ask
           them.
         </p>
@@ -120,8 +120,8 @@ export function SignInScreen({ notice }: { notice: SessionNotice | null }) {
 export function AuthHeading({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em] focus:outline-none">{title}</h1>
-      <p className="m-0 text-[15px] text-muted-foreground">{children}</p>
+      <h1 className="m-0 text-3xl font-semibold tracking-[-0.02em] focus:outline-none">{title}</h1>
+      <p className="m-0 text-base text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function AuthLayout({ children, footer }: { children: ReactNode; footer?:
     <div className="flex min-h-screen flex-wrap content-start bg-background min-[601px]:content-stretch">
       <BrandPanel />
       <main className="flex min-w-0 flex-[1_1_480px] items-start justify-center px-4 py-6 min-[601px]:items-center min-[601px]:py-12">
-        <Card className="w-full max-w-[420px] gap-[22px] px-6 pt-7 pb-6 shadow-[var(--shadow-raised)] min-[601px]:px-8 min-[601px]:pt-9 min-[601px]:pb-7">
+        <Card className="w-full max-w-[420px] gap-5 px-6 pt-7 pb-6 shadow-[var(--shadow-raised)] min-[601px]:px-8 min-[601px]:pt-9 min-[601px]:pb-7">
           {children}
           {footer}
         </Card>
@@ -179,10 +179,10 @@ export function BrandPanel() {
     >
       <Brand />
       <div className="hidden max-w-[460px] flex-col gap-8 min-[601px]:flex">
-        <h2 className="m-0 text-[clamp(30px,3.4vw,42px)] leading-[1.12] font-bold tracking-[-0.025em]">
+        <h2 className="m-0 text-[clamp(30px,3.4vw,42px)] leading-[1.12] font-semibold tracking-[-0.025em]">
           Plan the lift. Log the lift. Lift more.
         </h2>
-        <ul className="m-0 flex list-none flex-col gap-[22px] p-0">
+        <ul className="m-0 flex list-none flex-col gap-5 p-0">
           {FEATURES.map((f) => (
             <li key={f.title} className="flex items-start gap-3.5">
               <span
@@ -199,7 +199,7 @@ export function BrandPanel() {
           ))}
         </ul>
       </div>
-      <span className="hidden text-[13px] text-sidebar-muted-foreground min-[601px]:inline">Self-hosted</span>
+      <span className="hidden text-meta text-sidebar-muted-foreground min-[601px]:inline">Self-hosted</span>
     </section>
   );
 }
