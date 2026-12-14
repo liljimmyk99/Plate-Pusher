@@ -64,4 +64,10 @@ request_body @api {
 	max_size 12MiB
 }
 
+# A backup's progress (Server-Sent Events) goes out as it is written.
+@events path_regexp ^/v1/admin/backups/[^/]+/events$
+reverse_proxy @events {$PLATE_PUSHER_UPSTREAM:127.0.0.1:8180} {
+	flush_interval -1
+}
+
 reverse_proxy {$PLATE_PUSHER_UPSTREAM:127.0.0.1:8180}

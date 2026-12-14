@@ -1983,6 +1983,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backups and the run in progress (admin only)
+         * @description Whether backups are on (the server has `BACKUP_DIR`), the folder inside the container and on the Mac mini (`BACKUP_HOST_DIR`, or null
+         *     when it isn't set), the run in progress (manual or nightly) if any, when the next nightly run is due, and the snapshots in the folder,
+         *     newest first. Off, the folders and `next_nightly_at` are null and `snapshots` is empty.
+         */
+        get: operations["listAdminBackups"];
+        put?: never;
+        /**
+         * Back up now (admin only)
+         * @description Starts a manual backup in the background and answers at once with the running backup. Follow it with
+         *     `GET /v1/admin/backups/{id}/events`. One backup runs at a time: `409 backup_running` while one is running (manual or nightly), and
+         *     `409 backups_off` when the server has no `BACKUP_DIR`. The snapshot is `plate-pusher-<UTC time>-manual.db` and counts toward the 14 kept.
+         */
+        post: operations["startAdminBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/backups/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A backup's live progress (admin only)
+         * @description Server-Sent Events. While the backup runs: `progress` events (at most about four a second, plus one at every step change), each with
+         *     the `BackupRun` as JSON in `data`. Then one `finished` event with the final `BackupRun`, and the stream ends. A backup that has already
+         *     finished (or a snapshot in the folder) sends `finished` at once. An unknown id is `404`. Read it with `fetch`, since `EventSource` can't
+         *     send the bearer token.
+         */
+        get: operations["streamAdminBackupEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2000,7 +2053,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "merge_tracking_mismatch" | "merge_load_mismatch";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "merge_tracking_mismatch" | "merge_load_mismatch" | "backup_running" | "backups_off";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -3128,6 +3181,76 @@ export interface components {
         AdminBackup: {
             at: components["schemas"]["Timestamp"];
             size_bytes: number;
+        };
+        /**
+         * @description One backup: a run in progress or finished in this server's life, or a snapshot found in the folder. The `id` is the snapshot's file
+         *     name. `host_path` and `copy_command` are set only on a succeeded backup, and only when the server knows the host folder
+         *     (`BACKUP_HOST_DIR`) and, for `copy_command`, the SSH host (`BACKUP_SSH_HOST`). `error_message` is safe text only, never a path.
+         */
+        BackupRun: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "nightly" | "manual";
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed";
+            started_at: components["schemas"]["Timestamp"];
+            finished_at: components["schemas"]["Timestamp"] | null;
+            /**
+             * Format: int64
+             * @description The snapshot's size once saved.
+             */
+            size_bytes: number | null;
+            /** @example plate-pusher-20261214T101500Z-manual.db */
+            file_name: string;
+            /**
+             * @description The snapshot's path inside the API container.
+             * @example /backups/plate-pusher-20261214T101500Z-manual.db
+             */
+            location: string;
+            /**
+             * @description The snapshot's path on the Mac mini.
+             * @example /srv/plate-pusher/backups/plate-pusher-20261214T101500Z-manual.db
+             */
+            host_path: string | null;
+            /**
+             * @description A ready `scp` line to copy the snapshot to the current folder, with the path quoted for a shell when it needs it.
+             * @example scp macmini:/srv/plate-pusher/backups/plate-pusher-20261214T101500Z-manual.db .
+             */
+            copy_command: string | null;
+            /** @description The step in progress while running: `snapshot` (VACUUM INTO), `save` (fsync, rename, mode and group), `prune` (keep the 14 newest). */
+            phase: components["schemas"]["BackupPhase"] | null;
+            /**
+             * Format: int64
+             * @description Bytes written so far in the snapshot step.
+             */
+            bytes_done: number;
+            /**
+             * Format: int64
+             * @description The database's size (page count × page size) read before the snapshot; null when not known.
+             */
+            bytes_total: number | null;
+            /** Format: int64 */
+            duration_ms: number | null;
+            error_message: string | null;
+        };
+        /** @enum {string} */
+        BackupPhase: "snapshot" | "save" | "prune";
+        BackupList: {
+            /** @description Whether backups are on (the server has a backup folder, `BACKUP_DIR`). */
+            enabled: boolean;
+            /**
+             * @description The backup folder inside the API container.
+             * @example /backups
+             */
+            folder: string | null;
+            /** @description The backup folder on the Mac mini (`BACKUP_HOST_DIR`), or null when the server doesn't know it. */
+            host_folder: string | null;
+            /** @description The backup in progress, manual or nightly, or null. */
+            running: components["schemas"]["BackupRun"] | null;
+            /** @description When the next nightly backup is due (03:00 UTC). */
+            next_nightly_at: components["schemas"]["Timestamp"] | null;
+            /** @description The snapshots in the folder, nightly and manual, newest first. */
+            snapshots: components["schemas"]["BackupRun"][];
         };
         AdminStatus: {
             /** @example 0.1.0+9b006e3 */
@@ -6249,6 +6372,77 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listAdminBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    startAdminBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    streamAdminBackupEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event stream: `event: progress` lines, then `event: finished`, each followed by `data: <BackupRun JSON>`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

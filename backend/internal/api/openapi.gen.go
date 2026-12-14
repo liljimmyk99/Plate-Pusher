@@ -72,6 +72,66 @@ func (e BackupVersion) Valid() bool {
 	}
 }
 
+// Defines values for BackupPhase.
+const (
+	BackupPhasePrune    BackupPhase = "prune"
+	BackupPhaseSave     BackupPhase = "save"
+	BackupPhaseSnapshot BackupPhase = "snapshot"
+)
+
+// Valid indicates whether the value is a known member of the BackupPhase enum.
+func (e BackupPhase) Valid() bool {
+	switch e {
+	case BackupPhasePrune:
+		return true
+	case BackupPhaseSave:
+		return true
+	case BackupPhaseSnapshot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupRunKind.
+const (
+	BackupRunKindManual  BackupRunKind = "manual"
+	BackupRunKindNightly BackupRunKind = "nightly"
+)
+
+// Valid indicates whether the value is a known member of the BackupRunKind enum.
+func (e BackupRunKind) Valid() bool {
+	switch e {
+	case BackupRunKindManual:
+		return true
+	case BackupRunKindNightly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupRunStatus.
+const (
+	BackupRunStatusFailed    BackupRunStatus = "failed"
+	BackupRunStatusRunning   BackupRunStatus = "running"
+	BackupRunStatusSucceeded BackupRunStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BackupRunStatus enum.
+func (e BackupRunStatus) Valid() bool {
+	switch e {
+	case BackupRunStatusFailed:
+		return true
+	case BackupRunStatusRunning:
+		return true
+	case BackupRunStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Decision.
 const (
 	DecisionKeep   Decision = "keep"
@@ -95,6 +155,8 @@ const (
 	ErrorErrorCodeAdminRequired           ErrorErrorCode = "admin_required"
 	ErrorErrorCodeAliasTaken              ErrorErrorCode = "alias_taken"
 	ErrorErrorCodeAlreadyOnboarded        ErrorErrorCode = "already_onboarded"
+	ErrorErrorCodeBackupRunning           ErrorErrorCode = "backup_running"
+	ErrorErrorCodeBackupsOff              ErrorErrorCode = "backups_off"
 	ErrorErrorCodeDropNeedsWeightReps     ErrorErrorCode = "drop_needs_weight_reps"
 	ErrorErrorCodeDropTooShort            ErrorErrorCode = "drop_too_short"
 	ErrorErrorCodeEntryHasSets            ErrorErrorCode = "entry_has_sets"
@@ -157,6 +219,10 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeAliasTaken:
 		return true
 	case ErrorErrorCodeAlreadyOnboarded:
+		return true
+	case ErrorErrorCodeBackupRunning:
+		return true
+	case ErrorErrorCodeBackupsOff:
 		return true
 	case ErrorErrorCodeDropNeedsWeightReps:
 		return true
@@ -611,6 +677,8 @@ const (
 	VariantConflictErrorCodeAdminRequired           VariantConflictErrorCode = "admin_required"
 	VariantConflictErrorCodeAliasTaken              VariantConflictErrorCode = "alias_taken"
 	VariantConflictErrorCodeAlreadyOnboarded        VariantConflictErrorCode = "already_onboarded"
+	VariantConflictErrorCodeBackupRunning           VariantConflictErrorCode = "backup_running"
+	VariantConflictErrorCodeBackupsOff              VariantConflictErrorCode = "backups_off"
 	VariantConflictErrorCodeDropNeedsWeightReps     VariantConflictErrorCode = "drop_needs_weight_reps"
 	VariantConflictErrorCodeDropTooShort            VariantConflictErrorCode = "drop_too_short"
 	VariantConflictErrorCodeEntryHasSets            VariantConflictErrorCode = "entry_has_sets"
@@ -673,6 +741,10 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeAliasTaken:
 		return true
 	case VariantConflictErrorCodeAlreadyOnboarded:
+		return true
+	case VariantConflictErrorCodeBackupRunning:
+		return true
+	case VariantConflictErrorCodeBackupsOff:
 		return true
 	case VariantConflictErrorCodeDropNeedsWeightReps:
 		return true
@@ -925,6 +997,29 @@ type BackupExercise struct {
 	Variations []BackupVariation `json:"variations"`
 }
 
+// BackupList defines model for BackupList.
+type BackupList struct {
+	// Enabled Whether backups are on (the server has a backup folder, `BACKUP_DIR`).
+	Enabled bool `json:"enabled"`
+
+	// Folder The backup folder inside the API container.
+	//
+	// Examples: /backups
+	Folder nullable.Nullable[string] `json:"folder"`
+
+	// HostFolder The backup folder on the Mac mini (`BACKUP_HOST_DIR`), or null when the server doesn't know it.
+	HostFolder nullable.Nullable[string] `json:"host_folder"`
+
+	// NextNightlyAt When the next nightly backup is due (03:00 UTC).
+	NextNightlyAt nullable.Nullable[Timestamp] `json:"next_nightly_at"`
+
+	// Running The backup in progress, manual or nightly, or null.
+	Running nullable.Nullable[BackupRun] `json:"running"`
+
+	// Snapshots The snapshots in the folder, nightly and manual, newest first.
+	Snapshots []BackupRun `json:"snapshots"`
+}
+
 // BackupMuscleGroup defines model for BackupMuscleGroup.
 type BackupMuscleGroup struct {
 	Deprecated bool   `json:"deprecated"`
@@ -932,6 +1027,9 @@ type BackupMuscleGroup struct {
 	Name       string `json:"name"`
 	SortOrder  int    `json:"sort_order"`
 }
+
+// BackupPhase defines model for BackupPhase.
+type BackupPhase string
 
 // BackupRoutine defines model for BackupRoutine.
 type BackupRoutine struct {
@@ -957,6 +1055,58 @@ type BackupRoutineItem struct {
 	SupersetId nullable.Nullable[int] `json:"superset_id"`
 	VariantId  nullable.Nullable[int] `json:"variant_id"`
 }
+
+// BackupRun One backup: a run in progress or finished in this server's life, or a snapshot found in the folder. The `id` is the snapshot's file
+// name. `host_path` and `copy_command` are set only on a succeeded backup, and only when the server knows the host folder
+// (`BACKUP_HOST_DIR`) and, for `copy_command`, the SSH host (`BACKUP_SSH_HOST`). `error_message` is safe text only, never a path.
+type BackupRun struct {
+	// BytesDone Bytes written so far in the snapshot step.
+	BytesDone int64 `json:"bytes_done"`
+
+	// BytesTotal The database's size (page count × page size) read before the snapshot; null when not known.
+	BytesTotal nullable.Nullable[int64] `json:"bytes_total"`
+
+	// CopyCommand A ready `scp` line to copy the snapshot to the current folder, with the path quoted for a shell when it needs it.
+	//
+	// Examples: scp macmini:/srv/plate-pusher/backups/plate-pusher-20261214T101500Z-manual.db .
+	CopyCommand  nullable.Nullable[string] `json:"copy_command"`
+	DurationMs   nullable.Nullable[int64]  `json:"duration_ms"`
+	ErrorMessage nullable.Nullable[string] `json:"error_message"`
+
+	// FileName Examples: plate-pusher-20261214T101500Z-manual.db
+	FileName   string                       `json:"file_name"`
+	FinishedAt nullable.Nullable[Timestamp] `json:"finished_at"`
+
+	// HostPath The snapshot's path on the Mac mini.
+	//
+	// Examples: /srv/plate-pusher/backups/plate-pusher-20261214T101500Z-manual.db
+	HostPath nullable.Nullable[string] `json:"host_path"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id   Id            `json:"id"`
+	Kind BackupRunKind `json:"kind"`
+
+	// Location The snapshot's path inside the API container.
+	//
+	// Examples: /backups/plate-pusher-20261214T101500Z-manual.db
+	Location string `json:"location"`
+
+	// Phase The step in progress while running: `snapshot` (VACUUM INTO), `save` (fsync, rename, mode and group), `prune` (keep the 14 newest).
+	Phase nullable.Nullable[BackupPhase] `json:"phase"`
+
+	// SizeBytes The snapshot's size once saved.
+	SizeBytes nullable.Nullable[int64] `json:"size_bytes"`
+	StartedAt *Timestamp               `json:"started_at,omitempty"`
+	Status    BackupRunStatus          `json:"status"`
+}
+
+// BackupRunKind defines model for BackupRun.Kind.
+type BackupRunKind string
+
+// BackupRunStatus defines model for BackupRun.Status.
+type BackupRunStatus string
 
 // BackupSegment defines model for BackupSegment.
 type BackupSegment struct {
@@ -3001,6 +3151,15 @@ type ServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListAdminBackups Backups and the run in progress (admin only)
+	// (GET /v1/admin/backups)
+	ListAdminBackups(w http.ResponseWriter, r *http.Request)
+	// StartAdminBackup Back up now (admin only)
+	// (POST /v1/admin/backups)
+	StartAdminBackup(w http.ResponseWriter, r *http.Request)
+	// StreamAdminBackupEvents A backup's live progress (admin only)
+	// (GET /v1/admin/backups/{id}/events)
+	StreamAdminBackupEvents(w http.ResponseWriter, r *http.Request, id IdPath)
 	// GetAdminStatus Server status (admin only)
 	// (GET /v1/admin/status)
 	GetAdminStatus(w http.ResponseWriter, r *http.Request)
@@ -3341,6 +3500,60 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminBackups operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminBackups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAdminBackup operation middleware
+func (siw *ServerInterfaceWrapper) StartAdminBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAdminBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StreamAdminBackupEvents operation middleware
+func (siw *ServerInterfaceWrapper) StreamAdminBackupEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamAdminBackupEvents(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6365,6 +6578,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users", wrapper.CreateAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/password", wrapper.ResetAdminUserPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/status", wrapper.GetAdminStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/backups", wrapper.ListAdminBackups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/backups", wrapper.StartAdminBackup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/backups/{id}/events", wrapper.StreamAdminBackupEvents)
 
 	return m
 }
@@ -6421,6 +6637,228 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminBackupsRequestObject struct {
+}
+
+type ListAdminBackupsResponseObject interface {
+	VisitListAdminBackupsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminBackups200JSONResponse BackupList
+
+func (response ListAdminBackups200JSONResponse) VisitListAdminBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminBackups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAdminBackups401JSONResponse) VisitListAdminBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminBackups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAdminBackups403JSONResponse) VisitListAdminBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAdminBackupRequestObject struct {
+}
+
+type StartAdminBackupResponseObject interface {
+	VisitStartAdminBackupResponse(w http.ResponseWriter) error
+}
+
+type StartAdminBackup202JSONResponse BackupRun
+
+func (response StartAdminBackup202JSONResponse) VisitStartAdminBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAdminBackup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartAdminBackup401JSONResponse) VisitStartAdminBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAdminBackup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartAdminBackup403JSONResponse) VisitStartAdminBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAdminBackup409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartAdminBackup409JSONResponse) VisitStartAdminBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAdminBackup429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response StartAdminBackup429JSONResponse) VisitStartAdminBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StreamAdminBackupEventsRequestObject struct {
+	Id IdPath `json:"id"`
+}
+
+type StreamAdminBackupEventsResponseObject interface {
+	VisitStreamAdminBackupEventsResponse(w http.ResponseWriter) error
+}
+
+type StreamAdminBackupEvents200TexteventStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response StreamAdminBackupEvents200TexteventStreamResponse) VisitStreamAdminBackupEventsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type StreamAdminBackupEvents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StreamAdminBackupEvents401JSONResponse) VisitStreamAdminBackupEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StreamAdminBackupEvents403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StreamAdminBackupEvents403JSONResponse) VisitStreamAdminBackupEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StreamAdminBackupEvents404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StreamAdminBackupEvents404JSONResponse) VisitStreamAdminBackupEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -14250,6 +14688,15 @@ type StrictServerInterface interface {
 	// GetHealth Liveness and version
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListAdminBackups Backups and the run in progress (admin only)
+	// (GET /v1/admin/backups)
+	ListAdminBackups(ctx context.Context, request ListAdminBackupsRequestObject) (ListAdminBackupsResponseObject, error)
+	// StartAdminBackup Back up now (admin only)
+	// (POST /v1/admin/backups)
+	StartAdminBackup(ctx context.Context, request StartAdminBackupRequestObject) (StartAdminBackupResponseObject, error)
+	// StreamAdminBackupEvents A backup's live progress (admin only)
+	// (GET /v1/admin/backups/{id}/events)
+	StreamAdminBackupEvents(ctx context.Context, request StreamAdminBackupEventsRequestObject) (StreamAdminBackupEventsResponseObject, error)
 	// GetAdminStatus Server status (admin only)
 	// (GET /v1/admin/status)
 	GetAdminStatus(ctx context.Context, request GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error)
@@ -14632,6 +15079,80 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminBackups operation middleware
+func (sh *strictHandler) ListAdminBackups(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminBackupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminBackups(ctx, request.(ListAdminBackupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminBackups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminBackupsResponseObject); ok {
+		if err := validResponse.VisitListAdminBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartAdminBackup operation middleware
+func (sh *strictHandler) StartAdminBackup(w http.ResponseWriter, r *http.Request) {
+	var request StartAdminBackupRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartAdminBackup(ctx, request.(StartAdminBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartAdminBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartAdminBackupResponseObject); ok {
+		if err := validResponse.VisitStartAdminBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StreamAdminBackupEvents operation middleware
+func (sh *strictHandler) StreamAdminBackupEvents(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request StreamAdminBackupEventsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StreamAdminBackupEvents(ctx, request.(StreamAdminBackupEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StreamAdminBackupEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StreamAdminBackupEventsResponseObject); ok {
+		if err := validResponse.VisitStreamAdminBackupEventsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

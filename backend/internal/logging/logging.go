@@ -130,4 +130,5 @@ const (
 const (
 	ActionUserAdded     = "user_added"
 	ActionPasswordReset = "password_reset"
+	ActionBackupStarted = "backup_started"
 )

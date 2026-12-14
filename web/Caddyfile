@@ -11,6 +11,13 @@
 	# The API is a separate container; forwarding it here keeps the app on one
 	# origin whether or not a proxy sits in front.
 	@api path /v1/* /healthz
+	# A backup's progress (Server-Sent Events) goes out as it is written.
+	@events path_regexp ^/v1/admin/backups/[^/]+/events$
+	handle @events {
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			flush_interval -1
+		}
+	}
 	handle @api {
 		reverse_proxy {$API_UPSTREAM:api:8080}
 	}

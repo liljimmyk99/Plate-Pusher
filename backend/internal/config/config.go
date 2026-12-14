@@ -3,8 +3,11 @@ package config
 
 import (
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/ratelimit"
 )
@@ -17,7 +20,16 @@ type Config struct {
 	// BackupDir is where nightly snapshots go (BACKUP_DIR); empty turns
 	// backups off.
 	BackupDir string
-	Version   string
+	// BackupHostDir is BACKUP_HOST_DIR, the backup folder's path on the host,
+	// shown to admins with each snapshot. Only an absolute path counts (Compose
+	// also accepts a volume name there); empty when not known.
+	BackupHostDir string
+	// BackupSSHHost is BACKUP_SSH_HOST, the host's SSH name for the scp line.
+	BackupSSHHost string
+	// BackupGroupGID is BACKUP_GROUP_GID: snapshots readable by that group
+	// (folder 0750, files 0640). 0 keeps them 0700/0600.
+	BackupGroupGID int
+	Version        string
 
 	// TestMode is APP_TEST_MODE=1, set only by the e2e stack. Any test-only
 	// relaxation must require it (docs/security.md).
@@ -32,6 +44,8 @@ type Config struct {
 	// RateLimitLogin overrides the per-username sign-in limit (RATE_LIMIT_LOGIN).
 	RateLimitLogin ratelimit.Rule
 }
+
+var sshHost = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9.-]*$`)
 
 // Version is overridden at build time: -ldflags "-X .../internal/config.Version=...".
 var Version = "dev"
@@ -51,6 +65,26 @@ func Load(getenv func(string) string) (Config, error) {
 		c.DBPath = v
 	}
 	c.BackupDir = getenv("BACKUP_DIR")
+	if v := getenv("BACKUP_HOST_DIR"); filepath.IsAbs(v) {
+		if strings.ContainsFunc(v, unicode.IsControl) {
+			return c, fmt.Errorf("invalid BACKUP_HOST_DIR: control characters")
+		}
+		c.BackupHostDir = filepath.Clean(v)
+	}
+	if v := getenv("BACKUP_SSH_HOST"); v != "" {
+		// Used in a shell line: a host name or user@host, never an option.
+		if !sshHost.MatchString(v) {
+			return c, fmt.Errorf("invalid BACKUP_SSH_HOST %q: want a host name or user@host", v)
+		}
+		c.BackupSSHHost = v
+	}
+	if v := getenv("BACKUP_GROUP_GID"); v != "" {
+		g, err := strconv.Atoi(v)
+		if err != nil || g < 1 {
+			return c, fmt.Errorf("invalid BACKUP_GROUP_GID %q: want a group id above 0", v)
+		}
+		c.BackupGroupGID = g
+	}
 	for name, dst := range map[string]*ratelimit.Rule{"RATE_LIMIT_PER_IP": &c.RateLimitPerIP, "RATE_LIMIT_PER_USER": &c.RateLimitPerUser, "RATE_LIMIT_LOGIN": &c.RateLimitLogin} {
 		if v := getenv(name); v != "" {
 			r, err := parseRule(v)
