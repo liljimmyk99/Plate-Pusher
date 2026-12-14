@@ -618,6 +618,10 @@ describe("Import: review", () => {
     const editor = screen.getByRole("dialog", { name: "Edit line 5" });
     await user.click(within(within(editor).getByRole("radiogroup", { name: "Amount entry for line 5" })).getByRole("radio", { name: "Manual" }));
     await user.click(within(editor).getByRole("radio", { name: "Drop set" }));
+    // Changing the number of steps doesn't save the row.
+    await user.click(within(editor).getByRole("button", { name: "Add step" }));
+    await user.click(within(editor).getByRole("button", { name: "Remove step" }));
+    expect(sentEdits(api)).toEqual([]);
     await user.click(within(within(editor).getByRole("radiogroup", { name: "Weight entry for line 5" })).getByRole("radio", { name: "Manual" }));
     for (const [i, w] of [40, 30, 20].entries()) {
       const box = within(editor).getByLabelText(`Step ${i + 1} weight for line 5`);

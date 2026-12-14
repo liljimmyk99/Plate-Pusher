@@ -38,7 +38,10 @@ export function RowsSection({ review }: { review: ImportReview }) {
           allMatchingSelected={shownSelected === shown.length}
           announcement={announcement}
           onSelectMatching={() => select(selectRows(selection, shown))}
-          onEdit={() => setEditing([...selection])}
+          onEdit={() => {
+            setAnnouncement("");
+            setEditing([...selection]);
+          }}
           onClear={() => select(new Set())}
         />
       </div>
@@ -47,7 +50,10 @@ export function RowsSection({ review }: { review: ImportReview }) {
         selection={selection}
         onToggle={(line) => select(toggleLine(selection, line))}
         onToggleShown={() => select(toggleRows(selection, shown))}
-        onEdit={(line) => setEditing([line])}
+        onEdit={(line) => {
+          setAnnouncement("");
+          setEditing([line]);
+        }}
       />
       {shown.length === 0 && <p className="m-0 px-5 text-muted-foreground">No rows match. Change the filter or search.</p>}
       {editRows.length > 0 && (

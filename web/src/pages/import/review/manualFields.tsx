@@ -66,8 +66,8 @@ export function AmountManual({ line, draft, onChange }: { line: string; draft: A
             pressed={!!draft.failure}
             label={`sets for ${line}`}
             // To failure the count is optional: the planned reps aren't what was reached.
-            onChange={(failure) => onChange({ ...draft, failure, reps: failure ? "" : "10" })}
-            className="h-9"
+            onChange={(failure) => onChange({ ...draft, failure, reps: failure || !draft.sets ? "" : "10" })}
+            className="h-11"
           />
         </div>
       )}
@@ -80,8 +80,8 @@ export function AmountManual({ line, draft, onChange }: { line: string; draft: A
           <FailureToggle
             pressed={!!draft.failure}
             label={`sets for ${line}`}
-            onChange={(failure) => onChange({ ...draft, failure, seconds: failure ? "" : "60" })}
-            className="h-9"
+            onChange={(failure) => onChange({ ...draft, failure, seconds: failure || !draft.sets ? "" : "60" })}
+            className="h-11"
           />
         </div>
       )}
@@ -100,14 +100,14 @@ export function AmountManual({ line, draft, onChange }: { line: string; draft: A
                 pressed={s.includes("F")}
                 label={`step ${i + 1} for ${line}`}
                 onChange={(f) => onChange({ kind: "drop", steps: draft.steps.map((x, j) => (j === i ? (f ? "F" : "10") : x)) })}
-                className="h-9 w-9"
+                className="h-11 w-11"
               />
             </span>
           ))}
-          <Button variant="outline" size="sm" onClick={() => onChange({ kind: "drop", steps: [...draft.steps, draft.steps.at(-1) ?? ""] })} disabled={draft.steps.length >= 10}>
+          <Button type="button" variant="outline" className="h-11" onClick={() => onChange({ kind: "drop", steps: [...draft.steps, draft.steps.at(-1) ?? ""] })} disabled={draft.steps.length >= 10}>
             Add step
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => onChange({ kind: "drop", steps: draft.steps.slice(0, -1) })} disabled={draft.steps.length <= 2}>
+          <Button type="button" variant="ghost" className="h-11" onClick={() => onChange({ kind: "drop", steps: draft.steps.slice(0, -1) })} disabled={draft.steps.length <= 2}>
             Remove step
           </Button>
         </div>
