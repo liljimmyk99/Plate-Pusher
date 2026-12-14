@@ -41,6 +41,12 @@ func TestImportAndExportContentsNeverReachLogs(t *testing.T) {
 	json.Unmarshal(rec.Body.Bytes(), &rv)
 	id := rv.Import.Id
 	a.jsonCall("GET", "/v1/imports/"+id, tokMember, nil, 200, nil)
+	a.jsonCall("POST", "/v1/imports/"+id+"/rows/edit", tokMember,
+		map[string]any{"lines": []int{4}, "changes": map[string]any{"name": "Qzmarker Fly", "notes": "Vxnote"}}, 200, nil)
+	a.jsonCall("POST", "/v1/imports/"+id+"/rows/skip", tokMember, map[string]any{"lines": []int{4}}, 200, nil)
+	wantError(t, a.call("POST", "/v1/imports/"+id+"/rows/skip", tokMember, `{"lines":[98750]}`), 400, api.ErrorErrorCodeInvalidRequest)
+	a.jsonCall("POST", "/v1/imports/"+id+"/edits/undo", tokMember, nil, 200, nil)
+	a.jsonCall("POST", "/v1/imports/"+id+"/edits/redo", tokMember, nil, 200, nil)
 	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
 		{"name": "Qzmarker Press", "action": "new", "muscle_group_id": group},
 	}}, 200, nil)

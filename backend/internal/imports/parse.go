@@ -88,6 +88,10 @@ type Parsed struct {
 	Problem string
 	// Edited: the row's cells were changed during review.
 	Edited bool `json:",omitempty"`
+	// Skipped: left out of the import during review.
+	Skipped bool `json:",omitempty"`
+	// Original holds the file's cells once a row has been edited.
+	Original *Row `json:",omitempty"`
 }
 
 // Superset reports whether the row is a superset row.

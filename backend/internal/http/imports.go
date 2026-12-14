@@ -7,7 +7,6 @@ import (
 	"io"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/oapi-codegen/nullable"
 
@@ -29,7 +28,7 @@ func toImportSummary(s store.ImportSummary) api.ImportSummary {
 		Id: fmtID(s.ID), FileName: s.FileName, Format: api.ImportFormat(s.Format), Status: api.ImportStatus(s.Status),
 		CreatedAt: tsOf(s.CreatedAt), Workouts: int(s.Workouts), Entries: int(s.Entries), Sets: int(s.Sets),
 		ProblemRows: int(s.ProblemRows), ExercisesCreated: int(s.ExercisesCreated), AliasesCreated: int(s.AliasesCreated),
-		RoutinesCreated: int(s.RoutinesCreated),
+		RoutinesCreated: int(s.RoutinesCreated), SkippedRows: int(s.SkippedRows),
 	}
 }
 
@@ -81,6 +80,9 @@ func toImportRow(p imports.Parsed) api.ImportRow {
 	if p.Problem != "" {
 		out.Status = "problem"
 		out.Problem.Set(p.Problem)
+	}
+	if p.Skipped {
+		out.Status = "skipped"
 	}
 	if p.Date != "" {
 		if t, err := time.Parse("2006-01-02", p.Date); err == nil {
@@ -136,6 +138,11 @@ func (s *Server) importReview(ctx context.Context, uid, id int64) (api.ImportRev
 	for i, p := range rec.Rows {
 		out.Rows[i] = toImportRow(p)
 	}
+	h, err := store.ImportHistoryState(ctx, s.data, uid, id)
+	if err != nil {
+		return api.ImportReview{}, err
+	}
+	out.History = toHistoryState(h)
 	if rec.Status == store.ImportReview && !rec.HasDates {
 		if rec.DateHint != "" {
 			out.DateHint = &rec.DateHint
@@ -290,48 +297,6 @@ func (s *Server) DeleteImport(ctx context.Context, req api.DeleteImportRequestOb
 		return nil, err
 	}
 	return api.DeleteImport204Response{}, nil
-}
-
-// maxEditCell matches the spec's maxLength for an edited cell.
-const maxEditCell = 500
-
-func (s *Server) UpdateImportRow(ctx context.Context, req api.UpdateImportRowRequestObject) (api.UpdateImportRowResponseObject, error) {
-	uid, id, err := userAndID(ctx, req.Id)
-	if err != nil {
-		return nil, err
-	}
-	if req.Body == nil {
-		return nil, &store.ValidationError{Field: "body", Issue: "is required"}
-	}
-	if req.Line < 1 {
-		return nil, store.ErrNotFound
-	}
-	b := req.Body
-	opt := func(p *string) string {
-		if p == nil {
-			return ""
-		}
-		return *p
-	}
-	row := imports.Row{
-		Date: opt(b.Date), Routine: opt(b.Routine), Name: b.Name,
-		Amount: b.Amount, Weight: b.Weight, Notes: opt(b.Notes),
-	}
-	for field, v := range map[string]string{
-		"date": row.Date, "routine": row.Routine, "name": row.Name, "amount": row.Amount, "weight": row.Weight, "notes": row.Notes,
-	} {
-		if utf8.RuneCountInString(v) > maxEditCell {
-			return nil, &store.ValidationError{Field: field, Issue: "is too long"}
-		}
-	}
-	if err := store.UpdateImportRow(ctx, s.data, uid, id, req.Line, row); err != nil {
-		return nil, err
-	}
-	out, err := s.importReview(ctx, uid, id)
-	if err != nil {
-		return nil, err
-	}
-	return api.UpdateImportRow200JSONResponse(out), nil
 }
 
 func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestObject) (api.CommitImportResponseObject, error) {

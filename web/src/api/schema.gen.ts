@@ -1558,7 +1558,7 @@ export interface paths {
          * @description Uploads a Markdown table (`.md`), `.xlsx` (first sheet) or `.csv` with **Name · Amount · Weight** columns and optional
          *     **Date**, **Routine** and **Notes**. Nothing is written to the log: the file is parsed and the review comes back
          *     with every row as it was parsed next to its raw line, how each exercise name matched, and any problem rows.
-         *     Any row can then be fixed during review with `PUT imports/{id}/rows/{line}`.
+         *     Rows can then be fixed during review (`POST imports/{id}/rows/edit`) or left out (`…/rows/skip`).
          *     This route accepts a body of up to **5 MB** (the usual 1 MB cap does not apply to it).
          *     A file that isn't one of these formats is `400 unsupported_format`; one that can't be read, lacks the three columns or has
          *     more than 5,000 rows is `400 invalid_import_file`. File contents are never logged.
@@ -1627,6 +1627,171 @@ export interface paths {
          */
         put: operations["updateImportRow"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/rows/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set cells on one or many rows
+         * @description Sets only the fields sent in `changes` on every row in `lines` and reads each again with the same grammar as the file (in
+         *     pasted text, three or more `x`-separated numbers in Amount are still one drop set). An absent field is left alone; `""`
+         *     clears it. When the import has no dates (`needs_date`), `date` is ignored. A row whose cells do not change is left as it
+         *     is; one edited back to the file's cells is no longer `edited`. Skipped rows stay skipped. One history step. An unknown
+         *     line is `400 invalid_request`. Only an import in `review` can be changed (`409 import_not_in_review`). Nothing is written
+         *     to the log, and cell contents are never logged.
+         */
+        post: operations["editImportRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/rows/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave rows out of the import
+         * @description Skipped rows are not imported, and their names need no answer. Rows already skipped are unchanged. One history step.
+         *     Only an import in `review` (`409 import_not_in_review`). An unknown line is `400 invalid_request`.
+         */
+        post: operations["skipImportRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/rows/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put skipped rows back
+         * @description Clears the skipped mark. Rows that are not skipped are unchanged. One history step. Only an import in `review`.
+         */
+        post: operations["restoreImportRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/rows/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put rows back to what the file said
+         * @description Restores the uploaded cells, reads them again and clears `edited`. The skipped mark is kept. Rows that were not edited
+         *     are unchanged. One history step. Only an import in `review`.
+         */
+        post: operations["revertImportRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Review history
+         * @description The steps taken in this review, newest first. Up to 100 steps and 200,000 stored row snapshots are kept per import;
+         *     the oldest are dropped and `trimmed` says so. History is deleted when the import is committed or cancelled. Only an
+         *     import in `review` (`409 import_not_in_review`).
+         */
+        get: operations["listImportEdits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/edits/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the latest step
+         * @description Puts the rows of the latest step back as they were. Only that step can be redone: undoing again drops it. With nothing
+         *     to undo it is `400 invalid_request`. Only an import in `review`.
+         */
+        post: operations["undoImportEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/{id}/edits/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo the step just undone
+         * @description Brings back the step that was just undone. A new action drops it. With nothing to redo it is `400 invalid_request`. Only
+         *     an import in `review`.
+         */
+        post: operations["redoImportEdit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2625,12 +2790,14 @@ export interface components {
             workouts: number;
             entries: number;
             sets: number;
-            /** @description Rows that were skipped. */
+            /** @description Rows left out on commit because they couldn't be imported (not those skipped in review). */
             problem_rows: number;
             exercises_created: number;
             aliases_created: number;
             /** @description Routines saved from the import (0 or 1). */
             routines_created: number;
+            /** @description Rows left out by hand during review. */
+            skipped_rows: number;
         };
         ImportList: {
             items: components["schemas"]["ImportSummary"][];
@@ -2659,8 +2826,11 @@ export interface components {
             blank_weight: boolean;
             sets: components["schemas"]["ImportSet"][];
         };
-        /** @enum {string} */
-        ImportRowStatus: "ok" | "problem";
+        /**
+         * @description `skipped`: left out during review, whether or not it reads.
+         * @enum {string}
+         */
+        ImportRowStatus: "ok" | "problem" | "skipped";
         /** @description The text of each column the row is read from (after any edit), to prefill an editor. */
         ImportRowCells: {
             date: string;
@@ -2679,6 +2849,56 @@ export interface components {
             weight: string;
             notes?: string;
         };
+        ImportRowSelection: {
+            /** @description The rows, by their `line`. */
+            lines: number[];
+        };
+        /** @description The cells to set, in the import grammar. An absent field is left alone; an empty string clears it. */
+        ImportRowChanges: {
+            date?: string;
+            routine?: string;
+            name?: string;
+            amount?: string;
+            weight?: string;
+            notes?: string;
+        };
+        ImportRowsEdit: {
+            /** @description The rows, by their `line`. */
+            lines: number[];
+            changes: components["schemas"]["ImportRowChanges"];
+        };
+        ImportHistoryState: {
+            can_undo: boolean;
+            can_redo: boolean;
+        };
+        ImportRowsResult: {
+            review: components["schemas"]["ImportReview"];
+            /** @description Rows the action changed. */
+            changed: number;
+            /** @description Changed rows, not skipped, that still can't be read. */
+            still_with_problems: number;
+            history: components["schemas"]["ImportHistoryState"];
+        };
+        /** @enum {string} */
+        ImportEditAction: "edit" | "skip" | "restore" | "revert";
+        ImportEditStep: {
+            /** @description Increasing within the import. */
+            id: number;
+            action: components["schemas"]["ImportEditAction"];
+            /** @description The cells an `edit` set; empty otherwise. */
+            fields: ("date" | "routine" | "name" | "amount" | "weight" | "notes")[];
+            rows_changed: number;
+            created_at: components["schemas"]["Timestamp"];
+            /** @description Undone, and can be redone. */
+            undone: boolean;
+        };
+        ImportEditHistory: {
+            items: components["schemas"]["ImportEditStep"][];
+            can_undo: boolean;
+            can_redo: boolean;
+            /** @description The oldest steps have been dropped. */
+            trimmed: boolean;
+        };
         /** @description A row as it was parsed, next to the raw line. */
         ImportRow: {
             line: number;
@@ -2688,7 +2908,7 @@ export interface components {
             /** @description The row was changed during review. */
             edited: boolean;
             status: components["schemas"]["ImportRowStatus"];
-            /** @description Why the row can't be read; the row is skipped. */
+            /** @description Why the row can't be read; such a row is not imported. */
             problem: string | null;
             date: components["schemas"]["Date"] | null;
             routine: string | null;
@@ -2737,6 +2957,7 @@ export interface components {
             warnings: components["schemas"]["ImportWarning"][];
         };
         ImportReview: {
+            history: components["schemas"]["ImportHistoryState"];
             import: components["schemas"]["ImportSummary"];
             /** @description The file has no Date column (or dated headings), so it is one workout and `commit` needs its `date`. */
             needs_date: boolean;
@@ -5622,6 +5843,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    editImportRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowsEdit"];
+            };
+        };
+        responses: {
+            /** @description What changed, with the live review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    skipImportRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowSelection"];
+            };
+        };
+        responses: {
+            /** @description What changed, with the live review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreImportRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowSelection"];
+            };
+        };
+        responses: {
+            /** @description What changed, with the live review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revertImportRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowSelection"];
+            };
+        };
+        responses: {
+            /** @description What changed, with the live review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listImportEdits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportEditHistory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    undoImportEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What changed, with the live review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    redoImportEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What changed, with the live review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsResult"];
                 };
             };
             400: components["responses"]["BadRequest"];

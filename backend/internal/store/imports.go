@@ -48,6 +48,7 @@ type ImportSummary struct {
 	ExercisesCreated int64
 	AliasesCreated   int64
 	RoutinesCreated  int64
+	SkippedRows      int64 // left out during review
 }
 
 // ImportStored is an import with its parsed rows.
@@ -74,12 +75,12 @@ type importPayload struct {
 // before the payload kept Pasted are recognised by it.
 const pastedFileName = "Pasted text"
 
-const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created`
+const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created, skipped_rows`
 
 func scanImportSummary(sc interface{ Scan(...any) error }) (ImportSummary, error) {
 	var s ImportSummary
 	err := sc.Scan(&s.ID, &s.FileName, &s.Format, &s.Status, &s.CreatedAt, &s.Workouts, &s.Entries, &s.Sets,
-		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &s.RoutinesCreated)
+		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &s.RoutinesCreated, &s.SkippedRows)
 	return s, err
 }
 
@@ -120,7 +121,7 @@ func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, 
 	row := q.QueryRowContext(ctx, `SELECT `+importCols+`, payload, has_dates FROM imports WHERE id = ? AND user_id = ?`, id, userID)
 	var s ImportSummary
 	err := row.Scan(&s.ID, &s.FileName, &s.Format, &s.Status, &s.CreatedAt, &s.Workouts, &s.Entries, &s.Sets,
-		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &s.RoutinesCreated, &payload, &hasDates)
+		&s.ProblemRows, &s.ExercisesCreated, &s.AliasesCreated, &s.RoutinesCreated, &s.SkippedRows, &payload, &hasDates)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ImportStored{}, ErrNotFound
 	}
@@ -137,49 +138,6 @@ func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, 
 		out.Pasted = p.Pasted || (s.FileName == pastedFileName && s.Format == imports.FormatMarkdown)
 	}
 	return out, nil
-}
-
-// UpdateImportRow replaces one row's cells during review and reads it again
-// with the same grammar. The row keeps its line and raw text and is marked
-// edited. An undated import ignores Date (review asks for one date). Nothing
-// is written to the log, and cell contents are never logged.
-func UpdateImportRow(ctx context.Context, db *sql.DB, userID, id int64, line int, cells imports.Row) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	rec, err := GetImport(ctx, tx, userID, id)
-	if err != nil {
-		return err
-	}
-	if rec.Status != ImportReview {
-		return conflict("import_not_in_review", "This import has already been imported.")
-	}
-	i := -1
-	for j, p := range rec.Rows {
-		if p.Row.Line == line {
-			i = j
-			break
-		}
-	}
-	if i < 0 {
-		return ErrNotFound
-	}
-	cells.Line, cells.Raw = line, rec.Rows[i].Row.Raw
-	if !rec.HasDates {
-		cells.Date = ""
-	}
-	rec.Rows[i] = imports.ParseEdited(cells, rec.Pasted)
-	payload, err := json.Marshal(importPayload{Rows: rec.Rows, DateHint: rec.DateHint, RoutineHint: rec.RoutineHint, Pasted: rec.Pasted})
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE imports SET payload = ? WHERE id = ? AND user_id = ? AND status = 'review'`,
-		string(payload), id, userID); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 // ListImports returns the user's imports, newest first.
@@ -248,12 +206,13 @@ type nameUse struct {
 	assisted bool
 }
 
-// namesInRows lists the distinct names of the readable rows in file order.
+// namesInRows lists the distinct names of the readable rows that aren't
+// skipped, in file order.
 func namesInRows(rows []imports.Parsed) []*nameUse {
 	idx := map[string]*nameUse{}
 	var order []*nameUse
 	for _, p := range rows {
-		if p.Problem != "" {
+		if p.Problem != "" || p.Skipped {
 			continue
 		}
 		seen := map[string]bool{}
@@ -515,6 +474,9 @@ func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCom
 
 	w := &importWriter{ctx: ctx, tx: tx, userID: userID, importID: id, workouts: map[string]*importWorkout{}, supersets: map[string]supersetTarget{}}
 	for _, p := range rec.Rows {
+		if p.Skipped {
+			continue
+		}
 		date, routine := p.Date, p.Routine
 		if !rec.HasDates {
 			date, routine = fileDate, fileRoutine
@@ -547,6 +509,10 @@ func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCom
 		`UPDATE imports SET status = 'imported', workouts = ?, entries = ?, sets = ?, problem_rows = ?,
 		        exercises_created = ?, aliases_created = ?, routines_created = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
 		sum.Workouts, sum.Entries, sum.Sets, sum.ProblemRows, sum.ExercisesCreated, sum.AliasesCreated, sum.RoutinesCreated, nowTS(), id, userID); err != nil {
+		return ImportSummary{}, err
+	}
+	// The review history holds cell contents and is of no further use.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM import_edits WHERE import_id = ? AND user_id = ?`, id, userID); err != nil {
 		return ImportSummary{}, err
 	}
 	if err := tx.Commit(); err != nil {
