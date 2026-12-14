@@ -46,7 +46,7 @@ test("the CSV for a date range re-imports to the same sets, and exporting change
   const snapshot = async () => JSON.stringify([await api.json("GET", "/v1/workouts?limit=100"), await api.json("GET", "/v1/exercises"), await api.json("GET", "/v1/routines")]);
   const before = await snapshot();
 
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await expect(section(page).getByTestId("last-csv")).toHaveText("Never exported");
   await section(page).getByLabel("From").fill("2026-01-01");
   await section(page).getByLabel("To").fill("2026-01-31");
@@ -90,7 +90,7 @@ test("the JSON backup holds every entity as exact integers, and changes nothing"
   const { routine } = await arrange(api);
   const before = JSON.stringify(await api.json("GET", "/v1/workouts?limit=100"));
 
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await expect(section(page).getByTestId("last-backup")).toHaveText("Never exported");
   const text = await downloadText(page, "Download backup");
   const backup = JSON.parse(text);
@@ -124,7 +124,7 @@ test("the JSON backup holds every entity as exact integers, and changes nothing"
 test("another account's data never appears in an export", async ({ signedIn: page }) => {
   const other = await Api.as(createAccount("other"));
   await arrange(other);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const csv = await downloadText(page, "Download CSV");
   expect(csv.trim()).toBe("Date,Routine,Name,Amount,Weight,Notes");
   const backup = JSON.parse(await downloadText(page, "Download backup"));

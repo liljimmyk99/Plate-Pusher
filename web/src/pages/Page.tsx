@@ -9,11 +9,14 @@ import { SectionLabel } from "@/components/SectionLabel";
 export function Page({
   title,
   eyebrow,
+  description,
   actions,
   children,
 }: {
   title: string;
   eyebrow?: string;
+  /** A line under the title. */
+  description?: string;
   /** Controls beside the title, e.g. a month switcher. */
   actions?: ReactNode;
   children?: ReactNode;
@@ -31,6 +34,7 @@ export function Page({
           <h1 className="m-0 text-3xl leading-[1.2] font-semibold tracking-[-0.02em] focus:outline-none" tabIndex={-1}>
             {title}
           </h1>
+          {description && <p className="m-0 text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>

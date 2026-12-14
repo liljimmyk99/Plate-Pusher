@@ -58,7 +58,7 @@ export function AppRoutes() {
         <Route path="/import/:id" element={<ImportReviewPage />} />
         <Route path="/routines/new" element={<RoutineEditor />} />
         <Route path="/routines/:id" element={<RoutineEditor />} />
-        <Route path={SETTINGS_PATH} element={<SettingsPage />} />
+        <Route path={`${SETTINGS_PATH}/:section?`} element={<SettingsPage />} />
         <Route
           path={ADMIN_PATH}
           element={

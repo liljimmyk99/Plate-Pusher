@@ -2,6 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { PREFS_KEY } from "../../lib/prefs";
 import { renderApp } from "../../test/renderApp";
 import { groups } from "../../test/libraryFixtures";
+import { testMe } from "../../test/fakeAuth";
+import type { Schemas } from "../../api";
 
 const sessions = [
   { id: "1", device_label: "Mac · Chrome", created_at: "2026-11-20T10:00:00.000Z", last_used_at: "2026-11-28T10:00:00.000Z", current: true },
@@ -9,9 +11,10 @@ const sessions = [
 ];
 const muscleGroups = groups.map((g) => (g.name === "Arms" ? { ...g, exercise_count: 3 } : g));
 
-function render(routes: Record<string, unknown> = {}) {
+function render(path = "/settings", routes: Record<string, unknown> = {}, me?: Schemas["Me"]) {
   return renderApp({
-    path: "/settings",
+    path,
+    ...(me && { me }),
     routes: {
       "GET /v1/settings": { weekly_goal: 3 },
       "PATCH /v1/settings": (req: { body: unknown }) => req.body,
@@ -30,30 +33,50 @@ function render(routes: Record<string, unknown> = {}) {
 const prefs = () => JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
 
 describe("Settings", () => {
-  it("has the sections in order", async () => {
-    render();
-    await screen.findByRole("region", { name: "Weekly workout goal" });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Weekly workout goal",
-      "Accent colour",
-      "Logging",
-      "Muscle groups",
-      "Change password",
-      "Signed-in devices",
-      "Export data",
-      "Account",
-    ]);
+  it("opens Account at /settings and switches sections from the menu", async () => {
+    const { user } = render();
+    const menu = await screen.findByRole("navigation", { name: "Settings sections" });
+    expect(within(menu).getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Profile", "Change password", "Signed-in devices", "Sign out"]);
+    // Six active groups in the fixtures.
+    expect(await within(menu).findByRole("link", { name: "Muscle groups 6" })).toBeInTheDocument();
+
+    await user.click(within(menu).getByRole("link", { name: "Preferences" }));
+    expect(within(menu).getByRole("link", { name: "Preferences" })).toHaveAttribute("aria-current", "page");
+    expect(within(menu).getByRole("link", { name: "Preferences" })).toHaveFocus();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Weekly workout goal", "Accent colour", "Logging"]);
+  });
+
+  it("opens a deep-linked section", async () => {
+    render("/settings/data");
+    expect(await screen.findByRole("region", { name: "Export data" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows the Server group to admins only", async () => {
+    render("/settings/backups", {}, { ...testMe, role: "admin" });
+    expect(await screen.findByText("Server · admins only")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Backups" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("region", { name: "Backups" })).toBeInTheDocument();
+  });
+
+  it("sends a member from Backups to Account, with no Server group", async () => {
+    render("/settings/backups");
+    expect(await screen.findByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText("Server · admins only")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Backups" })).not.toBeInTheDocument();
   });
 
   it("saves the weekly goal on the server", async () => {
-    const { user, api } = render();
+    const { user, api } = render("/settings/preferences");
     const goal = await screen.findByRole("region", { name: "Weekly workout goal" });
     await user.click(await within(goal).findByRole("button", { name: "More workouts per week" }));
     expect(api.called("PATCH", "/v1/settings")[0].body).toEqual({ weekly_goal: 4 });
   });
 
   it("applies and remembers a preset accent on this device", async () => {
-    const { user } = render();
+    const { user } = render("/settings/preferences");
     await user.click(await screen.findByRole("radio", { name: "Green" }));
     expect(screen.getByRole("radio", { name: "Green" })).toHaveAttribute("aria-checked", "true");
     expect(prefs().accent).toBe("green");
@@ -61,7 +84,7 @@ describe("Settings", () => {
   });
 
   it("validates a custom hex and lightens a dark one", async () => {
-    const { user } = render();
+    const { user } = render("/settings/preferences");
     const hex = await screen.findByRole("textbox", { name: "Hex" });
     await user.type(hex, "12345");
     expect(screen.getByText("Enter a 6-digit hex colour, like #ff7a1a.")).toBeInTheDocument();
@@ -75,7 +98,7 @@ describe("Settings", () => {
   });
 
   it("keeps the weight step and screen-awake on this device", async () => {
-    const { user } = render();
+    const { user } = render("/settings/preferences");
     await user.click(await screen.findByRole("radio", { name: "2.5 lb" }));
     const awake = screen.getByRole("switch", { name: /Keep screen awake/ });
     expect(awake).toHaveAttribute("aria-checked", "true");
@@ -84,7 +107,7 @@ describe("Settings", () => {
   });
 
   it("deprecates groups and deletes only unused ones", async () => {
-    const { user, api } = render();
+    const { user, api } = render("/settings/muscle-groups");
     const arms = await screen.findByRole("listitem", { name: "Arms" });
     expect(within(arms).getByText("3 exercises")).toBeInTheDocument();
     expect(within(arms).queryByRole("button", { name: "Delete Arms" })).not.toBeInTheDocument();
@@ -94,15 +117,31 @@ describe("Settings", () => {
     expect(api.called("DELETE", "/v1/muscle-groups/g6")).toHaveLength(1);
   });
 
-  it("signs devices out", async () => {
-    const { user, api } = render();
-    const mac = await screen.findByRole("listitem", { name: "Mac · Chrome" });
+  it("signs a device out, and everywhere else, after confirming", async () => {
+    const { user, api } = render("/settings/account");
+    const mac = await screen.findByRole("row", { name: "Mac · Chrome" });
     expect(within(mac).getByText("This device")).toBeInTheDocument();
     expect(within(mac).queryByRole("button", { name: /Sign out/ })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Sign out iPhone · Safari" }));
+    const one = screen.getByRole("alertdialog", { name: "Sign out iPhone · Safari?" });
+    await user.click(within(one).getByRole("button", { name: "Cancel" }));
+    expect(api.called("DELETE", "/v1/sessions/2")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Sign out iPhone · Safari" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign out device" }));
     expect(api.called("DELETE", "/v1/sessions/2")).toHaveLength(1);
+
     await user.click(screen.getByRole("button", { name: "Sign out everywhere else" }));
+    const all = screen.getByRole("alertdialog", { name: "Sign out everywhere else?" });
+    expect(all).toHaveTextContent("1 other device (iPhone · Safari) is signed out now");
+    await user.click(within(all).getByRole("button", { name: "Sign out 1 device" }));
     expect(api.called("POST", "/v1/sessions/revoke-others")).toHaveLength(1);
+  });
+
+  it("shows an error with Try again when the devices don't load", async () => {
+    render("/settings/account", { "GET /v1/sessions": [500, { code: "internal", message: "Something went wrong" }] });
+    const devices = await screen.findByRole("region", { name: "Signed-in devices" });
+    expect(await within(devices).findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("downloads the workout log for a date range and shows when it was last exported", async () => {
@@ -110,7 +149,7 @@ describe("Settings", () => {
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     let last: string | null = null;
-    const { user, api } = render({
+    const { user, api } = render("/settings/data", {
       "GET /v1/exports/status": () => ({ workouts_csv: last, backup_json: null }),
       "GET /v1/exports/workouts.csv": () => {
         last = "2026-11-28T10:00:00.000Z";
@@ -131,7 +170,7 @@ describe("Settings", () => {
   });
 
   it("won't export when the range is backwards", async () => {
-    const { user } = render();
+    const { user } = render("/settings/data");
     const section = await screen.findByRole("region", { name: "Export data" });
     await user.type(within(section).getByLabelText("From"), "2026-05-01");
     await user.type(within(section).getByLabelText("To"), "2026-04-01");
@@ -144,7 +183,7 @@ describe("Settings", () => {
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     let last: string | null = null;
-    const { user, api } = render({
+    const { user, api } = render("/settings/data", {
       "GET /v1/exports/status": () => ({ workouts_csv: null, backup_json: last }),
       "GET /v1/exports/backup.json": () => {
         last = "2026-11-29T09:30:00.000Z";
@@ -159,5 +198,41 @@ describe("Settings", () => {
     // The CSV line is separate and still says never.
     expect(within(section).getByTestId("last-csv")).toHaveTextContent("Never exported");
     click.mockRestore();
+  });
+});
+
+describe("Settings on a phone", () => {
+  const desktop = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = (query: string) =>
+      ({ matches: query === "(max-width: 767px)", media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList;
+  });
+  afterEach(() => {
+    window.matchMedia = desktop;
+  });
+
+  it("lists the sections and opens each on its own screen with a back button", async () => {
+    const { user } = render();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
+    expect(screen.queryByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Server · admins only")).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Muscle groups 6 active/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: /Preferences/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Preferences");
+    expect(screen.getByRole("region", { name: "Weekly workout goal" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
+    await user.click(screen.getByRole("link", { name: /Account · password, devices/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Account");
+    expect(await screen.findByRole("listitem", { name: "Mac · Chrome" })).toBeInTheDocument();
+  });
+
+  it("shows the Server group to admins", async () => {
+    render("/settings", {}, { ...testMe, role: "admin" });
+    expect(screen.getByRole("heading", { name: "Server · admins only" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Backups/ })).toBeInTheDocument();
   });
 });
