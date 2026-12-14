@@ -61,7 +61,8 @@ export function previewCounts(review: ImportReview) {
     sets,
     similar: review.names.filter((n) => n.kind === "similar").length,
     created: review.names.filter((n) => n.kind === "new").length,
-    problems: review.rows.length - ok.length,
+    problems: review.rows.filter((r) => r.status === "problem").length,
+    skipped: review.rows.filter((r) => r.status === "skipped").length,
   };
 }
 

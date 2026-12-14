@@ -2041,42 +2041,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
-  /v1/imports/{id}/rows/{line}:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-      - name: line
-        in: path
-        required: true
-        description: The row's `line`, as listed in the review.
-        schema: { type: integer, minimum: 1 }
-    put:
-      tags: [imports]
-      operationId: updateImportRow
-      summary: Fix or change one row during review
-      description: |
-        Replaces the row's cells and reads it again with the same grammar as the file (in pasted text, three or more
-        `x`-separated numbers in Amount are still one drop set). A problem row that now reads is imported like any other; a row
-        that still can't be read stays a problem with the new reason. The row keeps its `line` and its original `raw` line, and
-        is marked `edited`. When the import has no dates (`needs_date`), `date` is ignored. Nothing is written to the log.
-        Only an import in `review` can be edited (`409 import_not_in_review`). Returns the live review, since names and counts
-        may change. Cell contents are never logged.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ImportRowEdit' }
-      responses:
-        '200':
-          description: The review with the row read again.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ImportReview' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
   /v1/imports/{id}/rows/edit:
     parameters:
       - $ref: '#/components/parameters/IdPath'
@@ -3911,17 +3875,6 @@ components:
       type: object
       description: The text of each column the row is read from (after any edit), to prefill an editor.
       required: [date, routine, name, amount, weight, notes]
-      properties:
-        date: { type: string, maxLength: 500 }
-        routine: { type: string, maxLength: 500 }
-        name: { type: string, maxLength: 500 }
-        amount: { type: string, maxLength: 500 }
-        weight: { type: string, maxLength: 500 }
-        notes: { type: string, maxLength: 500 }
-    ImportRowEdit:
-      type: object
-      description: New cells for a row, in the import grammar. Missing optional cells are empty.
-      required: [name, amount, weight]
       properties:
         date: { type: string, maxLength: 500 }
         routine: { type: string, maxLength: 500 }

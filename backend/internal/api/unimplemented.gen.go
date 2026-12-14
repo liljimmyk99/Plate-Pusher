@@ -168,10 +168,6 @@ func (Unimplemented) SkipImportRows(context.Context, SkipImportRowsRequestObject
 	return nil, ErrNotImplemented
 }
 
-func (Unimplemented) UpdateImportRow(context.Context, UpdateImportRowRequestObject) (UpdateImportRowResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 func (Unimplemented) UndoImport(context.Context, UndoImportRequestObject) (UndoImportResponseObject, error) {
 	return nil, ErrNotImplemented
 }

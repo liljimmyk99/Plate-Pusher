@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
 	"unicode/utf8"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
@@ -44,43 +43,6 @@ func checkLines(lines []int) error {
 		return &store.ValidationError{Field: "lines", Issue: "has too many rows"}
 	}
 	return nil
-}
-
-// UpdateImportRow replaces all of one row's cells: an edit of one row.
-func (s *Server) UpdateImportRow(ctx context.Context, req api.UpdateImportRowRequestObject) (api.UpdateImportRowResponseObject, error) {
-	uid, id, err := userAndID(ctx, req.Id)
-	if err != nil {
-		return nil, err
-	}
-	if req.Body == nil {
-		return nil, &store.ValidationError{Field: "body", Issue: "is required"}
-	}
-	b := req.Body
-	orEmpty := func(p *string) *string {
-		if p == nil {
-			return new(string)
-		}
-		return p
-	}
-	ch, err := rowChanges(api.ImportRowChanges{
-		Date: orEmpty(b.Date), Routine: orEmpty(b.Routine), Name: &b.Name,
-		Amount: &b.Amount, Weight: &b.Weight, Notes: orEmpty(b.Notes),
-	})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := store.EditImportRows(ctx, s.data, uid, id, []int{req.Line}, ch); err != nil {
-		var ve *store.ValidationError
-		if errors.As(err, &ve) && ve.Field == "lines" {
-			return nil, store.ErrNotFound // the line is in the path here
-		}
-		return nil, err
-	}
-	out, err := s.importReview(ctx, uid, id)
-	if err != nil {
-		return nil, err
-	}
-	return api.UpdateImportRow200JSONResponse(out), nil
 }
 
 // rowsAction runs an action on an import and returns it with the live review.

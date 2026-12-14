@@ -21,7 +21,8 @@ export type ImportExercise = Schemas["ImportExercise"];
 export type ImportResolution = Schemas["ImportResolution"];
 export type ImportCommit = Schemas["ImportCommit"];
 export type ImportUndoPreview = Schemas["ImportUndoPreview"];
-export type ImportRowEdit = Schemas["ImportRowEdit"];
+export type ImportRowChanges = Schemas["ImportRowChanges"];
+export type ImportRowsResult = Schemas["ImportRowsResult"];
 
 export const importsKey = ["imports"] as const;
 export const importKey = (id: string) => [...importsKey, "one", id] as const;
@@ -65,14 +66,13 @@ export function useUploadImport() {
   });
 }
 
-/** Replaces one row's cells during review; the answer is the live review, read again. */
-export function useUpdateImportRow(id: string) {
+/** Sets the given cells on rows during review; the answer carries the review, read again. */
+export function useEditImportRows(id: string) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ line, cells }: { line: number; cells: ImportRowEdit }) =>
-      unwrap(api.PUT("/v1/imports/{id}/rows/{line}", { params: { path: { id, line } }, body: cells })),
-    onSuccess: (review) => queryClient.setQueryData(importKey(id), review),
+    mutationFn: (body: Schemas["ImportRowsEdit"]) => unwrap(api.POST("/v1/imports/{id}/rows/edit", { params: { path: { id } }, body })),
+    onSuccess: (res) => queryClient.setQueryData(importKey(id), res.review),
   });
 }
 
