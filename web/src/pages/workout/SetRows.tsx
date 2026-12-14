@@ -54,11 +54,11 @@ export function SetRows({
             className="flex min-h-12 items-center gap-2 rounded-xl border border-drop-border bg-drop px-1.5 py-1"
             aria-label={`${prefix}Set ${n} done: ${setLabel(s, variant.load)}`}
           >
-            <span className="w-6 text-center font-bold text-drop-foreground tabular-nums">{n}</span>
-            <span className="flex-1 pl-2 text-lg font-bold tabular-nums">{setLabel(s, variant.load)}</span>
+            <span className="w-6 text-center font-semibold text-drop-foreground tabular-nums">{n}</span>
+            <span className="flex-1 pl-2 text-lg font-semibold tabular-nums">{setLabel(s, variant.load)}</span>
             <Button
               variant="ghost"
-              className="h-12 w-[76px] text-primary"
+              className="h-12 w-19 text-primary"
               aria-label={`${prefix}Undo set ${n}`}
               onClick={() => onUndo(s)}
             >
@@ -83,11 +83,11 @@ export function SetRows({
           >
             {row.segments.map((seg, si) => (
               <div key={si} className="flex items-center gap-1">
-                <span className="w-5 shrink-0 text-center font-bold text-muted-foreground tabular-nums" aria-hidden>
+                <span className="w-5 shrink-0 text-center font-semibold text-muted-foreground tabular-nums" aria-hidden>
                   {si === 0 ? n : "↳"}
                 </span>
                 {!timed && (
-                  <div className="flex min-w-0 flex-1 items-center rounded-[10px] border border-input bg-muted">
+                  <div className="flex min-w-0 flex-1 items-center rounded-lg bg-muted ring-1 ring-input">
                     <Button
                       variant="ghost"
                       className="h-12 w-11 text-xl"
@@ -103,7 +103,7 @@ export function SetRows({
                       value={seg.weight}
                       disabled={busy}
                       onChange={(e) => onChange(row.key, replace(row.segments, si, { ...seg, weight: e.target.value }))}
-                      className="w-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-center text-lg font-bold @max-[21rem]:text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
+                      className="w-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-center text-lg font-semibold @max-[21rem]:text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
                     />
                     <Button
                       variant="ghost"
@@ -124,7 +124,7 @@ export function SetRows({
                   disabled={busy}
                   onChange={(e) => onChange(row.key, replace(row.segments, si, { ...seg, amount: e.target.value }))}
                   className={cn(
-                    "h-[50px] rounded-[10px] border border-input bg-muted text-center text-lg font-bold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
+                    "h-12 rounded-lg border border-input bg-muted text-center text-lg font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35",
                     timed ? "min-w-0 flex-1" : "w-10 shrink-0",
                   )}
                 />
@@ -136,12 +136,12 @@ export function SetRows({
                 />
                 {si === 0 ? (
                   <Button
-                    className="h-[50px] w-14 gap-1 px-1 text-[15px] font-bold"
+                    className="h-12 w-14 gap-1 px-1 text-base font-semibold"
                     disabled={busy}
                     aria-label={failed ? `Retry ${name}` : `Done, ${name}`}
                     onClick={() => onDone(row)}
                   >
-                    {busy ? "Saving" : failed ? <><RotateCw aria-hidden className="size-3.5" /><span className="text-[13px]">Retry</span></> : "Done"}
+                    {busy ? "Saving" : failed ? <><RotateCw aria-hidden className="size-3.5" /><span className="text-meta">Retry</span></> : "Done"}
                   </Button>
                 ) : (
                   <Button

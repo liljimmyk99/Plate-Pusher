@@ -31,7 +31,7 @@ export function ExportSection() {
         <div className="flex flex-col gap-3">
           <div>
             <h3 className="m-0 text-base font-semibold">Workout log · CSV</h3>
-            <p className="m-0 text-[13px] text-muted-foreground">
+            <p className="m-0 text-meta text-muted-foreground">
               One row per exercise you did, in the same columns the importer reads (Date · Routine · Name · Amount · Weight · Notes), so it opens in a
               spreadsheet and imports back in.
             </p>
@@ -50,10 +50,10 @@ export function ExportSection() {
               Download CSV
             </Button>
           </div>
-          <p className="m-0 text-[13px] text-muted-foreground">
+          <p className="m-0 text-meta text-muted-foreground">
             {badRange ? "The start date is after the end date." : "Leave both dates empty to export everything."}
           </p>
-          <p className="m-0 text-[13px] text-muted-foreground" data-testid="last-csv">
+          <p className="m-0 text-meta text-muted-foreground" data-testid="last-csv">
             {lastLine(status.data?.workouts_csv)}
           </p>
           {csv.isError && <ErrorAlert>{errorMessage(csv.error)}</ErrorAlert>}
@@ -62,7 +62,7 @@ export function ExportSection() {
         <div className="flex flex-col gap-3 border-t pt-5">
           <div>
             <h3 className="m-0 text-base font-semibold">Full backup · JSON</h3>
-            <p className="m-0 text-[13px] text-muted-foreground">
+            <p className="m-0 text-meta text-muted-foreground">
               Everything in one file: muscle groups, exercises with their variations, variants, targets and aliases, supersets, routines and every workout.
               Weights are exact (hundredths of a pound).
             </p>
@@ -72,7 +72,7 @@ export function ExportSection() {
               <Download aria-hidden="true" />
               Download backup
             </Button>
-            <span className="text-[13px] text-muted-foreground" data-testid="last-backup">
+            <span className="text-meta text-muted-foreground" data-testid="last-backup">
               {lastLine(status.data?.backup_json)}
             </span>
           </div>

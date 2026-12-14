@@ -18,16 +18,16 @@ function PromptBody({ p, named }: { p: TargetPrompt; named: boolean }) {
         {named && <span className="text-sm font-semibold">{p.exercise_name}</span>}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-info-alert-border bg-background/40 p-2.5">
-            <div className="text-[11px] font-semibold text-muted-foreground">Target</div>
-            <ol aria-label={`${p.exercise_name} target steps`} className="m-0 mt-1 list-none p-0 font-mono text-[13px] leading-relaxed tabular-nums">
+            <div className="text-xs font-semibold text-muted-foreground">Target</div>
+            <ol aria-label={`${p.exercise_name} target steps`} className="m-0 mt-1 list-none p-0 font-mono text-meta leading-relaxed tabular-nums">
               {cur.map((x, i) => (
                 <li key={i}>{w(x)}</li>
               ))}
             </ol>
           </div>
           <div className="rounded-lg border border-secondary bg-background/40 p-2.5">
-            <div className="text-[11px] font-semibold text-info-alert-foreground">You lifted</div>
-            <ol aria-label={`${p.exercise_name} lifted steps`} className="m-0 mt-1 list-none p-0 font-mono text-[13px] leading-relaxed tabular-nums">
+            <div className="text-xs font-semibold text-info-alert-foreground">You lifted</div>
+            <ol aria-label={`${p.exercise_name} lifted steps`} className="m-0 mt-1 list-none p-0 font-mono text-meta leading-relaxed tabular-nums">
               {got.map((x, i) => (
                 <li key={i} className={x !== cur[i] ? "text-info" : undefined}>
                   {w(x)}

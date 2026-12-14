@@ -21,7 +21,7 @@ export function PRList({ prs, label = "Personal records", showDate = true }: { p
               <span className="truncate text-sm font-semibold">{prSubject(pr)}</span>
             </span>
             <span className="flex flex-col items-end text-right">
-              <span className="font-heading font-bold tabular-nums">{prValueLabel(pr)}</span>
+              <span className="font-heading font-semibold tabular-nums">{prValueLabel(pr)}</span>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {prPreviousLabel(pr)}
                 {showDate && ` · ${monthDay(pr.date)}`}

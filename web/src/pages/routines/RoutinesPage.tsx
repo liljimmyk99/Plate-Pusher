@@ -217,7 +217,7 @@ function GroupSection({
           >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-base font-semibold">{r.name}</span>
-              <span className="text-[13px] text-muted-foreground">{routineMeta(r)}</span>
+              <span className="text-meta text-muted-foreground">{routineMeta(r)}</span>
               <span className="text-xs text-muted-foreground">{routineDates(r)}</span>
             </span>
             <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
@@ -268,7 +268,7 @@ function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <SectionLabel as="div">{group}</SectionLabel>
-          <h2 className="m-0 mt-0.5 font-heading text-2xl font-bold">{r.name}</h2>
+          <h2 className="m-0 mt-0.5 font-heading text-2xl font-semibold">{r.name}</h2>
           <div className="mt-0.5 text-sm text-muted-foreground">{`${routineMeta(r)} · ${routineDates(r)}`}</div>
           {r.suggested && <Badge className="mt-1">Suggested</Badge>}
         </div>
@@ -282,7 +282,7 @@ function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
           return (
             <li key={it.id} className="flex items-center gap-2.5 rounded-lg bg-muted px-3 py-2.5">
               <span className="min-w-0 flex-1 font-medium">{s.name}</span>
-              <span className={cn("text-right text-[13px] tabular-nums", s.kind === "drop" ? "text-drop-foreground" : s.kind === "superset" ? "text-superset-foreground" : "text-muted-foreground")}>
+              <span className={cn("text-right text-meta tabular-nums", s.kind === "drop" ? "text-drop-foreground" : s.kind === "superset" ? "text-superset-foreground" : "text-muted-foreground")}>
                 {s.scheme}
               </span>
             </li>

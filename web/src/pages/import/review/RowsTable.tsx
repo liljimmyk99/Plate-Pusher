@@ -63,7 +63,7 @@ export function RowsTable({
             </TableCell>
             <TableCell className="align-top whitespace-normal">
               <div className={COLUMNS}>
-                <span className="min-w-0 font-mono text-[13px] break-words whitespace-pre-wrap">{r.raw}</span>
+                <span className="min-w-0 font-mono text-meta break-words whitespace-pre-wrap">{r.raw}</span>
                 <ReadAs row={r} />
                 <span className="flex flex-wrap content-start gap-1.5">
                   {r.status === "problem" ? (
@@ -112,7 +112,7 @@ function ReadAs({ row }: { row: ImportRow }) {
           <Badge variant="superset">Superset</Badge>
         </li>
       )}
-      {row.date && <li className="text-[13px] text-muted-foreground">{row.date + (row.routine ? ` · ${row.routine}` : "")}</li>}
+      {row.date && <li className="text-meta text-muted-foreground">{row.date + (row.routine ? ` · ${row.routine}` : "")}</li>}
     </ul>
   );
 }

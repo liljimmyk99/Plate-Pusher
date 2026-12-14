@@ -131,8 +131,8 @@ function EntryBlock({ workout, entry, editing }: { workout: Workout; entry: Work
         {entry.swapped_from && <Badge variant="outline">{`Swapped from ${entry.swapped_from.exercise_name}`}</Badge>}
         {entry.ad_hoc && <Badge variant="outline">Added</Badge>}
       </div>
-      {v && <span className="text-[13px] text-info tabular-nums">{`Planned ${variantLabel(v)}`}</span>}
-      {entry.notes && <span className="text-[13px] text-muted-foreground">{`Note: ${entry.notes}`}</span>}
+      {v && <span className="text-meta text-info tabular-nums">{`Planned ${variantLabel(v)}`}</span>}
+      {entry.notes && <span className="text-meta text-muted-foreground">{`Note: ${entry.notes}`}</span>}
       {editing ? (
         <ol aria-label={`Sets of ${entryName(entry)}`} className="m-0 flex list-none flex-col gap-2 p-0">
           {entry.sets.map((s) => {
@@ -225,7 +225,7 @@ export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => 
     <article aria-labelledby={`w-${w.id}`} className="flex min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 id={`w-${w.id}`} className="m-0 font-heading text-2xl font-bold">
+          <h2 id={`w-${w.id}`} className="m-0 font-heading text-2xl font-semibold">
             {name}
           </h2>
           <p className="m-0 text-sm text-muted-foreground tabular-nums">
@@ -250,7 +250,7 @@ export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => 
         ].map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="m-0 font-heading text-xl font-bold tabular-nums">{value}</dd>
+            <dd className="m-0 font-heading text-xl font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

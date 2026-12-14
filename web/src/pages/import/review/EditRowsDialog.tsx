@@ -142,16 +142,16 @@ export function EditRowsDialog({
           </DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-4" noValidate onSubmit={save}>
-          {row && <p className="m-0 font-mono text-[13px] break-words whitespace-pre-wrap text-muted-foreground">{row.raw}</p>}
-          {row?.problem && <p className="m-0 text-[13px] text-danger-alert-foreground">{row.problem}</p>}
+          {row && <p className="m-0 font-mono text-meta break-words whitespace-pre-wrap text-muted-foreground">{row.raw}</p>}
+          {row?.problem && <p className="m-0 text-meta text-danger-alert-foreground">{row.problem}</p>}
           {supersetRows > 0 && (
-            <p role="note" className="m-0 text-[13px] text-danger-alert-foreground">
+            <p role="note" className="m-0 text-meta text-danger-alert-foreground">
               {`${supersetRows} of these rows ${supersetRows === 1 ? "is a superset" : "are supersets"}: Name, Amount and Weight replace the whole cell.`}
             </p>
           )}
-          {superset && <p className="m-0 text-[13px] text-muted-foreground">Supersets are edited as text: “Curl + Pushdown”, “3x12 ; 3x10”.</p>}
+          {superset && <p className="m-0 text-meta text-muted-foreground">Supersets are edited as text: “Curl + Pushdown”, “3x12 ; 3x10”.</p>}
           {needsDate && (
-            <p className="m-0 text-[13px] text-muted-foreground">This import has no dates: set its date and routine on the review page.</p>
+            <p className="m-0 text-meta text-muted-foreground">This import has no dates: set its date and routine on the review page.</p>
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

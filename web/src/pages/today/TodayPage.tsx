@@ -50,14 +50,14 @@ function ResumeCard({ workout }: { workout: Workout }) {
         <span aria-hidden className="size-2 rounded-full bg-primary" />
         <SectionLabel className="text-drop-foreground">{`In progress · ${minutes} min`}</SectionLabel>
       </div>
-      <h2 className="m-0 font-heading text-2xl font-bold">{workout.routine_name ?? "Empty workout"}</h2>
+      <h2 className="m-0 font-heading text-2xl font-semibold">{workout.routine_name ?? "Empty workout"}</h2>
       <p className="m-0 text-sm text-muted-foreground">
         {total ? `${done} of ${total} done${next && done < total ? ` · next: ${entryName(next)}` : ""}` : "No exercises yet"}
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-background/50" aria-hidden>
         <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
-      <Button asChild className="h-13 text-base font-bold">
+      <Button asChild className="h-13 text-base font-semibold">
         <Link to="/workout">Resume workout</Link>
       </Button>
     </section>
@@ -96,7 +96,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
         <LoadError message={errorMessage(week.error)} onRetry={() => void week.refetch()} />
       ) : (
         <div className="flex flex-wrap items-center gap-6">
-          <p className="m-0 font-heading text-2xl font-bold text-primary tabular-nums" aria-label={`${count} of ${goal ?? "?"} workouts this week`}>
+          <p className="m-0 font-heading text-2xl font-semibold text-primary tabular-nums" aria-label={`${count} of ${goal ?? "?"} workouts this week`}>
             {goal ? goalProgress({ workouts: count, goal }) : count}
           </p>
           <div
@@ -112,7 +112,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
                     dates.has(d.date) ? "bg-primary" : d.date === today ? "bg-planned-border" : "bg-accent",
                   )}
                 />
-                <span className="text-[10px] text-muted-foreground" title={DAY_NAMES[i]}>
+                <span className="text-xs text-muted-foreground" title={DAY_NAMES[i]}>
                   {d.l}
                 </span>
               </span>
@@ -131,7 +131,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
             className={cn("flex min-w-0 flex-col gap-0.5 rounded-xl border bg-background px-3 py-2", label === "Streak" && "col-span-2 sm:col-span-1")}
           >
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={cn("m-0 font-heading text-lg font-bold whitespace-nowrap tabular-nums", label === "Streak" && streak ? "text-primary" : undefined)}>{value}</dd>
+            <dd className={cn("m-0 font-heading text-lg font-semibold whitespace-nowrap tabular-nums", label === "Streak" && streak ? "text-primary" : undefined)}>{value}</dd>
           </div>
         ))}
       </dl>
@@ -220,7 +220,7 @@ export function TodayPage() {
                     {r.name}
                     {r.suggested && <Badge>Suggested</Badge>}
                   </span>
-                  <span className="text-[13px] text-muted-foreground">{[groupName(r), routineMeta(r)].filter(Boolean).join(" · ")}</span>
+                  <span className="text-meta text-muted-foreground">{[groupName(r), routineMeta(r)].filter(Boolean).join(" · ")}</span>
                 </Link>
                 <Button
                   variant={r.suggested ? "default" : "outline"}

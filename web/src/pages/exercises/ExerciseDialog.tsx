@@ -66,7 +66,7 @@ function ExerciseDialogBody({ exercise, onDone }: { exercise?: Exercise; onDone:
         trackingLocked={Boolean(exercise && exercise.variant_count > 0)}
       />
       <DialogFooter>
-        {problem && <p className="m-0 mr-auto self-center text-[13px] text-muted-foreground">{problem}</p>}
+        {problem && <p className="m-0 mr-auto self-center text-meta text-muted-foreground">{problem}</p>}
         <Button type="submit" disabled={Boolean(problem) || save.isPending}>
           {exercise ? "Save changes" : "Create exercise"}
         </Button>

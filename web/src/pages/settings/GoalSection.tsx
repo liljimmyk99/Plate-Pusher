@@ -13,7 +13,7 @@ export function GoalSection() {
       {settings.data ? (
         <div className="flex flex-col gap-2">
           <GoalStepper value={settings.data.weekly_goal} onChange={(g) => save.mutate(g)} labelledBy="goal-title" />
-          <p className="m-0 text-[13px] text-muted-foreground">Changing the goal recounts past weeks too.</p>
+          <p className="m-0 text-meta text-muted-foreground">Changing the goal recounts past weeks too.</p>
           {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
         </div>
       ) : settings.isError ? (

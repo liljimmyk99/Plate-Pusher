@@ -200,17 +200,17 @@ function ReviewForm({ review }: { review: ImportReview }) {
               )}
             </div>
             {routineExists ? (
-              <p className="m-0 text-[13px] text-muted-foreground">
+              <p className="m-0 text-meta text-muted-foreground">
                 {`You already have a routine called ${routineName}. Nothing will be created or changed; the imported workouts will be linked to it.`}
               </p>
             ) : (
-              <p className="m-0 text-[13px] text-muted-foreground">
+              <p className="m-0 text-meta text-muted-foreground">
                 Undoing this import also removes the routine.
               </p>
             )}
           </div>
         ) : (
-          <p className="m-0 text-[13px] text-muted-foreground">Off: the file is only logged as workouts.</p>
+          <p className="m-0 text-meta text-muted-foreground">Off: the file is only logged as workouts.</p>
         )}
       </SectionCard>
 
@@ -288,7 +288,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
           Cancel
         </Button>
         {blockedReason && (
-          <p id="import-blocked" className="m-0 text-[13px] text-muted-foreground">
+          <p id="import-blocked" className="m-0 text-meta text-muted-foreground">
             {blockedReason}
           </p>
         )}
@@ -302,7 +302,7 @@ function Warnings({ name }: { name: ImportName }) {
   return (
     <>
       {name.warnings.map((w) => (
-        <span key={w} className="mt-1 block text-[13px] text-danger-alert-foreground">
+        <span key={w} className="mt-1 block text-meta text-danger-alert-foreground">
           {WARNINGS[w]}
         </span>
       ))}
@@ -395,7 +395,7 @@ function SimilarChoice({ name, choice, onChange }: { name: ImportName; choice: C
         <span className="font-semibold">{name.name}</span>
         <span className="text-muted-foreground">{" ≈ "}</span>
         <span className="font-semibold">{name.similar.map((e) => e.name).join(" or ")}</span>
-        <span className="text-[13px] text-muted-foreground">{` · ${name.rows} row${name.rows === 1 ? "" : "s"}`}</span>
+        <span className="text-meta text-muted-foreground">{` · ${name.rows} row${name.rows === 1 ? "" : "s"}`}</span>
       </p>
       <div role="group" aria-label={`Is ${name.name} the same exercise?`} className="flex flex-wrap items-center gap-2">
         <Button
@@ -449,7 +449,7 @@ function NewChoice({ name, choice, onChange }: { name: ImportName; choice: Choic
     <div className="flex flex-col gap-3">
       <p className="m-0">
         <span className="font-semibold">{name.name}</span>
-        <span className="text-[13px] text-muted-foreground">{` · ${name.rows} row${name.rows === 1 ? "" : "s"}${name.load === "assisted" ? " · assisted" : name.load === "bodyweight" ? " · bodyweight" : ""}${name.tracking === "duration" ? " · timed" : ""}`}</span>
+        <span className="text-meta text-muted-foreground">{` · ${name.rows} row${name.rows === 1 ? "" : "s"}${name.load === "assisted" ? " · assisted" : name.load === "bodyweight" ? " · bodyweight" : ""}${name.tracking === "duration" ? " · timed" : ""}`}</span>
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <MuscleGroupSelect
@@ -457,7 +457,7 @@ function NewChoice({ name, choice, onChange }: { name: ImportName; choice: Choic
           value={choice?.action === "new" ? choice.muscleGroupId : undefined}
           onChange={(muscleGroupId) => onChange({ action: "new", muscleGroupId })}
         />
-        <span className="text-[13px] text-muted-foreground">or</span>
+        <span className="text-meta text-muted-foreground">or</span>
         <Select
           value={choice?.action === "same" ? choice.exerciseId : ""}
           onValueChange={(exerciseId) => onChange({ action: "same", exerciseId })}

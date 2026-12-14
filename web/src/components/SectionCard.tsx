@@ -48,7 +48,7 @@ export function SectionCard({
             {title}
           </h2>
         </CardTitle>
-        {description && <CardDescription className="text-[13px]">{description}</CardDescription>}
+        {description && <CardDescription className="text-meta">{description}</CardDescription>}
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent className={cn("min-w-0 px-5", flush && "flex flex-col gap-4 px-0", contentClassName)}>{children}</CardContent>

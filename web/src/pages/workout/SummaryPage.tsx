@@ -30,7 +30,7 @@ export function SummaryPage() {
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 bg-background px-4 py-6 text-foreground">
       <header className="flex flex-col gap-1">
         <SectionLabel as="p" className="m-0">Workout done</SectionLabel>
-        <h1 className="m-0 font-heading text-[28px] font-bold">{w ? (w.routine_name ?? "Empty workout") : "Summary"}</h1>
+        <h1 className="m-0 font-heading text-3xl font-semibold">{w ? (w.routine_name ?? "Empty workout") : "Summary"}</h1>
       </header>
       {workout.isError ? (
         <LoadError message={errorMessage(workout.error)} onRetry={() => void workout.refetch()} />
@@ -49,7 +49,7 @@ export function SummaryPage() {
               ].map(([label, value]) => (
                 <div key={label} className="flex flex-col gap-1 rounded-xl border bg-card p-3">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="m-0 font-heading text-2xl font-bold tabular-nums">{value}</dd>
+                  <dd className="m-0 font-heading text-2xl font-semibold tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -82,7 +82,7 @@ export function SummaryPage() {
                 return (
                   <li key={e.id} className="rounded-xl border bg-card px-3.5 py-2.5">
                     <div className="font-semibold">{entryName(e)}</div>
-                    <div className="text-[13px] text-muted-foreground tabular-nums">
+                    <div className="text-meta text-muted-foreground tabular-nums">
                       {e.status === "skipped" ? "Skipped" : e.sets.map((s) => setLabel(s, load)).join(", ") || "No sets"}
                     </div>
                   </li>

@@ -15,7 +15,7 @@ export function LoggingSection() {
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Weight step</span>
-          <span className="text-[13px] text-muted-foreground">How much − and + change the weight on a set.</span>
+          <span className="text-meta text-muted-foreground">How much − and + change the weight on a set.</span>
           <Segmented
             label="Weight step"
             value={String(step)}
@@ -31,7 +31,7 @@ export function LoggingSection() {
         <div className="flex items-center justify-between gap-4">
           <label htmlFor={id} className="flex flex-col gap-0.5">
             <span className="text-sm font-semibold">Keep screen awake during a workout</span>
-            <span className="text-[13px] text-muted-foreground">Uses the browser's wake lock where supported.</span>
+            <span className="text-meta text-muted-foreground">Uses the browser's wake lock where supported.</span>
           </label>
           <Switch
             id={id}

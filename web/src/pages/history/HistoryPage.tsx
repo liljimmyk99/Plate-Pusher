@@ -88,12 +88,12 @@ function Row({ w, selected, href, onSelect }: { w: WorkoutListItem; selected: bo
         )}
       >
         <span className="flex w-10 flex-col items-center">
-          <span className="text-[11px] font-bold text-muted-foreground">{dowLabel(w.date)}</span>{" "}
-          <span className="font-heading text-[19px] font-bold tabular-nums">{dayOfMonth(w.date)}</span>
+          <span className="text-xs font-semibold text-muted-foreground">{dowLabel(w.date)}</span>{" "}
+          <span className="font-heading text-xl font-semibold tabular-nums">{dayOfMonth(w.date)}</span>
         </span>{" "}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[15px] font-semibold">{name}</span>{" "}
-          <span className="text-[13px] text-muted-foreground tabular-nums">{meta}</span>
+          <span className="text-base font-semibold">{name}</span>{" "}
+          <span className="text-meta text-muted-foreground tabular-nums">{meta}</span>
         </span>
         <ChevronRight aria-hidden className="text-muted-foreground" />
       </Link>

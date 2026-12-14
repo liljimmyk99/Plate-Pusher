@@ -40,12 +40,12 @@ export function SupersetView({
     <section aria-labelledby={`entry-${entry.id}`} className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Badge variant="superset">Superset</Badge>
-        <h2 id={`entry-${entry.id}`} className="m-0 min-w-0 flex-1 font-heading text-xl font-bold">
+        <h2 id={`entry-${entry.id}`} className="m-0 min-w-0 flex-1 font-heading text-xl font-semibold">
           {entryName(entry)}
         </h2>
         {menu}
       </div>
-      {entry.notes && <p className="m-0 text-[13px] text-muted-foreground">{`Note: ${entry.notes}`}</p>}
+      {entry.notes && <p className="m-0 text-meta text-muted-foreground">{`Note: ${entry.notes}`}</p>}
       {skipped ? (
         <p className="m-0 rounded-xl border border-dashed border-planned-border p-4 text-muted-foreground">Skipped.</p>
       ) : (
@@ -70,7 +70,7 @@ export function SupersetView({
               </button>
             ))}
           </div>
-          <p className="-mt-2 m-0 text-[13px] text-muted-foreground tabular-nums" aria-live="polite">
+          <p className="-mt-2 m-0 text-meta text-muted-foreground tabular-nums" aria-live="polite">
             {`Round ${round} of ${total}`}
           </p>
 
@@ -88,11 +88,11 @@ export function SupersetView({
                   {v.style === "drop" ? (
                     <Badge variant="drop">{styleLabel(v)}</Badge>
                   ) : (
-                    <span className="text-[13px] text-info tabular-nums">{variantLabel(v)}</span>
+                    <span className="text-meta text-info tabular-nums">{variantLabel(v)}</span>
                   )}
                 </div>
-                {v.style === "drop" && <span className="font-mono text-[13px] text-info tabular-nums">{variantLabel(v)}</span>}
-                {last && <span className="text-[13px] text-muted-foreground tabular-nums">{last}</span>}
+                {v.style === "drop" && <span className="font-mono text-meta text-info tabular-nums">{variantLabel(v)}</span>}
+                {last && <span className="text-meta text-muted-foreground tabular-nums">{last}</span>}
                 <HowTo exerciseId={v.exercise_id} variationId={v.variation_id} />
                 <SetRows
                   variant={v}

@@ -65,7 +65,7 @@ export function EntryView({
     <section aria-labelledby={`entry-${entry.id}`} className="flex flex-col gap-3.5">
       <div className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
-          <h2 id={`entry-${entry.id}`} className="m-0 font-heading text-[26px] leading-tight font-bold tracking-[-0.01em]">
+          <h2 id={`entry-${entry.id}`} className="m-0 font-heading text-2xl leading-tight font-semibold tracking-[-0.01em]">
             {v.exercise_name}
           </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -73,13 +73,13 @@ export function EntryView({
               {variantLabel(v)}
             </Badge>
             {v.style === "drop" && <Badge variant="drop">{styleLabel(v)}</Badge>}
-            {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
-            {last && <span className="text-[13px] text-muted-foreground tabular-nums">{last}</span>}
+            {note && <span className="text-meta text-muted-foreground">{note}</span>}
+            {last && <span className="text-meta text-muted-foreground tabular-nums">{last}</span>}
           </div>
           {entry.swapped_from && (
-            <p className="m-0 mt-1 text-[13px] text-muted-foreground">{`Swapped from ${entry.swapped_from.exercise_name}`}</p>
+            <p className="m-0 mt-1 text-meta text-muted-foreground">{`Swapped from ${entry.swapped_from.exercise_name}`}</p>
           )}
-          {entry.notes && <p className="m-0 mt-1 text-[13px] text-muted-foreground">{`Note: ${entry.notes}`}</p>}
+          {entry.notes && <p className="m-0 mt-1 text-meta text-muted-foreground">{`Note: ${entry.notes}`}</p>}
         </div>
         {menu}
       </div>
@@ -137,7 +137,7 @@ export function EntryView({
                 autoComplete="off"
                 aria-invalid={Boolean(shortError)}
                 aria-describedby={shortError ? `short-err-${entry.id}` : undefined}
-                className="h-12 min-w-0 flex-1 rounded-[10px] border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
+                className="h-12 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/35"
               />
               <Button type="submit" variant="secondary" className="h-12" disabled={expand.isPending}>
                 Add

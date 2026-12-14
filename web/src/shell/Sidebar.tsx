@@ -59,7 +59,7 @@ export function AppSidebar() {
             onClick={toggleSidebar}
           >
             <ChevronsLeft
-              className={cn("size-[18px] transition-transform motion-reduce:transition-none", collapsed && "rotate-180")}
+              className={cn("size-5 transition-transform motion-reduce:transition-none", collapsed && "rotate-180")}
             />
           </Button>
         )}

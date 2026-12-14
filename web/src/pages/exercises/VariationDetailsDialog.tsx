@@ -92,7 +92,7 @@ function Body({ exercise, variation, onDone }: { exercise: Exercise; variation: 
       </label>
       {!inherit && <MuscleGroupPicker groups={groups} value={choice} onChange={setChoice} />}
       <DialogFooter>
-        {problem && <p className="m-0 mr-auto self-center text-[13px] text-muted-foreground">{problem}</p>}
+        {problem && <p className="m-0 mr-auto self-center text-meta text-muted-foreground">{problem}</p>}
         <Button type="submit" disabled={Boolean(problem) || save.isPending}>
           Save
         </Button>

@@ -84,7 +84,7 @@ export function BarChart({
             {bars.map((b, i) => (
               <g key={b.key} transform={`translate(0,${i * row})`}>
                 <title>{`${formatLabel(b.label)}: ${formatValue(b.value)}`}</title>
-                <text x={0} y={row / 2} dy="0.32em" className="fill-foreground text-[12px]">
+                <text x={0} y={row / 2} dy="0.32em" className="fill-foreground text-xs">
                   {formatLabel(b.label)}
                 </text>
                 <rect x={labelW} y={6} width={Math.max(b.value > 0 ? 2 : 0, x(b.value))} height={row - 12} rx={3}

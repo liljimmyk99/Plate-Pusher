@@ -33,7 +33,7 @@ export function DevicesSection() {
                   {s.device_label}
                   {s.current && <Badge variant="info">This device</Badge>}
                 </span>
-                <span className="text-[13px] text-muted-foreground">{`Signed in ${shortDate(s.created_at)} · last active ${shortDate(s.last_used_at)}`}</span>
+                <span className="text-meta text-muted-foreground">{`Signed in ${shortDate(s.created_at)} · last active ${shortDate(s.last_used_at)}`}</span>
               </span>
               {!s.current && (
                 <Button size="sm" variant="ghost" aria-label={`Sign out ${s.device_label}`} onClick={() => revoke.mutate(s.id)}>

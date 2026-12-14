@@ -76,7 +76,7 @@ export function UndoImportDialog({
                   <p className="m-0">{`This deletes ${plural(p.workouts, "workout")} (${plural(p.sets, "set")}) it added.`}</p>
                   {routines.length > 0 && (
                     <section aria-label="Routine" className="rounded-md border bg-background p-3">
-                      <h3 className="m-0 text-[13px] font-semibold text-foreground">{`Routine you saved from it, removed either way (${routines.length})`}</h3>
+                      <h3 className="m-0 text-meta font-semibold text-foreground">{`Routine you saved from it, removed either way (${routines.length})`}</h3>
                       <ul className="m-0 list-disc pl-5">
                         {routines.map((n) => (
                           <li key={n}>{n}</li>
@@ -90,7 +90,7 @@ export function UndoImportDialog({
                       <div className="flex max-h-56 flex-col gap-2 overflow-auto rounded-md border bg-background p-3">
                         {more.map((g) => (
                           <section key={g.label} aria-label={g.label}>
-                            <h3 className="m-0 text-[13px] font-semibold text-foreground">{`${g.label} (${g.names.length})`}</h3>
+                            <h3 className="m-0 text-meta font-semibold text-foreground">{`${g.label} (${g.names.length})`}</h3>
                             <ul className="m-0 list-disc pl-5">
                               {g.names.map((n) => (
                                 <li key={n}>{n}</li>

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 const sizes = {
   sm: { root: "min-w-0 gap-2", mark: "size-7 flex-none", name: "truncate text-base" },
   md: { root: "gap-2.5", mark: "size-7 flex-none", name: "text-lg" },
-  lg: { root: "gap-3", mark: "size-10 flex-none", name: "text-[26px] tracking-[-0.02em]" },
+  lg: { root: "gap-3", mark: "size-10 flex-none", name: "text-2xl tracking-[-0.02em]" },
 } as const;
 
 /**
@@ -28,7 +28,7 @@ export function Brand({ size = "md", hideName = false }: { size?: keyof typeof s
   return (
     <div data-slot="brand" className={cn("flex items-center text-foreground", s.root)}>
       <BrandMark className={s.mark} />
-      <span className={cn("font-heading font-bold", s.name, hideName && "sr-only")}>Plate Pusher</span>
+      <span className={cn("font-heading font-semibold", s.name, hideName && "sr-only")}>Plate Pusher</span>
     </div>
   );
 }

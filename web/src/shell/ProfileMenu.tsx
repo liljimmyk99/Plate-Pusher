@@ -29,7 +29,7 @@ export function UserAvatar({ name, size = "default" }: { name: string; size?: "d
           without being in its accessible name (WCAG 2.5.3, Label in Name). */}
       <AvatarFallback
         data-initials={initials(name)}
-        className="bg-primary text-sm font-bold text-primary-foreground after:content-[attr(data-initials)]"
+        className="bg-primary text-sm font-semibold text-primary-foreground after:content-[attr(data-initials)]"
       />
     </Avatar>
   );

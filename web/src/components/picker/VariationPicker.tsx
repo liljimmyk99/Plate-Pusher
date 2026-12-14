@@ -132,7 +132,7 @@ export function VariationPicker({
           </div>
         )}
         {target === "superset" && picked && (
-          <p className="m-0 text-[13px] text-muted-foreground">The superset gets its own copy of this scheme, with its own target.</p>
+          <p className="m-0 text-meta text-muted-foreground">The superset gets its own copy of this scheme, with its own target.</p>
         )}
       </div>
 
