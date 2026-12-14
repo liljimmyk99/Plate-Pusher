@@ -1,13 +1,13 @@
 # Backups
 
-Policy: root `AGENTS.md` §10 ("Backups are light"). The API takes a nightly snapshot of its SQLite database into a backup folder and keeps the newest 14. There is no encryption, no cloud copy and no backup control in the admin panel; copying the folder off the Mac mini is a host task (below).
+Policy: root `AGENTS.md` §10 ("Backups are light"). The API takes a nightly snapshot of its SQLite database into a backup folder and keeps the newest 14. Admins can also take one at any time with **Back up now** in Settings → Backups (from #179). There is no encryption and no cloud copy; copying snapshots off the Mac mini is up to you (below).
 
 ## What the API does
 
 - **When:** every day at **03:00 UTC**, inside the API process. On start, it also takes one at once if the newest snapshot is missing or over a day old, so a server that was down at 03:00 catches up.
 - **How:** `VACUUM INTO`, which writes a compact, consistent copy of the whole database while the app keeps running (WAL mode). The copy is written as `.tmp-…` and renamed when complete, so a half-written file is never kept; a failed run removes its temporary file and leaves the older snapshots alone.
-- **Where:** the folder in `BACKUP_DIR` (inside the container, `/backups`). Each file is `plate-pusher-<UTC time>.db`, e.g. `plate-pusher-20261203T030000Z.db`, and is a complete SQLite database.
-- **Rotation:** after each snapshot, all but the newest **14** `plate-pusher-*.db` files are deleted. Other files in the folder are left alone.
+- **Where:** the folder in `BACKUP_DIR` (inside the container, `/backups`). Each file is `plate-pusher-<UTC time>.db`, e.g. `plate-pusher-20261203T030000Z.db`, and is a complete SQLite database. A manual snapshot (Back up now) is `plate-pusher-<UTC time>-manual.db` (from #179).
+- **Rotation:** after each snapshot, all but the newest **14** `plate-pusher-*.db` files are deleted, nightly and manual counted together. Other files in the folder are left alone.
 - **Status:** Admin → Status shows the newest snapshot's time and size, "None yet" before the first, or "Off" when `BACKUP_DIR` isn't set (then the API logs a warning at start and takes none).
 - **Logs:** `backup done` with the size, or `backup failed` with the error type. Never a path's contents.
 
@@ -34,17 +34,88 @@ The root `docker-compose.yml` mounts `${BACKUP_HOST_DIR:-api-backups}` at `/back
 
   Then `docker compose up -d` again. Admin → Status should say "None yet" until the first snapshot, which on a fresh start is taken at once.
 
-## Taking one now
+`BACKUP_HOST_DIR` is on the encrypted `/srv` volume on the Mac mini, next to the database (`docs/shared-host.md`).
+
+### Showing where a snapshot is, and the copy line (from #179)
+
+Three settings in the host's `.env` let Settings → Backups say where a finished snapshot sits and how to copy it:
+
+| Setting | What it does | Without it |
+|---|---|---|
+| `BACKUP_HOST_DIR` | Already the bind source for `/backups`. Compose also passes it to the API, so it can show the file's path on the Mac mini. | Settings shows the container path (`/backups/…`) and says it is the path inside the container. |
+| `BACKUP_SSH_HOST` | The SSH name of the Mac mini as your computer knows it, e.g. `macmini`. Used to build the `scp` line. | No `scp` line is shown. |
+| `BACKUP_GROUP_GID` | The id of a group allowed to read snapshots (below). The folder becomes `0750` and each file `0640`, owned by that group. | Folder `0700`, files `0600`, readable only by uid 65532 (and root). |
 
 ```bash
-docker compose exec api /api backup now
+BACKUP_HOST_DIR=/srv/plate-pusher/backups
+BACKUP_SSH_HOST=macmini
+BACKUP_GROUP_GID=<gid from below>
 ```
 
-It prints the file it wrote and its size, then prunes to the newest 14 like the nightly run. Take one before an upgrade.
+### Letting your SSH user read snapshots (optional, from #179)
+
+So the `scp` line works without `sudo`, give read access to a dedicated group that holds only your own SSH user. On the Mac mini:
+
+```bash
+# 1. A group just for reading backups, with your SSH user in it.
+sudo groupadd --system platebackup
+sudo usermod -aG platebackup <your-ssh-user>
+
+# 2. The folder: still owned by the API's user, group platebackup, mode 2750.
+#    The setgid bit (the 2) makes new files keep the platebackup group.
+sudo chgrp platebackup /srv/plate-pusher/backups
+sudo chmod 2750 /srv/plate-pusher/backups
+
+# 3. Snapshots already in the folder.
+sudo chgrp platebackup /srv/plate-pusher/backups/*.db
+sudo chmod 640 /srv/plate-pusher/backups/*.db
+
+# 4. The group's id, for BACKUP_GROUP_GID in .env.
+getent group platebackup | cut -d: -f3
+```
+
+Then set `BACKUP_GROUP_GID` in `.env` and `docker compose up -d`. Compose adds the group to the API container (`group_add`), and the API sets each new snapshot's group and mode itself. Sign out of SSH and back in so your user picks up the new group.
+
+Your user must also be able to pass through the folders above it. Check with `namei -l /srv/plate-pusher/backups`; if one stops it, give the group search (`x`) on that folder, never read.
+
+Without `BACKUP_GROUP_GID` the folder stays `0700` and files `0600`, and only root can copy them. Then copy them as root in a host task (the `rsync` in root's crontab below). Piping a file out with `ssh macmini sudo cat … > file.db` is not recommended.
+
+## Back up now
+
+Take one before an upgrade, or whenever you want a copy you can take with you.
+
+- **In the app (from #179):** Settings → Backups → **Back up now**. Admins only.
+- **From the command line:**
+
+  ```bash
+  docker compose exec api /api backup now
+  ```
+
+  It prints the file it wrote and its size.
+
+Only one backup runs at a time. Back up now while one is running (manual or nightly) is refused with "A backup is already running", and the nightly run skips if a manual one is still going. When `BACKUP_DIR` isn't set, Back up now is off.
+
+A run has three steps, shown live in Settings:
+
+1. **Snapshot:** `VACUUM INTO` a `.tmp-…` file. Progress is the temporary file's size against the database's size (`page_count × page_size`, read before it starts).
+2. **Save:** fsync the file, rename it to its final name (`plate-pusher-<UTC time>-manual.db` for Back up now), and set its mode and group.
+3. **Prune:** keep the 14 newest snapshots, nightly and manual together.
+
+When it is done, Settings shows the file's path on the Mac mini and, with `BACKUP_SSH_HOST` set, a line to copy it:
+
+```bash
+scp macmini:/srv/plate-pusher/backups/plate-pusher-20261214T101500Z-manual.db .
+```
+
+A failed run shows a short reason only, never a path, and leaves the older snapshots alone.
+
+## Copying snapshots to your computer
+
+Run the `scp` line from Settings → Backups on your computer. It needs your SSH user in the backup group (above). A copied file is a complete SQLite database; to put it back, copy it to the Mac mini and give its path to `scripts/restore.sh` (below).
 
 ## Copying the folder off the Mac mini
 
-The snapshots only protect against mistakes and a corrupt database while they sit on the same disk. Copy the folder somewhere else regularly; this is a host task, outside the app. For example, from another machine on the tailnet, nightly after 03:00 UTC:
+The snapshots only protect against mistakes and a corrupt database while they sit on the same disk. Copy the folder somewhere else regularly; this is a host task, outside the app. For example, from another machine on the tailnet, nightly after 03:00 UTC (as a user in the backup group, or as root):
 
 ```bash
 rsync -a --delete <user>@<mac-mini-host>:/srv/plate-pusher/backups/ ~/plate-pusher-backups/
@@ -71,7 +142,7 @@ scripts/restore.sh --list
 scripts/restore.sh plate-pusher-20261203T030000Z.db
 ```
 
-The argument is a snapshot's name in the backup folder, or the path of a snapshot file on the host (for one copied back from elsewhere). The script:
+The argument is a snapshot's name in the backup folder, or the path of a snapshot file on the host (for one copied back from elsewhere). Manual snapshots (`…-manual.db`) are listed and restored the same way (from #179). The script:
 
 1. Checks the file is a SQLite database.
 2. Stops the API (`docker compose stop api`). The web container keeps serving and shows sign-in errors for a moment.

@@ -65,6 +65,19 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Every container: `no-new-privileges`, all capabilities dropped, read-only root filesystem, memory and pid limits, rotated logs. The API runs as distroless `nonroot`; the web Caddy as uid 10001. | `docker-compose.yml`, `*/Dockerfile` |
 | Base images are pinned by digest. | `*/Dockerfile` |
 
+### Backups
+
+Policy and setup: `docs/backups.md`.
+
+| Measure | Where |
+|---|---|
+| **What a snapshot holds:** a plain, unencrypted SQLite copy of the whole database, including argon2id password hashes, session token hashes and every user's workout data. Treat every snapshot and copy as private. | `backend/internal/backup` |
+| **Where it sits:** `BACKUP_HOST_DIR` on the Mac mini's encrypted `/srv` volume, next to the database. The folder is owned by the API's user (uid 65532). By default the folder is `0700` and each file `0600`. | `docker-compose.yml`, `docs/backups.md` |
+| **Group read (optional, from #179):** with `BACKUP_GROUP_GID` set, the folder is `0750` (setgid on the host) and files `0640`, owned by a dedicated group (e.g. `platebackup`) that holds **only the owner's SSH user**, so the `scp` line works without `sudo`. No other user or service is put in that group. | `backend/internal/backup`, `docker-compose.yml`, `docs/backups.md` |
+| **Back up now (from #179):** `GET /v1/admin/backups`, `POST /v1/admin/backups` and `GET /v1/admin/backups/{id}/events` require `admin` (`403 admin_required` for members) and share the rate limits of the other admin routes. One run at a time, manual or nightly (`409 backup_running`); `409 backups_off` without `BACKUP_DIR`. It writes only into `BACKUP_DIR`; nothing is uploaded anywhere. | `backend/internal/http`, `backend/internal/backup`, `backend/internal/http/limits.go` |
+| **Paths and host names stay in admin responses (from #179):** the container path, the host path (`BACKUP_HOST_DIR`) and the SSH host name (`BACKUP_SSH_HOST`) appear only in admin backup responses. A failed run's `error_message` is fixed safe text, and logs keep `backup done` / `backup failed` with the size and error type only. The `scp` line is built only from validated settings, with the path quoted for a shell. | `backend/internal/backup`, `backend/internal/http` |
+| **Progress stream (from #179):** the events route is Server-Sent Events on the same origin through the proxy, so the CSP's `connect-src 'self'` already allows it; no CSP change. The proxy must not buffer it (`flush_interval -1` on that route, in the web container's Caddy and at the edge). The handler has its own write deadline and stops when the client disconnects. | `web/Caddyfile`, `deploy/plate-pusher.caddy`, `backend/internal/http` |
+
 ### Secrets and logging
 
 | Measure | Where |
@@ -139,4 +152,5 @@ Unknown paths, `/.env` included, are answered with the app's `index.html` (the S
 - A known username can be locked out for 15 minutes by anyone who can reach the app (bounded by the per-IP limit; the app is reachable only on the tailnet or home network). Behind the Mac mini's edge proxy the per-IP limit sees one address for the whole home network.
 - The session token sits in `localStorage`, readable by any script on the page; the CSP is what prevents such a script.
 - On the Mac mini the app shares the `https://macmini` origin with Penny Pincher, so a script in either app could read the other's token. Storage keys don't collide, and the CSP still blocks inline and third-party script. A hostname per app removes this (root §10, `docs/shared-host.md`).
+- Backup snapshots are not encrypted. They are protected by the encrypted `/srv` volume and file permissions only; any copy taken off the Mac mini (with `scp` or a host `rsync`) is only as safe as the disk it lands on.
 - Container logs stay on the Mac mini's unencrypted OS disk. They hold ids, IPs and paths only, never workout data.
