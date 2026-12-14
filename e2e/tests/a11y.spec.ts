@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 import { expect, heading, signIn, test } from "../support/fixtures";
 import { makeExercise, makeRoutine, makeVariant, straight } from "../support/library";
 import { Api, createAccount } from "../support/stack";
+import { quickWorkout } from "../support/workouts";
 
 const ACCENTS = ["orange", "blue", "green", "red"] as const;
 
@@ -16,6 +17,7 @@ const SCREENS: { path: string; title: string }[] = [
   { path: "/routines", title: "Routines" },
   { path: "/exercises", title: "Exercises" },
   { path: "/history", title: "History" },
+  { path: "/search?q=bench", title: "Search" },
   { path: "/analytics", title: "Analytics" },
   { path: "/import", title: "Import" },
   { path: "/settings", title: "Settings" },
@@ -47,7 +49,8 @@ for (const accent of ACCENTS) {
     const api = await Api.as(admin);
     const bench = await makeExercise(api, "Bench Press", "Chest");
     const v = await makeVariant(api, bench.variations[0].id, straight(3, 10, 135));
-    await makeRoutine(api, "Push A", [{ variant_id: v.id }]);
+    const routine = await makeRoutine(api, "Push A", [{ variant_id: v.id }]);
+    await quickWorkout(api, "2026-11-25", routine.id);
     await api.dispose();
 
     await signIn(page, admin);
@@ -57,6 +60,8 @@ for (const accent of ACCENTS) {
       await page.goto(s.path);
       await expect(heading(page)).toHaveText(s.title);
       await page.waitForLoadState("networkidle");
+      // Search is checked with a result of every kind on screen.
+      if (s.title === "Search") await expect(page.getByText("Includes Bench Press · Standard").first()).toBeVisible();
       expect(await axe(page), `${s.path} (${accent})`).toEqual([]);
     }
   });

@@ -66,15 +66,15 @@ describe("History", () => {
     setup();
     const nov16 = await screen.findByRole("region", { name: "Mar 3–9" });
     expect(within(nov16).getByText("3 of 3 ✓")).toBeInTheDocument();
-    expect(within(nov16).getByRole("link", { name: /Empty workout, TUE 4/ })).toBeInTheDocument();
+    expect(within(nov16).getByRole("link", { name: /TUE 4, Empty workout/ })).toBeInTheDocument();
     expect(screen.getAllByText("2 of 3").length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: /Push, WED 12, 52 min · 9 sets/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /WED 12, Push, 52 min · 9 sets/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Load older workouts" })).toBeInTheDocument();
   });
 
   it("filters by routine (including empty workouts) and date range", async () => {
     const { user, api } = setup();
-    await screen.findByRole("link", { name: /Push, WED 12/ });
+    await screen.findByRole("link", { name: /WED 12, Push/ });
     await user.click(screen.getByRole("combobox", { name: "Routine" }));
     await user.click(await screen.findByRole("option", { name: "Empty workouts" }));
     expect(api.called("GET", "/v1/workouts").at(-1)?.query.get("routine_id")).toBe("none");
@@ -84,7 +84,7 @@ describe("History", () => {
 
   it("shows a workout beside the list with every set, drop, round, skip and swap", async () => {
     const { user } = setup();
-    await user.click(await screen.findByRole("link", { name: /Push, WED 12/ }));
+    await user.click(await screen.findByRole("link", { name: /WED 12, Push/ }));
     const detail = await screen.findByRole("article", { name: "Push" });
     expect(within(detail).getByText(/Wednesday, Mar 12, 2025/)).toBeInTheDocument();
     expect(within(detail).getByText("Planned 3 × 10 @ 135")).toBeInTheDocument();

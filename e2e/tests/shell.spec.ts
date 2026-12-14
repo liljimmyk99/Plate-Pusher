@@ -1,13 +1,13 @@
 /**
- * M0 gate: the app shell. The sidebar's six screens, the profile menu opening
+ * M0 gate: the app shell. The sidebar's seven screens, the profile menu opening
  * Settings and Sign out, and Admin only for admins (e2e/AGENTS.md, issue #11).
  */
 import { expect, heading, profileButton, signIn, test } from "../support/fixtures";
 import { Api, createAccount } from "../support/stack";
 
-const NAV = ["Today", "Routines", "Exercises", "History", "Analytics", "Import"];
+const NAV = ["Today", "Routines", "Exercises", "History", "Search", "Analytics", "Import"];
 
-test("the sidebar lists the six screens in order and each opens", async ({ signedIn: page }) => {
+test("the sidebar lists the seven screens in order and each opens", async ({ signedIn: page }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link")).toHaveText(NAV);
   for (const name of NAV.slice(1)) {
