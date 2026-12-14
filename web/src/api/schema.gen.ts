@@ -1604,35 +1604,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/imports/{id}/rows/{line}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-                /** @description The row's `line`, as listed in the review. */
-                line: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Fix or change one row during review
-         * @description Replaces the row's cells and reads it again with the same grammar as the file (in pasted text, three or more
-         *     `x`-separated numbers in Amount are still one drop set). A problem row that now reads is imported like any other; a row
-         *     that still can't be read stays a problem with the new reason. The row keeps its `line` and its original `raw` line, and
-         *     is marked `edited`. When the import has no dates (`needs_date`), `date` is ignored. Nothing is written to the log.
-         *     Only an import in `review` can be edited (`409 import_not_in_review`). Returns the live review, since names and counts
-         *     may change. Cell contents are never logged.
-         */
-        put: operations["updateImportRow"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/imports/{id}/rows/edit": {
         parameters: {
             query?: never;
@@ -2839,15 +2810,6 @@ export interface components {
             amount: string;
             weight: string;
             notes: string;
-        };
-        /** @description New cells for a row, in the import grammar. Missing optional cells are empty. */
-        ImportRowEdit: {
-            date?: string;
-            routine?: string;
-            name: string;
-            amount: string;
-            weight: string;
-            notes?: string;
         };
         ImportRowSelection: {
             /** @description The rows, by their `line`. */
@@ -5813,39 +5775,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    updateImportRow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-                /** @description The row's `line`, as listed in the review. */
-                line: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportRowEdit"];
-            };
-        };
-        responses: {
-            /** @description The review with the row read again. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportReview"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

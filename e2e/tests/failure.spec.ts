@@ -38,7 +38,7 @@ test("imports a row whose last set is to failure", async ({ signedIn: page, acco
   const file = ["| Date | Name | Amount | Weight |", "|---|---|---|---|", "| 2026-03-02 | Curl | 12x10xMax | 30 |", ""].join("\n");
   await page.getByLabel("Choose a file to import").setInputFiles({ name: "log.md", mimeType: "text/plain", buffer: Buffer.from(file) });
   await expect(heading(page)).toHaveText("Review import");
-  await expect(page.getByRole("table", { name: "Parsed rows" })).toContainText("3 sets: 12, 10, Failure @ 30");
+  await expect(page.getByRole("table", { name: "Rows" })).toContainText("3 sets: 12, 10, Failure @ 30");
   await page.getByRole("button", { name: /^Import \d+ workouts?$/ }).click();
   await expect(heading(page)).toHaveText("Import done");
 

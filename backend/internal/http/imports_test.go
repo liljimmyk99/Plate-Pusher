@@ -346,8 +346,7 @@ func TestImportRowEditOverHTTP(t *testing.T) {
 	}
 
 	// A problem row fixed in place reads as ok and keeps its line and raw text.
-	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/6", tokMember,
-		map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "35"}, 200, &rv)
+	editRow(a, id, 6, map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "35"}, &rv)
 	r := rv.Rows[3]
 	if r.Status != "ok" || !r.Edited || r.Line != 6 || !strings.Contains(r.Raw, "lots") || r.Cells.Amount != "3x8" {
 		t.Fatalf("fixed row = %+v", r)
@@ -357,17 +356,14 @@ func TestImportRowEditOverHTTP(t *testing.T) {
 	}
 
 	// An edit that still can't be read stays a problem with the new reason.
-	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/6", tokMember,
-		map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "heavy"}, 200, &rv)
+	editRow(a, id, 6, map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "heavy"}, &rv)
 	if rv.Rows[3].Status != "problem" || !strings.Contains(rv.Rows[3].Problem.MustGet(), "heavy") {
 		t.Fatalf("still a problem = %+v", rv.Rows[3])
 	}
-	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/6", tokMember,
-		map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "35"}, 200, &rv)
+	editRow(a, id, 6, map[string]any{"date": "2025-03-14", "name": "Cable Fly", "amount": "3x8", "weight": "35"}, &rv)
 
 	// An ok row can be changed too, and a new name joins the names to answer.
-	a.jsonCall("PUT", "/v1/imports/"+id+"/rows/3", tokMember,
-		map[string]any{"date": "2025-03-14", "name": "Incline Press", "amount": "4x6", "weight": "155"}, 200, &rv)
+	editRow(a, id, 3, map[string]any{"date": "2025-03-14", "name": "Incline Press", "amount": "4x6", "weight": "155"}, &rv)
 	names := map[string]bool{}
 	for _, n := range rv.Names {
 		names[n.Name] = true
@@ -377,10 +373,12 @@ func TestImportRowEditOverHTTP(t *testing.T) {
 	}
 
 	// Unknown line, too-long cell, another user's import.
-	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/99", tokMember, `{"name":"x","amount":"3x10","weight":"5"}`), 404, api.ErrorErrorCodeNotFound)
+	edit := "/v1/imports/" + id + "/rows/edit"
+	body := `{"lines":[3],"changes":{"name":"x"}}`
+	wantError(t, a.call("POST", edit, tokMember, `{"lines":[99],"changes":{"name":"x"}}`), 400, api.ErrorErrorCodeInvalidRequest)
 	long := strings.Repeat("a", 501)
-	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/3", tokMember, `{"name":"`+long+`","amount":"3x10","weight":"5"}`), 400, api.ErrorErrorCodeInvalidRequest)
-	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/3", tokAdmin, `{"name":"x","amount":"3x10","weight":"5"}`), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("POST", edit, tokMember, `{"lines":[3],"changes":{"name":"`+long+`"}}`), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", edit, tokAdmin, body), 404, api.ErrorErrorCodeNotFound)
 
 	var sum api.ImportSummary
 	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
@@ -392,7 +390,7 @@ func TestImportRowEditOverHTTP(t *testing.T) {
 	}
 
 	// Once imported, rows can't change.
-	wantError(t, a.call("PUT", "/v1/imports/"+id+"/rows/3", tokMember, `{"name":"x","amount":"3x10","weight":"5"}`), 409, "import_not_in_review")
+	wantError(t, a.call("POST", edit, tokMember, body), 409, "import_not_in_review")
 }
 
 func TestImportRowEditPastedOverHTTP(t *testing.T) {
@@ -401,10 +399,17 @@ func TestImportRowEditPastedOverHTTP(t *testing.T) {
 	json.Unmarshal(a.uploadForm(tokMember, map[string]string{"text": apiPastedText}).Body.Bytes(), &rv)
 	// Pasted text keeps its rule: three x-separated numbers are one drop set.
 	// An undated paste ignores the edited date.
-	a.jsonCall("PUT", "/v1/imports/"+rv.Import.Id+"/rows/4", tokMember,
-		map[string]any{"date": "2025-01-01", "name": "Military Press", "amount": "12x10x8", "weight": "40>30>20"}, 200, &rv)
+	editRow(a, rv.Import.Id, 4, map[string]any{"date": "2025-01-01", "name": "Military Press", "amount": "12x10x8", "weight": "40>30>20"}, &rv)
 	r := rv.Rows[1]
 	if r.Status != "ok" || r.Members[0].Style != "drop" || len(r.Members[0].Sets) != 1 || !r.Date.IsNull() {
 		t.Fatalf("pasted edit = %+v", r)
 	}
+}
+
+// editRow sets cells on one row and reads the review back into rv.
+func editRow(a *testAPI, id string, line int, changes map[string]any, rv *api.ImportReview) {
+	a.t.Helper()
+	var res api.ImportRowsResult
+	a.jsonCall("POST", "/v1/imports/"+id+"/rows/edit", tokMember, map[string]any{"lines": []int{line}, "changes": changes}, 200, &res)
+	*rv = res.Review
 }

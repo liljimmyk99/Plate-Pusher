@@ -40,16 +40,16 @@ test("imports a Markdown table with a similar name, then undoes it", async ({ si
   await upload(page, "log.md", FILE);
 
   // Each row as it was parsed, next to the line in the file.
-  const parsed = page.getByRole("table", { name: "Parsed rows" });
+  const parsed = page.getByRole("table", { name: "Rows" });
   await expect(parsed.getByRole("row", { name: /Bench-Press/ })).toContainText("3 × 10 @ 135");
   await expect(parsed.getByRole("row", { name: /Cable Fly/ })).toContainText("3 × 12 @ 30 · slow");
   await expect(parsed.getByRole("row", { name: /Lat Row/ })).toContainText("3 sets: 15, 12, 12 @ 50 · Each Hand");
   await expect(parsed.getByRole("row", { name: /Chin Up/ })).toContainText("3 × 8 @ Assist 5");
   await expect(parsed.getByText("| 2026-03-02 | Push | Chin Up | 3x8 | 5 pound assist | |")).toBeVisible();
   // The line it couldn't read is listed with the reason, not imported.
-  const problems = page.getByRole("region", { name: "Problem rows" });
-  await expect(problems).toContainText("Mystery Lift");
-  await expect(problems).toContainText("lots");
+  const problem = parsed.getByRole("row", { name: /Mystery Lift/ });
+  await expect(problem).toContainText("lots");
+  await expect(problem.getByText("Problem", { exact: true })).toBeVisible();
   const summary = page.getByRole("list", { name: "Import summary" });
   await expect(summary).toContainText("1 workout");
   await expect(summary).toContainText("1 similar name");
@@ -213,7 +213,7 @@ test("imports an .xlsx with supersets", async ({ signedIn: page, account }) => {
   ]);
   await upload(page, "arms.xlsx", file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
-  const parsed = page.getByRole("table", { name: "Parsed rows" });
+  const parsed = page.getByRole("table", { name: "Rows" });
   const superset = parsed.getByRole("row", { name: /Tricep Pushdown/ });
   await expect(superset).toContainText("Bicep Curl · 3 × 12 @ 30");
   await expect(superset).toContainText("Tricep Pushdown · 3 × 10 @ 60");

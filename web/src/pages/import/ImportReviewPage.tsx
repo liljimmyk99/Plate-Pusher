@@ -17,12 +17,9 @@ import {
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { describeMember } from "@/lib/importText";
 import { localToday, thisYearDate } from "@/lib/dates";
 import { toast } from "@/lib/toast";
 import { Page } from "../Page";
@@ -30,7 +27,7 @@ import { Switch } from "@/components/ui/switch";
 import { GroupSelect } from "../routines/GroupSelect";
 import { buildCommit, pendingNames, previewCounts, unnamedVariations, workoutsOf, type Choice, type Choices } from "./choices";
 import { ImportSteps } from "./ImportSteps";
-import { RowEditor } from "./RowEditor";
+import { RowsSection } from "./review/RowsSection";
 import { UndoImportDialog } from "./UndoImportDialog";
 
 const WARNINGS: Record<ImportName["warnings"][number], string> = {
@@ -74,11 +71,13 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const [saveOn, setSaveOn] = useState(false);
   const [saveName, setSaveName] = useState<string | null>(null); // null until typed: follows the file's routine name
   const [saveGroup, setSaveGroup] = useState<string | null>(null);
-  const [saveFrom, setSaveFrom] = useState(0);
-  const [editing, setEditing] = useState<number | null>(null); // the line being fixed or changed
+  const [saveFrom, setSaveFrom] = useState<string | null>(null); // the chosen workout's key; null: the first
   const routineGroups = useRoutineGroups();
   const routines = useRoutines();
   const workouts = useMemo(() => workoutsOf(review), [review]);
+  const fromIndex = workouts.findIndex((w) => workoutKey(w) === saveFrom);
+  // A change to the rows can remove the chosen workout; go back to the first.
+  if (saveFrom !== null && fromIndex < 0) setSaveFrom(null);
   const suggestedName = review.needs_date ? routine : (workouts[0]?.routine ?? "");
   const routineName = (saveName ?? suggestedName).trim();
   const routineExists = saveOn && routineName !== "" && (routines.data ?? []).some((r) => r.name.toLowerCase() === routineName.toLowerCase());
@@ -95,13 +94,11 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const similar = review.names.filter((n) => n.kind === "similar");
   const created = review.names.filter((n) => n.kind === "new");
   const matched = review.names.filter((n) => n.kind === "exact" || n.kind === "alias");
-  const okRows = review.rows.filter((r) => r.status === "ok");
-  const problemRows = review.rows.filter((r) => r.status === "problem");
   const errors = fieldErrors(commit.error);
 
   function submit() {
     const save = saveOn
-      ? { name: routineName, groupId: saveGroup, from: workouts.length > 1 ? workouts[saveFrom] : undefined }
+      ? { name: routineName, groupId: saveGroup, from: workouts.length > 1 ? workouts[Math.max(fromIndex, 0)] : undefined }
       : undefined;
     commit.mutate(buildCommit(review, choices, { date, routine }, save), {
       onSuccess: (sum) => {
@@ -116,7 +113,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
     : !routineOk
       ? "Name the routine, or turn off Save as a routine too."
     : counts.workouts === 0
-      ? "There is nothing to import: every row is a problem."
+      ? `There is nothing to import: every row is ${counts.skipped > 0 ? "skipped or a problem" : "a problem"}.`
       : pending.length > 0
         ? similarPending > 0
           ? `${similarPending} similar name${similarPending === 1 ? "" : "s"} still to decide${pending.length > similarPending ? `, and ${pending.length - similarPending} new exercise${pending.length - similarPending === 1 ? "" : "s"} to set up` : ""}.`
@@ -135,6 +132,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
           <li>{`${counts.similar} similar name${counts.similar === 1 ? "" : "s"}`}</li>
           <li>{`${counts.created} new exercise${counts.created === 1 ? "" : "s"}`}</li>
           <li>{`${counts.problems} problem row${counts.problems === 1 ? "" : "s"}`}</li>
+          {counts.skipped > 0 && <li>{`${counts.skipped} skipped row${counts.skipped === 1 ? "" : "s"}`}</li>}
         </ul>
       </SectionCard>
 
@@ -183,13 +181,13 @@ function ReviewForm({ review }: { review: ImportReview }) {
               {workouts.length > 1 && (
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
                   Build it from
-                  <Select value={String(saveFrom)} onValueChange={(v) => setSaveFrom(Number(v))}>
+                  <Select value={workoutKey(workouts[Math.max(fromIndex, 0)])} onValueChange={setSaveFrom}>
                     <SelectTrigger aria-label="Build the routine from" className="w-64">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {workouts.map((w, i) => (
-                        <SelectItem key={`${w.date}-${w.routine}`} value={String(i)}>
+                      {workouts.map((w) => (
+                        <SelectItem key={workoutKey(w)} value={workoutKey(w)}>
                           {w.routine ? `${w.date} · ${w.routine}` : w.date}
                         </SelectItem>
                       ))}
@@ -266,103 +264,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
         </SectionCard>
       )}
 
-      {problemRows.length > 0 && (
-        <SectionCard title="Problem rows" description="These rows can't be read and will be skipped unless you fix them. Fix types the row again here; your file isn't changed.">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Line</TableHead>
-                <TableHead>As it appears</TableHead>
-                <TableHead>Problem</TableHead>
-                <TableHead>
-                  <span className="sr-only">Fix</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {problemRows.map((r) =>
-                editing === r.line ? (
-                  <TableRow key={r.line}>
-                    <TableCell colSpan={4} className="whitespace-normal">
-                      <RowEditor importId={review.import.id} row={r} needsDate={review.needs_date} onClose={() => setEditing(null)} />
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  <TableRow key={r.line}>
-                    <TableCell>{r.line}</TableCell>
-                    <TableCell className="font-mono text-[13px] whitespace-pre-wrap">{r.raw}</TableCell>
-                    <TableCell className="whitespace-normal">{r.problem}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" aria-label={`Fix line ${r.line}`} onClick={() => setEditing(r.line)}>
-                        Fix
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ),
-              )}
-            </TableBody>
-          </Table>
-        </SectionCard>
-      )}
-
-      <SectionCard title="Parsed rows" description="Each row as it was read, next to the line in your file. Edit a row if it was read wrong." flush>
-        <Table aria-label="Parsed rows">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-5">Your file</TableHead>
-              <TableHead>Read as</TableHead>
-              <TableHead className="pr-5">
-                <span className="sr-only">Edit</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {okRows.map((r) =>
-              editing === r.line ? (
-                <TableRow key={r.line}>
-                  <TableCell colSpan={3} className="px-5 whitespace-normal">
-                    <RowEditor importId={review.import.id} row={r} needsDate={review.needs_date} onClose={() => setEditing(null)} />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                <TableRow key={r.line}>
-                  <TableCell className="pl-5 font-mono text-[13px] whitespace-pre-wrap">{r.raw}</TableCell>
-                  <TableCell>
-                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                      {r.members.map((m, i) => (
-                        <li key={i}>
-                          <span className="font-medium">{m.name}</span>
-                          {" · "}
-                          {describeMember(m)}
-                          {m.style === "drop" && (
-                            <>
-                              {" "}
-                              <Badge variant="drop">Drop set</Badge>
-                            </>
-                          )}
-                          {m.notes.length > 0 && <span className="text-muted-foreground">{` · ${m.notes.join("; ")}`}</span>}
-                        </li>
-                      ))}
-                      {(r.members.length > 1 || r.edited) && (
-                        <li className="flex gap-1.5">
-                          {r.members.length > 1 && <Badge variant="superset">Superset</Badge>}
-                          {r.edited && <Badge variant="outline">Edited</Badge>}
-                        </li>
-                      )}
-                      {r.date && <li className="text-[13px] text-muted-foreground">{r.date + (r.routine ? ` · ${r.routine}` : "")}</li>}
-                    </ul>
-                  </TableCell>
-                  <TableCell className="pr-5 text-right">
-                    <Button variant="ghost" size="sm" aria-label={`Edit line ${r.line}`} onClick={() => setEditing(r.line)}>
-                      Edit
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ),
-            )}
-          </TableBody>
-        </Table>
-      </SectionCard>
+      <RowsSection review={review} />
 
       {commit.isError && (
         <ErrorAlert>
@@ -404,6 +306,8 @@ function Warnings({ name }: { name: ImportName }) {
     </>
   );
 }
+
+const workoutKey = (w: { date: string; routine: string }) => `${w.date}|${w.routine}`;
 
 const NEW_VARIATION = "__new__";
 
@@ -592,6 +496,7 @@ function ImportResult({ review }: { review: ImportReview }) {
             <li>{`${i.aliases_created} alias${i.aliases_created === 1 ? "" : "es"} saved`}</li>
             {i.routines_created > 0 && <li>{`${i.routines_created} routine saved`}</li>}
             <li>{`${i.problem_rows} row${i.problem_rows === 1 ? "" : "s"} skipped`}</li>
+            {i.skipped_rows > 0 && <li>{`${i.skipped_rows} row${i.skipped_rows === 1 ? "" : "s"} you left out`}</li>}
           </ul>
         ) : (
           <p className="m-0 text-muted-foreground">Everything this import added was removed.</p>
