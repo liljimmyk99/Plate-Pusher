@@ -45,3 +45,22 @@ func TestRateLimitOverrides(t *testing.T) {
 		}
 	}
 }
+
+func TestBackupSettings(t *testing.T) {
+	c, err := Load(env(map[string]string{"BACKUP_HOST_DIR": "/srv/pp/backups/", "BACKUP_SSH_HOST": "me@macmini", "BACKUP_GROUP_GID": "1001"}))
+	if err != nil || c.BackupHostDir != "/srv/pp/backups" || c.BackupSSHHost != "me@macmini" || c.BackupGroupGID != 1001 {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+	// A Compose volume name is not a host path.
+	if c, err := Load(env(map[string]string{"BACKUP_HOST_DIR": "api-backups"})); err != nil || c.BackupHostDir != "" {
+		t.Fatalf("volume name: %+v, %v", c, err)
+	}
+	for _, m := range []map[string]string{
+		{"BACKUP_SSH_HOST": "-oProxyCommand=x"}, {"BACKUP_SSH_HOST": "mac mini"}, {"BACKUP_SSH_HOST": "a;b"},
+		{"BACKUP_SSH_HOST": "-x@host"}, {"BACKUP_HOST_DIR": "/srv/x\n"}, {"BACKUP_GROUP_GID": "0"}, {"BACKUP_GROUP_GID": "abc"},
+	} {
+		if _, err := Load(env(m)); err == nil {
+			t.Errorf("expected an error for %q", m)
+		}
+	}
+}

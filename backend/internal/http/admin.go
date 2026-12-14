@@ -133,8 +133,8 @@ func (s *Server) GetAdminStatus(ctx context.Context, _ api.GetAdminStatusRequest
 	up := max(int(s.now().Sub(s.start).Seconds()), 0)
 	started := s.start.UTC()
 	var last *api.AdminBackup
-	if s.backups != "" {
-		snap, err := backup.Latest(s.backups)
+	if s.backups.Enabled() {
+		snap, err := backup.Latest(s.backups.Settings().Dir)
 		if err != nil {
 			return nil, err
 		}
@@ -148,7 +148,7 @@ func (s *Server) GetAdminStatus(ctx context.Context, _ api.GetAdminStatusRequest
 		StartedAt:         &started,
 		UptimeSeconds:     up,
 		DatabaseSizeBytes: int(size),
-		BackupsEnabled:    s.backups != "",
+		BackupsEnabled:    s.backups.Enabled(),
 		LastBackup:        nullableOf(last),
 	}), nil
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/auth"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/backup"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
@@ -26,7 +27,7 @@ type Server struct {
 	lim      *limiters
 	now      func() time.Time
 	start    time.Time
-	backups  string
+	backups  *backup.Service
 }
 
 // Deps are the router's dependencies.
@@ -45,7 +46,10 @@ type Deps struct {
 	// deadlines always apply.
 	Limits *Limits
 	// BackupDir is the nightly backup folder; empty means backups are off.
+	// Used only when Backups is nil.
 	BackupDir string
+	// Backups runs backups; main shares it with the nightly schedule.
+	Backups *backup.Service
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -59,6 +63,9 @@ func NewRouter(d Deps) http.Handler {
 		d.Now = time.Now
 	}
 	lim := newLimiters(d.Limits, d.Now)
+	if d.Backups == nil {
+		d.Backups = backup.NewService(d.Data, backup.Settings{Dir: d.BackupDir}, d.Now, nil)
+	}
 	s := &Server{
 		version:  d.Version,
 		db:       d.DB,
@@ -68,7 +75,7 @@ func NewRouter(d Deps) http.Handler {
 		lim:      lim,
 		now:      d.Now,
 		start:    d.Now(),
-		backups:  d.BackupDir,
+		backups:  d.Backups,
 	}
 	strict := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {

@@ -85,10 +85,11 @@ func serve(cfg config.Config, log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	deps := apihttp.Deps{Version: cfg.Version, DB: db, Data: db, Now: time.Now, Authn: authn, Limits: limits(cfg), BackupDir: cfg.BackupDir}
+	backups := backup.NewService(db, backupSettings(cfg), time.Now, log)
+	deps := apihttp.Deps{Version: cfg.Version, DB: db, Data: db, Now: time.Now, Authn: authn, Limits: limits(cfg), Backups: backups}
 	go sweepSessions(ctx, store.Sessions{DB: db}, time.Hour, log)
-	if cfg.BackupDir != "" {
-		go backup.Schedule(ctx, db, cfg.BackupDir, backupHour, time.Now, log)
+	if backups.Enabled() {
+		go backups.Schedule(ctx, backup.NightlyHour)
 	} else {
 		log.Warn("backups are off: BACKUP_DIR is not set")
 	}
@@ -117,11 +118,13 @@ func serve(cfg config.Config, log *slog.Logger) error {
 	return nil
 }
 
-// backupHour is when the nightly snapshot is taken, in UTC.
-const backupHour = 3
+func backupSettings(cfg config.Config) backup.Settings {
+	return backup.Settings{Dir: cfg.BackupDir, HostDir: cfg.BackupHostDir, SSHHost: cfg.BackupSSHHost, GroupGID: cfg.BackupGroupGID}
+}
 
-// backupNow is `api backup now`: one snapshot into BACKUP_DIR, then the usual
-// pruning to the newest 14. Safe while the server runs (WAL).
+// backupNow is `api backup now`: one manual snapshot into BACKUP_DIR, then the
+// usual pruning to the newest 14. Safe while the server runs (WAL). It runs in
+// its own process, so it doesn't see a backup the server is running.
 func backupNow(cfg config.Config, args []string) error {
 	if len(args) != 1 || args[0] != "now" {
 		return errors.New("usage: api backup now")
@@ -134,11 +137,14 @@ func backupNow(cfg config.Config, args []string) error {
 		return err
 	}
 	defer db.Close()
-	s, err := backup.Run(context.Background(), db, cfg.BackupDir, time.Now())
+	s, err := backup.NewService(db, backupSettings(cfg), time.Now, slog.Default()).RunNow(context.Background(), backup.KindManual)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("wrote %s (%d bytes)\n", s.Path, s.Size)
+	fmt.Printf("wrote %s (%d bytes)\n", s.Location, s.Size)
+	if s.CopyCommand != "" {
+		fmt.Println(s.CopyCommand)
+	}
 	return nil
 }
 

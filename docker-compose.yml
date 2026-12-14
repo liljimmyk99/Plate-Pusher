@@ -44,6 +44,17 @@ services:
       DB_PATH: ${DB_PATH:-/data/plate-pusher.db}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       BACKUP_DIR: /backups
+      # Where Settings → Backups says a snapshot is, and its scp line
+      # (docs/backups.md). Empty hides them.
+      BACKUP_HOST_DIR: ${BACKUP_HOST_DIR:-}
+      BACKUP_SSH_HOST: ${BACKUP_SSH_HOST:-}
+      # A group that may read snapshots (folder 0750, files 0640); empty keeps
+      # them 0700/0600.
+      BACKUP_GROUP_GID: ${BACKUP_GROUP_GID:-}
+    # The backup group, when set. Without it, the API's own group (65532),
+    # which it already has.
+    group_add:
+      - "${BACKUP_GROUP_GID:-65532}"
     ports:
       - "127.0.0.1:${API_PORT:-8181}:8080"
     healthcheck:

@@ -140,7 +140,7 @@ func TestScheduleCatchesUpOnStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		Schedule(ctx, db, dir, 3, func() time.Time { return t0.Add(time.Hour) }, slog.New(slog.NewJSONHandler(&logs, nil)))
+		NewService(db, Settings{Dir: dir}, func() time.Time { return t0.Add(time.Hour) }, slog.New(slog.NewJSONHandler(&logs, nil))).Schedule(ctx, NightlyHour)
 		close(done)
 	}()
 	deadline := time.Now().Add(5 * time.Second)
