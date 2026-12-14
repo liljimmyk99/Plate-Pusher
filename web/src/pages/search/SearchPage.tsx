@@ -10,6 +10,8 @@ import { StatusLine } from "@/components/StatusLine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { longDateLabel } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
@@ -100,8 +102,60 @@ export function SearchPage() {
           onChange={(e) => setText(e.target.value)}
         />
       </form>
+      <SearchHint />
       {body}
     </Page>
+  );
+}
+
+/** How matching works and the "/" key, with every shortcut a click away. */
+function SearchHint() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 text-[13px] text-muted-foreground">
+      <p className="m-0 py-2">
+        Every word must match, in any case: “incline curl” finds Curl · Incline bench.
+        {/* No keyboard to speak of on a phone. */}
+        <span className="max-md:hidden">
+          {" "}
+          Press <Kbd>/</Kbd> to jump here.
+        </span>
+      </p>
+      <ShortcutsPopover />
+    </div>
+  );
+}
+
+/** Every app-wide shortcut (the handlers are in shell/AppShell). */
+function ShortcutsPopover() {
+  const mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+  const shortcuts = [
+    { label: "Search", keys: ["/"] },
+    { label: "Settings", keys: [mod, ","] },
+  ];
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="link" className="min-h-11 px-0 max-md:hidden">
+          Keyboard shortcuts
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label="Keyboard shortcuts">
+        <dl className="m-0 flex flex-col gap-2 text-sm">
+          {shortcuts.map((s) => (
+            <div key={s.label} className="flex items-center justify-between gap-4">
+              <dt>{s.label}</dt>
+              <dd className="m-0">
+                <KbdGroup>
+                  {s.keys.map((k) => (
+                    <Kbd key={k}>{k}</Kbd>
+                  ))}
+                </KbdGroup>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </PopoverContent>
+    </Popover>
   );
 }
 

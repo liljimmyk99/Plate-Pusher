@@ -64,6 +64,15 @@ describe("Search page", () => {
     await waitFor(() => expect(box()).toHaveValue(""));
   });
 
+  it("explains matching and lists the shortcuts in a pop-over", async () => {
+    const { user } = render("/search");
+    expect(screen.getByText(/Every word must match/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    const popover = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
+    expect(popover).toHaveTextContent("Search/");
+    expect(popover).toHaveTextContent("SettingsCtrl,");
+  });
+
   it("says when nothing matches", async () => {
     render("/search?q=zzz", empty);
     expect(await screen.findByText("Nothing matches “zzz”.")).toBeInTheDocument();
