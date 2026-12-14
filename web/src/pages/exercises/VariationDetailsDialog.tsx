@@ -81,7 +81,7 @@ function Body({ exercise, variation, onDone }: { exercise: Exercise; variation: 
       {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
       <FormField
         label="Variation notes"
-        description="One cue per line, shown after the exercise's notes while you log it."
+        description="One cue per line, shown after the exercise's notes while you log it"
         error={errors.notes}
       >
         {(c) => <Textarea {...c} rows={3} value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)} />}

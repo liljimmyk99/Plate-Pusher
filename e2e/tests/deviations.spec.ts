@@ -38,7 +38,7 @@ test("skip, swap and add mid-workout leave the routine as it was @phone", async 
   await page.getByRole("button", { name: "Next entry" }).click();
   await page.getByRole("button", { name: "Entry menu, Lateral Raise" }).click();
   await page.getByRole("menuitem", { name: "Skip" }).click();
-  await expect(page.getByText("Skipped.")).toBeVisible();
+  await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
 
   // Add Cable Fly, which isn't in the routine, and do fewer sets than planned.
   await page.getByRole("button", { name: "Workout menu" }).click();

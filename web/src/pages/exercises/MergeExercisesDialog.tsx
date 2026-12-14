@@ -127,9 +127,9 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
             </FormField>
             <MuscleGroupPicker groups={groups} value={choice} onChange={setChoice} />
             <p className="m-0 -mt-3 text-meta text-muted-foreground">
-              An exercise tagged with other groups keeps them on its variations, so analytics don't shift.
+              An exercise tagged with other groups keeps them on its variations, so analytics don't shift
             </p>
-            <FormField label="How-to notes" description="Each exercise's own notes move to its variations.">
+            <FormField label="How-to notes" description="Each exercise's own notes move to its variations">
               {(c) => <Textarea {...c} value={notes} maxLength={4000} rows={3} onChange={(e) => setNotes(e.target.value)} />}
             </FormField>
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">

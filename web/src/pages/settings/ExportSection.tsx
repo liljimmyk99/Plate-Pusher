@@ -51,7 +51,7 @@ export function ExportSection() {
             </Button>
           </div>
           <p className="m-0 text-meta text-muted-foreground">
-            {badRange ? "The start date is after the end date." : "Leave both dates empty to export everything."}
+            {badRange ? "The start date is after the end date." : "Leave both dates empty to export everything"}
           </p>
           <p className="m-0 text-meta text-muted-foreground" data-testid="last-csv">
             {lastLine(status.data?.workouts_csv)}

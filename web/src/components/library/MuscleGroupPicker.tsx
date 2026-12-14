@@ -75,7 +75,7 @@ export function MuscleGroupPicker({
           </Select>
         </div>
       )}
-      <p className="m-0 text-meta text-muted-foreground">Only the primary group counts for volume and streaks.</p>
+      <p className="m-0 text-meta text-muted-foreground">Only the primary group counts for volume and streaks</p>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { errorMessage, newClientId, useExercise, useExpandShorthand, type Workou
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { lastTimeLabel, variationNote } from "@/lib/logging";
-import { styleLabel, variantLabel } from "@/lib/scheme";
+import { variantLabel } from "@/lib/scheme";
 import { SetRows } from "./SetRows";
 import type { Drafts } from "./useDrafts";
 
@@ -72,7 +72,6 @@ export function EntryView({
             <Badge variant="info" className="text-sm tabular-nums" aria-label={`Target ${variantLabel(v)}`}>
               {variantLabel(v)}
             </Badge>
-            {v.style === "drop" && <Badge variant="drop">{styleLabel(v)}</Badge>}
             {note && <span className="text-meta text-muted-foreground">{note}</span>}
             {last && <span className="text-meta text-muted-foreground tabular-nums">{last}</span>}
           </div>
@@ -86,7 +85,7 @@ export function EntryView({
       <HowTo exerciseId={v.exercise_id} variationId={v.variation_id} />
 
       {skipped ? (
-        <p className="m-0 rounded-xl border border-dashed border-planned-border p-4 text-muted-foreground">Skipped.</p>
+        <p className="m-0 rounded-xl border border-dashed border-planned-border p-4 text-muted-foreground">Skipped</p>
       ) : (
         <>
           <SetRows
@@ -111,7 +110,7 @@ export function EntryView({
             {v.tracking === "weight_reps" && drafts.rows.length > 0 && (
               <Button
                 variant="outline"
-                className="h-12 min-w-0 flex-1 px-2 border-dashed border-drop-border bg-transparent text-drop-foreground"
+                className="h-12 min-w-0 flex-1 px-2 border-dashed border-planned-border bg-transparent"
                 onClick={drafts.addDrop}
               >
                 ↓ Add drop

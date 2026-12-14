@@ -89,7 +89,7 @@ export function WorkoutPage() {
       <Frame>
         <div className="flex flex-col items-start gap-3 p-6">
           <h1 className="m-0 font-heading text-2xl font-semibold">No workout in progress</h1>
-          <p className="m-0 text-muted-foreground">Start one from a routine, or an empty workout, on Today.</p>
+          <p className="m-0 text-muted-foreground">Start one from a routine, or an empty workout, on Today</p>
           <Button asChild>
             <Link to="/">Go to Today</Link>
           </Button>
@@ -182,7 +182,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         {!entry ? (
           <div className="flex flex-col gap-3 rounded-xl border border-dashed border-planned-border p-5">
             <p className="m-0 font-semibold">No exercises yet</p>
-            <p className="m-0 text-sm text-muted-foreground">Add an exercise or a superset to start logging.</p>
+            <p className="m-0 text-sm text-muted-foreground">Add an exercise or a superset to start logging</p>
             <div className="flex flex-wrap gap-2">
               <Button className="h-12" onClick={() => setAddMode("exercise")}>
                 + Add exercise
@@ -212,14 +212,14 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         )}
 
         {next && (
-          <div className="mt-auto flex flex-col gap-1.5 rounded-xl border bg-card p-3.5">
+          <div className="flex flex-col gap-1.5 rounded-xl border bg-card p-3.5">
             <div className="flex items-center gap-2">
               <SectionLabel>Up next</SectionLabel>
               {next.variant?.style === "drop" && <Badge variant="drop">Drop set</Badge>}
               {next.superset && <Badge variant="superset">Superset</Badge>}
             </div>
             <div className="font-semibold">{entryName(next)}</div>
-            {next.variant && <div className="font-mono text-meta text-drop-foreground tabular-nums">{variantLabel(next.variant)}</div>}
+            {next.variant && <div className="font-mono text-meta text-muted-foreground tabular-nums">{variantLabel(next.variant)}</div>}
           </div>
         )}
       </main>

@@ -119,13 +119,13 @@ export function ExercisesPage() {
       ) : total === 0 ? (
         <Card className="items-center gap-3 border-dashed p-8 text-center">
           <p className="m-0 font-semibold">No exercises yet</p>
-          <p className="m-0 text-sm text-muted-foreground">Add the exercises you do, then build routines from them.</p>
+          <p className="m-0 text-sm text-muted-foreground">Add the exercises you do, then build routines from them</p>
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden /> New exercise
           </Button>
         </Card>
       ) : sections.length === 0 ? (
-        <p className="m-0 text-muted-foreground">No exercises match.</p>
+        <p className="m-0 text-muted-foreground">No exercises match</p>
       ) : (
         <div className="flex flex-col gap-6">
           {sections.map(({ group, items }) => (
@@ -181,7 +181,7 @@ export function ExercisesPage() {
           className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-lg"
         >
           <p className="m-0 mr-auto text-sm text-muted-foreground">
-            {selected.length === 0 ? `Pick 2 or ${MAX_MERGE} exercises that are the same movement.` : `${selected.length} of ${MAX_MERGE} selected`}
+            {selected.length === 0 ? `Pick 2 or ${MAX_MERGE} exercises that are the same movement` : `${selected.length} of ${MAX_MERGE} selected`}
           </p>
           <Button variant="outline" onClick={stopSelecting}>
             Cancel

@@ -99,7 +99,7 @@ export function AccentSection() {
           {hex !== "" && !hexOk
             ? "Enter a 6-digit hex colour, like #ff7a1a."
             : lightened
-              ? "Lightened for text and charts so it stays readable on the dark background."
+              ? "Lightened for text and charts so it stays readable on the dark background"
               : ""}
         </p>
         <div aria-label="Preview" role="group" className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-4">

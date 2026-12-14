@@ -122,7 +122,7 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
           <Button type="button" variant="outline" className="self-start border-dashed" onClick={() => setAdding(true)}>
             <Plus aria-hidden /> Add member
           </Button>
-          {members.length < 2 && <p className="m-0 text-meta text-muted-foreground">A superset needs at least two members.</p>}
+          {members.length < 2 && <p className="m-0 text-meta text-muted-foreground">A superset needs at least two members</p>}
           {save.isError && (
             <ErrorAlert>
               {save.error instanceof ApiError && save.error.code === "superset_duplicate_member"

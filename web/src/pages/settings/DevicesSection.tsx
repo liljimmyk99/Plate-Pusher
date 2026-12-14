@@ -15,7 +15,7 @@ export function DevicesSection() {
   return (
     <SectionCard
       title="Signed-in devices"
-      description="Sign-ins last 30 days."
+      description="Sign-ins last 30 days"
       action={
         <Button variant="outline" disabled={others === 0 || revoke.isPending} onClick={() => revoke.mutate("others")}>
           Sign out everywhere else

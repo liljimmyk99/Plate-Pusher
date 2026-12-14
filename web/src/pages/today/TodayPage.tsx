@@ -85,7 +85,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
   return (
     <SectionCard
       title="This week"
-      description={goal ? `Goal: ${goal} ${goal === 1 ? "workout" : "workouts"} a week.` : undefined}
+      description={goal ? `Goal: ${goal} ${goal === 1 ? "workout" : "workouts"} a week` : undefined}
       action={
         <Link to="/analytics" className="text-sm text-link">
           Analytics
@@ -185,7 +185,7 @@ export function TodayPage() {
         onError: (err) => toast.error(errorMessage(err)),
       },
     );
-  const inProgress = busy ? "Finish or discard the workout in progress first." : undefined;
+  const inProgress = busy ? "Finish or discard the workout in progress first" : undefined;
   return (
     <Page
       title="Today"
@@ -213,7 +213,7 @@ export function TodayPage() {
               <li
                 key={r.id}
                 aria-label={r.suggested ? `${r.name} (suggested)` : r.name}
-                className={cn("flex min-h-15 items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5", r.suggested && "border-primary")}
+                className="flex min-h-15 items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5"
               >
                 <Link to={`/routines?selected=${r.id}`} className="flex min-w-0 flex-1 flex-col gap-0.5 text-foreground no-underline">
                   <span className="flex flex-wrap items-center gap-2 font-semibold">

@@ -151,7 +151,7 @@ export function EditRowsDialog({
           )}
           {superset && <p className="m-0 text-meta text-muted-foreground">Supersets are edited as text: “Curl + Pushdown”, “3x12 ; 3x10”.</p>}
           {needsDate && (
-            <p className="m-0 text-meta text-muted-foreground">This import has no dates: set its date and routine on the review page.</p>
+            <p className="m-0 text-meta text-muted-foreground">This import has no dates: set its date and routine on the review page</p>
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

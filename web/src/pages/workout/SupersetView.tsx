@@ -3,7 +3,7 @@ import type { WorkoutEntry } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { entryName, lastTimeLabel, supersetRounds, variationNote } from "@/lib/logging";
-import { memberLetter, styleLabel, variantLabel } from "@/lib/scheme";
+import { memberLetter, variantLabel } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
 import { HowTo } from "./EntryView";
 import { SetRows } from "./SetRows";
@@ -47,7 +47,7 @@ export function SupersetView({
       </div>
       {entry.notes && <p className="m-0 text-meta text-muted-foreground">{`Note: ${entry.notes}`}</p>}
       {skipped ? (
-        <p className="m-0 rounded-xl border border-dashed border-planned-border p-4 text-muted-foreground">Skipped.</p>
+        <p className="m-0 rounded-xl border border-dashed border-planned-border p-4 text-muted-foreground">Skipped</p>
       ) : (
         <>
           <div role="group" aria-label="Rounds" className="flex gap-1.5">
@@ -85,11 +85,7 @@ export function SupersetView({
               <div key={v.id} className="flex flex-col gap-2 rounded-xl border bg-card p-2 sm:p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-semibold">{`${letter} · ${v.exercise_name}${note ? ` · ${note}` : ""}`}</span>
-                  {v.style === "drop" ? (
-                    <Badge variant="drop">{styleLabel(v)}</Badge>
-                  ) : (
-                    <span className="text-meta text-info tabular-nums">{variantLabel(v)}</span>
-                  )}
+                  {v.style !== "drop" && <span className="text-meta text-info tabular-nums">{variantLabel(v)}</span>}
                 </div>
                 {v.style === "drop" && <span className="font-mono text-meta text-info tabular-nums">{variantLabel(v)}</span>}
                 {last && <span className="text-meta text-muted-foreground tabular-nums">{last}</span>}

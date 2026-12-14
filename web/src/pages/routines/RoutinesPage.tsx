@@ -288,7 +288,7 @@ function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
             </li>
           );
         })}
-        {r.items.length === 0 && <li className="text-sm text-muted-foreground">No exercises yet.</li>}
+        {r.items.length === 0 && <li className="text-sm text-muted-foreground">No exercises yet</li>}
       </ol>
       <div className="flex flex-wrap gap-2.5">
         <Button className="h-12 flex-1" disabled title="Logging arrives in M2">

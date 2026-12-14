@@ -38,7 +38,7 @@ export function ExerciseOverview({ page }: { page: ExercisePageData }) {
     );
   }
   return (
-    <SectionCard title="Overview" description="Across every variation and scheme of this exercise.">
+    <SectionCard title="Overview" description="Across every variation and scheme of this exercise">
       <div className="flex flex-col gap-6">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat label="Last done" value={monthDay(overview.last_done)} />
