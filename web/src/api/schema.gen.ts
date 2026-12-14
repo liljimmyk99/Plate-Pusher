@@ -1489,6 +1489,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search exercises, routines and workouts
+         * @description Case-insensitive. `q` is split on white space and every word must appear somewhere in an item's searched text.
+         *     - **Exercises** (archived ones included): name, aliases, how-to notes, variation names and variation notes.
+         *       `matched_variations` lists the variations that, together with the exercise's name and aliases, hold every word,
+         *       and whose own name or notes hold at least one.
+         *     - **Routines:** name, notes, group name, superset names, and the exercises and variations in their items.
+         *     - **Workouts** (finished only): routine name ("Empty workout" without one), workout and entry notes, and the
+         *       exercises and variations of the entries that were done (not skipped, and not the swapped-out variant).
+         *
+         *     `matched_in` is null when the item's own text (for a workout or routine: its name and notes) holds every word;
+         *     otherwise it names the first exercise · variation that holds one of them.
+         *     Exercises and routines are all returned, ordered by name. Workouts are newest first, 20 from `workouts_offset`,
+         *     with `workout_total` matching in all.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/imports/template": {
         parameters: {
             query?: never;
@@ -2374,6 +2405,40 @@ export interface components {
             /** @description Finished workouts that week, whatever the filters. */
             workouts: number;
             goal: number;
+        };
+        SearchResults: {
+            exercises: components["schemas"]["SearchExercise"][];
+            routines: components["schemas"]["SearchRoutine"][];
+            workouts: components["schemas"]["SearchWorkout"][];
+            workout_total: number;
+        };
+        SearchExercise: {
+            id: components["schemas"]["Id"];
+            name: string;
+            archived: boolean;
+            matched_variations: components["schemas"]["SearchVariation"][];
+        };
+        SearchVariation: {
+            id: components["schemas"]["Id"];
+            name: string;
+            archived: boolean;
+        };
+        SearchRoutine: {
+            id: components["schemas"]["Id"];
+            name: string;
+            group_name: string | null;
+            /**
+             * @description The exercise · variation that matched, when the name and notes alone didn't.
+             * @example Curl · Incline bench
+             */
+            matched_in: string | null;
+        };
+        SearchWorkout: {
+            id: components["schemas"]["Id"];
+            /** @description Null for an empty workout. */
+            routine_name: string | null;
+            date: components["schemas"]["Date"];
+            matched_in: string | null;
         };
         WorkoutPage: {
             items: components["schemas"]["WorkoutListItem"][];
@@ -5368,6 +5433,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WeeklyAnalytics"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                workouts_offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -1927,6 +1927,70 @@ type RoutineUpdate struct {
 	Notes   nullable.Nullable[string] `json:"notes,omitempty"`
 }
 
+// SearchExercise defines model for SearchExercise.
+type SearchExercise struct {
+	Archived bool `json:"archived"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id                Id                `json:"id"`
+	MatchedVariations []SearchVariation `json:"matched_variations"`
+	Name              string            `json:"name"`
+}
+
+// SearchResults defines model for SearchResults.
+type SearchResults struct {
+	Exercises    []SearchExercise `json:"exercises"`
+	Routines     []SearchRoutine  `json:"routines"`
+	WorkoutTotal int              `json:"workout_total"`
+	Workouts     []SearchWorkout  `json:"workouts"`
+}
+
+// SearchRoutine defines model for SearchRoutine.
+type SearchRoutine struct {
+	GroupName nullable.Nullable[string] `json:"group_name"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id Id `json:"id"`
+
+	// MatchedIn The exercise · variation that matched, when the name and notes alone didn't.
+	//
+	// Examples: Curl · Incline bench
+	MatchedIn nullable.Nullable[string] `json:"matched_in"`
+	Name      string                    `json:"name"`
+}
+
+// SearchVariation defines model for SearchVariation.
+type SearchVariation struct {
+	Archived bool `json:"archived"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+}
+
+// SearchWorkout defines model for SearchWorkout.
+type SearchWorkout struct {
+	// Date A calendar date, `YYYY-MM-DD`, no time zone.
+	//
+	// Examples: 2026-11-28
+	Date Date `json:"date"`
+
+	// Id Opaque identifier.
+	//
+	// Examples: 42
+	Id        Id                        `json:"id"`
+	MatchedIn nullable.Nullable[string] `json:"matched_in"`
+
+	// RoutineName Null for an empty workout.
+	RoutineName nullable.Nullable[string] `json:"routine_name"`
+}
+
 // SegmentInput Exactly one of `reps` (weight × reps exercises) or `seconds` (duration exercises). With `to_failure` the count
 // is optional: send neither when it isn't known.
 type SegmentInput struct {
@@ -2633,6 +2697,12 @@ type ListMuscleGroupsParams struct {
 	IncludeDeprecated *bool `form:"include_deprecated,omitempty" json:"include_deprecated,omitempty"`
 }
 
+// SearchParams defines parameters for Search.
+type SearchParams struct {
+	Q              string `form:"q" json:"q"`
+	WorkoutsOffset *int   `form:"workouts_offset,omitempty" json:"workouts_offset,omitempty"`
+}
+
 // ListSupersetsParams defines parameters for ListSupersets.
 type ListSupersetsParams struct {
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
@@ -2960,6 +3030,9 @@ type ServerInterface interface {
 	// ReplaceRoutineItems Replace a routine's items
 	// (PUT /v1/routines/{id}/items)
 	ReplaceRoutineItems(w http.ResponseWriter, r *http.Request, id IdPath)
+	// Search Search exercises, routines and workouts
+	// (GET /v1/search)
+	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
 	// ListSessions Signed-in devices
 	// (GET /v1/sessions)
 	ListSessions(w http.ResponseWriter, r *http.Request)
@@ -4384,6 +4457,52 @@ func (siw *ServerInterfaceWrapper) ReplaceRoutineItems(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReplaceRoutineItems(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Search operation middleware
+func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "workouts_offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workouts_offset", r.URL.Query(), &params.WorkoutsOffset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workouts_offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workouts_offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Search(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5922,6 +6041,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/records", wrapper.ListRecords)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workouts/{id}/summary", wrapper.GetWorkoutSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/analytics/weekly", wrapper.GetWeeklyAnalytics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/search", wrapper.Search)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports/template", wrapper.DownloadImportTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/imports", wrapper.ListImports)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/imports", wrapper.UploadImport)
@@ -9878,6 +9998,70 @@ func (response ReplaceRoutineItems404JSONResponse) VisitReplaceRoutineItemsRespo
 	return err
 }
 
+type SearchRequestObject struct {
+	Params SearchParams
+}
+
+type SearchResponseObject interface {
+	VisitSearchResponse(w http.ResponseWriter) error
+}
+
+type Search200JSONResponse SearchResults
+
+func (response Search200JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Search400JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response Search401JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response Search403JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSessionsRequestObject struct {
 }
 
@@ -13384,6 +13568,9 @@ type StrictServerInterface interface {
 	// ReplaceRoutineItems Replace a routine's items
 	// (PUT /v1/routines/{id}/items)
 	ReplaceRoutineItems(ctx context.Context, request ReplaceRoutineItemsRequestObject) (ReplaceRoutineItemsResponseObject, error)
+	// Search Search exercises, routines and workouts
+	// (GET /v1/search)
+	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
 	// ListSessions Signed-in devices
 	// (GET /v1/sessions)
 	ListSessions(ctx context.Context, request ListSessionsRequestObject) (ListSessionsResponseObject, error)
@@ -15143,6 +15330,32 @@ func (sh *strictHandler) ReplaceRoutineItems(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReplaceRoutineItemsResponseObject); ok {
 		if err := validResponse.VisitReplaceRoutineItemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Search operation middleware
+func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
+	var request SearchRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Search(ctx, request.(SearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Search")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchResponseObject); ok {
+		if err := validResponse.VisitSearchResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -240,6 +240,10 @@ func (Unimplemented) ReplaceRoutineItems(context.Context, ReplaceRoutineItemsReq
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) Search(context.Context, SearchRequestObject) (SearchResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListSessions(context.Context, ListSessionsRequestObject) (ListSessionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
