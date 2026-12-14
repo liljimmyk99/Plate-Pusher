@@ -7,6 +7,7 @@ import { ExercisePage } from "./pages/exercises/ExercisePage";
 import { ExercisesPage } from "./pages/exercises/ExercisesPage";
 import { RoutineEditor } from "./pages/routines/RoutineEditor";
 import { RoutinesPage } from "./pages/routines/RoutinesPage";
+import { SearchPage } from "./pages/search/SearchPage";
 import { TodayPage } from "./pages/today/TodayPage";
 import { HistoryDetailPage, HistoryPage } from "./pages/history/HistoryPage";
 import { ImportPage } from "./pages/import/ImportPage";
@@ -34,6 +35,7 @@ const SCREENS: Record<string, ReactNode> = {
   "/routines": <RoutinesPage />,
   "/exercises": <ExercisesPage />,
   "/history": <HistoryPage />,
+  "/search": <SearchPage />,
   "/analytics": <AnalyticsPage />,
   "/import": <ImportPage />,
 };

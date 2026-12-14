@@ -20,7 +20,7 @@ const admin: Schemas["Me"] = {
   onboarded: false,
 };
 
-const NAV_ORDER = ["Today", "Routines", "Exercises", "History", "Analytics", "Import"];
+const NAV_ORDER = ["Today", "Routines", "Exercises", "History", "Search", "Analytics", "Import"];
 
 function renderShell({ me = member, path = "/" }: { me?: Schemas["Me"]; path?: string } = {}) {
   const auth = fakeAuth("test-token");
@@ -66,7 +66,7 @@ async function openProfileMenu(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => localStorage.clear());
 
 describe("sidebar navigation", () => {
-  it("lists the six screens in order and lands on Today", () => {
+  it("lists the seven screens in order and lands on Today", () => {
     renderShell();
     const links = within(nav()).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(NAV_ORDER);
@@ -91,6 +91,35 @@ describe("sidebar navigation", () => {
     renderShell({ path: "/nowhere" });
     expect(heading()).toHaveTextContent("Page not found");
     expect(screen.getByRole("link", { name: "Go to Today" })).toHaveAttribute("href", "/");
+  });
+});
+
+describe('the "/" shortcut', () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search exercises, routines and workouts" });
+
+  it("goes to Search with the box focused, and refocuses it there", async () => {
+    const { user } = renderShell();
+    await user.keyboard("/");
+    expect(heading()).toHaveTextContent("Search");
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveValue("");
+
+    box().blur();
+    await user.keyboard("/");
+    expect(box()).toHaveFocus();
+  });
+
+  it("is ignored while typing, with a menu or dialog open, and with modifiers", async () => {
+    const { user } = renderShell({ path: "/settings" });
+    await user.keyboard("{Control>}/{/Control}{Meta>}/{/Meta}{Alt>}/{/Alt}");
+    expect(heading()).toHaveTextContent("Settings");
+
+    await user.type(screen.getByLabelText("Current password"), "/");
+    expect(heading()).toHaveTextContent("Settings");
+
+    await openProfileMenu(user);
+    await user.keyboard("/");
+    expect(screen.queryByRole("searchbox", { hidden: true })).not.toBeInTheDocument();
   });
 });
 
