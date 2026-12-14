@@ -82,6 +82,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M5 | Accessibility: axe (WCAG 2.0–2.2 A and AA) on sign-in and every main screen with each preset accent, and on the phone workout screen; keyboard focus always visible; set controls at least 48px tall | `a11y.spec.ts` |
 | Post-M5 | Sets to failure: a 3 × Failure routine logged with and without a count; importing `12x10xMax` and exporting it back | `failure.spec.ts` |
 | Post-M5 | Global search: an exercise and a variation (archived too) link to the exercise page; a routine and a finished workout are found by an exercise inside them ("Includes …"); every word must match; "/" focuses the box; `?q=` survives a reload; the no-results message; usable at phone width. `/search` with results is in the axe pass | `search.spec.ts`, `a11y.spec.ts` |
+| Post-M5 | Import review edits: one bulk edit fixes several problem rows, skip with undo and redo, revert to file and undo it, the history sheet, the changes kept after reload; the import leaves the skipped row out and history shows the fixed sets | `import-edit.spec.ts` |
 
 ### Manual checklist (each gate)
 
