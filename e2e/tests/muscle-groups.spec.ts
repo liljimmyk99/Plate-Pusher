@@ -11,11 +11,12 @@ test("deprecate, restore and delete muscle groups", async ({ signedIn: page, acc
   const api = await Api.as(account);
   const curl = await makeExercise(api, "Bicep Curl", "Arms");
 
-  await page.goto("/settings");
+  await page.goto("/settings/muscle-groups");
   const arms = page.getByRole("listitem", { name: "Arms" });
   await expect(arms).toContainText("1 exercise");
   await expect(arms.getByRole("button", { name: "Delete Arms" })).toHaveCount(0);
   await arms.getByRole("button", { name: "Deprecate Arms" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Deprecate" }).click();
   await expect(arms).toContainText("Deprecated");
 
   // Hidden from pickers and filters, kept on the exercise.
@@ -32,10 +33,11 @@ test("deprecate, restore and delete muscle groups", async ({ signedIn: page, acc
   const res = await api.json("DELETE", `/v1/muscle-groups/${(await groupIds(api)).Arms}`, undefined, 409);
   expect(res.error.code).toBe("muscle_group_in_use");
 
-  await page.goto("/settings");
+  await page.goto("/settings/muscle-groups");
   await page.getByRole("listitem", { name: "Arms" }).getByRole("button", { name: "Restore Arms" }).click();
   await expect(page.getByRole("listitem", { name: "Arms" })).not.toContainText("Deprecated");
   await page.getByRole("listitem", { name: "Cardio" }).getByRole("button", { name: "Delete Cardio" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete group" }).click();
   await expect(page.getByRole("listitem", { name: "Cardio" })).toHaveCount(0);
   expect(Object.keys(await groupIds(api))).not.toContain("Cardio");
   await api.dispose();

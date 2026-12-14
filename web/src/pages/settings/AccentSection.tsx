@@ -8,6 +8,10 @@ import { ACCENTS, accentHex, applyAccent, saveAccent, savedAccent, visibleOnBack
 import { HEX_RE } from "@/theme/color";
 import { cn } from "@/lib/utils";
 import { StackedLabel } from "@/components/FormField";
+import { SectionLabel } from "@/components/SectionLabel";
+
+/** The tag on cards saved in this browser rather than on the account. */
+export const ThisDevice = () => <Badge variant="info">This device</Badge>;
 
 const NAMES: Record<AccentName, string> = { orange: "Orange", blue: "Blue", green: "Green", red: "Red" };
 const SWATCH: Record<AccentName, string> = { orange: "bg-swatch-orange", blue: "bg-swatch-blue", green: "bg-swatch-green", red: "bg-swatch-red" };
@@ -29,7 +33,11 @@ export function AccentSection() {
   const hexOk = HEX_RE.test(hex);
   const lightened = custom && visibleOnBackground(accentHex(accent)).toLowerCase() !== accentHex(accent).toLowerCase();
   return (
-    <SectionCard title="Accent colour" description="Used for main buttons, Done, progress, streaks and PRs. Saved on this device.">
+    <SectionCard
+      title="Accent colour"
+      description="Main buttons, Done, progress, streaks and PRs. Blue stays the colour for targets and charts."
+      action={<ThisDevice />}
+    >
       <div className="flex flex-col gap-4">
         <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2">
           {(Object.keys(ACCENTS) as AccentName[]).map((a) => (
@@ -103,11 +111,15 @@ export function AccentSection() {
               : ""}
         </p>
         <div aria-label="Preview" role="group" className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-4">
+          <SectionLabel as="span">Preview</SectionLabel>
           <Button type="button" tabIndex={-1}>
             Start workout
           </Button>
           <Badge>New PR</Badge>
-          <span className="font-heading text-lg font-semibold text-primary">5 weeks</span>
+          <span aria-hidden="true" className="h-2 w-30 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full w-3/5 bg-primary" />
+          </span>
+          <span className="font-heading text-lg font-semibold text-primary">5-week streak</span>
         </div>
       </div>
     </SectionCard>

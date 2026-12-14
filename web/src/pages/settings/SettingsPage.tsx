@@ -19,6 +19,7 @@ import { ExportSection } from "./ExportSection";
 import { GoalSection } from "./GoalSection";
 import { LoggingSection } from "./LoggingSection";
 import { MuscleGroupsSection } from "./MuscleGroupsSection";
+import { RecentImportsSection } from "./RecentImportsSection";
 
 type SectionId = "account" | "preferences" | "muscle-groups" | "data" | "backups";
 
@@ -32,11 +33,21 @@ const SECTIONS: Record<SectionId, { label: string; Icon: LucideIcon; render: () 
         <GoalSection />
         <AccentSection />
         <LoggingSection />
+        <p className="m-0 mx-1 text-meta text-muted-foreground">Plate Pusher is always dark, so there is no theme setting.</p>
       </>
     ),
   },
   "muscle-groups": { label: "Muscle groups", Icon: List, render: () => <MuscleGroupsSection /> },
-  data: { label: "Data", Icon: Database, render: () => <ExportSection /> },
+  data: {
+    label: "Data",
+    Icon: Database,
+    render: () => (
+      <>
+        <ExportSection />
+        <RecentImportsSection />
+      </>
+    ),
+  },
   backups: {
     label: "Backups",
     Icon: History,
