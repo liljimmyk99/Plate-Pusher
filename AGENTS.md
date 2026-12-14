@@ -145,7 +145,7 @@ Rules:
       - **Skip** leaves rows out of the import (they drop out of the names to answer and the counts); **Restore** puts them back. **Revert to file** restores the uploaded cells and clears Edited, keeping the skipped mark.
       - **Undo / Redo:** each action is one step, listed in a history sheet. Redo brings back only the step just undone, and a new action drops it. An import keeps up to 100 steps and 200,000 row snapshots, and the history is deleted when it is imported or cancelled.
       - Only an import still in review can be changed. Nothing is written to the log, and the file itself is never changed.
-13. **Admin panel** (admins only): users (add, reset password) and status (version, uptime, database size, last backup).
+13. **Admin panel** (admins only): users (add, reset password) and status (version, uptime, database size, last backup). Backups are managed in Settings → Backups (admins only; use case 15), and Status links there.
 14. **First sign-in: choose a split.** Before anything else, ask which split the person follows and create an empty **routine group** for each day of it, which they can rename, delete or fill with routines later. Also ask for the weekly workout goal.
     - **Body-part split:** Legs, Chest, Back, Shoulders, Arms
     - **Push / Pull / Legs:** Push, Pull, Legs
@@ -153,14 +153,25 @@ Rules:
     - **Full body:** Full Body A, Full Body B
     - **Custom:** no groups; build your own
     The choice only seeds groups; it is not stored or enforced afterwards. Skipping it is the same as Custom.
-15. **Settings:**
-    - Weekly workout goal (1–7).
-    - Accent colour: Orange (default), Blue, Green, Red, or a custom hex.
-    - Logging: weight step for the − / + controls (1, 2.5, 5 or 10 lb; default 5), and keep the screen awake during a workout (on by default).
-    - Muscle groups: add, rename, reorder, deprecate and restore; delete unused ones.
-    - Signed-in devices: list your sessions (device label, signed in, last active), sign one out, or sign out everywhere else.
-    - Change password.
-    - Export data (use case 17).
+15. **Settings** (#184), in sections, in this order. Design: the settings canvas "Plate Pusher — settings redesign" (https://claude.ai/artifact/ELdkpKhxPaXdauUDtN1J78).
+    - **Account:**
+      - Profile: display name, @username and role. Read-only.
+      - Change password.
+      - Signed-in devices: list your sessions (device label, signed in, last active, with "This device" on the current one), sign one out, or sign out everywhere else.
+      - Sign out.
+    - **Preferences:**
+      - Weekly workout goal (1–7). Stored on the server.
+      - Accent colour: Orange (default), Blue, Green, Red, or a custom hex. Marked "This device".
+      - Logging: weight step for the − / + controls (1, 2.5, 5 or 10 lb; default 5), and keep the screen awake during a workout (on by default). Marked "This device".
+    - **Muscle groups:** add, rename, reorder, deprecate and restore; delete unused ones.
+    - **Data:** export data (use case 17), and the most recent imports, each with **Undo import**, plus a link to Import (use case 12).
+    - **Backups** (admins only), under a **Server · admins only** group in the section menu:
+      - Status: on, behind (the newest snapshot is over a day old), or off. Last backup, next nightly, and the backup folder's path on the Mac mini.
+      - A list of snapshots: time, file, nightly or manual, size, each with its `scp` line.
+      - **Back up now**, with live progress (step, bytes done of total, elapsed time). When it finishes, it shows the file's path on the Mac mini and a ready `scp` command, each with a copy button.
+      - Restore stays a command on the Mac mini (`scripts/restore.sh`). There is no restore button.
+    - **Layout:** on desktop, a section menu beside the section; on a phone, a grouped list that opens each section on its own screen. Members never see the Server group.
+    - **Confirm dialogs:** destructive actions (delete a muscle group, deprecate, sign out devices, undo an import) ask first, in a dialog that says what happens.
     Accent, weight step and screen-awake are per-device preferences kept in the browser; everything else is stored on the server.
 16. **Exercise page: every variation, every variant and its trend.** Opening an exercise shows every way it is done:
     - **How-to notes** at the top, editable.
@@ -281,7 +292,14 @@ Rules:
     - A **Tailscale sidecar** container in the app's Compose stack, which joins the tailnet as its own device with its own name and certificate.
   - The host proxy still adds the security headers and CSP (§8). How it sits with Tailscale's TLS (behind it, or receiving the TLS) is settled with a short spike at the start of M5 and recorded here.
   - **Update (decided 2026-12-04): until the mini is on Tailscale, the host proxy is a path-based edge on the home LAN.** The app is served at `https://macmini/plate-pusher/`, next to Penny Pincher at `/penny-pincher/`. The edge (Caddy, `/opt/stacks/edge`, outside this repo) terminates TLS with its internal CA, strips the path, and imports `deploy/plate-pusher.caddy` on a loopback site. The web app builds for a sub-path from `BASE_PATH`, and `docker-compose.prod.yml` keeps the database and `.env` on the encrypted `/srv`. Accepted: one origin shared with Penny Pincher, and per-IP rate limits seeing one address for the whole home network. The tailnet hostname above remains the target, and it removes both trade-offs. Why each change was needed: `docs/shared-host.md`.
-- **Backups are light** (decided 2026-11-26): the API takes a nightly `VACUUM INTO` snapshot into a mounted backup folder and keeps the last 14. No encryption, cloud bucket or admin-panel backup controls in v1. Copying that folder off the Mac mini is a host task, documented in `docs/backups.md`. The admin panel's Status shows the last backup's time and size. Restore (stop the API, swap in a snapshot, start) is tested in M5. Built in M5 (2026-12-03): snapshots at 03:00 UTC (and at start when the newest is over a day old) into `BACKUP_DIR` (`/backups`, a host folder named by `BACKUP_HOST_DIR` on the server), named by UTC time; `api backup now` takes one by hand; Status reports `backups_enabled` and the newest snapshot.
+- **Backups are light** (decided 2026-11-26, updated 2026-12-14):
+  - Backups stay a folder on the Mac mini (`BACKUP_DIR`). No encryption, no S3 or cloud bucket.
+  - The API takes a nightly `VACUUM INTO` snapshot at 03:00 UTC and keeps the 14 newest.
+  - **Back up now** (decided 2026-12-14, #178/#179): admins start a backup from Settings → Backups and watch live progress over Server-Sent Events. One backup runs at a time. Manual snapshots are named `plate-pusher-<UTC time>-manual.db` and count toward the 14 newest.
+  - **Copying off the Mac mini:** the API learns the folder's host path from `BACKUP_HOST_DIR` and an SSH host name from `BACKUP_SSH_HOST` (e.g. `macmini`), and shows `scp <host>:<path> .` for each snapshot. Optional `BACKUP_GROUP_GID` makes the folder `0750` and its files `0640`, owned by a group holding only the owner's SSH user, so `scp` works without `sudo` (trade-off in `docs/security.md`). Copying the folder elsewhere stays a host task, documented in `docs/backups.md`.
+  - `api backup now` and `scripts/restore.sh` still work. Restore (stop the API, swap in a snapshot, start) stays a command on the Mac mini and is tested in M5. The admin panel's Status shows the last backup's time and size.
+  - Earlier state, built in M5 (2026-12-03): snapshots at 03:00 UTC (and at start when the newest is over a day old) into `BACKUP_DIR` (`/backups`, a host folder named by `BACKUP_HOST_DIR` on the server), named by UTC time; `api backup now` takes one by hand; Status reports `backups_enabled` and the newest snapshot. There were no backup controls in the app.
+- **Settings sections** (decided 2026-12-14, #184): Settings follows Penny Pincher's redesign (#247 there): a section menu beside the section on desktop, and on a phone a grouped list that opens each section on its own screen. Sections are Account, Preferences, Muscle groups, Data, and, for admins only, Backups under "Server · admins only". Per-device preferences carry a "This device" tag. Design: the settings canvas "Plate Pusher — settings redesign" (https://claude.ai/artifact/ELdkpKhxPaXdauUDtN1J78). Still dark only, with no theme setting (§6, use case 15).
 - **Superset variants are separate** from isolated variants, and get the same update prompt (decided 2026-11-26).
 - **Variants by scheme** (decided 2026-11-26): each rep scheme of an exercise (3 × 14, 4 × 10, …) is its own variant with its own target load and trend, and the exercise page shows them all (use case 16). Logged sets belong to the variant they were done as.
 - **Load types** (decided 2026-11-26): `weighted`, `bodyweight` (added weight) and `assisted` (assistance weight, less is better); weights are never negative; body weight is never recorded.
