@@ -78,18 +78,18 @@ function Row({ w, selected, href, onSelect }: { w: WorkoutListItem; selected: bo
           }
         }}
         aria-current={selected ? "true" : undefined}
-        aria-label={`${name}, ${dowLabel(w.date)} ${dayOfMonth(w.date)}, ${meta}`}
+        aria-label={`${dowLabel(w.date)} ${dayOfMonth(w.date)}, ${name}, ${meta}`}
         className={cn(
           "flex min-h-16 items-center gap-3 rounded-xl border bg-card px-3 py-2 text-foreground no-underline",
           selected && "border-primary",
         )}
       >
         <span className="flex w-10 flex-col items-center">
-          <span className="text-[11px] font-bold text-muted-foreground">{dowLabel(w.date)}</span>
+          <span className="text-[11px] font-bold text-muted-foreground">{dowLabel(w.date)}</span>{" "}
           <span className="font-heading text-[19px] font-bold tabular-nums">{dayOfMonth(w.date)}</span>
-        </span>
+        </span>{" "}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[15px] font-semibold">{name}</span>
+          <span className="text-[15px] font-semibold">{name}</span>{" "}
           <span className="text-[13px] text-muted-foreground tabular-nums">{meta}</span>
         </span>
         <ChevronRight aria-hidden className="text-muted-foreground" />

@@ -78,8 +78,8 @@ test("History by week: open a workout, edit a set, then delete it", async ({ sig
   await page.goto("/history");
   const week = page.getByRole("region", { name: "This week" });
   await expect(week.getByText(/^2 of 3/)).toBeVisible();
-  await expect(week.getByRole("link", { name: /^Empty workout/ })).toBeVisible();
-  await week.getByRole("link", { name: /^Push A/ }).click();
+  await expect(week.getByRole("link", { name: /, Empty workout,/ })).toBeVisible();
+  await week.getByRole("link", { name: /, Push A,/ }).click();
   const detail = page.getByRole("article", { name: "Push A" });
   await expect(detail.getByText("Planned 2 × 10 @ 135")).toBeVisible();
   await expect(detail.getByText("Set 1: 135 × 10")).toBeVisible();
@@ -87,7 +87,7 @@ test("History by week: open a workout, edit a set, then delete it", async ({ sig
   // Filter to empty workouts.
   await page.getByRole("combobox", { name: "Routine" }).click();
   await page.getByRole("option", { name: "Empty workouts" }).click();
-  await expect(page.getByRole("link", { name: /^Push A/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /, Push A,/ })).toBeHidden();
   await page.getByRole("button", { name: "Clear filters" }).click();
 
   await detail.getByRole("button", { name: "Edit" }).click();
@@ -100,7 +100,7 @@ test("History by week: open a workout, edit a set, then delete it", async ({ sig
 
   await detail.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete workout" }).click();
-  await expect(page.getByRole("link", { name: /^Push A/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /, Push A,/ })).toBeHidden();
   await expect(api.json("GET", `/v1/workouts/${done.workout.id}`)).rejects.toThrow(/404/);
   await api.dispose();
 });

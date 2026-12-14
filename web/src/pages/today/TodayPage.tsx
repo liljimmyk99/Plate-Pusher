@@ -149,7 +149,7 @@ function LastWorkout() {
       className="flex min-h-13 items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2 text-foreground no-underline"
     >
       <span className="flex flex-1 flex-col">
-        <span className="text-xs text-muted-foreground">Last workout</span>
+        <span className="text-xs text-muted-foreground">Last workout</span>{" "}
         <span className="text-sm font-semibold">{text}</span>
       </span>
       <ChevronRight aria-hidden className="text-muted-foreground" />
