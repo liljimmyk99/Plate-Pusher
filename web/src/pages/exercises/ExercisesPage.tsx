@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
 import { MergeExercisesDialog } from "./MergeExercisesDialog";
+import { SectionLabel } from "@/components/SectionLabel";
 
 const MAX_MERGE = 3;
 
@@ -129,9 +130,9 @@ export function ExercisesPage() {
         <div className="flex flex-col gap-6">
           {sections.map(({ group, items }) => (
             <section key={group.id} aria-labelledby={`group-${group.id}`} className="flex flex-col gap-2">
-              <h2 id={`group-${group.id}`} className="m-0 text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">
+              <SectionLabel as="h2" id={`group-${group.id}`} className="m-0">
                 {`${group.name} · ${items.length}`}
-              </h2>
+              </SectionLabel>
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {items.map((e) => (
                   <li key={e.id}>

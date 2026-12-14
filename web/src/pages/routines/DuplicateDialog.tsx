@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { GroupSelect } from "./GroupSelect";
+import { StackedLabel } from "@/components/FormField";
 
 /** Duplicate a routine: a new name and group; items are copied with fresh dates. */
 export function DuplicateDialog({
@@ -39,10 +40,10 @@ export function DuplicateDialog({
             <DialogTitle>{`Duplicate ${routine.name}`}</DialogTitle>
             <DialogDescription>The copy gets the same items and its own created and modified dates.</DialogDescription>
           </DialogHeader>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          <StackedLabel>
             Name
             <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          </label>
+          </StackedLabel>
           <GroupSelect groups={groups} value={group} onChange={setGroup} />
           {dup.isError && <ErrorAlert>{errorMessage(dup.error)}</ErrorAlert>}
           <DialogFooter>

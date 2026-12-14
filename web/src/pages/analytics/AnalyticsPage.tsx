@@ -25,6 +25,7 @@ import { readPrefs, writePrefs } from "@/lib/prefs";
 import { schemeLabel } from "@/lib/scheme";
 import { formatDuration, formatPounds, formatWeight } from "@/lib/weight";
 import { Page } from "../Page";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /** How many weeks the charts cover, ending with this one. */
 const WEEKS = 12;
@@ -32,7 +33,7 @@ const WEEKS = 12;
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string | null }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1 rounded-xl border bg-card p-4">
-      <span className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</span>
+      <SectionLabel>{label}</SectionLabel>
       <span className="font-heading text-2xl font-bold tabular-nums">{value}</span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
     </div>

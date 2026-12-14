@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
@@ -53,4 +53,13 @@ export function FormField({
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </Field>
   );
+}
+
+/**
+ * A label that wraps its control, styled like FormField's label. For controls
+ * sized or laid out inline (a date beside a date), where Field's full width
+ * would not fit.
+ */
+export function StackedLabel({ className, ...props }: ComponentProps<"label">) {
+  return <label className={cn("flex flex-col gap-1.5 text-[13px] font-medium text-muted-foreground", className)} {...props} />;
 }

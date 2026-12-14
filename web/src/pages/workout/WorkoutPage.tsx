@@ -30,6 +30,7 @@ import { EntryView } from "./EntryView";
 import { SupersetView } from "./SupersetView";
 import { TargetPromptCard } from "./TargetPromptCard";
 import { useDraftStore } from "./useDrafts";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /** A clock that ticks once a second while mounted. */
 function useNow() {
@@ -213,7 +214,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         {next && (
           <div className="mt-auto flex flex-col gap-1.5 rounded-xl border bg-card p-3.5">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase">Up next</span>
+              <SectionLabel>Up next</SectionLabel>
               {next.variant?.style === "drop" && <Badge variant="drop">Drop set</Badge>}
               {next.superset && <Badge variant="superset">Superset</Badge>}
             </div>

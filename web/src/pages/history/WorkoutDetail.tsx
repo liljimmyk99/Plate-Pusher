@@ -35,6 +35,7 @@ import { durationLabel, longDateLabel, timeLabel } from "@/lib/dates";
 import { entryName, planSegments, rowToSegments, setLabel, setToSegments, type DraftSegment } from "@/lib/logging";
 import { memberLetter, variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
+import { StackedLabel } from "@/components/FormField";
 
 const fail = (err: unknown) => toast.error(errorMessage(err));
 
@@ -181,14 +182,14 @@ function WorkoutFields({ workout, onDone }: { workout: Workout; onDone: () => vo
   const update = useUpdateWorkout();
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-3.5">
-      <label className="flex max-w-xs flex-col gap-1.5 text-sm font-semibold">
+      <StackedLabel className="max-w-xs">
         Date
         <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+      </StackedLabel>
+      <StackedLabel>
         Notes
         <Textarea value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+      </StackedLabel>
       {update.isError && <ErrorAlert>{errorMessage(update.error)}</ErrorAlert>}
       <div className="flex gap-2">
         <Button disabled={update.isPending} onClick={() => update.mutate({ id: workout.id, body: { date, notes: notes.trim() || null } }, { onSuccess: onDone })}>

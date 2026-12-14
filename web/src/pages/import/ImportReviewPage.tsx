@@ -30,6 +30,7 @@ import { buildCommit, pendingNames, previewCounts, unnamedVariations, workoutsOf
 import { ImportSteps } from "./ImportSteps";
 import { RowsSection } from "./review/RowsSection";
 import { UndoImportDialog } from "./UndoImportDialog";
+import { StackedLabel } from "@/components/FormField";
 
 const WARNINGS: Record<ImportName["warnings"][number], string> = {
   tracking_mismatch: "These rows are timed but the exercise isn't (or the reverse), so they will be skipped.",
@@ -148,14 +149,14 @@ function ReviewForm({ review }: { review: ImportReview }) {
           }
         >
           <div className="flex flex-wrap gap-4">
-            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            <StackedLabel>
               Date
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!dateOk || errors.date ? true : undefined} className="w-48" />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            </StackedLabel>
+            <StackedLabel>
               Routine (optional)
               <Input value={routine} maxLength={80} onChange={(e) => setRoutine(e.target.value)} placeholder="e.g. Pull" className="w-64" />
-            </label>
+            </StackedLabel>
           </div>
         </SectionCard>
       )}
@@ -168,7 +169,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
         {saveOn ? (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap gap-4">
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              <StackedLabel>
                 Routine name
                 <Input
                   value={saveName ?? suggestedName}
@@ -178,10 +179,10 @@ function ReviewForm({ review }: { review: ImportReview }) {
                   className="w-64"
                   aria-invalid={routineName === "" ? true : undefined}
                 />
-              </label>
+              </StackedLabel>
               <GroupSelect groups={routineGroups.data ?? []} value={saveGroup} onChange={setSaveGroup} />
               {workouts.length > 1 && (
-                <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                <StackedLabel>
                   Build it from
                   <Select value={workoutKey(workouts[Math.max(fromIndex, 0)])} onValueChange={setSaveFrom}>
                     <SelectTrigger aria-label="Build the routine from" className="w-64">
@@ -195,7 +196,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
                       ))}
                     </SelectContent>
                   </Select>
-                </label>
+                </StackedLabel>
               )}
             </div>
             {routineExists ? (

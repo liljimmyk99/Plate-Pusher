@@ -28,6 +28,7 @@ import { ExerciseOverview } from "./ExerciseOverview";
 import { VariantDetail } from "./VariantDetail";
 import { VariationDetailsDialog } from "./VariationDetailsDialog";
 import { VariationVariants } from "./VariationVariants";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /**
  * An exercise's page (use cases 2 and 16): how-to notes, the overview across
@@ -176,7 +177,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
             Show archived
           </label>
         </div>
-        <h3 className="m-0 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">Isolated</h3>
+        <SectionLabel as="h3" className="m-0">Isolated</SectionLabel>
         {variations.map((v, i) => (
           <VariationGroup
             key={v.id}

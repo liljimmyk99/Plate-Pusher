@@ -11,6 +11,7 @@ import { usedByLabel } from "@/lib/library";
 import { schemeLabel, styleLabel, variantLabel } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
 import type { PickResult, PickTarget } from "./pick";
+import { SectionLabel } from "@/components/SectionLabel";
 
 const OTHER = "other";
 const NEW = "new";
@@ -97,9 +98,9 @@ export function VariationPicker({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span id={`${id}-v`} className="text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+        <SectionLabel id={`${id}-v`}>
           1 · Which variation?
-        </span>
+        </SectionLabel>
         <div role="radiogroup" aria-labelledby={`${id}-v`} className="flex flex-wrap gap-1.5">
           {variations.map((v) => (
             <Chip key={v.id} role="radio" aria-checked={variation === v.id} selected={variation === v.id} onClick={() => (setVariation(v.id), setScheme(""))}>
@@ -116,9 +117,9 @@ export function VariationPicker({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span id={`${id}-s`} className="text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+        <SectionLabel id={`${id}-s`}>
           {`2 · Sets & reps for ${variationName || "the new variation"}`}
-        </span>
+        </SectionLabel>
         <div role="radiogroup" aria-labelledby={`${id}-s`} className="flex flex-col gap-1.5">
           {options.map((v) => (
             <SchemeOption key={v.id} checked={effectiveScheme === v.id} onSelect={() => setScheme(v.id)} title={variantLabel(v)} meta={`${styleLabel(v)} · ${v.used_by.length ? `in ${usedByLabel(v)}` : "planned"}`} drop={v.style === "drop"} />

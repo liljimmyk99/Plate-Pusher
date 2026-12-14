@@ -4,11 +4,12 @@ import { BarChart, LineChart } from "@/components/charts";
 import { SectionCard } from "@/components/SectionCard";
 import { formatCount, formatVolume, formatVolumeShort, monthDay } from "@/lib/analytics";
 import { formatPounds } from "@/lib/weight";
+import { SectionLabel } from "@/components/SectionLabel";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-0.5">
-      <span className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</span>
+      <SectionLabel>{label}</SectionLabel>
       <span className="font-heading text-xl font-bold tabular-nums">{value}</span>
     </div>
   );

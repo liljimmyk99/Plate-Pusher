@@ -5,6 +5,7 @@ import { ErrorAlert } from "@/components/LoadError";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StackedLabel } from "@/components/FormField";
 
 /** "Last exported Nov 28", or "Never exported". */
 function lastLine(at: string | null | undefined): string {
@@ -36,14 +37,14 @@ export function ExportSection() {
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            <StackedLabel>
               From
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" aria-invalid={badRange ? true : undefined} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            </StackedLabel>
+            <StackedLabel>
               To
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-44" aria-invalid={badRange ? true : undefined} />
-            </label>
+            </StackedLabel>
             <Button onClick={() => csv.mutate({ from, to })} disabled={csv.isPending || badRange}>
               <Download aria-hidden="true" />
               Download CSV

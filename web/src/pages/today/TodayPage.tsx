@@ -27,6 +27,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { routineMeta } from "../routines/routineText";
+import { SectionLabel } from "@/components/SectionLabel";
 
 const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" });
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -47,7 +48,7 @@ function ResumeCard({ workout }: { workout: Workout }) {
     >
       <div className="flex items-center gap-2">
         <span aria-hidden className="size-2 rounded-full bg-primary" />
-        <span className="text-xs font-bold tracking-[0.06em] text-drop-foreground uppercase">{`In progress · ${minutes} min`}</span>
+        <SectionLabel className="text-drop-foreground">{`In progress · ${minutes} min`}</SectionLabel>
       </div>
       <h2 className="m-0 font-heading text-2xl font-bold">{workout.routine_name ?? "Empty workout"}</h2>
       <p className="m-0 text-sm text-muted-foreground">

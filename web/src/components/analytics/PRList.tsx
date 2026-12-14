@@ -1,6 +1,7 @@
 import { Trophy } from "lucide-react";
 import type { PersonalRecord } from "@/api";
 import { monthDay, prKindLabel, prPreviousLabel, prSubject, prValueLabel } from "@/lib/analytics";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /**
  * Personal records as a list (#42): kind, exercise · variant, value, the
@@ -16,7 +17,7 @@ export function PRList({ prs, label = "Personal records", showDate = true }: { p
             className="flex items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5">
             <Trophy aria-hidden className="size-4 shrink-0 text-primary" />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-xs font-semibold tracking-[0.04em] text-primary uppercase">{prKindLabel(pr)}</span>
+              <SectionLabel className="text-primary">{prKindLabel(pr)}</SectionLabel>
               <span className="truncate text-sm font-semibold">{prSubject(pr)}</span>
             </span>
             <span className="flex flex-col items-end text-right">
