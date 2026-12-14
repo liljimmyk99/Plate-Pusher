@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { DuplicateDialog } from "./DuplicateDialog";
 import { itemSummary, routineDates, routineMeta } from "./routineText";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /**
  * Routines (use case 4): listed by group, then No group, in the user's
@@ -175,7 +176,7 @@ function GroupSection({
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-1">
-          <h2 className="m-0 flex-1 text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">{`${title} · ${routines.length}`}</h2>
+          <SectionLabel as="h2" className="m-0 flex-1">{`${title} · ${routines.length}`}</SectionLabel>
           {group && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -266,7 +267,7 @@ function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
     <aside aria-label="Selected routine" className="flex min-w-0 flex-[1_1_360px] flex-col gap-3.5 rounded-2xl border bg-card p-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">{group}</div>
+          <SectionLabel as="div">{group}</SectionLabel>
           <h2 className="m-0 mt-0.5 font-heading text-2xl font-bold">{r.name}</h2>
           <div className="mt-0.5 text-sm text-muted-foreground">{`${routineMeta(r)} · ${routineDates(r)}`}</div>
           {r.suggested && <Badge className="mt-1">Suggested</Badge>}

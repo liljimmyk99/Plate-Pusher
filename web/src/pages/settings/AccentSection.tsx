@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ACCENTS, accentHex, applyAccent, saveAccent, savedAccent, visibleOnBackground, type Accent, type AccentName } from "@/theme/accent";
 import { HEX_RE } from "@/theme/color";
 import { cn } from "@/lib/utils";
+import { StackedLabel } from "@/components/FormField";
 
 const NAMES: Record<AccentName, string> = { orange: "Orange", blue: "Blue", green: "Green", red: "Red" };
 const SWATCH: Record<AccentName, string> = { orange: "bg-swatch-orange", blue: "bg-swatch-blue", green: "bg-swatch-green", red: "bg-swatch-red" };
@@ -67,7 +68,7 @@ export function AccentSection() {
             if (hexOk) choose(hex.toLowerCase() as Accent);
           }}
         >
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          <StackedLabel>
             Hex
             <Input
               value={hex}
@@ -77,8 +78,8 @@ export function AccentSection() {
               onChange={(e) => setHex(e.target.value.startsWith("#") || e.target.value === "" ? e.target.value : `#${e.target.value}`)}
               className="w-32 font-mono"
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          </StackedLabel>
+          <StackedLabel>
             Pick
             <input
               type="color"
@@ -89,7 +90,7 @@ export function AccentSection() {
               }}
               className="h-11 w-14 cursor-pointer rounded-md border bg-card p-1"
             />
-          </label>
+          </StackedLabel>
           <Button type="submit" variant="outline" disabled={!hexOk}>
             Use colour
           </Button>

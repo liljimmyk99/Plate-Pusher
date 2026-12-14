@@ -7,6 +7,7 @@ import { draftToScheme, newDraft } from "@/components/library/schemeDraft";
 import { VariantCard } from "@/components/library/VariantCard";
 import { Button } from "@/components/ui/button";
 import { withOthers } from "@/lib/library";
+import { SectionLabel } from "@/components/SectionLabel";
 
 const grid = "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]";
 
@@ -106,7 +107,7 @@ VariationVariants.Supersets = function Supersets({ page, showArchived, openId }:
   if (cards.length === 0) return null;
   return (
     <>
-      <h3 className="m-0 mt-2 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">In supersets</h3>
+      <SectionLabel as="h3" className="m-0 mt-2">In supersets</SectionLabel>
       <div className={grid}>
         {cards.map(({ s, v }) => (
           <VariantCard key={v.id} variant={v} tag={withOthers(s, v)} {...trend(page, v.id, openId)} />

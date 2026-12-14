@@ -19,6 +19,7 @@ import { shortDate } from "@/lib/dates";
 import { Page } from "../Page";
 import { ImportSteps } from "./ImportSteps";
 import { UndoImportDialog } from "./UndoImportDialog";
+import { StackedLabel } from "@/components/FormField";
 
 const ACCEPT = ".md,.markdown,.xlsx,.csv";
 
@@ -99,7 +100,7 @@ function PasteText() {
           upload.mutate({ text }, { onSuccess: (review) => navigate(`/import/${review.import.id}`) });
         }}
       >
-        <label className="flex w-full flex-col gap-1.5 text-sm font-semibold">
+        <StackedLabel className="w-full">
           Workout text
           <Textarea
             value={text}
@@ -109,7 +110,7 @@ function PasteText() {
             placeholder={PASTE_PLACEHOLDER}
             className="font-mono text-[13px] [tab-size:16]"
           />
-        </label>
+        </StackedLabel>
         <p className="m-0 text-[13px] text-muted-foreground">
           In pasted text, an amount like 15x12x10 is one drop set (15 → 12 → 10 reps), and “Bar + 5” is 5 lb. A name like “Fly Superset Push Up” is a superset. F, Failure, AMRAP or Max means to failure (3xF, or 3x8F if you reached 8).
         </p>

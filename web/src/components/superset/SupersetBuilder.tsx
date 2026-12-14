@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supersetName } from "@/lib/library";
 import { memberLetter, variantLabel } from "@/lib/scheme";
+import { SectionLabel } from "@/components/SectionLabel";
+import { StackedLabel } from "@/components/FormField";
 
 /** A member being built: one the superset already has, or a new scheme. */
 type Member =
@@ -47,9 +49,9 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
     <div className="flex flex-col gap-5">
       {reusable.length > 0 && !adding && (
         <section aria-labelledby="reuse" className="flex flex-col gap-2">
-          <h3 id="reuse" className="m-0 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">
+          <SectionLabel as="h3" id="reuse" className="m-0">
             Reuse a superset
-          </h3>
+          </SectionLabel>
           {reusable.map((s) => (
             <button
               key={s.id}
@@ -92,11 +94,11 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
             save.mutate(undefined, { onSuccess: onDone });
           }}
         >
-          <h3 className="m-0 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase">{superset ? "Members" : "Build a superset"}</h3>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          <SectionLabel as="h3" className="m-0">{superset ? "Members" : "Build a superset"}</SectionLabel>
+          <StackedLabel>
             Name (optional)
             <Input value={name} maxLength={80} placeholder="e.g. Arm finisher" onChange={(e) => setName(e.target.value)} />
-          </label>
+          </StackedLabel>
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {members.map((m, i) => (
               <li key={i} aria-label={`${memberLetter(i + 1)} · ${memberTitle(m)}`} className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2">

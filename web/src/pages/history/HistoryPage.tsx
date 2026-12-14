@@ -7,6 +7,7 @@ import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { dayOfMonth, dowLabel, durationLabel, weekLabel } from "@/lib/dates";
@@ -14,6 +15,8 @@ import { goalProgress } from "@/lib/goal";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { WorkoutDetail } from "./WorkoutDetail";
+import { SectionLabel } from "@/components/SectionLabel";
+import { StackedLabel } from "@/components/FormField";
 
 const ALL = "__all__";
 
@@ -22,18 +25,18 @@ function Filters({ filter, onChange }: { filter: HistoryFilter; onChange: (f: Hi
   const id = useId();
   return (
     <div role="group" aria-label="Filters" className="flex flex-wrap items-end gap-3">
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+      <StackedLabel>
         From
         <Input type="date" className="w-40" value={filter.from ?? ""} onChange={(e) => onChange({ ...filter, from: e.target.value || undefined })} />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+      </StackedLabel>
+      <StackedLabel>
         To
         <Input type="date" className="w-40" value={filter.to ?? ""} onChange={(e) => onChange({ ...filter, to: e.target.value || undefined })} />
-      </label>
+      </StackedLabel>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={id} className="text-sm font-semibold">
+        <Label htmlFor={id}>
           Routine
-        </label>
+        </Label>
         <Select value={filter.routineId ?? ALL} onValueChange={(v) => onChange({ ...filter, routineId: v === ALL ? undefined : v })}>
           <SelectTrigger id={id} className="w-52">
             <SelectValue />
@@ -138,7 +141,7 @@ export function HistoryPage() {
         return (
           <section key={ws} aria-label={label} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
-              <h2 className="m-0 text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">{label}</h2>
+              <SectionLabel as="h2" className="m-0">{label}</SectionLabel>
               {wk && (
                 <span className={cn("text-xs font-semibold tabular-nums", wk.workouts >= wk.goal ? "text-info" : "text-primary")}>
                   {goalProgress(wk)}

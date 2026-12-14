@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { formatVolume } from "@/lib/analytics";
 import { entryName, setLabel } from "@/lib/logging";
 import { TargetPromptCard } from "./TargetPromptCard";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /**
  * The finish summary (use cases 6, 9, 11): totals with volume, the PRs this
@@ -28,7 +29,7 @@ export function SummaryPage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 bg-background px-4 py-6 text-foreground">
       <header className="flex flex-col gap-1">
-        <p className="m-0 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Workout done</p>
+        <SectionLabel as="p" className="m-0">Workout done</SectionLabel>
         <h1 className="m-0 font-heading text-[28px] font-bold">{w ? (w.routine_name ?? "Empty workout") : "Summary"}</h1>
       </header>
       {workout.isError ? (

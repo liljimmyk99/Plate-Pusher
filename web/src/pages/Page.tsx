@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /**
  * A screen's frame inside the shell: optional eyebrow, the page title (which
@@ -25,7 +26,7 @@ export function Page({
     <div className="flex min-w-0 flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          {eyebrow && <p className="m-0 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">{eyebrow}</p>}
+          {eyebrow && <SectionLabel as="p" className="m-0">{eyebrow}</SectionLabel>}
           {/* Focused by code after navigation, not something to operate: no focus outline. */}
           <h1 className="m-0 text-[32px] leading-[1.2] font-semibold tracking-[-0.02em] focus:outline-none" tabIndex={-1}>
             {title}

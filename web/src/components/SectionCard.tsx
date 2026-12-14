@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { SectionLabel } from "@/components/SectionLabel";
 
 /**
  * A titled section of a screen on Card (#177): a region named by its `h2`
@@ -26,7 +27,7 @@ export function SectionCard({
   /** Edge-to-edge content (tables), stacked 16px apart. */
   flush?: boolean;
   title: ReactNode;
-  /** A small uppercase line above the title (not part of the region's name). */
+  /** A small line above the title (not part of the region's name). */
   eyebrow?: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
@@ -41,7 +42,7 @@ export function SectionCard({
       <CardHeader className="gap-1 px-5">
         <CardTitle>
           {eyebrow && (
-            <p className="m-0 mb-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">{eyebrow}</p>
+            <SectionLabel as="p" className="m-0 mb-1">{eyebrow}</SectionLabel>
           )}
           <h2 id={id} className="m-0 [font:inherit]">
             {title}

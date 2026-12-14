@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { NewExerciseForm } from "./NewExerciseForm";
 import type { PickResult, PickTarget } from "./pick";
 import { VariationPicker } from "./VariationPicker";
+import { SectionLabel } from "@/components/SectionLabel";
 
 function variationCount(e: Exercise): string {
   const n = e.variations.filter((v) => !v.archived).length;
@@ -52,7 +53,7 @@ export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPic
       <div className="flex max-h-[50dvh] flex-col gap-3 overflow-y-auto">
         {sections.map(({ g, items }) => (
           <div key={g.id} className="flex flex-col gap-1">
-            <span className="px-1 pt-1 text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase">{g.name}</span>
+            <SectionLabel className="px-1 pt-1">{g.name}</SectionLabel>
             {items.map((e) => (
               <button
                 key={e.id}

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { RoutineGroup } from "@/api";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const NONE = "__none__";
@@ -9,9 +10,9 @@ export function GroupSelect({ groups, value, onChange }: { groups: RoutineGroup[
   const id = useId();
   return (
     <div className="flex max-w-xs flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
+      <Label htmlFor={id}>
         Group
-      </label>
+      </Label>
       <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? null : v)}>
         <SelectTrigger id={id}>
           <SelectValue />

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { entryName } from "@/lib/logging";
 import { formatDuration, formatPounds } from "@/lib/weight";
 import { toast } from "@/lib/toast";
+import { SectionLabel } from "@/components/SectionLabel";
 
 const w = (n: number | null | undefined) => formatPounds(n ?? 0);
 
@@ -73,7 +74,7 @@ export function TargetPromptCard({ workoutId, entry, eyebrow }: { workoutId: str
       aria-label={`Target prompt, ${name}`}
       className="flex flex-col gap-2.5 rounded-xl border border-info-alert-border bg-info-alert p-3.5"
     >
-      <div className="text-xs font-bold tracking-[0.06em] text-info-alert-foreground uppercase">{eyebrow ?? name}</div>
+      <SectionLabel as="div" className="text-info-alert-foreground">{eyebrow ?? name}</SectionLabel>
       {prompts.map((p) => (
         <PromptBody key={p.variant_id} p={p} named={prompts.length > 1} />
       ))}

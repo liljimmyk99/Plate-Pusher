@@ -45,6 +45,7 @@ import { Page } from "../Page";
 import { DuplicateDialog } from "./DuplicateDialog";
 import { GroupSelect } from "./GroupSelect";
 import { routineDates, suggestedName } from "./routineText";
+import { StackedLabel } from "@/components/FormField";
 
 /** One item being edited: an isolated variant or a superset. */
 type Item = { key: string; variant?: Variant; superset?: Superset };
@@ -141,10 +142,10 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
             });
         }}
       >
-        <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
+        <StackedLabel>
           Routine name
           <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-14 font-heading text-2xl font-bold text-foreground" />
-        </label>
+        </StackedLabel>
         <GroupSelect groups={groups} value={group} onChange={setGroup} />
         {!routine && group === null && <p className="-mt-2 m-0 text-[13px] text-muted-foreground">No group picked yet · optional, defaults to No group</p>}
         {routine && <p className="m-0 text-[13px] text-muted-foreground">{routineDates(routine)}</p>}
@@ -186,10 +187,10 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
             onPick={(from) => copy.mutate(from, { onSuccess: (r) => setItems(fromRoutine(r)) })}
           />
         )}
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        <StackedLabel>
           Notes (optional)
           <Textarea value={notes} rows={2} maxLength={4000} onChange={(e) => setNotes(e.target.value)} />
-        </label>
+        </StackedLabel>
 
         {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-3">
