@@ -693,6 +693,117 @@ describe("Import: review", () => {
     expect(within(editor).getByLabelText("Routine for line 3", { selector: "input" })).toBeDisabled();
   });
 
+  /** A fake of skip, restore, revert, undo and redo that keeps one step each way. */
+  function historyRoutes() {
+    let current = review();
+    let before: ImportReview | null = null;
+    let after: ImportReview | null = null;
+    const steps: { id: number; action: string; fields: string[]; rows_changed: number; created_at: string; undone: boolean }[] = [];
+    const answer = (changed: number) => ({ review: current, changed, still_with_problems: 0, history: current.history });
+    const act = (action: "skip" | "restore" | "revert") => (req: { body: unknown }) => {
+      const { lines } = req.body as { lines: number[] };
+      before = current;
+      const rows = current.rows.map((r) => {
+        if (!lines.includes(r.line)) return r;
+        if (action === "skip") return { ...r, status: "skipped" } as ImportRow;
+        if (action === "restore") return { ...r, status: "ok" } as ImportRow;
+        return { ...r, edited: false };
+      });
+      // Names come only from rows that will be imported.
+      const names = review().names.filter((n) => rows.some((r) => r.status !== "skipped" && r.members.some((m) => m.name === n.name)));
+      current = { ...current, rows, names, history: { can_undo: true, can_redo: false } };
+      steps.unshift({ id: steps.length + 1, action, fields: [], rows_changed: lines.length, created_at: "2026-12-14T10:00:00.000Z", undone: false });
+      return answer(lines.length);
+    };
+    return {
+      "GET /v1/imports/:id": () => current,
+      "POST /v1/imports/:id/rows/skip": act("skip"),
+      "POST /v1/imports/:id/rows/restore": act("restore"),
+      "POST /v1/imports/:id/rows/revert": act("revert"),
+      "GET /v1/imports/:id/edits": () => ({ items: steps.map((s) => ({ ...s })), ...current.history, trimmed: false }),
+      "POST /v1/imports/:id/edits/undo": () => {
+        after = current;
+        current = { ...before!, history: { can_undo: false, can_redo: true } };
+        steps[0].undone = true;
+        return answer(1);
+      },
+      "POST /v1/imports/:id/edits/redo": () => {
+        current = { ...after!, history: { can_undo: true, can_redo: false } };
+        steps[0].undone = false;
+        return answer(1);
+      },
+    };
+  }
+
+  it("skips and restores rows, updating counts, names and the Import button", async () => {
+    const { user, api } = setup(review(), historyRoutes());
+    const bar = await screen.findByRole("status");
+    const summaryList = screen.getByRole("list", { name: "Import summary" });
+    for (const name of ["Skip", "Restore", "Revert to file"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Select line 3" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select line 4" }));
+    await user.click(screen.getByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(bar).toHaveTextContent("Skipped 2 rows."));
+    expect(api.called("POST", "/v1/imports/i1/rows/skip")[0].body).toEqual({ lines: [3, 4] });
+    expect(within(summaryList).getByText("2 skipped rows")).toBeInTheDocument();
+    expect(within(summaryList).getByText("0 workouts")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Same exercise" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import 0 workouts" })).toBeDisabled();
+    expect(screen.getByText("There is nothing to import: every row is skipped or a problem.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(bar).toHaveTextContent("Restored 2 rows."));
+    expect(screen.getByText(/1 similar name still to decide/)).toBeInTheDocument();
+    expect(within(summaryList).getByText("1 workout")).toBeInTheDocument();
+  });
+
+  it("lets Import go ahead once the rows that needed answers are skipped", async () => {
+    const { user } = setup(review(), historyRoutes());
+    await user.click(await screen.findByRole("button", { name: "Same exercise" }));
+    expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Select line 4" }));
+    await user.click(screen.getByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
+  });
+
+  it("reverts rows to the file, then undoes, redoes and lists the history", async () => {
+    const { user, api } = setup(review(), historyRoutes());
+    const bar = await screen.findByRole("status");
+    const undo = screen.getByRole("button", { name: "Undo" });
+    const redo = screen.getByRole("button", { name: "Redo" });
+    expect(undo).toBeDisabled();
+    expect(redo).toBeDisabled();
+    expect(api.called("GET", "/v1/imports/i1/edits")).toHaveLength(0);
+
+    await user.click(screen.getByRole("checkbox", { name: "Select line 3" }));
+    await user.click(screen.getByRole("button", { name: "Revert to file" }));
+    await waitFor(() => expect(bar).toHaveTextContent("Reverted 1 row to the file."));
+    expect(api.called("POST", "/v1/imports/i1/rows/revert")[0].body).toEqual({ lines: [3] });
+
+    await user.click(undo);
+    await waitFor(() => expect(bar).toHaveTextContent("Undone: 1 row changed back."));
+    expect(undo).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    let sheet = await screen.findByRole("dialog", { name: "Edit history" });
+    expect(await within(sheet).findByRole("listitem")).toHaveTextContent(/Revert to file.*Undone.*1 row changed/);
+    await user.keyboard("{Escape}");
+
+    await user.click(redo);
+    await waitFor(() => expect(bar).toHaveTextContent("Redone: 1 row changed again."));
+    await user.click(screen.getByRole("button", { name: "History" }));
+    sheet = await screen.findByRole("dialog", { name: "Edit history" });
+    await waitFor(() => expect(within(sheet).getByRole("listitem")).toHaveTextContent("Latest"));
+  });
+
+  it("shows why a row action failed", async () => {
+    const { user } = setup(review(), {
+      "POST /v1/imports/:id/rows/skip": [409, { error: { code: "import_not_in_review", message: "This import has already been imported." } }],
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Select line 3" }));
+    await user.click(screen.getByRole("button", { name: "Skip" }));
+    expect(await screen.findByText("This import has already been imported.")).toBeInTheDocument();
+  });
+
   it("cancels a review", async () => {
     const { user, api } = setup(review(), { "DELETE /v1/imports/:id": [204, null] });
     await user.click(await screen.findByRole("button", { name: "Cancel" }));

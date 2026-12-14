@@ -42,7 +42,7 @@ export function EditRowsDialog({
   rows: readonly ImportRow[];
   needsDate: boolean;
   onClose: () => void;
-  /** Called after a change to many rows. */
+  /** Called after a change, with what it did. */
   onDone: (message: string) => void;
 }) {
   const edit = useEditImportRows(importId);
@@ -112,7 +112,10 @@ export function EditRowsDialog({
         onSuccess: (res: ImportRowsResult) => {
           if (row) {
             // A row that still can't be read stays open with the new reason.
-            if (res.review.rows.find((r) => r.line === row.line)?.status !== "problem") onClose();
+            if (res.review.rows.find((r) => r.line === row.line)?.status !== "problem") {
+              onDone(`Saved line ${row.line}.`);
+              onClose();
+            }
             return;
           }
           const n = res.still_with_problems;

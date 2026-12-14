@@ -8,6 +8,7 @@ import {
   useDeleteImport,
   useExercises,
   useImportReview,
+  useImportRowsBusy,
   useMuscleGroups,
   useRoutineGroups,
   useRoutines,
@@ -64,6 +65,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const navigate = useNavigate();
   const commit = useCommitImport(review.import.id);
   const cancel = useDeleteImport();
+  const rowsBusy = useImportRowsBusy(review.import.id);
   const [choices, setChoices] = useState<Choices>({});
   // Pasted text with a title like "Push 3/12" prefills the date (this year) and routine.
   const [date, setDate] = useState(() => (review.date_hint && thisYearDate(review.date_hint)) || localToday());
@@ -88,7 +90,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const dateOk = !review.needs_date || /^\d{4}-\d{2}-\d{2}$/.test(date);
   const routineOk = !saveOn || routineName !== "";
   const unnamed = unnamedVariations(review.names, choices);
-  const canImport = pending.length === 0 && unnamed.length === 0 && dateOk && routineOk && counts.workouts > 0 && !commit.isPending;
+  const canImport = pending.length === 0 && unnamed.length === 0 && dateOk && routineOk && counts.workouts > 0 && !commit.isPending && !rowsBusy;
 
   const set = (name: string, c: Choice) => setChoices((all) => ({ ...all, [name]: c }));
   const similar = review.names.filter((n) => n.kind === "similar");

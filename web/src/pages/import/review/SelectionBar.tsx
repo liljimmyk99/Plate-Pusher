@@ -9,6 +9,10 @@ export function SelectionBar({
   announcement,
   onSelectMatching,
   onEdit,
+  busy,
+  onSkip,
+  onRestore,
+  onRevert,
   onClear,
 }: {
   count: number;
@@ -17,10 +21,15 @@ export function SelectionBar({
   /** Rows the filters show. */
   matching: number;
   allMatchingSelected: boolean;
-  /** What the last bulk change did. */
+  /** What the last change did. */
   announcement: string;
   onSelectMatching: () => void;
   onEdit: () => void;
+  /** A change is on its way. */
+  busy: boolean;
+  onSkip: () => void;
+  onRestore: () => void;
+  onRevert: () => void;
   onClear: () => void;
 }) {
   return (
@@ -34,8 +43,17 @@ export function SelectionBar({
       <Button variant="outline" disabled={matching === 0 || allMatchingSelected} onClick={onSelectMatching}>
         {`Select all ${matching} matching`}
       </Button>
-      <Button disabled={count === 0} onClick={onEdit}>
+      <Button disabled={count === 0 || busy} onClick={onEdit}>
         Edit selected
+      </Button>
+      <Button variant="outline" disabled={count === 0 || busy} onClick={onSkip}>
+        Skip
+      </Button>
+      <Button variant="outline" disabled={count === 0 || busy} onClick={onRestore}>
+        Restore
+      </Button>
+      <Button variant="outline" disabled={count === 0 || busy} onClick={onRevert}>
+        Revert to file
       </Button>
       <Button variant="ghost" disabled={count === 0} onClick={onClear}>
         Clear selection
