@@ -92,12 +92,12 @@ func bodyLimit(r *http.Request) int64 {
 
 // expensiveRoute: adding a user and resetting a password (both hash a
 // password), and the routes that parse or write a whole file: uploading and
-// committing an import, undoing one, and the exports.
+// committing an import, undoing one, previewing and importing a share, and the exports.
 func expensiveRoute(r *http.Request) bool {
 	p := r.URL.Path
 	switch r.Method {
 	case http.MethodPost:
-		return p == "/v1/admin/users" || p == "/v1/imports" ||
+		return p == "/v1/admin/users" || p == "/v1/imports" || p == "/v1/shares/preview" || p == "/v1/shares/import" ||
 			(strings.HasPrefix(p, "/v1/admin/users/") && strings.HasSuffix(p, "/password")) ||
 			(strings.HasPrefix(p, "/v1/imports/") && (strings.HasSuffix(p, "/commit") ||
 				(strings.HasSuffix(p, "/undo") && !strings.HasSuffix(p, "/edits/undo"))))
