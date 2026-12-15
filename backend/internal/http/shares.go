@@ -118,7 +118,7 @@ func (s *Server) PreviewShare(ctx context.Context, req api.PreviewShareRequestOb
 	body, err := json.Marshal(map[string]any{
 		"kind": p.Kind, "name": p.Name, "includes_weights": p.IncludesWeights,
 		"counts": map[string]int{"exercises": p.Exercises, "variants": p.Variants, "supersets": p.Supersets, "items": p.Items},
-		"names": names, "groups": groups, "variants": variants,
+		"names":  names, "groups": groups, "variants": variants,
 		"routine_name": p.RoutineName, "routine_name_taken": p.RoutineNameTaken,
 	})
 	var out api.ShareReview
