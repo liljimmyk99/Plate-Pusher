@@ -2036,6 +2036,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routines/{id}/share": {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Build a share file for a routine
+         * @description Read-only. The routine's items plus only the exercises, variations, variants and supersets they use. The routine group is not included.
+         */
+        get: operations["getRoutineShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{id}/share": {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Build a share file for an exercise
+         * @description Read-only. Every variation that isn't archived with its isolated variants. Superset variants and aliases are left out.
+         */
+        get: operations["getExerciseShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workouts/{id}/share": {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Build a share file for a finished workout
+         * @description Read-only. The entries marked done, with every set and segment, plus the exercises they use. Skipped entries are dropped and
+         *     swapped entries are shared as the substitute. The date is included; start and finish times are not.
+         *     A workout in progress is `409 workout_in_progress`.
+         */
+        get: operations["getWorkoutShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shares/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review a share file before importing it
+         * @description Stateless and read-only: matches the file's exercise names against the caller's exercises and aliases (the same matching as
+         *     file imports), maps muscle groups and variations, and reports which variants the caller already has. Nothing is stored.
+         *     Every field is checked (`400 invalid_share` with a field path in `details`): the 1 MB body cap, at most 200 exercises and
+         *     500 variants, every `ref` resolving, at least two drop steps, the drop style only on `weight_reps` exercises, no negative weights.
+         *     Share contents are never logged.
+         */
+        post: operations["previewShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shares/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a share file as a copy
+         * @description Creates everything in one transaction and records it as an import with format `share`, so it can be undone from Settings → Data.
+         *     Needs an answer for every `similar` or `new` name (`409 import_decisions_pending`, names in `details`, `field` `resolutions`),
+         *     every unmatched muscle group (`409 share_groups_pending`) and a target load for each new variant when the file has no weights
+         *     (`409 share_targets_pending`). A variant the caller already has keeps their own target. A `workout` share is never written
+         *     to the history: without `save_as_routine` it is rejected (`400 invalid_request`); with it the routine is created from the logged
+         *     working weights.
+         */
+        post: operations["importShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2053,7 +2179,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "merge_tracking_mismatch" | "merge_load_mismatch" | "backup_running" | "backups_off";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "merge_tracking_mismatch" | "merge_load_mismatch" | "backup_running" | "backups_off" | "invalid_share" | "share_groups_pending" | "share_targets_pending";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -2803,7 +2929,7 @@ export interface components {
         /** @enum {string} */
         ImportStatus: "review" | "imported" | "undone";
         /** @enum {string} */
-        ImportFormat: "markdown" | "xlsx" | "csv";
+        ImportFormat: "markdown" | "xlsx" | "csv" | "share";
         ImportSummary: {
             id: components["schemas"]["Id"];
             file_name: string;
@@ -3301,6 +3427,183 @@ export interface components {
             supersets: string[];
             aliases: string[];
         };
+        /** @description Hundredths of a pound; null when the sender left weights out. */
+        ShareWeight: components["schemas"]["Weight"] | null;
+        ShareStep: {
+            reps: number | null;
+            to_failure: boolean;
+            target_weight: components["schemas"]["ShareWeight"];
+        };
+        ShareVariant: {
+            /** @description Local to the file. */
+            ref: string;
+            style: components["schemas"]["Style"];
+            sets: number;
+            /** @description Straight weight_reps only; null for failure. */
+            reps: number | null;
+            /** @description Drop style only (at least two). */
+            steps: components["schemas"]["ShareStep"][];
+            to_failure: boolean;
+            target_weight: components["schemas"]["ShareWeight"];
+            /** @description Timed variants only. Kept even when weights are left out; null for failure. */
+            target_seconds: number | null;
+        };
+        ShareVariation: {
+            name: string;
+            notes: string | null;
+            /** @description Null: inherits the exercise's groups. */
+            primary_group: string | null;
+            secondary_groups: string[];
+            variants: components["schemas"]["ShareVariant"][];
+        };
+        ShareExercise: {
+            name: string;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            primary_group: string;
+            secondary_groups: string[];
+            notes: string | null;
+            variations: components["schemas"]["ShareVariation"][];
+        };
+        ShareSuperset: {
+            ref: string;
+            name: string | null;
+            /** @description Variant refs, in order. Superset members are variants whose scheme belongs to this superset. */
+            members: string[];
+        };
+        ShareRoutine: {
+            name: string;
+            notes: string | null;
+            /** @description A variant ref or a superset ref, in order. */
+            items: string[];
+        };
+        ShareSegment: {
+            weight: components["schemas"]["ShareWeight"];
+            reps: number | null;
+            seconds: number | null;
+            to_failure: boolean;
+        };
+        ShareSet: {
+            /** @description The variant ref the set was done as. */
+            variant: string;
+            /** @description Superset rounds only. */
+            round: number | null;
+            segments: components["schemas"]["ShareSegment"][];
+        };
+        /** @description Exactly one of `variant` and `superset` is set. */
+        ShareEntry: {
+            variant: string | null;
+            superset: string | null;
+            notes: string | null;
+            sets: components["schemas"]["ShareSet"][];
+        };
+        ShareWorkout: {
+            routine_name: string | null;
+            date: string;
+            notes: string | null;
+            entries: components["schemas"]["ShareEntry"][];
+        };
+        /** @enum {string} */
+        ShareKind: "routine" | "exercise" | "workout";
+        /**
+         * @description A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
+         *     `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+         *     except on timed variants) is null.
+         */
+        ShareFile: {
+            /** @enum {string} */
+            format: "plate-pusher-share";
+            /** @enum {integer} */
+            version: 1;
+            kind: components["schemas"]["ShareKind"];
+            shared_at: components["schemas"]["Timestamp"];
+            includes_weights: boolean;
+            exercises: components["schemas"]["ShareExercise"][];
+            supersets: components["schemas"]["ShareSuperset"][];
+            routine: components["schemas"]["ShareRoutine"] | null;
+            workout: components["schemas"]["ShareWorkout"] | null;
+        };
+        ShareGroupQuestion: {
+            /** @description The muscle group's name in the file. */
+            name: string;
+            /** @description The caller's group with that name (ignoring case); null when there is none and the answer is a question. */
+            match: null | {
+                id: components["schemas"]["Id"];
+                name: string;
+                deprecated: boolean;
+            };
+        };
+        ShareVariantReview: {
+            ref: string;
+            /** @description The exercise name in the file. */
+            exercise: string;
+            variation: string;
+            /** @description Scheme, e.g. `3x10` or `10>8>6`. */
+            label: string;
+            /**
+             * @description `existing`: the caller already has this variant (same variation, context, style and scheme) and keeps their own target.
+             *     `new`: will be created. Which of the two can change when a name or variation answer changes, so the client sends
+             *     the answers back to `shares/preview` or reads `own_target` only as a hint.
+             * @enum {string}
+             */
+            status: "existing" | "new";
+            /** @description The caller's target for an `existing` variant, as a short label (e.g. `@ 155`); null otherwise. */
+            own_target: string | null;
+        };
+        ShareReview: {
+            kind: components["schemas"]["ShareKind"];
+            /** @description The routine, exercise or workout title. */
+            name: string;
+            includes_weights: boolean;
+            counts: {
+                exercises: number;
+                variants: number;
+                supersets: number;
+                items: number;
+            };
+            /** @description Every exercise name in the file and how it matched (same matching as file imports). */
+            names: components["schemas"]["ImportName"][];
+            groups: components["schemas"]["ShareGroupQuestion"][];
+            variants: components["schemas"]["ShareVariantReview"][];
+            /** @description Prefilled; " (shared)" is added when the name is taken. */
+            routine_name: string;
+            routine_name_taken: boolean;
+        };
+        /** @description Map a file variation onto a variation of the matched exercise (by id) instead of the one with the same name. */
+        ShareVariationMap: {
+            exercise: string;
+            variation: string;
+            variation_id: components["schemas"]["Id"];
+        };
+        ShareGroupAnswer: {
+            name: string;
+            muscle_group_id?: components["schemas"]["Id"];
+            /** @description Create a group with this name. */
+            create?: boolean;
+        };
+        /** @description The target load for a new variant (the file's own target is used when this is absent and the file has weights). */
+        ShareTarget: {
+            ref: string;
+            target_weight?: components["schemas"]["Weight"];
+            target_seconds?: number;
+            step_weights?: components["schemas"]["Weight"][];
+        };
+        ShareImportRequest: {
+            share: components["schemas"]["ShareFile"];
+            resolutions?: components["schemas"]["ImportResolution"][];
+            variation_map?: components["schemas"]["ShareVariationMap"][];
+            groups?: components["schemas"]["ShareGroupAnswer"][];
+            targets?: components["schemas"]["ShareTarget"][];
+            routine_name?: string;
+            routine_group_id?: components["schemas"]["Id"];
+            /** @description Workout shares only; required for them. */
+            save_as_routine?: boolean;
+        };
+        ShareImportResult: {
+            import_id: components["schemas"]["Id"];
+            routine_id?: components["schemas"]["Id"];
+            exercise_id?: components["schemas"]["Id"];
+        };
     };
     responses: {
         /** @description No such resource for this user (`not_found`). Another user's data is never visible. */
@@ -3402,6 +3705,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description false leaves every weight out of the share. */
+        ShareWeights: boolean;
         IdPath: components["schemas"]["Id"];
         EntryIdPath: components["schemas"]["Id"];
     };
@@ -6443,6 +6748,148 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getRoutineShare: {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareFile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getExerciseShare: {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareFile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkoutShare: {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareFile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    previewShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareFile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    importShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareImportResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

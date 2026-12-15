@@ -173,6 +173,7 @@ const (
 	ErrorErrorCodeInvalidCredentials      ErrorErrorCode = "invalid_credentials"
 	ErrorErrorCodeInvalidImportFile       ErrorErrorCode = "invalid_import_file"
 	ErrorErrorCodeInvalidRequest          ErrorErrorCode = "invalid_request"
+	ErrorErrorCodeInvalidShare            ErrorErrorCode = "invalid_share"
 	ErrorErrorCodeInvalidShorthand        ErrorErrorCode = "invalid_shorthand"
 	ErrorErrorCodeLastVariation           ErrorErrorCode = "last_variation"
 	ErrorErrorCodeLoadLocked              ErrorErrorCode = "load_locked"
@@ -191,6 +192,8 @@ const (
 	ErrorErrorCodeRoutineGroupExists      ErrorErrorCode = "routine_group_exists"
 	ErrorErrorCodeSessionExpired          ErrorErrorCode = "session_expired"
 	ErrorErrorCodeSetExists               ErrorErrorCode = "set_exists"
+	ErrorErrorCodeShareGroupsPending      ErrorErrorCode = "share_groups_pending"
+	ErrorErrorCodeShareTargetsPending     ErrorErrorCode = "share_targets_pending"
 	ErrorErrorCodeSupersetDuplicateMember ErrorErrorCode = "superset_duplicate_member"
 	ErrorErrorCodeSupersetHasHistory      ErrorErrorCode = "superset_has_history"
 	ErrorErrorCodeSupersetInUse           ErrorErrorCode = "superset_in_use"
@@ -256,6 +259,8 @@ func (e ErrorErrorCode) Valid() bool {
 		return true
 	case ErrorErrorCodeInvalidRequest:
 		return true
+	case ErrorErrorCodeInvalidShare:
+		return true
 	case ErrorErrorCodeInvalidShorthand:
 		return true
 	case ErrorErrorCodeLastVariation:
@@ -291,6 +296,10 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeSessionExpired:
 		return true
 	case ErrorErrorCodeSetExists:
+		return true
+	case ErrorErrorCodeShareGroupsPending:
+		return true
+	case ErrorErrorCodeShareTargetsPending:
 		return true
 	case ErrorErrorCodeSupersetDuplicateMember:
 		return true
@@ -409,6 +418,7 @@ func (e ImportEditStepFields) Valid() bool {
 const (
 	ImportFormatCsv      ImportFormat = "csv"
 	ImportFormatMarkdown ImportFormat = "markdown"
+	ImportFormatShare    ImportFormat = "share"
 	ImportFormatXlsx     ImportFormat = "xlsx"
 )
 
@@ -418,6 +428,8 @@ func (e ImportFormat) Valid() bool {
 	case ImportFormatCsv:
 		return true
 	case ImportFormatMarkdown:
+		return true
+	case ImportFormatShare:
 		return true
 	case ImportFormatXlsx:
 		return true
@@ -609,6 +621,75 @@ func (e PersonalRecordScope) Valid() bool {
 	}
 }
 
+// Defines values for ShareFileFormat.
+const (
+	ShareFileFormatPlatePusherShare ShareFileFormat = "plate-pusher-share"
+)
+
+// Valid indicates whether the value is a known member of the ShareFileFormat enum.
+func (e ShareFileFormat) Valid() bool {
+	switch e {
+	case ShareFileFormatPlatePusherShare:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShareFileVersion.
+const (
+	ShareFileVersionN1 ShareFileVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the ShareFileVersion enum.
+func (e ShareFileVersion) Valid() bool {
+	switch e {
+	case ShareFileVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShareKind.
+const (
+	ShareKindExercise ShareKind = "exercise"
+	ShareKindRoutine  ShareKind = "routine"
+	ShareKindWorkout  ShareKind = "workout"
+)
+
+// Valid indicates whether the value is a known member of the ShareKind enum.
+func (e ShareKind) Valid() bool {
+	switch e {
+	case ShareKindExercise:
+		return true
+	case ShareKindRoutine:
+		return true
+	case ShareKindWorkout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShareVariantReviewStatus.
+const (
+	ShareVariantReviewStatusExisting ShareVariantReviewStatus = "existing"
+	ShareVariantReviewStatusNew      ShareVariantReviewStatus = "new"
+)
+
+// Valid indicates whether the value is a known member of the ShareVariantReviewStatus enum.
+func (e ShareVariantReviewStatus) Valid() bool {
+	switch e {
+	case ShareVariantReviewStatusExisting:
+		return true
+	case ShareVariantReviewStatusNew:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Split.
 const (
 	SplitBodyPart     Split = "body_part"
@@ -695,6 +776,7 @@ const (
 	VariantConflictErrorCodeInvalidCredentials      VariantConflictErrorCode = "invalid_credentials"
 	VariantConflictErrorCodeInvalidImportFile       VariantConflictErrorCode = "invalid_import_file"
 	VariantConflictErrorCodeInvalidRequest          VariantConflictErrorCode = "invalid_request"
+	VariantConflictErrorCodeInvalidShare            VariantConflictErrorCode = "invalid_share"
 	VariantConflictErrorCodeInvalidShorthand        VariantConflictErrorCode = "invalid_shorthand"
 	VariantConflictErrorCodeLastVariation           VariantConflictErrorCode = "last_variation"
 	VariantConflictErrorCodeLoadLocked              VariantConflictErrorCode = "load_locked"
@@ -713,6 +795,8 @@ const (
 	VariantConflictErrorCodeRoutineGroupExists      VariantConflictErrorCode = "routine_group_exists"
 	VariantConflictErrorCodeSessionExpired          VariantConflictErrorCode = "session_expired"
 	VariantConflictErrorCodeSetExists               VariantConflictErrorCode = "set_exists"
+	VariantConflictErrorCodeShareGroupsPending      VariantConflictErrorCode = "share_groups_pending"
+	VariantConflictErrorCodeShareTargetsPending     VariantConflictErrorCode = "share_targets_pending"
 	VariantConflictErrorCodeSupersetDuplicateMember VariantConflictErrorCode = "superset_duplicate_member"
 	VariantConflictErrorCodeSupersetHasHistory      VariantConflictErrorCode = "superset_has_history"
 	VariantConflictErrorCodeSupersetInUse           VariantConflictErrorCode = "superset_in_use"
@@ -778,6 +862,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 		return true
 	case VariantConflictErrorCodeInvalidRequest:
 		return true
+	case VariantConflictErrorCodeInvalidShare:
+		return true
 	case VariantConflictErrorCodeInvalidShorthand:
 		return true
 	case VariantConflictErrorCodeLastVariation:
@@ -813,6 +899,10 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeSessionExpired:
 		return true
 	case VariantConflictErrorCodeSetExists:
+		return true
+	case VariantConflictErrorCodeShareGroupsPending:
+		return true
+	case VariantConflictErrorCodeShareTargetsPending:
 		return true
 	case VariantConflictErrorCodeSupersetDuplicateMember:
 		return true
@@ -2340,6 +2430,279 @@ type SettingsUpdate struct {
 	WeeklyGoal int `json:"weekly_goal"`
 }
 
+// ShareEntry Exactly one of `variant` and `superset` is set.
+type ShareEntry struct {
+	Notes    nullable.Nullable[string] `json:"notes"`
+	Sets     []ShareSet                `json:"sets"`
+	Superset nullable.Nullable[string] `json:"superset"`
+	Variant  nullable.Nullable[string] `json:"variant"`
+}
+
+// ShareExercise defines model for ShareExercise.
+type ShareExercise struct {
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load            Load                      `json:"load"`
+	Name            string                    `json:"name"`
+	Notes           nullable.Nullable[string] `json:"notes"`
+	PrimaryGroup    string                    `json:"primary_group"`
+	SecondaryGroups []string                  `json:"secondary_groups"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking   Tracking         `json:"tracking"`
+	Variations []ShareVariation `json:"variations"`
+}
+
+// ShareFile A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
+// `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+// except on timed variants) is null.
+type ShareFile struct {
+	Exercises       []ShareExercise                 `json:"exercises"`
+	Format          ShareFileFormat                 `json:"format"`
+	IncludesWeights bool                            `json:"includes_weights"`
+	Kind            ShareKind                       `json:"kind"`
+	Routine         nullable.Nullable[ShareRoutine] `json:"routine"`
+	SharedAt        *Timestamp                      `json:"shared_at,omitempty"`
+	Supersets       []ShareSuperset                 `json:"supersets"`
+	Version         ShareFileVersion                `json:"version"`
+	Workout         nullable.Nullable[ShareWorkout] `json:"workout"`
+}
+
+// ShareFileFormat defines model for ShareFile.Format.
+type ShareFileFormat string
+
+// ShareFileVersion defines model for ShareFile.Version.
+type ShareFileVersion int
+
+// ShareGroupAnswer defines model for ShareGroupAnswer.
+type ShareGroupAnswer struct {
+	// Create Create a group with this name.
+	Create *bool `json:"create,omitempty"`
+
+	// MuscleGroupId Opaque identifier.
+	//
+	// Examples: 42
+	MuscleGroupId *Id    `json:"muscle_group_id,omitempty"`
+	Name          string `json:"name"`
+}
+
+// ShareGroupQuestion defines model for ShareGroupQuestion.
+type ShareGroupQuestion struct {
+	// Match The caller's group with that name (ignoring case); null when there is none and the answer is a question.
+	Match nullable.Nullable[struct {
+		Deprecated bool `json:"deprecated"`
+
+		// Id Opaque identifier.
+		//
+		// Examples: 42
+		Id   Id     `json:"id"`
+		Name string `json:"name"`
+	}] `json:"match"`
+
+	// Name The muscle group's name in the file.
+	Name string `json:"name"`
+}
+
+// ShareImportRequest defines model for ShareImportRequest.
+type ShareImportRequest struct {
+	Groups      *[]ShareGroupAnswer `json:"groups,omitempty"`
+	Resolutions *[]ImportResolution `json:"resolutions,omitempty"`
+
+	// RoutineGroupId Opaque identifier.
+	//
+	// Examples: 42
+	RoutineGroupId *Id     `json:"routine_group_id,omitempty"`
+	RoutineName    *string `json:"routine_name,omitempty"`
+
+	// SaveAsRoutine Workout shares only; required for them.
+	SaveAsRoutine *bool `json:"save_as_routine,omitempty"`
+
+	// Share A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
+	// `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+	// except on timed variants) is null.
+	Share        ShareFile            `json:"share"`
+	Targets      *[]ShareTarget       `json:"targets,omitempty"`
+	VariationMap *[]ShareVariationMap `json:"variation_map,omitempty"`
+}
+
+// ShareImportResult defines model for ShareImportResult.
+type ShareImportResult struct {
+	// ExerciseId Opaque identifier.
+	//
+	// Examples: 42
+	ExerciseId *Id `json:"exercise_id,omitempty"`
+
+	// ImportId Opaque identifier.
+	//
+	// Examples: 42
+	ImportId Id `json:"import_id"`
+
+	// RoutineId Opaque identifier.
+	//
+	// Examples: 42
+	RoutineId *Id `json:"routine_id,omitempty"`
+}
+
+// ShareKind defines model for ShareKind.
+type ShareKind string
+
+// ShareReview defines model for ShareReview.
+type ShareReview struct {
+	Counts struct {
+		Exercises int `json:"exercises"`
+		Items     int `json:"items"`
+		Supersets int `json:"supersets"`
+		Variants  int `json:"variants"`
+	} `json:"counts"`
+	Groups          []ShareGroupQuestion `json:"groups"`
+	IncludesWeights bool                 `json:"includes_weights"`
+	Kind            ShareKind            `json:"kind"`
+
+	// Name The routine, exercise or workout title.
+	Name string `json:"name"`
+
+	// Names Every exercise name in the file and how it matched (same matching as file imports).
+	Names []ImportName `json:"names"`
+
+	// RoutineName Prefilled; " (shared)" is added when the name is taken.
+	RoutineName      string               `json:"routine_name"`
+	RoutineNameTaken bool                 `json:"routine_name_taken"`
+	Variants         []ShareVariantReview `json:"variants"`
+}
+
+// ShareRoutine defines model for ShareRoutine.
+type ShareRoutine struct {
+	// Items A variant ref or a superset ref, in order.
+	Items []string                  `json:"items"`
+	Name  string                    `json:"name"`
+	Notes nullable.Nullable[string] `json:"notes"`
+}
+
+// ShareSegment defines model for ShareSegment.
+type ShareSegment struct {
+	Reps      nullable.Nullable[int] `json:"reps"`
+	Seconds   nullable.Nullable[int] `json:"seconds"`
+	ToFailure bool                   `json:"to_failure"`
+
+	// Weight Hundredths of a pound; null when the sender left weights out.
+	Weight nullable.Nullable[ShareWeight] `json:"weight"`
+}
+
+// ShareSet defines model for ShareSet.
+type ShareSet struct {
+	// Round Superset rounds only.
+	Round    nullable.Nullable[int] `json:"round"`
+	Segments []ShareSegment         `json:"segments"`
+
+	// Variant The variant ref the set was done as.
+	Variant string `json:"variant"`
+}
+
+// ShareStep defines model for ShareStep.
+type ShareStep struct {
+	Reps nullable.Nullable[int] `json:"reps"`
+
+	// TargetWeight Hundredths of a pound; null when the sender left weights out.
+	TargetWeight nullable.Nullable[ShareWeight] `json:"target_weight"`
+	ToFailure    bool                           `json:"to_failure"`
+}
+
+// ShareSuperset defines model for ShareSuperset.
+type ShareSuperset struct {
+	// Members Variant refs, in order. Superset members are variants whose scheme belongs to this superset.
+	Members []string                  `json:"members"`
+	Name    nullable.Nullable[string] `json:"name"`
+	Ref     string                    `json:"ref"`
+}
+
+// ShareTarget The target load for a new variant (the file's own target is used when this is absent and the file has weights).
+type ShareTarget struct {
+	Ref           string    `json:"ref"`
+	StepWeights   *[]Weight `json:"step_weights,omitempty"`
+	TargetSeconds *int      `json:"target_seconds,omitempty"`
+
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	TargetWeight *Weight `json:"target_weight,omitempty"`
+}
+
+// ShareVariant defines model for ShareVariant.
+type ShareVariant struct {
+	// Ref Local to the file.
+	Ref string `json:"ref"`
+
+	// Reps Straight weight_reps only; null for failure.
+	Reps nullable.Nullable[int] `json:"reps"`
+	Sets int                    `json:"sets"`
+
+	// Steps Drop style only (at least two).
+	Steps []ShareStep `json:"steps"`
+	Style Style       `json:"style"`
+
+	// TargetSeconds Timed variants only. Kept even when weights are left out; null for failure.
+	TargetSeconds nullable.Nullable[int] `json:"target_seconds"`
+
+	// TargetWeight Hundredths of a pound; null when the sender left weights out.
+	TargetWeight nullable.Nullable[ShareWeight] `json:"target_weight"`
+	ToFailure    bool                           `json:"to_failure"`
+}
+
+// ShareVariantReview defines model for ShareVariantReview.
+type ShareVariantReview struct {
+	// Exercise The exercise name in the file.
+	Exercise string `json:"exercise"`
+
+	// Label Scheme, e.g. `3x10` or `10>8>6`.
+	Label string `json:"label"`
+
+	// OwnTarget The caller's target for an `existing` variant, as a short label (e.g. `@ 155`); null otherwise.
+	OwnTarget nullable.Nullable[string] `json:"own_target"`
+	Ref       string                    `json:"ref"`
+
+	// Status `existing`: the caller already has this variant (same variation, context, style and scheme) and keeps their own target.
+	// `new`: will be created. Which of the two can change when a name or variation answer changes, so the client sends
+	// the answers back to `shares/preview` or reads `own_target` only as a hint.
+	Status    ShareVariantReviewStatus `json:"status"`
+	Variation string                   `json:"variation"`
+}
+
+// ShareVariantReviewStatus `existing`: the caller already has this variant (same variation, context, style and scheme) and keeps their own target.
+// `new`: will be created. Which of the two can change when a name or variation answer changes, so the client sends
+// the answers back to `shares/preview` or reads `own_target` only as a hint.
+type ShareVariantReviewStatus string
+
+// ShareVariation defines model for ShareVariation.
+type ShareVariation struct {
+	Name  string                    `json:"name"`
+	Notes nullable.Nullable[string] `json:"notes"`
+
+	// PrimaryGroup Null: inherits the exercise's groups.
+	PrimaryGroup    nullable.Nullable[string] `json:"primary_group"`
+	SecondaryGroups []string                  `json:"secondary_groups"`
+	Variants        []ShareVariant            `json:"variants"`
+}
+
+// ShareVariationMap Map a file variation onto a variation of the matched exercise (by id) instead of the one with the same name.
+type ShareVariationMap struct {
+	Exercise  string `json:"exercise"`
+	Variation string `json:"variation"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId Id `json:"variation_id"`
+}
+
+// ShareWeight Hundredths of a pound; null when the sender left weights out.
+type ShareWeight = Weight
+
+// ShareWorkout defines model for ShareWorkout.
+type ShareWorkout struct {
+	Date        string                    `json:"date"`
+	Entries     []ShareEntry              `json:"entries"`
+	Notes       nullable.Nullable[string] `json:"notes"`
+	RoutineName nullable.Nullable[string] `json:"routine_name"`
+}
+
 // ShorthandInput defines model for ShorthandInput.
 type ShorthandInput struct {
 	ClientId *string `json:"client_id,omitempty"`
@@ -2907,6 +3270,9 @@ type EntryIdPath = Id
 // Examples: 42
 type IdPath = Id
 
+// ShareWeights defines model for ShareWeights.
+type ShareWeights = bool
+
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
 
@@ -2954,6 +3320,12 @@ type ListExercisesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// GetExerciseShareParams defines parameters for GetExerciseShare.
+type GetExerciseShareParams struct {
+	// Weights false leaves every weight out of the share.
+	Weights *ShareWeights `form:"weights,omitempty" json:"weights,omitempty"`
+}
+
 // ExportWorkoutsCsvParams defines parameters for ExportWorkoutsCsv.
 type ExportWorkoutsCsvParams struct {
 	From *Date `form:"from,omitempty" json:"from,omitempty"`
@@ -2972,6 +3344,12 @@ type UploadImportMultipartBody struct {
 // ListMuscleGroupsParams defines parameters for ListMuscleGroups.
 type ListMuscleGroupsParams struct {
 	IncludeDeprecated *bool `form:"include_deprecated,omitempty" json:"include_deprecated,omitempty"`
+}
+
+// GetRoutineShareParams defines parameters for GetRoutineShare.
+type GetRoutineShareParams struct {
+	// Weights false leaves every weight out of the share.
+	Weights *ShareWeights `form:"weights,omitempty" json:"weights,omitempty"`
 }
 
 // SearchParams defines parameters for Search.
@@ -3009,6 +3387,12 @@ type ListWorkoutsParams struct {
 	// Cursor The `next_cursor` of the previous page.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetWorkoutShareParams defines parameters for GetWorkoutShare.
+type GetWorkoutShareParams struct {
+	// Weights false leaves every weight out of the share.
+	Weights *ShareWeights `form:"weights,omitempty" json:"weights,omitempty"`
 }
 
 // CreateAdminUserJSONRequestBody defines body for CreateAdminUser for application/json ContentType.
@@ -3097,6 +3481,12 @@ type ReplaceRoutineItemsJSONRequestBody = RoutineItemsUpdate
 
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = SettingsUpdate
+
+// ImportShareJSONRequestBody defines body for ImportShare for application/json ContentType.
+type ImportShareJSONRequestBody = ShareImportRequest
+
+// PreviewShareJSONRequestBody defines body for PreviewShare for application/json ContentType.
+type PreviewShareJSONRequestBody = ShareFile
 
 // CreateSupersetJSONRequestBody defines body for CreateSuperset for application/json ContentType.
 type CreateSupersetJSONRequestBody = SupersetCreate
@@ -3214,6 +3604,9 @@ type ServerInterface interface {
 	// GetExercisePage Everything the exercise page needs
 	// (GET /v1/exercises/{id}/page)
 	GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetExerciseShare Build a share file for an exercise
+	// (GET /v1/exercises/{id}/share)
+	GetExerciseShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetExerciseShareParams)
 	// UnarchiveExercise Unarchive an exercise
 	// (POST /v1/exercises/{id}/unarchive)
 	UnarchiveExercise(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -3343,6 +3736,9 @@ type ServerInterface interface {
 	// ReplaceRoutineItems Replace a routine's items
 	// (PUT /v1/routines/{id}/items)
 	ReplaceRoutineItems(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetRoutineShare Build a share file for a routine
+	// (GET /v1/routines/{id}/share)
+	GetRoutineShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetRoutineShareParams)
 	// Search Search exercises, routines and workouts
 	// (GET /v1/search)
 	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
@@ -3361,6 +3757,12 @@ type ServerInterface interface {
 	// UpdateSettings Change the weekly workout goal
 	// (PATCH /v1/settings)
 	UpdateSettings(w http.ResponseWriter, r *http.Request)
+	// ImportShare Import a share file as a copy
+	// (POST /v1/shares/import)
+	ImportShare(w http.ResponseWriter, r *http.Request)
+	// PreviewShare Review a share file before importing it
+	// (POST /v1/shares/preview)
+	PreviewShare(w http.ResponseWriter, r *http.Request)
 	// ListSupersets List supersets
 	// (GET /v1/supersets)
 	ListSupersets(w http.ResponseWriter, r *http.Request, params ListSupersetsParams)
@@ -3481,6 +3883,9 @@ type ServerInterface interface {
 	// FinishWorkout Finish the workout in progress
 	// (POST /v1/workouts/{id}/finish)
 	FinishWorkout(w http.ResponseWriter, r *http.Request, id IdPath)
+	// GetWorkoutShare Build a share file for a finished workout
+	// (GET /v1/workouts/{id}/share)
+	GetWorkoutShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetWorkoutShareParams)
 	// GetWorkoutSummary A finished workout's summary
 	// (GET /v1/workouts/{id}/summary)
 	GetWorkoutSummary(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -4006,6 +4411,48 @@ func (siw *ServerInterfaceWrapper) GetExercisePage(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetExercisePage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExerciseShare operation middleware
+func (siw *ServerInterfaceWrapper) GetExerciseShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetExerciseShareParams
+
+	// ------------- Optional query parameter "weights" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weights", r.URL.Query(), &params.Weights, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weights"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weights", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExerciseShare(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4980,6 +5427,48 @@ func (siw *ServerInterfaceWrapper) ReplaceRoutineItems(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetRoutineShare operation middleware
+func (siw *ServerInterfaceWrapper) GetRoutineShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRoutineShareParams
+
+	// ------------- Optional query parameter "weights" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weights", r.URL.Query(), &params.Weights, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weights"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weights", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoutineShare(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Search operation middleware
 func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request) {
 
@@ -5099,6 +5588,34 @@ func (siw *ServerInterfaceWrapper) UpdateSettings(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportShare operation middleware
+func (siw *ServerInterfaceWrapper) ImportShare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportShare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewShare operation middleware
+func (siw *ServerInterfaceWrapper) PreviewShare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewShare(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6323,6 +6840,48 @@ func (siw *ServerInterfaceWrapper) FinishWorkout(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkoutShare operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkoutShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkoutShareParams
+
+	// ------------- Optional query parameter "weights" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weights", r.URL.Query(), &params.Weights, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weights"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weights", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkoutShare(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorkoutSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkoutSummary(w http.ResponseWriter, r *http.Request) {
 
@@ -6581,6 +7140,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/backups", wrapper.ListAdminBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/backups", wrapper.StartAdminBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/backups/{id}/events", wrapper.StreamAdminBackupEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/routines/{id}/share", wrapper.GetRoutineShare)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises/{id}/share", wrapper.GetExerciseShare)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workouts/{id}/share", wrapper.GetWorkoutShare)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/shares/preview", wrapper.PreviewShare)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/shares/import", wrapper.ImportShare)
 
 	return m
 }
@@ -8078,6 +8642,71 @@ func (response GetExercisePage403JSONResponse) VisitGetExercisePageResponse(w ht
 type GetExercisePage404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response GetExercisePage404JSONResponse) VisitGetExercisePageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExerciseShareRequestObject struct {
+	Id     IdPath `json:"id"`
+	Params GetExerciseShareParams
+}
+
+type GetExerciseShareResponseObject interface {
+	VisitGetExerciseShareResponse(w http.ResponseWriter) error
+}
+
+type GetExerciseShare200JSONResponse ShareFile
+
+func (response GetExerciseShare200JSONResponse) VisitGetExerciseShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExerciseShare401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetExerciseShare401JSONResponse) VisitGetExerciseShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExerciseShare403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetExerciseShare403JSONResponse) VisitGetExerciseShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExerciseShare404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetExerciseShare404JSONResponse) VisitGetExerciseShareResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11283,6 +11912,71 @@ func (response ReplaceRoutineItems404JSONResponse) VisitReplaceRoutineItemsRespo
 	return err
 }
 
+type GetRoutineShareRequestObject struct {
+	Id     IdPath `json:"id"`
+	Params GetRoutineShareParams
+}
+
+type GetRoutineShareResponseObject interface {
+	VisitGetRoutineShareResponse(w http.ResponseWriter) error
+}
+
+type GetRoutineShare200JSONResponse ShareFile
+
+func (response GetRoutineShare200JSONResponse) VisitGetRoutineShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutineShare401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRoutineShare401JSONResponse) VisitGetRoutineShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutineShare403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetRoutineShare403JSONResponse) VisitGetRoutineShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutineShare404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRoutineShare404JSONResponse) VisitGetRoutineShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchRequestObject struct {
 	Params SearchParams
 }
@@ -11606,6 +12300,182 @@ func (response UpdateSettings403JSONResponse) VisitUpdateSettingsResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportShareRequestObject struct {
+	Body *ImportShareJSONRequestBody
+}
+
+type ImportShareResponseObject interface {
+	VisitImportShareResponse(w http.ResponseWriter) error
+}
+
+type ImportShare201JSONResponse ShareImportResult
+
+func (response ImportShare201JSONResponse) VisitImportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportShare400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ImportShare400JSONResponse) VisitImportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportShare401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ImportShare401JSONResponse) VisitImportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportShare403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ImportShare403JSONResponse) VisitImportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportShare409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ImportShare409JSONResponse) VisitImportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportShare429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ImportShare429JSONResponse) VisitImportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewShareRequestObject struct {
+	Body *PreviewShareJSONRequestBody
+}
+
+type PreviewShareResponseObject interface {
+	VisitPreviewShareResponse(w http.ResponseWriter) error
+}
+
+type PreviewShare200JSONResponse ShareReview
+
+func (response PreviewShare200JSONResponse) VisitPreviewShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewShare400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PreviewShare400JSONResponse) VisitPreviewShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewShare401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PreviewShare401JSONResponse) VisitPreviewShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewShare403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PreviewShare403JSONResponse) VisitPreviewShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewShare429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response PreviewShare429JSONResponse) VisitPreviewShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -14605,6 +15475,85 @@ func (response FinishWorkout409JSONResponse) VisitFinishWorkoutResponse(w http.R
 	return err
 }
 
+type GetWorkoutShareRequestObject struct {
+	Id     IdPath `json:"id"`
+	Params GetWorkoutShareParams
+}
+
+type GetWorkoutShareResponseObject interface {
+	VisitGetWorkoutShareResponse(w http.ResponseWriter) error
+}
+
+type GetWorkoutShare200JSONResponse ShareFile
+
+func (response GetWorkoutShare200JSONResponse) VisitGetWorkoutShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutShare401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetWorkoutShare401JSONResponse) VisitGetWorkoutShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutShare403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetWorkoutShare403JSONResponse) VisitGetWorkoutShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutShare404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWorkoutShare404JSONResponse) VisitGetWorkoutShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkoutShare409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetWorkoutShare409JSONResponse) VisitGetWorkoutShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorkoutSummaryRequestObject struct {
 	Id IdPath `json:"id"`
 }
@@ -14751,6 +15700,9 @@ type StrictServerInterface interface {
 	// GetExercisePage Everything the exercise page needs
 	// (GET /v1/exercises/{id}/page)
 	GetExercisePage(ctx context.Context, request GetExercisePageRequestObject) (GetExercisePageResponseObject, error)
+	// GetExerciseShare Build a share file for an exercise
+	// (GET /v1/exercises/{id}/share)
+	GetExerciseShare(ctx context.Context, request GetExerciseShareRequestObject) (GetExerciseShareResponseObject, error)
 	// UnarchiveExercise Unarchive an exercise
 	// (POST /v1/exercises/{id}/unarchive)
 	UnarchiveExercise(ctx context.Context, request UnarchiveExerciseRequestObject) (UnarchiveExerciseResponseObject, error)
@@ -14880,6 +15832,9 @@ type StrictServerInterface interface {
 	// ReplaceRoutineItems Replace a routine's items
 	// (PUT /v1/routines/{id}/items)
 	ReplaceRoutineItems(ctx context.Context, request ReplaceRoutineItemsRequestObject) (ReplaceRoutineItemsResponseObject, error)
+	// GetRoutineShare Build a share file for a routine
+	// (GET /v1/routines/{id}/share)
+	GetRoutineShare(ctx context.Context, request GetRoutineShareRequestObject) (GetRoutineShareResponseObject, error)
 	// Search Search exercises, routines and workouts
 	// (GET /v1/search)
 	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
@@ -14898,6 +15853,12 @@ type StrictServerInterface interface {
 	// UpdateSettings Change the weekly workout goal
 	// (PATCH /v1/settings)
 	UpdateSettings(ctx context.Context, request UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error)
+	// ImportShare Import a share file as a copy
+	// (POST /v1/shares/import)
+	ImportShare(ctx context.Context, request ImportShareRequestObject) (ImportShareResponseObject, error)
+	// PreviewShare Review a share file before importing it
+	// (POST /v1/shares/preview)
+	PreviewShare(ctx context.Context, request PreviewShareRequestObject) (PreviewShareResponseObject, error)
 	// ListSupersets List supersets
 	// (GET /v1/supersets)
 	ListSupersets(ctx context.Context, request ListSupersetsRequestObject) (ListSupersetsResponseObject, error)
@@ -15018,6 +15979,9 @@ type StrictServerInterface interface {
 	// FinishWorkout Finish the workout in progress
 	// (POST /v1/workouts/{id}/finish)
 	FinishWorkout(ctx context.Context, request FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error)
+	// GetWorkoutShare Build a share file for a finished workout
+	// (GET /v1/workouts/{id}/share)
+	GetWorkoutShare(ctx context.Context, request GetWorkoutShareRequestObject) (GetWorkoutShareResponseObject, error)
 	// GetWorkoutSummary A finished workout's summary
 	// (GET /v1/workouts/{id}/summary)
 	GetWorkoutSummary(ctx context.Context, request GetWorkoutSummaryRequestObject) (GetWorkoutSummaryResponseObject, error)
@@ -15654,6 +16618,33 @@ func (sh *strictHandler) GetExercisePage(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExercisePageResponseObject); ok {
 		if err := validResponse.VisitGetExercisePageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetExerciseShare operation middleware
+func (sh *strictHandler) GetExerciseShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetExerciseShareParams) {
+	var request GetExerciseShareRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetExerciseShare(ctx, request.(GetExerciseShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetExerciseShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetExerciseShareResponseObject); ok {
+		if err := validResponse.VisitGetExerciseShareResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -16899,6 +17890,33 @@ func (sh *strictHandler) ReplaceRoutineItems(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetRoutineShare operation middleware
+func (sh *strictHandler) GetRoutineShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetRoutineShareParams) {
+	var request GetRoutineShareRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRoutineShare(ctx, request.(GetRoutineShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoutineShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRoutineShareResponseObject); ok {
+		if err := validResponse.VisitGetRoutineShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Search operation middleware
 func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
 	var request SearchRequestObject
@@ -17047,6 +18065,68 @@ func (sh *strictHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportShare operation middleware
+func (sh *strictHandler) ImportShare(w http.ResponseWriter, r *http.Request) {
+	var request ImportShareRequestObject
+
+	var body ImportShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ImportShare(ctx, request.(ImportShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportShareResponseObject); ok {
+		if err := validResponse.VisitImportShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewShare operation middleware
+func (sh *strictHandler) PreviewShare(w http.ResponseWriter, r *http.Request) {
+	var request PreviewShareRequestObject
+
+	var body PreviewShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewShare(ctx, request.(PreviewShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewShareResponseObject); ok {
+		if err := validResponse.VisitPreviewShareResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -18204,6 +19284,33 @@ func (sh *strictHandler) FinishWorkout(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FinishWorkoutResponseObject); ok {
 		if err := validResponse.VisitFinishWorkoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkoutShare operation middleware
+func (sh *strictHandler) GetWorkoutShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetWorkoutShareParams) {
+	var request GetWorkoutShareRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkoutShare(ctx, request.(GetWorkoutShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkoutShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkoutShareResponseObject); ok {
+		if err := validResponse.VisitGetWorkoutShareResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

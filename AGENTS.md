@@ -41,7 +41,7 @@ docker-compose.yml
 
 ## 4. Users and tenancy
 
-- v1: a single user. Built for a handful of users later, each with fully private data. No sharing between users.
+- v1: a single user. Built for a handful of users later, each with fully private data. No sharing between users: a **share file** (use case 21) is a portable copy the recipient imports, and nothing stays linked.
 - Every table has `user_id`, and every query is scoped to the authenticated user. Build this in from day one.
 - There is no sign-up. An admin creates accounts (the `api user add` CLI, and the admin panel's Users tab), setting a username and initial password, and can reset a password later. Either can require the person to choose their own at next sign-in. Everyone can change their own password. No email flow.
 - Users have a role: `admin` or `member`. Only admins can open the admin panel.
@@ -196,6 +196,15 @@ Rules:
     - **Workouts** (finished only): routine name ("Empty workout" without one), workout and entry notes, and the exercises and variations logged (never skipped or swapped-out ones). Newest first, 20 at a time.
     - A result found through its contents says why ("Includes Curl · Incline bench"). Muscle group names and dates aren't searched, and there are no filters or editing from results.
 
+21. **Share** a routine, an exercise (with its variations and variants) or a finished workout as a **share file** (#202). The recipient imports a **copy** on the Import tab; nothing stays linked.
+    - **Share…** is on a routine (row menu and editor header), an exercise page and a finished workout. The dialog shows what is shared, a **Leave out weights** switch, and **Text** (default: **Copy text**) or **File** (**Download file**). On a phone, Share… opens the system share sheet.
+    - **Copy text** is a readable message ending in one `pp-share:v1:<base64url of the gzipped share JSON>` line. The readable lines are for people only; the Import tab reads only that line, in the browser, and sends the JSON to `POST /v1/shares/preview`.
+    - **Share file:** JSON (`format: plate-pusher-share`, `version: 1`) with names instead of ids, and no ids, usernames, history, PRs, aliases, archived rows or routine group. Routine: its items and what they use. Exercise: its non-archived variations with isolated variants. Workout: done entries only (swaps shared as the substitute), with the date but not the times. With weights left out, every weight is null.
+    - **Share review** reuses import review: exercise names (exact / alias / similar, answered before import), variations (same name ignoring case, else created, changeable), muscle groups (matched by name or answered), variants (a variant the recipient already has **keeps their own target**; with no weights each new variant asks for one), and the routine's name and group.
+    - A shared **workout** is read-only ("Shared workout · not in your history") and is never written to the history, PRs, streaks or goals. **Save as routine** uses the logged working weights as targets.
+    - Import is one transaction, stored as an import with format `share`, listed in Settings → Data and undoable (the created routine is deleted even if edited).
+    - Limits: 1 MB share (also after decompressing), 200 exercises, 500 variants. Sharing a single superset is not in v1.
+
 ## 7. Scope
 
 **In v1:** everything in section 6; a responsive web app; online-only; Dockerized backend on the Mac mini over Tailscale.
@@ -209,7 +218,7 @@ Rules:
 - Recording body weight or body measurements
 - Automatic progression rules (e.g. "+5 lb when all reps hit")
 - Updating a routine from a workout's deviations
-- Sharing, social features, coaching, exercise media or instructions beyond the user's own how-to notes
+- Sharing directly between accounts, share links, social features, coaching, exercise media or instructions beyond the user's own how-to notes
 - Offline mode (planned later: cache the workout in progress and sync)
 - Account management beyond adding users, resetting passwords and signing out sessions; MFA
 
@@ -329,6 +338,8 @@ Rules:
 - **Editing parsed rows in review** (decided 2026-12-14, #172): Penny Pincher's review tools, for one or many rows (§6, use case 12): an edit dialog, filters and selection, skip and restore, revert to file, and one-step-per-action undo and redo. Rows stay in the import's stored payload and are named by line number; there is no server-side paging or filtering (a file has at most 5,000 rows).
 - **Per-variation notes and muscle groups** (decided 2026-12-02): a variation can have its own notes and its own primary and secondary groups, inheriting the exercise's by default. A variation's own primary is the one that counts for muscle-group volume and streaks.
 - **Rate-limit overrides are test-only** (decided 2026-12-03, M5): the API applies `RATE_LIMIT_*` only when `APP_TEST_MODE=1` (the e2e stack and the local demo script), so production always runs the default limits. The root Compose file and `.env.example` don't offer them.
+
+- **Sharing** (decided 2026-12-15, #202): portable copies only. A share is a JSON file or a `pp-share:v1:` text line (gzip + base64url, built and read in the browser); no account-to-account sending and no server-side share links. Matching reuses `store.MatchNames`. Shared workouts are read-only previews and never enter the recipient's history. Weights are included unless the sender leaves them out.
 
 ### Open (deferred to the design phase)
 

@@ -104,6 +104,10 @@ func (Unimplemented) GetExercisePage(context.Context, GetExercisePageRequestObje
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetExerciseShare(context.Context, GetExerciseShareRequestObject) (GetExerciseShareResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UnarchiveExercise(context.Context, UnarchiveExerciseRequestObject) (UnarchiveExerciseResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -276,6 +280,10 @@ func (Unimplemented) ReplaceRoutineItems(context.Context, ReplaceRoutineItemsReq
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetRoutineShare(context.Context, GetRoutineShareRequestObject) (GetRoutineShareResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) Search(context.Context, SearchRequestObject) (SearchResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -297,6 +305,14 @@ func (Unimplemented) GetSettings(context.Context, GetSettingsRequestObject) (Get
 }
 
 func (Unimplemented) UpdateSettings(context.Context, UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) ImportShare(context.Context, ImportShareRequestObject) (ImportShareResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) PreviewShare(context.Context, PreviewShareRequestObject) (PreviewShareResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -457,6 +473,10 @@ func (Unimplemented) UnskipWorkoutEntry(context.Context, UnskipWorkoutEntryReque
 }
 
 func (Unimplemented) FinishWorkout(context.Context, FinishWorkoutRequestObject) (FinishWorkoutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) GetWorkoutShare(context.Context, GetWorkoutShareRequestObject) (GetWorkoutShareResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
