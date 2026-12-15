@@ -1,0 +1,203 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
+	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
+)
+
+// Share files (use case 21). The file has the same JSON as the generated
+// ShareFile; the store checks and uses plain structs, so the two are
+// converted through JSON. A field a client leaves out of a nullable property
+// reads as its zero value, which the store's checks then judge. The contents
+// of a share are never logged: no handler here passes one to a logger.
+
+func toStoreShare(a api.ShareFile) (store.ShareFile, error) {
+	var f store.ShareFile
+	b, err := json.Marshal(a)
+	if err == nil {
+		err = json.Unmarshal(b, &f)
+	}
+	return f, err
+}
+
+func fromStoreShare(f store.ShareFile) (api.ShareFile, error) {
+	var a api.ShareFile
+	b, err := json.Marshal(f)
+	if err == nil {
+		err = json.Unmarshal(b, &a)
+	}
+	return a, err
+}
+
+func (s *Server) shareOut(f store.ShareFile, err error) (api.ShareFile, error) {
+	if err != nil {
+		return api.ShareFile{}, err
+	}
+	return fromStoreShare(f)
+}
+
+func weightsOn(p *bool) bool { return p == nil || *p }
+
+func (s *Server) GetRoutineShare(ctx context.Context, req api.GetRoutineShareRequestObject) (api.GetRoutineShareResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.shareOut(store.BuildRoutineShare(ctx, s.data, uid, id, weightsOn(req.Params.Weights)))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetRoutineShare200JSONResponse(f), nil
+}
+
+func (s *Server) GetExerciseShare(ctx context.Context, req api.GetExerciseShareRequestObject) (api.GetExerciseShareResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.shareOut(store.BuildExerciseShare(ctx, s.data, uid, id, weightsOn(req.Params.Weights)))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetExerciseShare200JSONResponse(f), nil
+}
+
+func (s *Server) GetWorkoutShare(ctx context.Context, req api.GetWorkoutShareRequestObject) (api.GetWorkoutShareResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.shareOut(store.BuildWorkoutShare(ctx, s.data, uid, id, weightsOn(req.Params.Weights)))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetWorkoutShare200JSONResponse(f), nil
+}
+
+func (s *Server) PreviewShare(ctx context.Context, req api.PreviewShareRequestObject) (api.PreviewShareResponseObject, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, &store.ValidationError{Field: "body", Issue: "is required"}
+	}
+	f, err := toStoreShare(*req.Body)
+	if err != nil {
+		return nil, &store.RuleError{Status: 400, Code: "invalid_share", Message: "This share file isn't valid."}
+	}
+	p, err := store.PreviewShare(ctx, s.data, uid, &f)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]api.ImportName, len(p.Names))
+	for i, n := range p.Names {
+		names[i] = toImportName(n)
+	}
+	groups := make([]map[string]any, len(p.Groups))
+	for i, g := range p.Groups {
+		var match any
+		if g.Match != nil {
+			match = map[string]any{"id": fmtID(g.Match.ID), "name": g.Match.Name, "deprecated": g.Match.Deprecated}
+		}
+		groups[i] = map[string]any{"name": g.Name, "match": match}
+	}
+	variants := make([]map[string]any, len(p.VariantReviews))
+	for i, v := range p.VariantReviews {
+		status := "new"
+		if v.Existing {
+			status = "existing"
+		}
+		variants[i] = map[string]any{"ref": v.Ref, "exercise": v.Exercise, "variation": v.Variation, "label": v.Label,
+			"status": status, "own_target": v.OwnTarget}
+	}
+	body, err := json.Marshal(map[string]any{
+		"kind": p.Kind, "name": p.Name, "includes_weights": p.IncludesWeights,
+		"counts": map[string]int{"exercises": p.Exercises, "variants": p.Variants, "supersets": p.Supersets, "items": p.Items},
+		"names": names, "groups": groups, "variants": variants,
+		"routine_name": p.RoutineName, "routine_name_taken": p.RoutineNameTaken,
+	})
+	var out api.ShareReview
+	if err == nil {
+		err = json.Unmarshal(body, &out)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.PreviewShare200JSONResponse(out), nil
+}
+
+func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObject) (api.ImportShareResponseObject, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, &store.ValidationError{Field: "body", Issue: "is required"}
+	}
+	b := req.Body
+	in := store.ShareImportInput{}
+	if in.Share, err = toStoreShare(b.Share); err != nil {
+		return nil, &store.RuleError{Status: 400, Code: "invalid_share", Message: "This share file isn't valid."}
+	}
+	if b.RoutineName != nil {
+		in.RoutineName = *b.RoutineName
+	}
+	if in.RoutineGroupID, err = parseOptID("routine_group_id", b.RoutineGroupId); err != nil {
+		return nil, err
+	}
+	in.SaveAsRoutine = b.SaveAsRoutine != nil && *b.SaveAsRoutine
+	if b.Resolutions != nil {
+		for _, r := range *b.Resolutions {
+			res := store.ImportResolution{Name: r.Name, Action: string(r.Action)}
+			if res.ExerciseID, err = parseOptID("resolutions", r.ExerciseId); err != nil {
+				return nil, err
+			}
+			in.Resolutions = append(in.Resolutions, res)
+		}
+	}
+	if b.VariationMap != nil {
+		for _, m := range *b.VariationMap {
+			ids, err := parseIDs("variation_map", []string{m.VariationId})
+			if err != nil {
+				return nil, err
+			}
+			in.VariationMap = append(in.VariationMap, store.ShareVariationMap{Exercise: m.Exercise, Variation: m.Variation, VariationID: ids[0]})
+		}
+	}
+	if b.Groups != nil {
+		for _, g := range *b.Groups {
+			a := store.ShareGroupAnswer{Name: g.Name, Create: g.Create != nil && *g.Create}
+			if a.MuscleGroupID, err = parseOptID("groups", g.MuscleGroupId); err != nil {
+				return nil, err
+			}
+			if a.MuscleGroupID != nil && a.Create {
+				return nil, &store.ValidationError{Field: "groups", Issue: fmt.Sprintf("%q can't be both picked and created", g.Name)}
+			}
+			in.Groups = append(in.Groups, a)
+		}
+	}
+	if b.Targets != nil {
+		for _, t := range *b.Targets {
+			a := store.ShareTargetAnswer{Ref: t.Ref, Weight: t.TargetWeight}
+			if t.TargetSeconds != nil {
+				v := int64(*t.TargetSeconds)
+				a.Seconds = &v
+			}
+			if t.StepWeights != nil {
+				a.StepWeights = append([]int64{}, (*t.StepWeights)...)
+			}
+			in.Targets = append(in.Targets, a)
+		}
+	}
+	r, err := store.ImportShare(ctx, s.data, uid, in)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ShareImportResult{ImportId: fmtID(r.ImportID), RoutineId: fmtIDp(r.RoutineID), ExerciseId: fmtIDp(r.ExerciseID)}
+	return api.ImportShare201JSONResponse(out), nil
+}
