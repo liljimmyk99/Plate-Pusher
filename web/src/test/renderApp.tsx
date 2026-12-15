@@ -20,7 +20,7 @@ export function renderApp({
   me = { ...testMe, onboarded: true },
   ui,
 }: {
-  path?: string;
+  path?: string | { pathname: string; state?: unknown };
   routes?: Record<string, FakeHandler | unknown>;
   me?: Schemas["Me"];
   ui?: ReactNode;

@@ -297,7 +297,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
   );
 }
 
-function Warnings({ name }: { name: ImportName }) {
+export function Warnings({ name }: { name: ImportName }) {
   if (name.warnings.length === 0) return null;
   return (
     <>
@@ -387,7 +387,7 @@ function MuscleGroupSelect({ name, value, onChange }: { name: string; value: str
 }
 
 /** A similar name: "in file ≈ existing", answered Same exercise or Different. */
-function SimilarChoice({ name, choice, onChange }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void }) {
+export function SimilarChoice({ name, choice, onChange, hideVariation }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void; hideVariation?: boolean }) {
   const picked = name.similar.find((e) => e.id === choice?.exerciseId) ?? name.similar[0];
   return (
     <div className="flex flex-col gap-3">
@@ -426,7 +426,7 @@ function SimilarChoice({ name, choice, onChange }: { name: ImportName; choice: C
             </SelectContent>
           </Select>
         )}
-        {choice?.action === "same" && <VariationSelect exercise={picked} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />}
+        {choice?.action === "same" && !hideVariation && <VariationSelect exercise={picked} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />}
         {choice?.action === "new" && (
           <MuscleGroupSelect name={name.name} value={choice.muscleGroupId} onChange={(muscleGroupId) => onChange({ action: "new", muscleGroupId })} />
         )}
@@ -442,7 +442,7 @@ function warningsFor(name: ImportName, exerciseId: string): ImportName["warnings
 }
 
 /** A name with no match: create it (muscle group) or map it to an existing exercise. */
-function NewChoice({ name, choice, onChange }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void }) {
+export function NewChoice({ name, choice, onChange, hideVariation }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void; hideVariation?: boolean }) {
   const exercises = useExercises();
   const mapped = exercises.data?.find((e) => e.id === choice?.exerciseId);
   return (
@@ -473,7 +473,7 @@ function NewChoice({ name, choice, onChange }: { name: ImportName; choice: Choic
             ))}
           </SelectContent>
         </Select>
-        {choice?.action === "same" && mapped && (
+        {choice?.action === "same" && mapped && !hideVariation && (
           <VariationSelect exercise={mapped} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />
         )}
       </div>

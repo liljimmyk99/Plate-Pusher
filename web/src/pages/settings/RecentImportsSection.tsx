@@ -52,7 +52,7 @@ export function RecentImportsSection() {
             <li key={i.id} aria-label={i.file_name} className="flex min-h-16 items-center gap-2 py-2">
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">{i.file_name}</span>
-                <span className="text-meta text-muted-foreground tabular-nums">{`${shortDate(i.created_at)} · ${workouts(i.workouts)}`}</span>
+                <span className="text-meta text-muted-foreground tabular-nums">{`${shortDate(i.created_at)}${i.format === "share" ? "" : ` · ${workouts(i.workouts)}`}`}</span>
               </span>
               <ImportStatusBadge status={i.status} />
               {undo(i)}
@@ -77,7 +77,7 @@ export function RecentImportsSection() {
               <TableRow key={i.id} aria-label={i.file_name}>
                 <TableCell className="tabular-nums">{shortDate(i.created_at)}</TableCell>
                 <TableCell className="font-semibold">{i.file_name}</TableCell>
-                <TableCell className="tabular-nums">{i.workouts}</TableCell>
+                <TableCell className="tabular-nums">{i.format === "share" ? "–" : i.workouts}</TableCell>
                 <TableCell>
                   <ImportStatusBadge status={i.status} />
                 </TableCell>

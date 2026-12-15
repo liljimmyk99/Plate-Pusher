@@ -1,0 +1,424 @@
+import { useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import {
+  ApiError,
+  errorMessage,
+  useImportShare,
+  useMuscleGroups,
+  usePreviewShare,
+  useRoutineGroups,
+  type ImportName,
+  type ShareFile,
+  type ShareImportRequest,
+  type ShareReview,
+} from "@/api";
+import { StackedLabel } from "@/components/FormField";
+import { ErrorAlert, LoadError } from "@/components/LoadError";
+import { LoadingSection } from "@/components/LoadingSection";
+import { SectionCard } from "@/components/SectionCard";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { parsePounds } from "@/lib/weight";
+import { shareLines } from "@/lib/share";
+import { toast } from "@/lib/toast";
+import { Page } from "../Page";
+import { GroupSelect } from "../routines/GroupSelect";
+import { buildResolutions, pendingNames, type Choice, type Choices } from "./choices";
+import { NewChoice, SimilarChoice, Warnings } from "./ImportReviewPage";
+
+type Answer = { kind: "create" } | { kind: "group"; id: string };
+
+/** The share the Import tab opened, passed in the router state (nothing is stored). */
+export function ShareReviewPage() {
+  const share = (useLocation().state as { share?: ShareFile } | null)?.share;
+  if (!share) {
+    return (
+      <Page title="Review share">
+        <p className="m-0 text-muted-foreground">There is no share to review. Paste it on the Import tab again.</p>
+        <Button asChild variant="outline" className="self-start">
+          <Link to="/import">Back to Import</Link>
+        </Button>
+      </Page>
+    );
+  }
+  return <ShareLoader share={share} />;
+}
+
+function ShareLoader({ share }: { share: ShareFile }) {
+  const preview = usePreviewShare(share);
+  if (preview.isPending) {
+    return (
+      <Page title="Review share">
+        <LoadingSection label="share" />
+      </Page>
+    );
+  }
+  if (preview.isError) {
+    return (
+      <Page title="Review share">
+        <LoadError message={errorMessage(preview.error)} onRetry={() => void preview.refetch()} />
+        <Button asChild variant="outline" className="self-start">
+          <Link to="/import">Back to Import</Link>
+        </Button>
+      </Page>
+    );
+  }
+  return <ShareForm share={share} review={preview.data} />;
+}
+
+const KIND_LABEL = { routine: "Shared routine", exercise: "Shared exercise", workout: "Shared workout" } as const;
+
+/** The exercise a name resolves to, once answered: its variations are what the file's variations map onto. */
+function resolved(n: ImportName, c: Choice | undefined, all: { id: string; name: string; variations: NonNullable<ImportName["exercise"]>["variations"] }[]) {
+  if (n.kind === "exact" || n.kind === "alias") return n.exercise;
+  if (c?.action !== "same") return null;
+  return n.similar.find((e) => e.id === c.exerciseId) ?? all.find((e) => e.id === c.exerciseId) ?? null;
+}
+
+function ShareForm({ share, review }: { share: ShareFile; review: ShareReview }) {
+  const navigate = useNavigate();
+  const importShare = useImportShare();
+  const groups = useMuscleGroups(true);
+  const routineGroups = useRoutineGroups();
+  const [choices, setChoices] = useState<Choices>({});
+  const [varMap, setVarMap] = useState<Record<string, string>>({}); // "exercise|variation" -> variation id
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [targets, setTargets] = useState<Record<string, string[]>>({});
+  const [name, setName] = useState<string | null>(null);
+  const [routineGroup, setRoutineGroup] = useState<string | null>(null);
+  const [saveWorkout, setSaveWorkout] = useState(false);
+
+  const isWorkout = share.kind === "workout";
+  const withRoutine = share.kind === "routine" || (isWorkout && saveWorkout);
+  const routineName = (name ?? review.routine_name).trim();
+  const set = (n: string, c: Choice) => setChoices((all) => ({ ...all, [n]: c }));
+
+  const pending = pendingNames(review.names, choices);
+  const similar = review.names.filter((n) => n.kind === "similar");
+  const created = review.names.filter((n) => n.kind === "new");
+  const matched = review.names.filter((n) => n.kind === "exact" || n.kind === "alias");
+
+  const unmatched = review.groups.filter((g) => !g.match);
+  const groupsPending = unmatched.filter((g) => !answers[g.name]);
+
+  const needTargets = !share.includes_weights;
+  const targetRows = review.variants.filter((v) => {
+    if (!needTargets || v.status !== "new") return false;
+    return share.exercises.find((e) => e.name === v.exercise)?.tracking === "weight_reps";
+  });
+  const targetsFor = (ref: string, count: number): number[] | null => {
+    const fields = targets[ref] ?? [];
+    const out = Array.from({ length: count }, (_, i) => parsePounds(fields[i] ?? ""));
+    return out.every((w) => w !== null) ? (out as number[]) : null;
+  };
+  const stepCount = (ref: string) => share.exercises.flatMap((e) => e.variations.flatMap((vn) => vn.variants)).find((x) => x.ref === ref)?.steps.length || 1;
+  const targetsPending = targetRows.filter((v) => !targetsFor(v.ref, stepCount(v.ref)));
+
+  const reason = isWorkout && !saveWorkout
+    ? "A shared workout is only a preview. Choose Save as routine to keep it."
+    : pending.length > 0
+      ? `${pending.length} exercise name${pending.length === 1 ? "" : "s"} still to answer.`
+      : groupsPending.length > 0
+        ? `Choose a muscle group for ${groupsPending.map((g) => g.name).join(", ")}.`
+        : targetsPending.length > 0
+          ? `Enter a target load for ${targetsPending.length} new variant${targetsPending.length === 1 ? "" : "s"}.`
+          : withRoutine && routineName === ""
+            ? "Name the routine."
+            : "";
+
+  const used = review.names.filter((n) => {
+    const c = choices[n.name];
+    return n.kind === "exact" || n.kind === "alias" || (n.kind === "similar" && c?.action === "same") || (n.kind === "new" && c?.action === "same");
+  }).length;
+  const newVariants = review.variants.filter((v) => v.status === "new").length;
+  const summary = `Creates ${withRoutine ? "1 routine, " : ""}${review.names.length - used} exercise${review.names.length - used === 1 ? "" : "s"} and ${newVariants} variant${newVariants === 1 ? "" : "s"}; uses ${used} of your exercises`;
+
+  function submit() {
+    const body: ShareImportRequest = {
+      share,
+      resolutions: buildResolutions(review.names, choices),
+      variation_map: Object.entries(varMap).map(([k, id]) => {
+        const [exercise, variation] = k.split("|");
+        return { exercise, variation, variation_id: id };
+      }),
+      groups: unmatched.map((g) => {
+        const a = answers[g.name]!;
+        return a.kind === "create" ? { name: g.name, create: true } : { name: g.name, muscle_group_id: a.id };
+      }),
+      targets: targetRows.map((v) => {
+        const ws = targetsFor(v.ref, stepCount(v.ref))!;
+        const ex = share.exercises.find((e) => e.name === v.exercise)!;
+        const isDrop = ex.variations.flatMap((vn) => vn.variants).find((x) => x.ref === v.ref)?.style === "drop";
+        return isDrop ? { ref: v.ref, step_weights: ws } : { ref: v.ref, target_weight: ws[0] };
+      }),
+    };
+    if (withRoutine) {
+      body.routine_name = routineName;
+      if (routineGroup) body.routine_group_id = routineGroup;
+    }
+    if (isWorkout) body.save_as_routine = true;
+    importShare.mutate(body, {
+      onSuccess: (r) => {
+        toast("Imported a copy.");
+        navigate(r.routine_id ? `/routines/${r.routine_id}` : r.exercise_id ? `/exercises/${r.exercise_id}` : "/import");
+      },
+    });
+  }
+
+  const err = importShare.error;
+  const errText =
+    err instanceof ApiError && err.code === "import_decisions_pending"
+      ? "Some names still need an answer. Answer them above and try again."
+      : err instanceof ApiError && err.code === "share_groups_pending"
+        ? "Some muscle groups still need an answer."
+        : err instanceof ApiError && err.code === "share_targets_pending"
+          ? "Some new variants still need a target load."
+          : err
+            ? errorMessage(err)
+            : "";
+
+  const allExercises = useMemo(() => review.names.flatMap((n) => (n.exercise ? [n.exercise] : n.similar)), [review.names]);
+
+  return (
+    <Page title={review.name} eyebrow={isWorkout ? "Shared workout · not in your history" : `${KIND_LABEL[review.kind]} · review`}>
+      <SectionCard title={KIND_LABEL[review.kind]} description={isWorkout && !saveWorkout ? "Read-only. Nothing is added to your history, PRs, streaks or goals." : undefined}>
+        <p className="m-0">{summary}</p>
+        {!share.includes_weights && <p className="m-0 text-meta text-muted-foreground">The sender left the weights out. Set a target for each new variant below.</p>}
+      </SectionCard>
+
+      {isWorkout && (
+        <SectionCard
+          title="Shared workout · not in your history"
+          action={
+            <div className="flex gap-2">
+              {!saveWorkout && <Button onClick={() => setSaveWorkout(true)}>Save as routine</Button>}
+              <Button variant="ghost" asChild>
+                <Link to="/import">Close</Link>
+              </Button>
+            </div>
+          }
+        >
+          <ol aria-label="Shared sets" className="m-0 flex list-none flex-col gap-1.5 p-0 tabular-nums">
+            {shareLines(share).slice(3).map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ol>
+        </SectionCard>
+      )}
+
+      {(!isWorkout || saveWorkout) && (
+        <>
+          {similar.length > 0 && (
+            <SectionCard title="Similar names · same exercise?" description={`${similar.filter((n) => pending.includes(n)).length} still to decide.`}>
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {similar.map((n) => (
+                  <li key={n.name} aria-label={n.name} className="rounded-lg border bg-background p-3">
+                    <SimilarChoice name={n} choice={choices[n.name]} onChange={(c) => set(n.name, c)} hideVariation />
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
+          {created.length > 0 && (
+            <SectionCard title="New exercises" description="Not in your library yet. Pick a muscle group to create each one, or match it to an exercise you already have.">
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {created.map((n) => (
+                  <li key={n.name} aria-label={n.name} className="rounded-lg border bg-background p-3">
+                    <NewChoice name={n} choice={choices[n.name]} onChange={(c) => set(n.name, c)} hideVariation />
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
+          {matched.length > 0 && (
+            <SectionCard title="Matched exercises" description="Found in your library by name or saved alias">
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {matched.map((n) => (
+                  <li key={n.name} aria-label={n.name} className="rounded-lg border bg-background px-3 py-2">
+                    <span className="font-medium">{n.name}</span>
+                    {n.exercise && n.exercise.name.toLowerCase() !== n.name.toLowerCase() && <span className="text-muted-foreground">{` → ${n.exercise.name}`}</span>}
+                    <Warnings name={n} />
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
+
+          <VariationMapping share={share} names={review.names} choices={choices} all={allExercises} value={varMap} onChange={setVarMap} />
+
+          {unmatched.length > 0 && (
+            <SectionCard title="Muscle groups" description="These groups aren't in your list. Pick one of yours, or create it.">
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {unmatched.map((g) => {
+                  const a = answers[g.name];
+                  return (
+                    <li key={g.name} aria-label={g.name} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
+                      <span className="min-w-0 flex-1 font-medium">{g.name}</span>
+                      <Select
+                        value={a ? (a.kind === "create" ? "__create__" : a.id) : ""}
+                        onValueChange={(v) => setAnswers({ ...answers, [g.name]: v === "__create__" ? { kind: "create" } : { kind: "group", id: v } })}
+                      >
+                        <SelectTrigger aria-label={`Muscle group for ${g.name}`} className="w-56">
+                          <SelectValue placeholder="Choose…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__create__">{`Create "${g.name}"`}</SelectItem>
+                          {(groups.data ?? []).map((mg) => (
+                            <SelectItem key={mg.id} value={mg.id}>
+                              {mg.deprecated ? `${mg.name} (deprecated)` : mg.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </li>
+                  );
+                })}
+              </ul>
+            </SectionCard>
+          )}
+
+          {review.variants.some((v) => v.status === "existing") && (
+            <SectionCard title="Variants you already have">
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {review.variants
+                  .filter((v) => v.status === "existing")
+                  .map((v) => (
+                    <li key={v.ref} className="text-sm">
+                      {`You have ${v.variation} ${v.label}${v.own_target ? ` ${v.own_target}` : ""}. Your target stays.`}
+                    </li>
+                  ))}
+              </ul>
+            </SectionCard>
+          )}
+
+          {targetRows.length > 0 && (
+            <SectionCard title="Target loads" description="The sender left weights out. Enter the target for each new variant.">
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {targetRows.map((v) => {
+                  const n = stepCount(v.ref);
+                  return (
+                    <li key={v.ref} aria-label={`${v.exercise} ${v.variation}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="font-medium">{`${v.exercise} · ${v.variation}`}</span>
+                        <span className="text-meta text-muted-foreground tabular-nums">{` ${v.label}`}</span>
+                      </span>
+                      {Array.from({ length: n }, (_, i) => (
+                        <Input
+                          key={i}
+                          aria-label={`Target weight for ${v.exercise}${n > 1 ? `, step ${i + 1}` : ""}`}
+                          inputMode="decimal"
+                          className="h-11 w-20 text-center font-semibold tabular-nums"
+                          value={targets[v.ref]?.[i] ?? ""}
+                          onChange={(e) => {
+                            const f = [...(targets[v.ref] ?? [])];
+                            f[i] = e.target.value;
+                            setTargets({ ...targets, [v.ref]: f });
+                          }}
+                        />
+                      ))}
+                      <span className="text-meta text-muted-foreground">lb</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </SectionCard>
+          )}
+
+          {withRoutine && (
+            <SectionCard title="Routine" description={review.routine_name_taken ? `You already have a routine with this name, so " (shared)" was added.` : undefined}>
+              <div className="flex flex-wrap gap-4">
+                <StackedLabel>
+                  Routine name
+                  <Input value={name ?? review.routine_name} maxLength={80} onChange={(e) => setName(e.target.value)} className="w-64" aria-invalid={routineName === "" ? true : undefined} />
+                </StackedLabel>
+                <GroupSelect groups={routineGroups.data ?? []} value={routineGroup} onChange={setRoutineGroup} />
+              </div>
+            </SectionCard>
+          )}
+        </>
+      )}
+
+      {errText && <ErrorAlert>{errText}</ErrorAlert>}
+      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
+        <Button onClick={submit} disabled={Boolean(reason) || importShare.isPending} aria-describedby={reason ? "share-blocked" : undefined}>
+          {importShare.isPending ? "Importing…" : "Import"}
+        </Button>
+        <Button variant="ghost" asChild>
+          <Link to="/import">Cancel</Link>
+        </Button>
+        {reason && (
+          <p id="share-blocked" className="m-0 text-meta text-muted-foreground">
+            {reason}
+          </p>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+const AUTO = "__auto__";
+
+/** A matched exercise uses the variation with the same name, else creates it; a row can pick another one. */
+function VariationMapping({
+  share,
+  names,
+  choices,
+  all,
+  value,
+  onChange,
+}: {
+  share: ShareFile;
+  names: ImportName[];
+  choices: Choices;
+  all: Parameters<typeof resolved>[2];
+  value: Record<string, string>;
+  onChange: (v: Record<string, string>) => void;
+}) {
+  const rows = share.exercises.flatMap((ex) => {
+    const n = names.find((x) => x.name === ex.name);
+    const target = n ? resolved(n, choices[n.name], all) : null;
+    if (!target) return [];
+    const own = target.variations.filter((v) => !v.archived);
+    return ex.variations.map((vn) => ({ key: `${ex.name}|${vn.name}`, ex: ex.name, vn: vn.name, own, target: target.name }));
+  });
+  if (rows.length === 0) return null;
+  return (
+    <SectionCard title="Variations" description="A variation with the same name is used, or created. Change a row to use one of yours instead.">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {rows.map((r) => {
+          const same = r.own.find((v) => v.name.toLowerCase() === r.vn.toLowerCase());
+          return (
+            <li key={r.key} aria-label={`${r.ex} ${r.vn}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
+              <span className="min-w-0 flex-1 font-medium">{`${r.ex} · ${r.vn}`}</span>
+              <Select
+                value={value[r.key] ?? AUTO}
+                onValueChange={(v) => {
+                  const next = { ...value };
+                  if (v === AUTO) delete next[r.key];
+                  else next[r.key] = v;
+                  onChange(next);
+                }}
+              >
+                <SelectTrigger aria-label={`Variation for ${r.ex} ${r.vn}`} className="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={AUTO}>{same ? `Your ${same.name}` : "New variation"}</SelectItem>
+                  {r.own.filter((v) => v !== same).map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {`Your ${v.name}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {!same && !value[r.key] && <Badge variant="planned">New</Badge>}
+            </li>
+          );
+        })}
+      </ul>
+    </SectionCard>
+  );
+}
+
