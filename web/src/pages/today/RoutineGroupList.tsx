@@ -2,6 +2,7 @@ import { Play } from "lucide-react";
 import { useState } from "react";
 import type { Routine, RoutineGroup } from "@/api";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { routineSections } from "./routinePicks";
 
 /**
@@ -16,6 +17,7 @@ export function RoutineGroupList({
   disabled = false,
   title,
   meta,
+  buttonClassName,
 }: {
   routines: Routine[];
   groups: RoutineGroup[];
@@ -25,6 +27,8 @@ export function RoutineGroupList({
   title?: string;
   /** A routine's secondary line, after its group name. */
   meta: (r: Routine) => string;
+  /** Extra classes for the Start and expander buttons (the phone sheet makes them 48px). */
+  buttonClassName?: string;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const toggle = (key: string) =>
@@ -60,6 +64,7 @@ export function RoutineGroupList({
                       variant={first ? "default" : "outline"}
                       disabled={disabled}
                       title={title}
+                      className={buttonClassName}
                       aria-label={`Start ${r.name}`}
                       onClick={() => onStart(r.id)}
                     >
@@ -72,7 +77,7 @@ export function RoutineGroupList({
             {s.rest.length > 0 && (
               <Button
                 variant="ghost"
-                className="-ml-2.5 mb-1.5 self-start px-2.5 text-muted-foreground hover:text-foreground"
+                className={cn("-ml-2.5 mb-1.5 self-start px-2.5 text-muted-foreground hover:text-foreground", buttonClassName)}
                 aria-expanded={expanded}
                 aria-label={expanded ? `Show less of ${name}` : `${s.rest.length} more ${s.rest.length === 1 ? "routine" : "routines"} in ${name}`}
                 onClick={() => toggle(key)}

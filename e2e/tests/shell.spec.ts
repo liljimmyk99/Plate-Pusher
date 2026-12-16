@@ -66,7 +66,8 @@ test("admins see Admin in the account menu", async ({ page }) => {
 
 test("on a phone there is a tab bar and a More screen @phone", async ({ signedIn: page }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link")).toHaveText(["Today", "Routines", "Start", "History", "More"]);
+  await expect(nav.getByRole("link")).toHaveText(["Today", "Routines", "History", "More"]);
+  await expect(nav.getByRole("button", { name: "Start" })).toBeVisible();
   await nav.getByRole("link", { name: "History" }).click();
   await expect(heading(page)).toHaveText("History");
 
