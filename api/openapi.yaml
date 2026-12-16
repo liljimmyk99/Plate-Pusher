@@ -49,6 +49,8 @@ security:
   - bearerAuth: []
 
 tags:
+  - name: shares
+    description: Portable share files for routines, exercises and finished workouts (copies, never links).
   - name: search
     description: One search over exercises, routines and finished workouts.
   - name: system
@@ -2511,6 +2513,123 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/routines/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/ShareWeights'
+    get:
+      tags: [shares]
+      operationId: getRoutineShare
+      summary: Build a share file for a routine
+      description: Read-only. The routine's items plus only the exercises, variations, variants and supersets they use. The routine group is not included.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/exercises/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/ShareWeights'
+    get:
+      tags: [shares]
+      operationId: getExerciseShare
+      summary: Build a share file for an exercise
+      description: Read-only. Every variation that isn't archived with its isolated variants. Superset variants and aliases are left out.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/workouts/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+      - $ref: '#/components/parameters/ShareWeights'
+    get:
+      tags: [shares]
+      operationId: getWorkoutShare
+      summary: Build a share file for a finished workout
+      description: |
+        Read-only. The entries marked done, with every set and segment, plus the exercises they use. Skipped entries are dropped and
+        swapped entries are shared as the substitute. The date is included; start and finish times are not.
+        A workout in progress is `409 workout_in_progress`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/shares/preview:
+    post:
+      tags: [shares]
+      operationId: previewShare
+      summary: Review a share file before importing it
+      description: |
+        Stateless and read-only: matches the file's exercise names against the caller's exercises and aliases (the same matching as
+        file imports), maps muscle groups and variations, and reports which variants the caller already has. Nothing is stored.
+        Every field is checked (`400 invalid_share` with a field path in `details`): the 1 MB body cap, at most 200 exercises and
+        500 variants, every `ref` resolving, at least two drop steps, the drop style only on `weight_reps` exercises, no negative weights.
+        Share contents are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareFile' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareReview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/shares/import:
+    post:
+      tags: [shares]
+      operationId: importShare
+      summary: Import a share file as a copy
+      description: |
+        Creates everything in one transaction and records it as an import with format `share`, so it can be undone from Settings → Data.
+        Needs an answer for every `similar` or `new` name (`409 import_decisions_pending`, names in `details`, `field` `resolutions`),
+        every unmatched muscle group (`409 share_groups_pending`) and a target load for each new variant when the file has no weights
+        (`409 share_targets_pending`). A variant the caller already has keeps their own target. A `workout` share is never written
+        to the history: without `save_as_routine` it is rejected (`400 invalid_request`); with it the routine is created from the logged
+        working weights.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareImportRequest' }
+      responses:
+        '201':
+          description: Imported.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2522,6 +2641,12 @@ components:
         The backend looks up its hash on every request.
 
   parameters:
+    ShareWeights:
+      name: weights
+      in: query
+      required: false
+      schema: { type: boolean, default: true }
+      description: 'false leaves every weight out of the share.'
     IdPath:
       name: id
       in: path
@@ -2672,6 +2797,9 @@ components:
                 - merge_load_mismatch
                 - backup_running
                 - backups_off
+                - invalid_share
+                - share_groups_pending
+                - share_targets_pending
             message:
               type: string
               description: Human-readable; safe to show. Never contains internals.
@@ -3872,7 +4000,7 @@ components:
       enum: [review, imported, undone]
     ImportFormat:
       type: string
-      enum: [markdown, xlsx, csv]
+      enum: [markdown, xlsx, csv, share]
     ImportSummary:
       type: object
       required: [id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created, skipped_rows]
@@ -4587,3 +4715,263 @@ components:
         aliases:
           type: array
           items: { type: string }
+    ShareWeight:
+      oneOf:
+        - $ref: '#/components/schemas/Weight'
+        - type: 'null'
+      description: Hundredths of a pound; null when the sender left weights out.
+    ShareStep:
+      type: object
+      required: [reps, to_failure, target_weight]
+      properties:
+        reps: { type: [integer, 'null'], minimum: 1, maximum: 999 }
+        to_failure: { type: boolean }
+        target_weight: { $ref: '#/components/schemas/ShareWeight' }
+    ShareVariant:
+      type: object
+      required: [ref, style, sets, reps, steps, to_failure, target_weight, target_seconds]
+      properties:
+        ref: { type: string, maxLength: 40, description: Local to the file. }
+        style: { $ref: '#/components/schemas/Style' }
+        sets: { type: integer, minimum: 1, maximum: 99 }
+        reps: { type: [integer, 'null'], minimum: 1, maximum: 999, description: 'Straight weight_reps only; null for failure.' }
+        steps:
+          type: array
+          description: Drop style only (at least two).
+          items: { $ref: '#/components/schemas/ShareStep' }
+        to_failure: { type: boolean }
+        target_weight: { $ref: '#/components/schemas/ShareWeight' }
+        target_seconds: { type: [integer, 'null'], minimum: 1, description: 'Timed variants only. Kept even when weights are left out; null for failure.' }
+    ShareVariation:
+      type: object
+      required: [name, notes, primary_group, secondary_groups, variants]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        primary_group: { type: [string, 'null'], description: 'Null: inherits the exercise''s groups.' }
+        secondary_groups:
+          type: array
+          items: { type: string }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/ShareVariant' }
+    ShareExercise:
+      type: object
+      required: [name, tracking, load, primary_group, secondary_groups, notes, variations]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        tracking: { $ref: '#/components/schemas/Tracking' }
+        load: { $ref: '#/components/schemas/Load' }
+        primary_group: { type: string }
+        secondary_groups:
+          type: array
+          items: { type: string }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        variations:
+          type: array
+          items: { $ref: '#/components/schemas/ShareVariation' }
+    ShareSuperset:
+      type: object
+      required: [ref, name, members]
+      properties:
+        ref: { type: string, maxLength: 40 }
+        name: { type: [string, 'null'] }
+        members:
+          type: array
+          minItems: 2
+          description: Variant refs, in order. Superset members are variants whose scheme belongs to this superset.
+          items: { type: string }
+    ShareRoutine:
+      type: object
+      required: [name, notes, items]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        items:
+          type: array
+          minItems: 1
+          description: A variant ref or a superset ref, in order.
+          items: { type: string }
+    ShareSegment:
+      type: object
+      required: [weight, reps, seconds, to_failure]
+      properties:
+        weight: { $ref: '#/components/schemas/ShareWeight' }
+        reps: { type: [integer, 'null'] }
+        seconds: { type: [integer, 'null'] }
+        to_failure: { type: boolean }
+    ShareSet:
+      type: object
+      required: [variant, round, segments]
+      properties:
+        variant: { type: string, description: The variant ref the set was done as. }
+        round: { type: [integer, 'null'], description: Superset rounds only. }
+        segments:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ShareSegment' }
+    ShareEntry:
+      type: object
+      required: [variant, superset, notes, sets]
+      description: Exactly one of `variant` and `superset` is set.
+      properties:
+        variant: { type: [string, 'null'] }
+        superset: { type: [string, 'null'] }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/ShareSet' }
+    ShareWorkout:
+      type: object
+      required: [routine_name, date, notes, entries]
+      properties:
+        routine_name: { type: [string, 'null'] }
+        date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/ShareEntry' }
+    ShareKind:
+      type: string
+      enum: [routine, exercise, workout]
+    ShareFile:
+      type: object
+      description: |
+        A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
+        `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+        except on timed variants) is null.
+      required: [format, version, kind, shared_at, includes_weights, exercises, supersets, routine, workout]
+      properties:
+        format: { type: string, enum: [plate-pusher-share] }
+        version: { type: integer, enum: [1] }
+        kind: { $ref: '#/components/schemas/ShareKind' }
+        shared_at: { $ref: '#/components/schemas/Timestamp' }
+        includes_weights: { type: boolean }
+        exercises:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/ShareExercise' }
+        supersets:
+          type: array
+          items: { $ref: '#/components/schemas/ShareSuperset' }
+        routine:
+          oneOf:
+            - $ref: '#/components/schemas/ShareRoutine'
+            - type: 'null'
+        workout:
+          oneOf:
+            - $ref: '#/components/schemas/ShareWorkout'
+            - type: 'null'
+    ShareGroupQuestion:
+      type: object
+      required: [name, match]
+      properties:
+        name: { type: string, description: The muscle group's name in the file. }
+        match:
+          description: The caller's group with that name (ignoring case); null when there is none and the answer is a question.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name, deprecated]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                name: { type: string }
+                deprecated: { type: boolean }
+    ShareVariantReview:
+      type: object
+      required: [ref, exercise, variation, label, status, own_target]
+      properties:
+        ref: { type: string }
+        exercise: { type: string, description: The exercise name in the file. }
+        variation: { type: string }
+        label: { type: string, description: 'Scheme, e.g. `3x10` or `10>8>6`.' }
+        status:
+          type: string
+          description: |
+            `existing`: the caller already has this variant (same variation, context, style and scheme) and keeps their own target.
+            `new`: will be created. Which of the two can change when a name or variation answer changes, so the client sends
+            the answers back to `shares/preview` or reads `own_target` only as a hint.
+          enum: [existing, new]
+        own_target:
+          description: The caller's target for an `existing` variant, as a short label (e.g. `@ 155`); null otherwise.
+          type: [string, 'null']
+    ShareReview:
+      type: object
+      required: [kind, name, includes_weights, counts, names, groups, variants, routine_name, routine_name_taken]
+      properties:
+        kind: { $ref: '#/components/schemas/ShareKind' }
+        name: { type: string, description: 'The routine, exercise or workout title.' }
+        includes_weights: { type: boolean }
+        counts:
+          type: object
+          required: [exercises, variants, supersets, items]
+          properties:
+            exercises: { type: integer, minimum: 0 }
+            variants: { type: integer, minimum: 0 }
+            supersets: { type: integer, minimum: 0 }
+            items: { type: integer, minimum: 0 }
+        names:
+          type: array
+          description: Every exercise name in the file and how it matched (same matching as file imports).
+          items: { $ref: '#/components/schemas/ImportName' }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/ShareGroupQuestion' }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/ShareVariantReview' }
+        routine_name: { type: string, description: 'Prefilled; " (shared)" is added when the name is taken.' }
+        routine_name_taken: { type: boolean }
+    ShareVariationMap:
+      type: object
+      description: Map a file variation onto a variation of the matched exercise (by id) instead of the one with the same name.
+      required: [exercise, variation, variation_id]
+      properties:
+        exercise: { type: string }
+        variation: { type: string }
+        variation_id: { $ref: '#/components/schemas/Id' }
+    ShareGroupAnswer:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        muscle_group_id: { $ref: '#/components/schemas/Id' }
+        create: { type: boolean, description: 'Create a group with this name.' }
+    ShareTarget:
+      type: object
+      description: The target load for a new variant (the file's own target is used when this is absent and the file has weights).
+      required: [ref]
+      properties:
+        ref: { type: string }
+        target_weight: { $ref: '#/components/schemas/Weight' }
+        target_seconds: { type: integer, minimum: 1 }
+        step_weights:
+          type: array
+          items: { $ref: '#/components/schemas/Weight' }
+    ShareImportRequest:
+      type: object
+      required: [share]
+      properties:
+        share: { $ref: '#/components/schemas/ShareFile' }
+        resolutions:
+          type: array
+          items: { $ref: '#/components/schemas/ImportResolution' }
+        variation_map:
+          type: array
+          items: { $ref: '#/components/schemas/ShareVariationMap' }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/ShareGroupAnswer' }
+        targets:
+          type: array
+          items: { $ref: '#/components/schemas/ShareTarget' }
+        routine_name: { type: string, minLength: 1, maxLength: 120 }
+        routine_group_id: { $ref: '#/components/schemas/Id' }
+        save_as_routine: { type: boolean, description: Workout shares only; required for them. }
+    ShareImportResult:
+      type: object
+      required: [import_id]
+      properties:
+        import_id: { $ref: '#/components/schemas/Id' }
+        routine_id: { $ref: '#/components/schemas/Id' }
+        exercise_id: { $ref: '#/components/schemas/Id' }
