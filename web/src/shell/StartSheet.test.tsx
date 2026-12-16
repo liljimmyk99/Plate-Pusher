@@ -44,7 +44,7 @@ describe("the Start sheet", () => {
     const { user } = render(routines);
     await user.click(await within(nav()).findByRole("button", { name: "Start" }));
     const dialog = await sheet();
-    expect(await within(dialog).findByText("Most overdue · No group · never done")).toBeInTheDocument();
+    expect((await within(dialog).findAllByRole("listitem"))[0]).toHaveTextContent("Most overdue · No group · never done");
     expect(within(dialog).getByText("Legs · last done 3 days ago")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Start Empty Workout" })).toBeInTheDocument();
   });
