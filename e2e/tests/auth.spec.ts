@@ -78,7 +78,7 @@ test("a user whose password an admin set must choose their own before anything e
   const account = createAccount("forced", { mustChange: true });
   await signIn(page, account, "/routines");
   await expect(page.getByRole("heading", { level: 1, name: "Choose a new password" })).toBeVisible();
-  await expect(page.getByRole("navigation")).toHaveCount(0); // no sidebar or anything else to reach
+  await expect(page.getByRole("navigation")).toHaveCount(0); // no dock, tab bar or anything else to reach
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Choose a new password" })).toBeVisible();
 
