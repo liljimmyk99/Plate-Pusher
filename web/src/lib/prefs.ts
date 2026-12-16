@@ -1,7 +1,7 @@
 /**
  * Per-device UI preferences, all under the one `prefs` localStorage key
  * (web/AGENTS.md, Rules): accent colour, weight step, keep-screen-awake,
- * sidebar state, last-opened chart. Never workout data. Every read and write
+ * last-opened chart. Never workout data. Every read and write
  * survives blocked or broken storage.
  */
 export const PREFS_KEY = "prefs";

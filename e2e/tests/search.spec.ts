@@ -120,8 +120,8 @@ test("search is usable at phone width @phone", async ({ signedIn: page, account 
   const { curl, incline } = await arrange(api);
   await api.dispose();
 
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("link", { name: "Search" }).click();
+  await page.getByRole("link", { name: "More" }).click();
+  await page.getByRole("link", { name: /^Search/ }).click();
   await expect(heading(page)).toHaveText("Search");
   await box(page).fill("incline curl");
   const variation = results(page, "Exercises").getByRole("link", { name: "Incline bench" });

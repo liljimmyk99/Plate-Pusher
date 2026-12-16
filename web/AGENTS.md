@@ -35,7 +35,7 @@ The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS
   --chart-1: #FF7A1A;  /* working weight */
   --chart-2: #60A5FA;  /* target, e1RM, reps */
   --chart-3: #FDBA74;  --chart-4: #1D4ED8;  --chart-5: #94A3B8;
-  --sidebar: #0D1015;  --sidebar-primary: #FF7A1A;  --sidebar-accent: #171B23;  --sidebar-border: #1C212B;
+  --sidebar: #0D1015;  --sidebar-accent: #171B23;  --sidebar-border: #1C212B;  /* deep surfaces: tab bar, sign-in, workout header */
   --font-sans: Inter, system-ui, sans-serif;
   --font-heading: "Space Grotesk", sans-serif;
   --font-mono: "JetBrains Mono", monospace;

@@ -2,7 +2,7 @@
  * The accent colour (root AGENTS.md §10, web/AGENTS.md "Accent colour"):
  * Orange (default), Blue, Green, Red or a custom 6-digit hex, kept per device
  * in localStorage under the one `prefs` key. It drives --primary, --chart-1
- * and the sidebar's primary, with black or white text picked by contrast.
+ *, with black or white text picked by contrast.
  *
  * Variables are set from script on document.documentElement (CSP: no inline
  * <style>). The Settings UI arrives in M1; this applies the saved choice.
@@ -58,8 +58,6 @@ export interface AccentVars {
   "--primary": string;
   "--primary-foreground": string;
   "--chart-1": string;
-  "--sidebar-primary": string;
-  "--sidebar-primary-foreground": string;
   "--info": string;
   "--ring": string;
   "--chart-2": string;
@@ -75,8 +73,6 @@ export function accentVars(accent: Accent): AccentVars {
     "--primary": hex,
     "--primary-foreground": fg,
     "--chart-1": hex,
-    "--sidebar-primary": hex,
-    "--sidebar-primary-foreground": fg,
     "--info": info,
     "--ring": info,
     "--chart-2": info,

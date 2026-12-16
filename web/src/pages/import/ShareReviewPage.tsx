@@ -341,7 +341,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
       )}
 
       {errText && <ErrorAlert>{errText}</ErrorAlert>}
-      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-(--nav-clearance) -mx-1 flex flex-wrap items-center gap-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
         <Button onClick={submit} disabled={Boolean(reason) || importShare.isPending} aria-describedby={reason ? "share-blocked" : undefined}>
           {importShare.isPending ? "Importing…" : "Import"}
         </Button>

@@ -57,7 +57,7 @@ describe("Search page", () => {
     await screen.findByText("Search your exercises, routines and workouts");
   });
 
-  it("follows the URL when the sidebar link clears it", async () => {
+  it("follows the URL when the Search link clears it", async () => {
     const { user } = render("/search?q=curl");
     await screen.findByRole("region", { name: "Exercises (1)" });
     await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Search" }));

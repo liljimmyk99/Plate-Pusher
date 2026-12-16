@@ -178,7 +178,7 @@ export function ExercisesPage() {
         <div
           role="region"
           aria-label="Merge selection"
-          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-lg"
+          className="sticky bottom-[calc(var(--nav-clearance)+0.5rem)] z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-lg"
         >
           <p className="m-0 mr-auto text-sm text-muted-foreground">
             {selected.length === 0 ? `Pick 2 or ${MAX_MERGE} exercises that are the same movement` : `${selected.length} of ${MAX_MERGE} selected`}
