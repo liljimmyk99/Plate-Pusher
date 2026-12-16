@@ -26,7 +26,7 @@ test("signs in with a username and password and lands on Today", async ({ page, 
   await submitSignIn(page, account.username.toUpperCase(), account.password);
   await expect(heading(page)).toHaveText("Today");
   await expect(page).toHaveTitle("Today · Plate Pusher");
-  await expect(profileButton(page)).toContainText("Member");
+  await expect(profileButton(page)).toBeVisible();
 
   // A reload keeps the session.
   await page.reload();

@@ -12,8 +12,7 @@
  *   2. Our own variables (alerts, links, drop-set and superset badges, ...).
  * Literal hex only (tokens.contrast.test.ts reads them), except where a value
  * must follow the accent colour, which src/theme/accent.ts sets at runtime
- * (--primary, --primary-foreground, --chart-1, --sidebar-primary,
- * --sidebar-primary-foreground, and the info colour for the Blue accent).
+ * (--primary, --primary-foreground, --chart-1, and the info colour for the Blue accent).
  */
 
 :root {
@@ -50,13 +49,8 @@
   --sidebar: #0d1015;
   --sidebar-foreground: #eceef2;
   --sidebar-muted-foreground: #a3abbc;
-  --sidebar-primary: #ff7a1a;
-  --sidebar-primary-foreground: #1a0b00;
   --sidebar-accent: #171b23;
-  --sidebar-accent-foreground: #eceef2;
   --sidebar-border: #1c212b;
-  --sidebar-ring: #60a5fa;
-  --sidebar-hover: #141821;
 
   /* 2. Plate Pusher */
   --brand: #ff7a1a; /* the logo ring; fixed, never the accent */

@@ -6,7 +6,6 @@ import { ApiProvider, createApiClient, meQueryKey, type Schemas } from "../api";
 import { AppRoutes } from "../App";
 import { createSession } from "../auth";
 import { SessionProvider } from "../auth/SessionProvider";
-import { PREFS_KEY } from "../lib/prefs";
 import { fakeAuth, testMe } from "../test/fakeAuth";
 import { initials } from "./me";
 
@@ -22,14 +21,18 @@ const admin: Schemas["Me"] = {
 
 const NAV_ORDER = ["Today", "Routines", "Exercises", "History", "Search", "Analytics", "Import"];
 
-function renderShell({ me = member, path = "/" }: { me?: Schemas["Me"]; path?: string } = {}) {
+function renderShell({ me = member, path = "/", inProgress = false }: { me?: Schemas["Me"]; path?: string; inProgress?: boolean } = {}) {
   const auth = fakeAuth("test-token");
   const session = createSession(auth);
   const api = createApiClient({
     baseUrl: "http://api.test",
     getToken: auth.getToken,
     onSessionError: session.end,
-    fetch: vi.fn(async () => Response.json(me)) as unknown as typeof fetch,
+    fetch: vi.fn(async (req: Request) =>
+      Response.json(
+        req.url.endsWith("/v1/workouts/current") ? { workout: inProgress ? { id: "w1", entries: [] } : null } : me,
+      ),
+    ) as unknown as typeof fetch,
   });
   // AuthGate has loaded /v1/me before the shell renders.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -44,12 +47,8 @@ function renderShell({ me = member, path = "/" }: { me?: Schemas["Me"]; path?: s
       </ApiProvider>
     </SessionProvider>
   );
-  let result = render(ui);
-  const remount = () => {
-    result.unmount();
-    result = render(ui);
-  };
-  return { auth, user: userEvent.setup(), remount };
+  render(ui);
+  return { auth, user: userEvent.setup() };
 }
 
 const nav = () => screen.getByRole("navigation", { name: "Main" });
@@ -65,7 +64,7 @@ async function openProfileMenu(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => localStorage.clear());
 
-describe("sidebar navigation", () => {
+describe("the dock", () => {
   it("lists the seven screens in order and lands on Today", () => {
     renderShell();
     const links = within(nav()).getAllByRole("link");
@@ -123,26 +122,6 @@ describe('the "/" shortcut', () => {
   });
 });
 
-describe("collapsing the sidebar", () => {
-  it("collapses by keyboard, keeps link names, and remembers the choice in prefs", async () => {
-    const { user, remount } = renderShell();
-    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-    toggle.focus();
-    await user.keyboard("{Enter}");
-
-    const expand = screen.getByRole("button", { name: "Expand sidebar" });
-    expect(expand).toHaveAttribute("aria-expanded", "false");
-    for (const name of NAV_ORDER) expect(within(nav()).getByRole("link", { name })).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toMatchObject({ sidebarCollapsed: true });
-
-    remount();
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
-    expect(document.cookie).toBe("");
-  });
-});
-
 describe("phone width", () => {
   const desktop = window.matchMedia;
   beforeEach(() => {
@@ -158,68 +137,53 @@ describe("phone width", () => {
     window.matchMedia = desktop;
   });
 
-  // The sheet hides the rest of the page from assistive tech while open, hence `hidden`.
-  const openButton = () => screen.getByRole("button", { name: "Open navigation", hidden: true });
+  const tabs = () => within(nav()).getAllByRole("link");
+  const tab = (name: string) => within(nav()).getByRole("link", { name });
 
-  it("opens the navigation in a sheet and closes it after picking a page", async () => {
-    const { user } = renderShell();
-    expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /collapse sidebar/i })).not.toBeInTheDocument();
-    expect(openButton()).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(openButton());
-    const sheet = await screen.findByRole("dialog", { name: "Navigation" });
-    expect(within(nav()).getAllByRole("link").map((link) => link.textContent)).toEqual(NAV_ORDER);
-    expect(within(sheet).getByRole("button", { name: /Account menu for sam/ })).toBeInTheDocument();
-
-    await user.click(within(nav()).getByRole("link", { name: "Import" }));
-    expect(heading()).toHaveTextContent("Import");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(heading()).toHaveFocus());
-  });
-
-  it("closes with Escape and returns focus to the menu button", async () => {
-    const { user } = renderShell();
-    await user.click(openButton());
-    await screen.findByRole("dialog", { name: "Navigation" });
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(openButton()).toHaveFocus());
-  });
-
-  it("goes back to Today from the logo in the top bar", async () => {
+  it("has a tab bar with Start in the middle, going to Today", async () => {
     const { user } = renderShell({ path: "/routines" });
-    expect(heading()).toHaveTextContent("Routines");
-    await user.click(screen.getByRole("link", { name: "Plate Pusher, go to Today" }));
+    expect(tabs().map((l) => l.textContent)).toEqual(["Today", "Routines", "Start", "History", "More"]);
+    expect(tab("Routines")).toHaveAttribute("aria-current", "page");
+    expect(tab("Start")).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: /^Account menu/ })).not.toBeInTheDocument();
+
+    await user.click(tab("Start"));
     expect(heading()).toHaveTextContent("Today");
     await waitFor(() => expect(heading()).toHaveFocus());
   });
 
-  it("opens the account menu from the avatar in the top bar", async () => {
-    const { user } = renderShell({ me: admin });
-    const avatar = screen.getByRole("button", { name: "Account menu for Alex Lee" });
-    expect(avatar).toHaveTextContent("AL");
-    expect(avatar).toHaveAttribute("aria-haspopup", "menu");
+  it("reads Resume and opens the workout while one is in progress", async () => {
+    renderShell({ inProgress: true });
+    expect(await within(nav()).findByRole("link", { name: "Resume" })).toHaveAttribute("href", "/workout");
+  });
 
-    await user.click(avatar);
-    const menu = await screen.findByRole("menu", { name: "Account" });
-    expect(within(menu).getByText("@alex · Admin")).toBeInTheDocument();
-    const items = within(menu).getAllByRole("menuitem").map((item) => item.textContent);
-    expect(items).toEqual(["Settings", "AdminAdmins only", "Sign out"]);
+  it("lists the other screens on More, which stays the active tab there", async () => {
+    const { user, auth } = renderShell({ path: "/more" });
+    const main = screen.getByRole("main");
+    const links = () => within(main).getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(links()).toEqual(["/exercises", "/search", "/analytics", "/import", "/settings"]);
 
-    await user.click(within(menu).getByRole("menuitem", { name: "Settings" }));
-    expect(heading()).toHaveTextContent("Settings");
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await user.click(within(main).getByRole("link", { name: /^Exercises/ }));
+    expect(heading()).toHaveTextContent("Exercises");
+    expect(tab("More")).toHaveAttribute("aria-current", "page");
+    expect(tab("Today")).not.toHaveAttribute("aria-current");
+
+    await user.click(tab("More"));
+    await user.click(screen.getByRole("button", { name: /^Sign out/ }));
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Admin on More to admins", () => {
+    renderShell({ me: admin, path: "/more" });
+    expect(screen.getByRole("link", { name: /^Admin/ })).toHaveAttribute("href", "/admin");
   });
 });
 
-describe("profile menu", () => {
-  it("shows the avatar, name and role, and the member's items (no Admin)", async () => {
+describe("account menu", () => {
+  it("shows the name and role, and the member's items (no Admin)", async () => {
     const { user } = renderShell();
     expect(profileButton()).toHaveAttribute("aria-haspopup", "menu");
     expect(profileButton()).toHaveAttribute("aria-expanded", "false");
-    expect(profileButton()).toHaveTextContent("sam");
-    expect(profileButton()).toHaveTextContent("Member");
 
     const menu = await openProfileMenu(user);
     expect(profileButton()).toHaveAttribute("aria-expanded", "true");
@@ -231,9 +195,7 @@ describe("profile menu", () => {
 
   it("offers Admin to admins", async () => {
     const { user } = renderShell({ me: admin });
-    expect(profileButton()).toHaveTextContent("Alex Lee");
     expect(profileButton().querySelector("[data-initials]")).toHaveAttribute("data-initials", "AL");
-    expect(profileButton()).toHaveTextContent("Admin");
     const menu = await openProfileMenu(user);
     expect(within(menu).getByText("@alex · Admin")).toBeInTheDocument();
 
@@ -262,7 +224,7 @@ describe("profile menu", () => {
     expect(heading()).toHaveTextContent("Settings");
   });
 
-  it("closes with Escape and returns focus to the profile button", async () => {
+  it("closes with Escape and returns focus to the avatar", async () => {
     const { user } = renderShell();
     await openProfileMenu(user);
     await user.keyboard("{Escape}");

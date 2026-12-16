@@ -26,7 +26,7 @@ export async function pageToken(page: Page): Promise<string> {
 
 export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 
-/** The profile button at the foot of the sidebar (or in the phone sheet). */
+/** The avatar button in the desktop dock, which opens the account menu. */
 export const profileButton = (page: Page) => page.getByRole("button", { name: /^Account menu for/ });
 
 /** Every test gets its own user, made with the real CLI, so tests never see each other's data. */

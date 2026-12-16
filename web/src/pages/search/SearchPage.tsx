@@ -35,7 +35,7 @@ export function SearchPage() {
     return () => clearTimeout(t);
   }, [text, q, setParams]);
 
-  // Back, forward or the sidebar link changes the URL's text.
+  // Back, forward or the Search link changes the URL's text.
   const [seenQ, setSeenQ] = useState(q);
   if (seenQ !== q) {
     setSeenQ(q);
