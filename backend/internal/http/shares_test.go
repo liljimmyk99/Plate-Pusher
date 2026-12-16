@@ -1,0 +1,526 @@
+package http
+
+import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
+)
+
+// shareFixture builds a routine in tokMember's library that holds every
+// kind of variant: straight, failure, drop, timed, bodyweight, assisted and a
+// superset. It returns the routine id.
+func shareFixture(t *testing.T, a *testAPI) string {
+	t.Helper()
+	tok := tokMember
+	variant := func(variation string, body map[string]any) api.Variant {
+		body["variation_id"] = variation
+		var v api.Variant
+		a.jsonCall("POST", "/v1/variants", tok, body, 201, &v)
+		return v
+	}
+	bench := newExercise(t, a, tok, "Bench Press", map[string]any{"notes": "Elbows tucked"})
+	var incline api.Variation
+	a.jsonCall("POST", "/v1/exercises/"+bench.Id+"/variations", tok, map[string]string{"name": "Incline"}, 201, &incline)
+	straight := variant(bench.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "reps": 10, "target_weight": 13500})
+	failure := variant(incline.Id, map[string]any{"style": "straight", "sets": 3, "to_failure": true, "target_weight": 10000})
+	drop := variant(incline.Id, map[string]any{"style": "drop", "sets": 1, "steps": []map[string]any{
+		{"reps": 10, "target_weight": 13500}, {"reps": 8, "target_weight": 11500}, {"reps": 6, "target_weight": 9500}}})
+	plank := newExercise(t, a, tok, "Plank", map[string]any{"tracking": "duration"})
+	timed := variant(plank.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "target_seconds": 60})
+	dip := newExercise(t, a, tok, "Dip", map[string]any{"load": "bodyweight"})
+	bw := variant(dip.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "reps": 8, "target_weight": 2500})
+	pull := newExercise(t, a, tok, "Pull-up", map[string]any{"load": "assisted"})
+	assisted := variant(pull.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "reps": 6, "target_weight": 5000})
+	curl := newExercise(t, a, tok, "Curl", nil)
+	push := newExercise(t, a, tok, "Pushdown", nil)
+	member := func(variation string, reps, w int) map[string]any {
+		return map[string]any{"scheme": map[string]any{"variation_id": variation, "style": "straight", "sets": 3, "reps": reps, "target_weight": w}}
+	}
+	var ss api.Superset
+	a.jsonCall("POST", "/v1/supersets", tok, map[string]any{"name": "Arms", "members": []any{
+		member(curl.Variations[0].Id, 12, 2500), member(push.Variations[0].Id, 12, 5000)}}, 201, &ss)
+	items := []any{}
+	for _, v := range []api.Variant{straight, failure, drop, timed, bw, assisted} {
+		items = append(items, map[string]any{"variant_id": v.Id})
+	}
+	items = append(items, map[string]any{"superset_id": ss.Id})
+	var r api.RoutineDetail
+	a.jsonCall("POST", "/v1/routines", tok, map[string]any{"name": "Push A", "items": items}, 201, &r)
+	return r.Id
+}
+
+// scrub drops ids and bookkeeping so two accounts' plans compare equal.
+func scrub(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			switch {
+			case k == "id" || strings.HasSuffix(k, "_id"), k == "created_at", k == "updated_at", k == "used_by", k == "last_done",
+				k == "sort_order", k == "suggested", k == "position":
+				delete(x, k)
+			default:
+				x[k] = scrub(val)
+			}
+		}
+	case []any:
+		for i := range x {
+			x[i] = scrub(x[i])
+		}
+	}
+	return v
+}
+
+func scrubbed(t *testing.T, a *testAPI, tok, path string) any {
+	t.Helper()
+	rec := a.call("GET", path, tok, "")
+	if rec.Code != 200 {
+		t.Fatalf("GET %s = %d %s", path, rec.Code, rec.Body)
+	}
+	var v any
+	json.Unmarshal(rec.Body.Bytes(), &v)
+	return scrub(v)
+}
+
+func shareBody(t *testing.T, a *testAPI, tok, path string) map[string]any {
+	t.Helper()
+	var m map[string]any
+	a.jsonCall("GET", path, tok, nil, 200, &m)
+	return m
+}
+
+// answers marks every name new, as a recipient with an empty library would.
+func newAnswers(t *testing.T, a *testAPI, tok string, share map[string]any) []any {
+	var out []any
+	for _, e := range share["exercises"].([]any) {
+		out = append(out, map[string]any{"name": e.(map[string]any)["name"], "action": "new"})
+	}
+	return out
+}
+
+func TestShareRoundTripGivesAnEqualPlan(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	share := shareBody(t, a, tokMember, "/v1/routines/"+rid+"/share")
+	if share["format"] != "plate-pusher-share" || share["kind"] != "routine" || share["workout"] != nil || share["includes_weights"] != true {
+		t.Fatalf("share = %v", share)
+	}
+	raw, _ := json.Marshal(share)
+	for _, bad := range []string{`"id"`, `"alias`, `"archived"`, `"group_id"`} {
+		if strings.Contains(string(raw), bad) {
+			t.Fatalf("share leaks %s: %s", bad, raw)
+		}
+	}
+	var rv api.ShareReview
+	a.jsonCall("POST", "/v1/shares/preview", tokAdmin, share, 200, &rv)
+	if rv.Kind != "routine" || rv.Name != "Push A" || rv.RoutineNameTaken || rv.Counts.Exercises != 6 || rv.Counts.Supersets != 1 || len(rv.Variants) != 8 {
+		t.Fatalf("review = %+v", rv)
+	}
+	for _, g := range rv.Groups {
+		if g.Match.IsNull() {
+			t.Fatalf("group %s unmatched", g.Name)
+		}
+	}
+	// Names to answer first, then the import.
+	wantError(t, a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": share})), 409, "import_decisions_pending")
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": newAnswers(t, a, tokAdmin, share)}, 201, &res)
+	if res.RoutineId == nil || res.ExerciseId != nil {
+		t.Fatalf("result = %+v", res)
+	}
+	want := scrubbed(t, a, tokMember, "/v1/routines/"+rid)
+	got := scrubbed(t, a, tokAdmin, "/v1/routines/"+*res.RoutineId)
+	if !reflect.DeepEqual(want, got) {
+		w, _ := json.MarshalIndent(want, "", " ")
+		g, _ := json.MarshalIndent(got, "", " ")
+		t.Fatalf("plans differ\nwant %s\ngot %s", w, g)
+	}
+	// The exercise came with its notes and variations.
+	var list api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokAdmin, nil, 200, &list)
+	if len(list.Items) != 6 {
+		t.Fatalf("exercises = %d", len(list.Items))
+	}
+
+	// The import is listed as a share and undo removes everything it made.
+	var imps api.ImportList
+	a.jsonCall("GET", "/v1/imports", tokAdmin, nil, 200, &imps)
+	if len(imps.Items) != 1 || imps.Items[0].Format != "share" || imps.Items[0].FileName != "Shared routine · Push A" || imps.Items[0].Status != "imported" {
+		t.Fatalf("imports = %+v", imps.Items)
+	}
+	var pv api.ImportUndoPreview
+	a.jsonCall("GET", "/v1/imports/"+res.ImportId+"/undo-preview", tokAdmin, nil, 200, &pv)
+	if len(pv.Routines) != 1 || len(pv.Exercises) != 6 {
+		t.Fatalf("undo preview = %+v", pv)
+	}
+	a.jsonCall("POST", "/v1/imports/"+res.ImportId+"/undo", tokAdmin, nil, 200, nil)
+	wantError(t, a.call("GET", "/v1/routines/"+*res.RoutineId, tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	a.jsonCall("GET", "/v1/exercises", tokAdmin, nil, 200, &list)
+	if len(list.Items) != 0 {
+		t.Fatalf("exercises after undo = %d", len(list.Items))
+	}
+	// The sender is untouched.
+	if !reflect.DeepEqual(want, scrubbed(t, a, tokMember, "/v1/routines/"+rid)) {
+		t.Fatal("the sender's plan changed")
+	}
+}
+
+func TestShareKeepsTheRecipientsOwnTarget(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	share := shareBody(t, a, tokMember, "/v1/routines/"+rid+"/share")
+	// The recipient already has Bench Press 3 x 10 at a different weight, and a routine named Push A.
+	bench := newExercise(t, a, tokAdmin, "bench press", nil)
+	var mine api.Variant
+	a.jsonCall("POST", "/v1/variants", tokAdmin, map[string]any{"variation_id": bench.Variations[0].Id, "style": "straight", "sets": 3, "reps": 10, "target_weight": 15500}, 201, &mine)
+	a.jsonCall("POST", "/v1/routines", tokAdmin, map[string]any{"name": "push a", "items": []any{map[string]any{"variant_id": mine.Id}}}, 201, nil)
+
+	var rv api.ShareReview
+	a.jsonCall("POST", "/v1/shares/preview", tokAdmin, share, 200, &rv)
+	if !rv.RoutineNameTaken || rv.RoutineName != "Push A (shared)" {
+		t.Fatalf("name = %q taken=%v", rv.RoutineName, rv.RoutineNameTaken)
+	}
+	var found bool
+	for _, v := range rv.Variants {
+		if v.Exercise == "Bench Press" && v.Variation == "Standard" {
+			found = true
+			if v.Status != "existing" || v.OwnTarget.MustGet() != "@ 155" || v.Label != "3x10" {
+				t.Fatalf("variant review = %+v", v)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no Bench Press variant in the review")
+	}
+	var answers []any
+	for _, n := range rv.Names {
+		if n.Kind == "new" {
+			answers = append(answers, map[string]any{"name": n.Name, "action": "new"})
+		}
+	}
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers}, 201, &res)
+	var v api.Variant
+	a.jsonCall("GET", "/v1/variants/"+mine.Id, tokAdmin, nil, 200, &v)
+	if v.TargetWeight.MustGet() != 15500 {
+		t.Fatalf("recipient target = %v", v.TargetWeight)
+	}
+	var r api.RoutineDetail
+	a.jsonCall("GET", "/v1/routines/"+*res.RoutineId, tokAdmin, nil, 200, &r)
+	if r.Name != "Push A (shared)" || r.Items[0].Variant.MustGet().Id != mine.Id {
+		t.Fatalf("routine = %+v", r)
+	}
+	// Undo keeps what was there before.
+	a.jsonCall("POST", "/v1/imports/"+res.ImportId+"/undo", tokAdmin, nil, 200, nil)
+	a.jsonCall("GET", "/v1/variants/"+mine.Id, tokAdmin, nil, 200, &v)
+}
+
+func TestShareWithoutWeightsAsksForTargets(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	share := shareBody(t, a, tokMember, "/v1/routines/"+rid+"/share?weights=false")
+	if share["includes_weights"] != false {
+		t.Fatal("weights not left out")
+	}
+	raw, _ := json.Marshal(share)
+	for _, w := range []string{"13500", "11500", "2500", "5000"} {
+		if strings.Contains(string(raw), w) {
+			t.Fatalf("a weight (%s) is in the file: %s", w, raw)
+		}
+	}
+	if !strings.Contains(string(raw), `"target_seconds":60`) {
+		t.Fatal("the timed target was dropped")
+	}
+	answers := newAnswers(t, a, tokAdmin, share)
+	rec := a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": share, "resolutions": answers}))
+	wantError(t, rec, 409, "share_targets_pending")
+	var e api.Error
+	json.Unmarshal(rec.Body.Bytes(), &e)
+	// Every weighted variant, but not the timed one.
+	if e.Error.Details == nil || len(*e.Error.Details) != 8-1 {
+		t.Fatalf("details = %+v", e.Error.Details)
+	}
+	// Nothing was created by the failed import.
+	var list api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokAdmin, nil, 200, &list)
+	var imps api.ImportList
+	a.jsonCall("GET", "/v1/imports", tokAdmin, nil, 200, &imps)
+	if len(list.Items) != 0 || len(imps.Items) != 0 {
+		t.Fatalf("left behind: %d exercises, %d imports", len(list.Items), len(imps.Items))
+	}
+	var targets []any
+	for _, d := range *e.Error.Details {
+		ref := d.Issue
+		tg := map[string]any{"ref": ref, "target_weight": 4500}
+		// The drop variant needs a weight per step.
+		for _, ex := range share["exercises"].([]any) {
+			for _, va := range ex.(map[string]any)["variations"].([]any) {
+				for _, v := range va.(map[string]any)["variants"].([]any) {
+					vm := v.(map[string]any)
+					if vm["ref"] == ref && vm["style"] == "drop" {
+						tg = map[string]any{"ref": ref, "step_weights": []int{3000, 2000, 1000}}
+					}
+				}
+			}
+		}
+		targets = append(targets, tg)
+	}
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers, "targets": targets}, 201, &res)
+	var r api.RoutineDetail
+	a.jsonCall("GET", "/v1/routines/"+*res.RoutineId, tokAdmin, nil, 200, &r)
+	if r.Items[0].Variant.MustGet().TargetWeight.MustGet() != 4500 || r.Items[3].Variant.MustGet().TargetSeconds.MustGet() != 60 {
+		t.Fatalf("targets = %+v", r.Items)
+	}
+}
+
+func TestShareExerciseAndMuscleGroups(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	_ = rid
+	var list api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &list)
+	var benchID string
+	for _, e := range list.Items {
+		if e.Name == "Bench Press" {
+			benchID = e.Id
+		}
+	}
+	// Archived variations and the superset variants stay out of an exercise share.
+	share := shareBody(t, a, tokMember, "/v1/exercises/"+benchID+"/share")
+	if share["kind"] != "exercise" || share["routine"] != nil || len(share["supersets"].([]any)) != 0 || len(share["exercises"].([]any)) != 1 {
+		t.Fatalf("share = %v", share)
+	}
+	// A group the recipient doesn't have is a question.
+	share["exercises"].([]any)[0].(map[string]any)["primary_group"] = "Forearms"
+	var rv api.ShareReview
+	a.jsonCall("POST", "/v1/shares/preview", tokAdmin, share, 200, &rv)
+	var unmatched int
+	for _, g := range rv.Groups {
+		if g.Match.IsNull() {
+			unmatched++
+		}
+	}
+	if unmatched != 1 {
+		t.Fatalf("groups = %+v", rv.Groups)
+	}
+	answers := []any{map[string]any{"name": "Bench Press", "action": "new"}}
+	rec := a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": share, "resolutions": answers}))
+	wantError(t, rec, 409, "share_groups_pending")
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers,
+		"groups": []any{map[string]any{"name": "Forearms", "create": true}}}, 201, &res)
+	if res.ExerciseId == nil || res.RoutineId != nil {
+		t.Fatalf("result = %+v", res)
+	}
+	var ex api.Exercise
+	a.jsonCall("GET", "/v1/exercises/"+*res.ExerciseId, tokAdmin, nil, 200, &ex)
+	if ex.Name != "Bench Press" || len(ex.Variations) != 2 || ex.Notes.MustGet() != "Elbows tucked" {
+		t.Fatalf("exercise = %+v", ex)
+	}
+	var groups api.MuscleGroupList
+	a.jsonCall("GET", "/v1/muscle-groups", tokAdmin, nil, 200, &groups)
+	var made bool
+	for _, g := range groups.Items {
+		made = made || g.Name == "Forearms"
+	}
+	if !made {
+		t.Fatal("the group was not created")
+	}
+	// Importing again matches the exercise and variants: nothing new.
+	var again api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share}, 201, &again)
+	if *again.ExerciseId != *res.ExerciseId {
+		t.Fatal("a second import made another exercise")
+	}
+}
+
+func TestShareTenancy(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	wantError(t, a.call("GET", "/v1/routines/"+rid+"/share", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("GET", "/v1/exercises/1/share", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("GET", "/v1/workouts/1/share", tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("GET", "/v1/routines/"+rid+"/share", "", ""), 401, api.ErrorErrorCodeUnauthenticated)
+	wantError(t, a.call("POST", "/v1/shares/preview", "", "{}"), 401, api.ErrorErrorCodeUnauthenticated)
+}
+
+func TestWorkoutShareIsReadOnlyAndBecomesARoutine(t *testing.T) {
+	a := newTestAPI(t)
+	v, r := newRoutineWithVariant(t, a, tokMember, "Curl")
+	extra := newExercise(t, a, tokMember, "Row", nil)
+	var rowV api.Variant
+	a.jsonCall("POST", "/v1/variants", tokMember, map[string]any{"variation_id": extra.Variations[0].Id, "style": "straight", "sets": 3, "reps": 10, "target_weight": 7000}, 201, &rowV)
+	a.jsonCall("PUT", "/v1/routines/"+r.Id+"/items", tokMember, map[string]any{"items": []any{map[string]any{"variant_id": v.Id}, map[string]any{"variant_id": rowV.Id}}}, 200, &r)
+	var w api.Workout
+	a.jsonCall("POST", "/v1/workouts", tokMember, map[string]any{"routine_id": r.Id, "date": "2026-11-28"}, 201, &w)
+	wantError(t, a.call("GET", "/v1/workouts/"+w.Id+"/share", tokMember, ""), 409, "workout_in_progress")
+	// The first entry: heavier than planned. The second is skipped.
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/entries/"+w.Entries[0].Id+"/sets/expand", tokMember, map[string]any{"shorthand": "3x10 @115"}, 201, nil)
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/entries/"+w.Entries[0].Id+"/sets/expand", tokMember, map[string]any{"shorthand": "1x8 @135"}, 201, nil)
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/entries/"+w.Entries[1].Id+"/skip", tokMember, nil, 200, nil)
+	a.jsonCall("POST", "/v1/workouts/"+w.Id+"/finish", tokMember, nil, 200, nil)
+
+	share := shareBody(t, a, tokMember, "/v1/workouts/"+w.Id+"/share")
+	wk := share["workout"].(map[string]any)
+	if share["kind"] != "workout" || share["routine"] != nil || wk["date"] != "2026-11-28" || len(wk["entries"].([]any)) != 1 || len(share["exercises"].([]any)) != 1 {
+		t.Fatalf("share = %v", share)
+	}
+	if _, has := wk["started_at"]; has {
+		t.Fatal("times are shared")
+	}
+	answers := newAnswers(t, a, tokAdmin, share)
+	// A workout is never written to the recipient's history, and needs save_as_routine.
+	wantError(t, a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": share, "resolutions": answers})), 400, api.ErrorErrorCodeInvalidRequest)
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers, "save_as_routine": true, "routine_name": "Saved"}, 201, &res)
+	var rr api.RoutineDetail
+	a.jsonCall("GET", "/v1/routines/"+*res.RoutineId, tokAdmin, nil, 200, &rr)
+	// The target is the heaviest logged weight (135), not the sender's plan (95).
+	if rr.Name != "Saved" || len(rr.Items) != 1 || rr.Items[0].Variant.MustGet().TargetWeight.MustGet() != 13500 {
+		t.Fatalf("routine = %+v", rr)
+	}
+	var page api.WorkoutPage
+	a.jsonCall("GET", "/v1/workouts", tokAdmin, nil, 200, &page)
+	var cur api.CurrentWorkout
+	a.jsonCall("GET", "/v1/workouts/current", tokAdmin, nil, 200, &cur)
+	if len(page.Items) != 0 || !cur.Workout.IsNull() {
+		t.Fatalf("a workout was written: %+v", page.Items)
+	}
+	// Undo takes the routine and the exercise away.
+	a.jsonCall("POST", "/v1/imports/"+res.ImportId+"/undo", tokAdmin, nil, 200, nil)
+	wantError(t, a.call("GET", "/v1/routines/"+*res.RoutineId, tokAdmin, ""), 404, api.ErrorErrorCodeNotFound)
+}
+
+func TestShareValidation(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	base := func() map[string]any { return shareBody(t, a, tokMember, "/v1/routines/"+rid+"/share") }
+	variantOf := func(m map[string]any, style string) map[string]any {
+		for _, ex := range m["exercises"].([]any) {
+			for _, va := range ex.(map[string]any)["variations"].([]any) {
+				for _, v := range va.(map[string]any)["variants"].([]any) {
+					if v.(map[string]any)["style"] == style {
+						return v.(map[string]any)
+					}
+				}
+			}
+		}
+		t.Fatal("no " + style)
+		return nil
+	}
+	exOf := func(m map[string]any, name string) map[string]any {
+		for _, ex := range m["exercises"].([]any) {
+			if ex.(map[string]any)["name"] == name {
+				return ex.(map[string]any)
+			}
+		}
+		t.Fatal("no " + name)
+		return nil
+	}
+	cases := []struct {
+		name  string
+		edit  func(m map[string]any)
+		field string
+	}{
+		{"wrong format", func(m map[string]any) { m["format"] = "other" }, "format"},
+		{"newer version", func(m map[string]any) { m["version"] = 2 }, "version"},
+		{"bad kind", func(m map[string]any) { m["kind"] = "team" }, "kind"},
+		{"no exercises", func(m map[string]any) { m["exercises"] = []any{} }, "exercises"},
+		{"negative weight", func(m map[string]any) { variantOf(m, "straight")["target_weight"] = -5 }, "target_weight"},
+		{"one drop step", func(m map[string]any) {
+			v := variantOf(m, "drop")
+			v["steps"] = v["steps"].([]any)[:1]
+		}, "steps"},
+		{"drop on a timed exercise", func(m map[string]any) {
+			e := exOf(m, "Plank")
+			v := e["variations"].([]any)[0].(map[string]any)["variants"].([]any)[0].(map[string]any)
+			v["style"] = "drop"
+			v["steps"] = []any{map[string]any{"reps": 5, "to_failure": false, "target_weight": 1}, map[string]any{"reps": 4, "to_failure": false, "target_weight": 1}}
+			v["target_seconds"] = nil
+		}, "style"},
+		{"timed with a weight", func(m map[string]any) {
+			exOf(m, "Plank")["variations"].([]any)[0].(map[string]any)["variants"].([]any)[0].(map[string]any)["target_weight"] = 100
+		}, "target_weight"},
+		{"assisted and timed", func(m map[string]any) { exOf(m, "Plank")["load"] = "assisted" }, "load"},
+		{"unknown routine item", func(m map[string]any) { m["routine"].(map[string]any)["items"] = []any{"nope"} }, "routine.items[0]"},
+		{"no routine items", func(m map[string]any) { m["routine"].(map[string]any)["items"] = []any{} }, "routine.items"},
+		{"superset member as an item", func(m map[string]any) {
+			m["routine"].(map[string]any)["items"] = []any{m["supersets"].([]any)[0].(map[string]any)["members"].([]any)[0]}
+		}, "routine.items[0]"},
+		{"superset member missing", func(m map[string]any) { m["supersets"].([]any)[0].(map[string]any)["members"] = []any{"v1", "zz"} }, "supersets[0].members[1]"},
+		{"superset too small", func(m map[string]any) { m["supersets"].([]any)[0].(map[string]any)["members"] = []any{"v1"} }, "supersets[0].members"},
+		{"duplicate ref", func(m map[string]any) {
+			vs := exOf(m, "Bench Press")["variations"].([]any)[0].(map[string]any)["variants"].([]any)
+			vs[0].(map[string]any)["ref"] = "v2"
+			exOf(m, "Dip")["variations"].([]any)[0].(map[string]any)["variants"].([]any)[0].(map[string]any)["ref"] = "v2"
+		}, "ref"},
+		{"weight with weights off", func(m map[string]any) { m["includes_weights"] = false }, "target_weight"},
+		{"missing weight", func(m map[string]any) { variantOf(m, "straight")["target_weight"] = nil }, "target_weight"},
+		{"workout set on routine", func(m map[string]any) { m["workout"] = map[string]any{} }, "workout"},
+		{"routine kind without routine", func(m map[string]any) { m["routine"] = nil }, "routine"},
+		{"too many exercises", func(m map[string]any) {
+			e := m["exercises"].([]any)
+			for i := 0; len(e) <= 200; i++ {
+				c := map[string]any{"name": "X" + strings.Repeat("a", i%5) + string(rune('A'+i%26)) + string(rune('a'+i/26)), "tracking": "weight_reps", "load": "weighted",
+					"primary_group": "Legs", "secondary_groups": []any{}, "notes": nil, "variations": []any{map[string]any{"name": "S", "notes": nil, "primary_group": nil, "secondary_groups": []any{}, "variants": []any{}}}}
+				e = append(e, c)
+			}
+			m["exercises"] = e
+		}, "exercises"},
+	}
+	for _, c := range cases {
+		m := base()
+		c.edit(m)
+		for _, path := range []string{"/v1/shares/preview", "/v1/shares/import"} {
+			rec := a.call("POST", path, tokAdmin, jsonOf(t, map[string]any{"share": m}))
+			if path == "/v1/shares/preview" {
+				rec = a.call("POST", path, tokAdmin, jsonOf(t, m))
+			}
+			if rec.Code != 400 {
+				t.Fatalf("%s %s = %d %s", c.name, path, rec.Code, rec.Body)
+			}
+			var e api.Error
+			json.Unmarshal(rec.Body.Bytes(), &e)
+			if e.Error.Code != "invalid_share" || e.Error.Details == nil || len(*e.Error.Details) == 0 || !strings.Contains((*e.Error.Details)[0].Field, c.field) {
+				t.Fatalf("%s %s = %s, want invalid_share at %s", c.name, path, rec.Body, c.field)
+			}
+		}
+	}
+	// A body over 1 MB is refused before it is read.
+	big := base()
+	big["pad"] = strings.Repeat("x", 1<<20)
+	if rec := a.call("POST", "/v1/shares/preview", tokAdmin, jsonOf(t, big)); rec.Code != 413 {
+		t.Fatalf("big body = %d", rec.Code)
+	}
+}
+
+// A share's contents (names, notes, weights) and the caller's token never
+// reach the logs, through build, preview, import and a rejected file.
+func TestShareContentsNeverReachLogs(t *testing.T) {
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	a := newTestAPI(t)
+	e := newExercise(t, a, tokMember, "Qzmarker Press", map[string]any{"notes": "Vxnote"})
+	var v api.Variant
+	a.jsonCall("POST", "/v1/variants", tokMember, map[string]any{"variation_id": e.Variations[0].Id, "style": "straight", "sets": 3, "reps": 10, "target_weight": 98750}, 201, &v)
+	var r api.RoutineDetail
+	a.jsonCall("POST", "/v1/routines", tokMember, map[string]any{"name": "Wkroutine", "items": []any{map[string]any{"variant_id": v.Id}}}, 201, &r)
+	share := shareBody(t, a, tokMember, "/v1/routines/"+r.Id+"/share")
+	a.jsonCall("POST", "/v1/shares/preview", tokAdmin, share, 200, nil)
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": newAnswers(t, a, tokAdmin, share)}, 201, nil)
+	share["version"] = 9
+	wantError(t, a.call("POST", "/v1/shares/preview", tokAdmin, jsonOf(t, share)), 400, "invalid_share")
+	for _, m := range []string{"Qzmarker", "Vxnote", "98750", "Wkroutine", tokMember, tokAdmin} {
+		if bytes.Contains(logs.Bytes(), []byte(m)) {
+			t.Fatalf("logs contain %q: %s", m, logs.String())
+		}
+	}
+}

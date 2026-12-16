@@ -914,6 +914,21 @@ func (w *importWriter) saveRoutine(name string, r SaveRoutine) (int64, error) {
 	return 1, link(id, name)
 }
 
+// findSupersetID is the superset whose members' variation, style and scheme
+// (in order) read as sig, or sql.ErrNoRows.
+func findSupersetID(ctx context.Context, tx queryer, userID int64, sig string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT s.id FROM supersets s
+		  WHERE s.user_id = ?
+		    AND (SELECT group_concat(k, '|') FROM (
+		           SELECT v.variation_id || ':' || v.style || ':' || v.scheme_key AS k
+		             FROM superset_members m JOIN variants v ON v.id = m.variant_id
+		            WHERE m.superset_id = s.id ORDER BY m.position)) = ?
+		  ORDER BY s.archived, s.id LIMIT 1`, userID, sig).Scan(&id)
+	return id, err
+}
+
 // supersetFor finds the superset with exactly these members (same variation,
 // style and scheme, in order) or creates it.
 func (w *importWriter) supersetFor(plans []memberPlan) (supersetTarget, error) {
@@ -925,15 +940,7 @@ func (w *importWriter) supersetFor(plans []memberPlan) (supersetTarget, error) {
 	if st, ok := w.supersets[sig]; ok {
 		return st, nil
 	}
-	var id int64
-	err := w.tx.QueryRowContext(w.ctx,
-		`SELECT s.id FROM supersets s
-		  WHERE s.user_id = ?
-		    AND (SELECT group_concat(k, '|') FROM (
-		           SELECT v.variation_id || ':' || v.style || ':' || v.scheme_key AS k
-		             FROM superset_members m JOIN variants v ON v.id = m.variant_id
-		            WHERE m.superset_id = s.id ORDER BY m.position)) = ?
-		  ORDER BY s.archived, s.id LIMIT 1`, w.userID, sig).Scan(&id)
+	id, err := findSupersetID(w.ctx, w.tx, w.userID, sig)
 	created := false
 	if errors.Is(err, sql.ErrNoRows) {
 		res, err := w.tx.ExecContext(w.ctx, `INSERT INTO supersets (user_id) VALUES (?)`, w.userID)

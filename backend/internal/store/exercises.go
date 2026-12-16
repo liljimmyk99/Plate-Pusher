@@ -49,6 +49,8 @@ type NewExercise struct {
 	Load               string // default weighted
 	Notes              *string
 	FirstVariationName string // default "Standard"
+	// KeepGroups lets a deprecated group be used (a share import matched one).
+	KeepGroups map[int64]bool
 }
 
 // ExercisePatch changes only the fields that are set.
@@ -299,7 +301,7 @@ func createExerciseTx(ctx context.Context, tx *sql.Tx, userID int64, n NewExerci
 	if err != nil {
 		return 0, err
 	}
-	if err := checkGroups(ctx, tx, userID, n.PrimaryGroupID, n.SecondaryGroupIDs, nil); err != nil {
+	if err := checkGroups(ctx, tx, userID, n.PrimaryGroupID, n.SecondaryGroupIDs, n.KeepGroups); err != nil {
 		return 0, err
 	}
 	res, err := tx.ExecContext(ctx,
