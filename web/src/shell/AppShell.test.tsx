@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ApiProvider, createApiClient, meQueryKey, type Schemas } from "../api";
@@ -140,16 +140,12 @@ describe("phone width", () => {
   const tabs = () => within(nav()).getAllByRole("link");
   const tab = (name: string) => within(nav()).getByRole("link", { name });
 
-  it("has a tab bar with Start in the middle, going to Today", async () => {
-    const { user } = renderShell({ path: "/routines" });
-    expect(tabs().map((l) => l.textContent)).toEqual(["Today", "Routines", "Start", "History", "More"]);
+  it("has a tab bar with Start in the middle, opening the Start sheet", () => {
+    renderShell({ path: "/routines" });
+    expect(tabs().map((l) => l.textContent)).toEqual(["Today", "Routines", "History", "More"]);
+    expect(within(nav()).getByRole("button", { name: "Start" })).toHaveAttribute("aria-haspopup", "dialog");
     expect(tab("Routines")).toHaveAttribute("aria-current", "page");
-    expect(tab("Start")).toHaveAttribute("href", "/");
     expect(screen.queryByRole("button", { name: /^Account menu/ })).not.toBeInTheDocument();
-
-    await user.click(tab("Start"));
-    expect(heading()).toHaveTextContent("Today");
-    await waitFor(() => expect(heading()).toHaveFocus());
   });
 
   it("reads Resume and opens the workout while one is in progress", async () => {
