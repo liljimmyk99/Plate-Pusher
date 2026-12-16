@@ -51,7 +51,9 @@ export function RoutineGroupList({
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-sm font-semibold">{r.name}</span>
                       <span className="text-meta text-muted-foreground">
-                        {[first && "Most overdue", name, meta(r)].filter(Boolean).join(" · ")}
+                        {/* The filled Start button already marks it; screen readers still hear it. */}
+                        {first && <span className="sr-only">Most overdue · </span>}
+                        {[name, meta(r)].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     <Button
@@ -70,7 +72,7 @@ export function RoutineGroupList({
             {s.rest.length > 0 && (
               <Button
                 variant="ghost"
-                className="mb-1.5 w-full text-muted-foreground"
+                className="-ml-2.5 mb-1.5 self-start px-2.5 text-muted-foreground hover:text-foreground"
                 aria-expanded={expanded}
                 aria-label={expanded ? `Show less of ${name}` : `${s.rest.length} more ${s.rest.length === 1 ? "routine" : "routines"} in ${name}`}
                 onClick={() => toggle(key)}

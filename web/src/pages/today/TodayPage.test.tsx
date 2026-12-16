@@ -51,11 +51,11 @@ describe("Today", () => {
     ]);
     const legs = await screen.findByRole("list", { name: "Legs" });
     expect(within(legs).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(legs).getByText("Most overdue · Legs · 1 item · never done")).toBeInTheDocument();
+    expect(within(legs).getByRole("listitem")).toHaveTextContent("Most overdue · Legs · 1 item · never done");
     // Only the very first row is highlighted.
     const starts = screen.getAllByRole("button", { name: /^Start (Legs|Loose)/ });
     expect(starts.map((b) => b.getAttribute("aria-label"))).toEqual(["Start Legs B", "Start Loose"]);
-    expect(screen.getAllByText(/^Most overdue/)).toHaveLength(1);
+    expect(screen.getAllByText("Most overdue ·")).toHaveLength(1);
     expect(starts[0].className).toContain("bg-primary");
     expect(starts[1].className).not.toContain("bg-primary");
     await user.click(starts[0]);
