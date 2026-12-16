@@ -53,7 +53,7 @@ The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS
 - **Durations** are integer seconds, shown as `45s` or `1:30`.
 - **Dates** are `YYYY-MM-DD` from `src/lib/dates.ts`. A new workout's date is the device's **local** date; never derive it from `toISOString()`.
 - **Shorthand** is parsed by the API (`sets:expand`), not in the browser, so there is one parser.
-- **Online-only in v1:** no workout data in localStorage or IndexedDB. A set that fails to save stays visible with an error and a Retry button. **UI preferences** may be stored locally, under one `prefs` key: accent colour, weight step, keep-screen-awake, sidebar state, last-opened chart.
+- **Online-only in v1:** no workout data in localStorage or IndexedDB. A set that fails to save stays visible with an error and a Retry button. **UI preferences** may be stored locally, under one `prefs` key: accent colour, weight step, keep-screen-awake, last-opened chart.
 - Keep server state in TanStack Query, not copied into component state.
 - **Content-Security-Policy** (set by the host reverse proxy; its site block lives in `/deploy`): no inline scripts or `<style>` elements, no `eval`. Loading from a new origin means updating the policy in the same change.
 - **Responsive grids:** card and stat grids use auto-fit columns (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4` or `repeat(auto-fit, minmax(200px, 1fr))`), never a fixed column count that squeezes text at phone width. Chip rows that can overflow scroll sideways.
@@ -61,14 +61,14 @@ The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS
 
 ## Layout and navigation
 
-- **Desktop-first** shell: a sidebar with **Today, Routines, Exercises, History, Search, Analytics, Import**, and at the bottom a **profile button** (avatar with initials, display name, role, chevron). It opens a menu above it with the name and @username, **Settings**, **Admin** (admins only) and **Sign out**. On the Settings page the profile button shows as active. The sidebar becomes a sheet below 768px.
-- **The workout screen is phone-first** and full-screen on phones (no sidebar).
+- **Desktop-first** shell (root §6, use case 22; canvas "Plate Pusher navigation options"): from 768px, a floating **dock** centred at the bottom with **Today, Routines, Exercises, History, Search, Analytics, Import** and an **avatar button** whose menu opens above it with the name and @username, **Settings**, **Admin** (admins only) and **Sign out**. Below 768px, a **tab bar**: Today, Routines, **Start/Resume** (raised, centre), History, **More**. Pages pad their bottom so the dock or tab bar never covers content, and the tab bar respects the safe-area inset. No sidebar and no phone top bar.
+- **The workout screen is phone-first** and full-screen (no dock or tab bar), as is the finish summary.
 
 ## Screens
 
 - **Sign in / Change password:** same as Penny Pincher. The forced change is its own screen; the voluntary change is the Change password section in Settings.
 - **Choose your split (first sign-in only):** shown before anything else while `onboarded` is false. Five cards (Body-part, Push / Pull / Legs, Upper / Lower, Full body, Custom), each listing the routine groups it creates, then the weekly goal (a stepper, default 3). "Skip" is Custom with the default goal. One screen, no wizard.
-- **Today (landing):** the workout in progress (Resume, with progress and the next entry), this week (goal progress such as "2 of 3", a Monday–Sunday strip of days trained, weekly streak, volume and reps), Start from a routine (the user's order, one marked **Suggested**), **Start Empty Workout**, and the last workout (with a PR badge when it set one). On a phone, Resume is the largest element.
+- **Today (landing):** the workout in progress (Resume, with progress and the next entry), this week (goal progress such as "2 of 3", a Monday–Sunday strip of days trained, weekly streak, volume and reps), Start from a routine (one per group, most overdue first, only the first highlighted, **N more routines** to expand; the phone **Start** sheet shows the same list), **Start Empty Workout**, and the last workout (with a PR badge when it set one). On a phone, Resume is the largest element.
 - **Workout (logging, phone-first):**
   - One entry at a time, with the full list one swipe or tap away. Each entry shows the target (`3 × 10 @ 135`), the variation when it isn't the only one (e.g. "Incline bench"), the last time's numbers, and the exercise's how-to notes as a collapsible line.
   - Each set row is prefilled from the target; **Done** logs it as shown in one tap. Weight and reps are steppers with numeric inputs (`inputmode="decimal"` / `"numeric"`); the weight stepper moves by the weight step from Settings.
@@ -110,14 +110,14 @@ The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS
     - Progress comes from `GET /v1/admin/backups/{id}/events` (Server-Sent Events), read with `fetch` and a stream reader, since `EventSource` can't send the bearer token. It shows the step, a bar with MB done of total (indeterminate without a total), step dots and an elapsed timer. A dropped stream falls back to a slow check of `GET /v1/admin/backups`, and a reload during a run picks it back up from that list.
     - When done: size and time taken, the snapshot's path on the Mac mini and a ready `scp` line, each with a copy button. When failed: the safe message; older snapshots are untouched.
   - Destructive actions (sign a device out, sign out everywhere else, deprecate, delete, undo import) open a confirm dialog that says what will happen. Every list has loading, empty and error states.
-- **Admin panel:** Users (add, reset password) and Status, same as Penny Pincher. Reached from the profile menu. Status links to Settings → Backups, and Backups links back.
+- **Admin panel:** Users (add, reset password) and Status, same as Penny Pincher. Reached from the avatar menu or More. Status links to Settings → Backups, and Backups links back.
 - **Empty states** for every list, with the one action that fills it.
 
 ## Quality
 
 - Keyboard accessible, readable contrast in the dark theme, WCAG A/AA, including every accent colour (check contrast when applying a custom accent).
 - **Touch targets:** 44px everywhere; **48px for set controls** on the workout screen (Done, steppers, Add drop).
-- Label in name: a control's `aria-label` contains its visible text. Radio-like chip groups use `role="radiogroup"` / `aria-checked`; toggles use `aria-pressed` or `role="switch"`; the profile menu uses `aria-haspopup="menu"` / `aria-expanded`.
+- Label in name: a control's `aria-label` contains its visible text. Radio-like chip groups use `role="radiogroup"` / `aria-checked`; toggles use `aria-pressed` or `role="switch"`; the avatar menu uses `aria-haspopup="menu"` / `aria-expanded`.
 - Respect `prefers-reduced-motion`.
 - Test: weight formatting and parsing (weighted, BW, BW + added, Assist and Unassisted), the split screen (every option, Skip), the set row's one-tap Done, the weight step setting, planned drop sets (falling, rising and mixed steps, isolated and in supersets), the variation picker (existing variation and scheme, new scheme, Other), picking and creating variants in the routine editor, a superset with the same exercise twice, New routine's disabled Save, the exercise page's grouping by variation and variant detail, unplanned drop segments, superset rounds, the target prompt (Update / Keep, logged weight unchanged), resume after reload, a failed set save with retry, primary muscle group selection, deprecating and restoring a muscle group, accent colour (presets, custom hex validation, contrast-based text colour), import similar-name answers gating Import, review row selection and filters, single and bulk row editing, skipping every row disabling Import, undo and redo, and chart text alternatives.
 - **PR suite budget:** lint, type check and Vitest together stay under about a minute, so the whole PR check fits in 2 minutes.
