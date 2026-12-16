@@ -12,6 +12,7 @@ import { TodayPage } from "./pages/today/TodayPage";
 import { HistoryDetailPage, HistoryPage } from "./pages/history/HistoryPage";
 import { ImportPage } from "./pages/import/ImportPage";
 import { ImportReviewPage } from "./pages/import/ImportReviewPage";
+import { ShareReviewPage } from "./pages/import/ShareReviewPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
@@ -55,6 +56,7 @@ export function AppRoutes() {
         <Route path="/exercises/:id" element={<ExercisePage />} />
         <Route path="/exercises/:id/variants/:variantId" element={<ExercisePage />} />
         <Route path="/history/:id" element={<HistoryDetailPage />} />
+        <Route path="/import/share" element={<ShareReviewPage />} />
         <Route path="/import/:id" element={<ImportReviewPage />} />
         <Route path="/routines/new" element={<RoutineEditor />} />
         <Route path="/routines/:id" element={<RoutineEditor />} />

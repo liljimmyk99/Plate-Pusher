@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
+import { ShareDialog } from "@/components/share/ShareDialog";
 import { DuplicateDialog } from "./DuplicateDialog";
 import { itemSummary, routineDates, routineMeta } from "./routineText";
 import { SectionLabel } from "@/components/SectionLabel";
@@ -154,6 +155,7 @@ function GroupSection({
     [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
     return unwrap(api.PUT("/v1/routines/order", { body: { group_id: group?.id ?? null, ids } }));
   });
+  const [sharing, setSharing] = useState<string | null>(null);
   const addHref = group ? `/routines/new?group=${group.id}` : "/routines/new";
   return (
     <section aria-label={title} className="flex flex-col gap-2">
@@ -222,6 +224,16 @@ function GroupSection({
             </span>
             <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
           </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${r.name}`}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setSharing(r.id)}>Share…</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <div className="flex flex-col">
             <Button size="icon-sm" variant="ghost" aria-label={`Move ${r.name} up`} disabled={i === 0} onClick={() => moveRoutine.mutate({ i, d: -1 })}>
               <ArrowUp aria-hidden />
@@ -240,6 +252,7 @@ function GroupSection({
           {group ? `Create a ${group.name} Routine` : "Create a routine"}
         </Link>
       )}
+      {sharing && <ShareDialog kind="routine" id={sharing} open onOpenChange={(o) => !o && setSharing(null)} />}
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
           <AlertDialogHeader>

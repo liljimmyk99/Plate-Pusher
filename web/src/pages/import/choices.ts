@@ -89,15 +89,10 @@ export function workoutsOf(review: ImportReview): { date: string; routine: strin
   return out;
 }
 
-/** The commit body for the answers given. */
-export function buildCommit(
-  review: ImportReview,
-  choices: Choices,
-  file: { date: string; routine: string },
-  saveRoutine?: SaveRoutineChoice,
-): ImportCommit {
+/** The resolutions for the answers given (shared by the import review and the share review). */
+export function buildResolutions(names: ImportName[], choices: Choices): ImportResolution[] {
   const resolutions: ImportResolution[] = [];
-  for (const n of review.names) {
+  for (const n of names) {
     const c = choices[n.name];
     if (needsAnswer(n)) {
       if (!isAnswered(c)) continue;
@@ -112,6 +107,17 @@ export function buildCommit(
       if (v.variation_id || v.variation_name) resolutions.push({ name: n.name, action: "same", ...v });
     }
   }
+  return resolutions;
+}
+
+/** The commit body for the answers given. */
+export function buildCommit(
+  review: ImportReview,
+  choices: Choices,
+  file: { date: string; routine: string },
+  saveRoutine?: SaveRoutineChoice,
+): ImportCommit {
+  const resolutions = buildResolutions(review.names, choices);
   const body: ImportCommit = { resolutions };
   if (review.needs_date) {
     body.date = file.date;

@@ -26,6 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ShareDialog } from "@/components/share/ShareDialog";
 import { FailureToggle } from "@/components/FailureToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -215,6 +216,7 @@ export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => 
   const del = useDeleteWorkout();
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [sharing, setSharing] = useState(false);
   if (workout.isError) return <LoadError message={errorMessage(workout.error)} onRetry={() => void workout.refetch()} />;
   if (!workout.data) return <LoadingSection label="workout" />;
   const w = workout.data;
@@ -237,6 +239,11 @@ export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => 
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil aria-hidden /> Edit
             </Button>
+            {w.finished_at && (
+              <Button variant="outline" onClick={() => setSharing(true)}>
+                Share…
+              </Button>
+            )}
             <Button variant="outline" className="text-destructive" onClick={() => setConfirm(true)}>
               <Trash2 aria-hidden /> Delete
             </Button>
@@ -261,6 +268,7 @@ export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => 
           <EntryBlock key={e.id} workout={w} entry={e} editing={editing} />
         ))}
       </ol>
+      <ShareDialog kind="workout" id={w.id} open={sharing} onOpenChange={setSharing} />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>

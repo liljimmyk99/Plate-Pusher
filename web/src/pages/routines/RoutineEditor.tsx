@@ -42,6 +42,7 @@ import { memberName, supersetName } from "@/lib/library";
 import { memberLetter, styleLabel, variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
 import { Page } from "../Page";
+import { ShareDialog } from "@/components/share/ShareDialog";
 import { DuplicateDialog } from "./DuplicateDialog";
 import { GroupSelect } from "./GroupSelect";
 import { routineDates, suggestedName } from "./routineText";
@@ -91,6 +92,7 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
   const [picking, setPicking] = useState(false);
   const [addingSuperset, setAddingSuperset] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const save = useLibMutation(async () => {
@@ -203,6 +205,9 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
               <Button type="button" variant="outline" onClick={() => setDuplicating(true)}>
                 Duplicate
               </Button>
+              <Button type="button" variant="outline" onClick={() => setSharing(true)}>
+                Share…
+              </Button>
             </>
           )}
           <Button type="button" variant="ghost" asChild>
@@ -219,6 +224,7 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
       {routine && (
         <>
           <DuplicateDialog routine={routine} groups={groups} open={duplicating} onOpenChange={setDuplicating} />
+          <ShareDialog kind="routine" id={routine.id} open={sharing} onOpenChange={setSharing} />
           <AlertDialog open={deleting} onOpenChange={setDeleting}>
             <AlertDialogContent>
               <AlertDialogHeader>

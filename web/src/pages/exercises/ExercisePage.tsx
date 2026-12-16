@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { ShareDialog } from "@/components/share/ShareDialog";
 import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
 import { ExerciseOverview } from "./ExerciseOverview";
@@ -61,6 +62,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   // `?variation=` (a search result) moves to that variation, archived or not.
   const [params] = useSearchParams();
   const linked = exercise.variations.find((v) => v.id === params.get("variation"));
@@ -123,6 +125,9 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
           <Button variant="outline" onClick={() => setEditing(true)}>
             Edit
           </Button>
+          <Button variant="outline" onClick={() => setSharing(true)}>
+            Share…
+          </Button>
           <Button variant="outline" onClick={() => archive.mutate(!exercise.archived)}>
             {exercise.archived ? "Unarchive" : "Archive"}
           </Button>
@@ -139,6 +144,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
         <span className="text-muted-foreground">{` / ${primary} · ${tracking}`}</span>
         {exercise.archived && <Badge variant="archived" className="ml-2">Archived</Badge>}
       </nav>
+      <ShareDialog kind="exercise" id={exercise.id} open={sharing} onOpenChange={setSharing} />
       <ExerciseDialog open={editing} onOpenChange={setEditing} exercise={exercise} />
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>

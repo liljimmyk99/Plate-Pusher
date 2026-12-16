@@ -24,3 +24,4 @@ export * from "./analytics";
 export * from "./imports";
 export * from "./exports";
 export * from "./admin";
+export * from "./shares";

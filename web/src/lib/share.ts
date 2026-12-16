@@ -1,0 +1,252 @@
+/**
+ * Share files (use case 21): the readable "copy text" ending in one
+ * `pp-share:v1:` line (gzip + base64url of the share JSON, no dependency),
+ * and reading one back. The readable lines are for people only; the import
+ * reads the last line, never them.
+ */
+import type { Schemas } from "@/api";
+import { longDateLabel } from "./dates";
+import { variantLabel, schemeLabel } from "./scheme";
+import { formatDuration, formatWeight } from "./weight";
+
+export type ShareFile = Schemas["ShareFile"];
+type ShareExercise = Schemas["ShareExercise"];
+type ShareVariant = Schemas["ShareVariant"];
+type ShareSegment = Schemas["ShareSegment"];
+
+export const SHARE_PREFIX = "pp-share:";
+export const SHARE_VERSION = 1;
+/** Decoding stops after this many bytes of JSON. */
+export const MAX_SHARE_BYTES = 1024 * 1024;
+
+export type ShareErrorKind = "cut_off" | "newer" | "invalid" | "too_large";
+const MESSAGES: Record<ShareErrorKind, string> = {
+  cut_off: "The share line is cut off. Ask the sender for the file instead.",
+  newer: "This share is from a newer version of Plate Pusher",
+  invalid: "This isn't a Plate Pusher share.",
+  too_large: "This share is too large to import (over 1 MB).",
+};
+
+export class ShareError extends Error {
+  readonly kind: ShareErrorKind;
+  constructor(kind: ShareErrorKind) {
+    super(MESSAGES[kind]);
+    this.name = "ShareError";
+    this.kind = kind;
+  }
+}
+
+async function readAll(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      void reader.cancel().catch(() => {});
+      throw new ShareError("too_large");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
+}
+
+async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream, limit: number): Promise<Uint8Array> {
+  const writer = t.writable.getWriter();
+  // Not awaited: the writes finish as the reads drain (backpressure).
+  void writer.write(bytes as Uint8Array<ArrayBuffer>).then(() => writer.close()).catch(() => {});
+  return readAll(t.readable as ReadableStream<Uint8Array>, limit);
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(text: string): Uint8Array {
+  const b64 = text.replaceAll("-", "+").replaceAll("_", "/");
+  const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+/** `pp-share:v1:` + base64url(gzip(JSON)). */
+export async function encodeShareLine(share: ShareFile): Promise<string> {
+  const gz = await pipe(new TextEncoder().encode(JSON.stringify(share)), new CompressionStream("gzip"), Infinity);
+  return `${SHARE_PREFIX}v${share.version}:${toBase64Url(gz)}`;
+}
+
+/** Checks the parsed JSON is a share this app reads. */
+function asShare(json: unknown): ShareFile {
+  const s = json as Partial<ShareFile> | null;
+  if (!s || typeof s !== "object" || s.format !== "plate-pusher-share" || typeof s.version !== "number") throw new ShareError("invalid");
+  if (s.version > SHARE_VERSION) throw new ShareError("newer");
+  return s as ShareFile;
+}
+
+/** Reads a share line (`pp-share:v1:…`). Throws a ShareError. */
+export async function decodeShareLine(line: string): Promise<ShareFile> {
+  const m = /^pp-share:v(\d+):(\S*)$/.exec(line.trim());
+  if (!m) throw new ShareError("cut_off");
+  if (Number(m[1]) > SHARE_VERSION) throw new ShareError("newer");
+  let json: string;
+  try {
+    const gz = fromBase64Url(m[2]);
+    json = new TextDecoder().decode(await pipe(gz, new DecompressionStream("gzip"), MAX_SHARE_BYTES));
+  } catch (e) {
+    throw e instanceof ShareError ? e : new ShareError("cut_off");
+  }
+  try {
+    return asShare(JSON.parse(json));
+  } catch (e) {
+    throw e instanceof ShareError ? e : new ShareError("invalid");
+  }
+}
+
+/**
+ * Finds a share in pasted text or a file's text: a `pp-share:` line anywhere
+ * in it, or share JSON. Null means "not a share" (the table import handles it).
+ */
+export async function detectShare(text: string): Promise<ShareFile | null> {
+  const line = text.split(/\r?\n/).find((l) => l.trim().startsWith(SHARE_PREFIX));
+  if (line) return decodeShareLine(line);
+  const t = text.trim();
+  if (!t.startsWith("{")) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(t);
+  } catch {
+    return null;
+  }
+  if ((json as { format?: unknown } | null)?.format !== "plate-pusher-share") return null;
+  if (t.length > MAX_SHARE_BYTES) throw new ShareError("too_large");
+  return asShare(json);
+}
+
+// ---- readable text ----
+
+const KIND_WORD = { routine: "routine", exercise: "exercise", workout: "workout" } as const;
+
+/** The share's own title: the routine, exercise or workout name. */
+export function shareTitle(s: ShareFile): string {
+  if (s.kind === "routine") return s.routine?.name ?? "Routine";
+  if (s.kind === "workout") return s.workout?.routine_name ?? "Empty workout";
+  return s.exercises[0]?.name ?? "Exercise";
+}
+
+/** "push-a" for the file name. */
+export function slug(text: string): string {
+  return text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "share";
+}
+
+export const shareFileName = (s: ShareFile) => `plate-pusher-${s.kind}-${slug(shareTitle(s))}.json`;
+
+type Found = { ex: ShareExercise; variation: string; v: ShareVariant };
+
+function index(s: ShareFile): Map<string, Found> {
+  const map = new Map<string, Found>();
+  for (const ex of s.exercises) for (const vn of ex.variations) for (const v of vn.variants) map.set(v.ref, { ex, variation: vn.name, v });
+  return map;
+}
+
+/** The scheme (and target load when weights are shared), as the routine editor writes it. */
+function labelOf(f: Found, weights: boolean): string {
+  const v = f.v;
+  const full = {
+    style: v.style,
+    sets: v.sets,
+    reps: v.reps,
+    to_failure: v.to_failure,
+    target_weight: v.target_weight ?? 0,
+    target_seconds: v.target_seconds,
+    tracking: f.ex.tracking,
+    load: f.ex.load,
+    steps: v.steps.map((s) => ({ reps: s.reps, to_failure: s.to_failure, target_weight: s.target_weight ?? 0 })),
+  };
+  return weights ? variantLabel(full) : schemeLabel(full);
+}
+
+const nameOf = (f: Found) => (f.variation.toLowerCase() === "standard" ? f.ex.name : `${f.ex.name} · ${f.variation}`);
+
+function segmentText(g: ShareSegment, load: ShareExercise["load"], weights: boolean): string {
+  const n = g.reps != null ? String(g.reps) : g.seconds != null ? formatDuration(g.seconds) : "";
+  const count = `${n}${g.to_failure ? "F" : ""}`;
+  return weights && g.weight != null ? `${count}@${formatWeight(g.weight, load)}` : count;
+}
+
+/** "135 × 10, 10, 9" for sets at one weight, otherwise each set in full. */
+function setsText(sets: Schemas["ShareSet"][], load: ShareExercise["load"], weights: boolean): string {
+  const single = sets.every((s) => s.segments.length === 1 && s.segments[0].reps != null && !s.segments[0].to_failure);
+  const w = new Set(sets.map((s) => s.segments[0]?.weight));
+  if (single && w.size === 1 && weights && sets[0]?.segments[0].weight != null) {
+    return `${formatWeight(sets[0].segments[0].weight, load)} × ${sets.map((s) => s.segments[0].reps).join(", ")}`;
+  }
+  return sets.map((s) => s.segments.map((g) => segmentText(g, load, weights)).join(" > ")).join(", ");
+}
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/** The readable lines (no share line): what a person sees when it is pasted in a chat. */
+export function shareLines(s: ShareFile): string[] {
+  const found = index(s);
+  const weights = s.includes_weights;
+  const body: string[] = [];
+  let count = 0;
+  if (s.kind === "routine" && s.routine) {
+    count = s.routine.items.length;
+    s.routine.items.forEach((ref, i) => {
+      const sup = s.supersets.find((x) => x.ref === ref);
+      if (sup) {
+        const parts = sup.members.map((m) => found.get(m)).filter((f): f is Found => !!f).map((f) => `${nameOf(f)} ${labelOf(f, weights)}`);
+        body.push(`${i + 1}. Superset: ${parts.join(" + ")}`);
+      } else {
+        const f = found.get(ref);
+        if (f) body.push(`${i + 1}. ${nameOf(f)}: ${labelOf(f, weights)}`);
+      }
+    });
+  } else if (s.kind === "exercise") {
+    const ex = s.exercises[0];
+    for (const vn of ex?.variations ?? []) {
+      count += vn.variants.length;
+      for (const v of vn.variants) body.push(`- ${vn.name}: ${labelOf({ ex, variation: vn.name, v }, weights)}`);
+    }
+  } else if (s.workout) {
+    count = s.workout.entries.length;
+    s.workout.entries.forEach((e, i) => {
+      if (e.superset) {
+        const sup = s.supersets.find((x) => x.ref === e.superset);
+        const names = (sup?.members ?? []).map((m) => found.get(m)).filter((f): f is Found => !!f).map(nameOf);
+        body.push(`${i + 1}. Superset: ${names.join(" + ")}`);
+      } else {
+        const f = e.variant ? found.get(e.variant) : undefined;
+        if (f) body.push(`${i + 1}. ${nameOf(f)}: ${setsText(e.sets, f.ex.load, weights) || "no sets"}`);
+      }
+    });
+  }
+  const head =
+    s.kind === "workout" && s.workout
+      ? `${shareTitle(s)} · a Plate Pusher workout from ${longDateLabel(s.workout.date)}`
+      : `${shareTitle(s)} · a Plate Pusher ${KIND_WORD[s.kind]}`;
+  const sub = s.kind === "exercise" ? plural(count, "variant") : plural(count, "item");
+  return [head, `${sub} · ${weights ? "weights in lb" : "weights left out"}`, "", ...body];
+}
+
+/** What gets copied: the readable lines, a hint and the one `pp-share:` line. */
+export async function shareText(s: ShareFile): Promise<string> {
+  return [...shareLines(s), "", "To import, paste this whole message on the Import tab in Plate Pusher.", await encodeShareLine(s)].join("\n");
+}
+
+/** "Push A · 6 items · 9 exercises" for the dialog's summary. */
+export function shareSummary(s: ShareFile): string {
+  const variants = s.exercises.reduce((n, e) => n + e.variations.reduce((m, v) => m + v.variants.length, 0), 0);
+  const items = s.kind === "routine" ? plural(s.routine?.items.length ?? 0, "item") : s.kind === "workout" ? plural(s.workout?.entries.length ?? 0, "entry").replace("entrys", "entries") : plural(variants, "variant");
+  return `${shareTitle(s)} · ${items} · ${plural(s.exercises.length, "exercise")}`;
+}

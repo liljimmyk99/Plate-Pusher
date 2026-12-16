@@ -16,12 +16,28 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { shortDate } from "@/lib/dates";
+import { detectShare, ShareError } from "@/lib/share";
 import { Page } from "../Page";
 import { ImportSteps } from "./ImportSteps";
 import { UndoImportDialog } from "./UndoImportDialog";
 import { StackedLabel } from "@/components/FormField";
 
-const ACCEPT = ".md,.markdown,.xlsx,.csv";
+const ACCEPT = ".md,.markdown,.xlsx,.csv,.json";
+
+/**
+ * Opens the share review when the text holds a share (a `pp-share:` line or share JSON).
+ * Returns true when it did; a broken or newer share sets `onError` and also returns true.
+ */
+async function openShare(text: string, navigate: ReturnType<typeof useNavigate>, onError: (m: string) => void): Promise<boolean> {
+  try {
+    const share = await detectShare(text);
+    if (!share) return false;
+    navigate("/import/share", { state: { share } });
+  } catch (e) {
+    onError(e instanceof ShareError ? e.message : "This isn't a Plate Pusher share.");
+  }
+  return true;
+}
 
 /** Import, step 1: upload a file (or download the template), and past imports with Undo. */
 export function ImportPage() {
@@ -29,9 +45,12 @@ export function ImportPage() {
   const upload = useUploadImport();
   const template = useDownloadTemplate();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
 
-  function onFile(file: File | undefined) {
+  async function onFile(file: File | undefined) {
     if (!file) return;
+    setShareError(null);
+    if (file.name.toLowerCase().endsWith(".json") && (await openShare(await file.text(), navigate, setShareError))) return;
     upload.mutate(file, { onSuccess: (review) => navigate(`/import/${review.import.id}`) });
   }
 
@@ -57,7 +76,7 @@ export function ImportPage() {
             aria-label="Choose a file to import"
             tabIndex={-1}
             onChange={(e) => {
-              onFile(e.target.files?.[0]);
+              void onFile(e.target.files?.[0]);
               e.target.value = "";
             }}
           />
@@ -68,6 +87,7 @@ export function ImportPage() {
           <p className="m-0 text-meta text-muted-foreground">
             Nothing is saved to your log until you review it and press Import. Files are read once and never kept as files.
           </p>
+          {shareError && <ErrorAlert>{shareError}</ErrorAlert>}
           {upload.isError && <ErrorAlert>{errorMessage(upload.error)}</ErrorAlert>}
           {template.isError && <ErrorAlert>{errorMessage(template.error)}</ErrorAlert>}
         </div>
@@ -85,19 +105,23 @@ function PasteText() {
   const navigate = useNavigate();
   const upload = useUploadImport();
   const [text, setText] = useState("");
+  const [shareError, setShareError] = useState<string | null>(null);
   const empty = text.trim() === "";
 
   return (
     <SectionCard
       title="Paste text"
-      description="Paste a table from Notes (Name, Amount and Weight columns, separated by tabs) or a Markdown table. A first line like “Push Day 3/12” names the routine and the date."
+      description="Paste a share from Plate Pusher (the whole message), or a table from Notes (Name, Amount and Weight columns, separated by tabs) or a Markdown table. A first line like “Push Day 3/12” names the routine and the date."
     >
       <form
         className="flex flex-col items-start gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (empty) return;
-          upload.mutate({ text }, { onSuccess: (review) => navigate(`/import/${review.import.id}`) });
+          setShareError(null);
+          void openShare(text, navigate, setShareError).then((isShare) => {
+            if (!isShare) upload.mutate({ text }, { onSuccess: (review) => navigate(`/import/${review.import.id}`) });
+          });
         }}
       >
         <StackedLabel className="w-full">
@@ -118,6 +142,7 @@ function PasteText() {
           <ClipboardPaste aria-hidden="true" />
           {upload.isPending ? "Reading…" : "Review pasted text"}
         </Button>
+        {shareError && <ErrorAlert>{shareError}</ErrorAlert>}
         {upload.isError && <ErrorAlert>{errorMessage(upload.error)}</ErrorAlert>}
       </form>
     </SectionCard>
@@ -134,6 +159,7 @@ export function ImportStatusBadge({ status }: { status: ImportSummary["status"] 
 function summaryLine(i: ImportSummary): string {
   if (i.status === "review") return "Waiting for review";
   if (i.status === "undone") return "Everything it added was removed";
+  if (i.format === "share") return i.routines_created ? "1 routine" : `${i.exercises_created} new exercise${i.exercises_created === 1 ? "" : "s"}`;
   const parts = [`${i.workouts} workout${i.workouts === 1 ? "" : "s"}`, `${i.sets} sets`];
   if (i.routines_created) parts.push("1 routine saved");
   if (i.exercises_created) parts.push(`${i.exercises_created} new exercise${i.exercises_created === 1 ? "" : "s"}`);
