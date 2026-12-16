@@ -48,6 +48,8 @@ function Tiles({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
   const cur = weeks.at(-1);
   const prior = weeks.slice(-5, -1);
   const vsAvg = (v: number, avg: number) => {
+    // An empty week so far would read as "−100%".
+    if (!cur?.workouts) return "No workouts yet this week";
     const c = changeLabel(v, avg);
     return c ? (c === "Same as" ? "Same as the 4-week average" : `${c} vs the 4-week average`) : "No earlier weeks to compare";
   };

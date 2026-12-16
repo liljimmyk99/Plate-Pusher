@@ -97,7 +97,7 @@ function Tile({ label, value, sub, mono = false }: { label: string; value: strin
   return (
     <div className="rounded-xl border border-border bg-muted px-4 py-3.5">
       <div className="text-xs font-semibold text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 break-all", mono ? "font-mono text-meta" : "font-heading text-xl font-bold tabular-nums")}>{value}</div>
+      <div className={cn("mt-1 break-all", mono ? "font-mono text-meta" : "font-heading text-xl font-semibold tabular-nums")}>{value}</div>
       <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>
     </div>
   );

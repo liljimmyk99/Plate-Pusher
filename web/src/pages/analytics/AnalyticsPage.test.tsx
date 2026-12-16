@@ -43,7 +43,7 @@ function render(opts: { records?: ReturnType<typeof pr>[] } = {}) {
         { volume: 1_000_000, reps: 100 },
         { volume: 1_000_000, reps: 100 },
         { volume: 1_000_000, reps: 100 },
-        { volume: 1_200_000, reps: 80, groups: [{ name: "Chest", volume: 900_000 }, { name: "Back", volume: 300_000 }] },
+        { volume: 1_200_000, reps: 80, workouts: 2, groups: [{ name: "Chest", volume: 900_000 }, { name: "Back", volume: 300_000 }] },
       ]),
       "GET /v1/analytics/frequency": frequency({ workouts: [3, 3, 3, 3, 2], goal_streak: 4 }),
       "GET /v1/analytics/records": { items: opts.records ?? [] },
@@ -68,6 +68,20 @@ describe("Analytics", () => {
     expect(screen.getByRole("group", { name: "Reps this week" })).toHaveTextContent("−20% vs the 4-week average");
     const freqCall = api.called("GET", "/v1/analytics/frequency")[0];
     expect(freqCall.query.get("today")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("says so, instead of −100%, when this week has no workouts yet", async () => {
+    renderApp({
+      path: "/analytics",
+      routes: {
+        "GET /v1/analytics/weekly": weekly([{ volume: 1_000_000, reps: 100 }, { volume: 0, reps: 0 }]),
+        "GET /v1/analytics/frequency": frequency({ workouts: [3, 0], goal_streak: 1 }),
+        "GET /v1/analytics/records": { items: [] },
+        "GET /v1/exercises": { items: [] },
+      },
+    });
+    expect(await screen.findByRole("group", { name: "Volume this week" })).toHaveTextContent("No workouts yet this week");
+    expect(screen.getByRole("group", { name: "Reps this week" })).not.toHaveTextContent("−100%");
   });
 
   it("charts workouts per week against the goal, weekly volume and reps, and muscle groups", async () => {
