@@ -1,8 +1,10 @@
 /**
- * M0 gate: the app shell. The dock's seven screens, the account menu opening
- * Settings and Sign out, and Admin only for admins (e2e/AGENTS.md, issue #11).
+ * M0 gate, redrawn in M6 (#211): the app shell. The dock's seven screens, the
+ * account menu opening Settings and Sign out, Admin only for admins, and on a
+ * phone the tab bar, More and the Start sheet (root AGENTS.md use case 22).
  */
 import { expect, heading, profileButton, signIn, test } from "../support/fixtures";
+import { makeExercise, makeRoutine, makeVariant, straight } from "../support/library";
 import { Api, createAccount } from "../support/stack";
 
 const NAV = ["Today", "Routines", "Exercises", "History", "Search", "Analytics", "Import"];
@@ -50,8 +52,14 @@ test("admins see Admin in the account menu", async ({ page }) => {
   await signIn(page, admin);
 
   await profileButton(page).click();
+  await expect(page.getByRole("menu", { name: "Account" }).getByRole("menuitem")).toHaveText(["Settings", /^Admin/, "Sign out"]);
   await page.getByRole("menuitem", { name: /^Admin/ }).click();
   await expect(heading(page)).toHaveText("Admin");
+  await expect(profileButton(page)).toHaveAttribute("data-active-page", "true");
+
+  await profileButton(page).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
 
   // The API's own check: admin routes refuse members.
   const member = await Api.as(createAccount());
@@ -72,6 +80,8 @@ test("on a phone there is a tab bar and a More screen @phone", async ({ signedIn
   await expect(heading(page)).toHaveText("History");
 
   await nav.getByRole("link", { name: "More" }).click();
+  const more = page.getByRole("main").getByRole("link");
+  await expect(more).toHaveText([/^Exercises/, /^Search/, /^Analytics/, /^Import/, /^Settings/]); // no Admin for members
   await page.getByRole("main").getByRole("link", { name: /^Import/ }).click();
   await expect(heading(page)).toHaveText("Import");
   await expect(nav.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
@@ -79,4 +89,43 @@ test("on a phone there is a tab bar and a More screen @phone", async ({ signedIn
   await nav.getByRole("link", { name: "More" }).click();
   await page.getByRole("button", { name: /^Sign out/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+});
+
+test("an admin's More screen lists Admin @phone", async ({ page }) => {
+  await signIn(page, createAccount("admin", { role: "admin" }));
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "More" }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Admin/ }).click();
+  await expect(heading(page)).toHaveText("Admin");
+});
+
+test("the Start sheet starts a routine, and the centre button then reads Resume @phone", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  const squat = await makeExercise(api, "Back Squat", "Legs");
+  const v = await makeVariant(api, squat.variations[0].id, straight(3, 5, 185));
+  await makeRoutine(api, "Full Body A", [{ variant_id: v.id }]);
+  await makeRoutine(api, "Full Body B", [{ variant_id: v.id }]);
+  await api.dispose();
+  await page.reload();
+
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const start = nav.getByRole("button", { name: "Start" });
+  await expect(start).toHaveAttribute("aria-haspopup", "dialog");
+  await start.click();
+  const sheet = page.getByRole("dialog", { name: "Start a workout" });
+  await expect(sheet.getByRole("button", { name: "Start Empty Workout" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  await start.click();
+  await sheet.getByRole("button", { name: "1 more routine in No group" }).click();
+  await sheet.getByRole("button", { name: "Start Full Body B" }).click();
+  await expect(page).toHaveURL(/\/workout$/);
+  await expect(heading(page)).toHaveText("Full Body B");
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0); // the workout screen is full-screen
+
+  await page.goto("/");
+  await expect(nav.getByRole("button", { name: "Start" })).toHaveCount(0);
+  await nav.getByRole("link", { name: "Resume" }).click();
+  await expect(page).toHaveURL(/\/workout$/);
+  await expect(heading(page)).toHaveText("Full Body B");
 });
