@@ -17,6 +17,8 @@ Delivered as a responsive web app backed by one self-hosted API. A native iOS ap
 
 **Design reference:** the shadcn/ui design canvas "Plate Pusher — shadcn design" (https://claude.ai/artifact/VzmAe1m1rihk6oiVY4hh4g). Desktop screens sit in the top row and their phone versions directly below. Where this file and the canvas disagree, this file wins; flag the difference.
 
+**Navigation, Today and the Start sheet (2.0.0):** the canvas "Plate Pusher navigation options" (https://claude.ai/artifact/XTAvMQegqqtPmAE5fpCwxi) replaces the sidebar and Today screens of the canvas above.
+
 ## 2. Repo layout (monorepo)
 
 ```
@@ -184,13 +186,14 @@ Rules:
     - **Workout log · CSV:** one row per workout entry in the import columns (**Date · Routine · Name · Amount · Weight · Notes**), for a chosen date range, so it opens in a spreadsheet and imports back in. The JSON backup is the lossless copy; the CSV writes each set's reps and weights in the Amount/Weight grammar.
     - **Full backup · JSON:** muscle groups, exercises (with variations, variants, targets and aliases), supersets, routines and every workout in one file.
     - Exports never change data. Settings shows when the last export was made.
-18. **Today (landing):** the workout in progress (Resume), this week (goal progress, days trained, streak, volume and reps), Start from a routine, Start Empty Workout, and the last workout. The routine list keeps the user's own order, with one routine marked **Suggested**: the one in the list that has gone longest without being done (never-done routines first).
+18. **Today (landing):** the workout in progress (Resume), this week (goal progress, a Monday–Sunday strip of days trained with today outlined until a workout is finished, streak, volume and reps), Start from a routine, Start Empty Workout, and the last workout.
+    - **Start from a routine** shows **one routine per group**: the one gone longest without being done (never done counts as longest; ties keep your own order). Groups are ordered by that routine, most overdue first, and only the first row is highlighted. Routines with no group form their own **No group** section. Each section with more routines has an **N more routines** row, so any routine can be started. Each routine has its own Start button.
 19. **Merge exercises:** on the Exercises page, select two or three exercises that are really one movement under different names and merge them into a **new exercise** with a name, muscle groups and notes chosen in the merge dialog.
     - Every variation of every source moves to the new exercise as a variation, named after its source (a source's "Standard" variation becomes the source's name; others become "Source · Variation"), and every name can be edited before confirming. Variants, targets, routines, supersets, workouts and logged sets keep pointing at the same rows, so history and trends carry over.
     - A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups, so analytics don't shift. A source's how-to notes become its variations' notes.
     - Source names and their aliases become aliases of the new exercise, so imports still match them. The source exercises are removed.
     - The sources must share tracking and load type. The dialog warns that **a merge can't be undone** before it runs.
-20. **Search** everything from one box, on its own page in the sidebar ("/" jumps to it). Results are exercises, routines and workouts. Matching ignores case, and every word typed must be found somewhere in the item ("incline curl" finds Curl · Incline bench).
+20. **Search** everything from one box, on its own page, opened from the dock or More ("/" jumps to it). Results are exercises, routines and workouts. Matching ignores case, and every word typed must be found somewhere in the item ("incline curl" finds Curl · Incline bench).
     - **Exercises:** name, aliases, how-to notes, and variation names and notes. Matching variations are listed under their exercise. Archived ones are included and marked.
     - **Routines:** name, notes, group name, and the exercises and variations in them, including superset names and members.
     - **Workouts** (finished only): routine name ("Empty workout" without one), workout and entry notes, and the exercises and variations logged (never skipped or swapped-out ones). Newest first, 20 at a time.
@@ -204,6 +207,12 @@ Rules:
     - A shared **workout** is read-only ("Shared workout · not in your history") and is never written to the history, PRs, streaks or goals. **Save as routine** uses the logged working weights as targets.
     - Import is one transaction, stored as an import with format `share`, listed in Settings → Data and undoable (the created routine is deleted even if edited).
     - Limits: 1 MB share (also after decompressing), 200 exercises, 500 variants. Sharing a single superset is not in v1.
+
+22. **Navigation** (2.0.0): there is no sidebar.
+    - **Desktop and tablet (768px and up):** a floating dock at the bottom with **Today, Routines, Exercises, History, Search, Analytics, Import** and an avatar button whose menu holds the name and @username, **Settings**, **Admin** (admins only) and **Sign out**. The dock has no Start or Resume button.
+    - **Phone:** a bottom tab bar with **Today, Routines, Start/Resume** (centre), **History, More**. **More** is a screen listing Exercises, Search, Analytics, Import, Settings and Admin (admins only), with Sign out in its own box below.
+    - The centre button reads **Resume** and opens the workout in progress, or reads **Start** and opens the **Start a workout** sheet: the same grouped list as Today (use case 18) with Start Empty Workout.
+    - The workout screen and finish summary stay full-screen, with no dock or tab bar.
 
 ## 7. Scope
 
@@ -262,6 +271,7 @@ Rules:
 | **M3 · Analytics** | Reps and volume, progression per variant and per exercise, PRs, muscle-group volume, frequency and streaks | 11, 16 (trends) |
 | **M4 · Import, export & admin** | Markdown table and spreadsheet (.xlsx, .csv) import with similar-name review, aliases and undo; CSV and JSON export; admin panel; merging exercises and per-variation notes and muscle groups | 12, 13, 15 (export), 17, 19 |
 | **M5 · Hardening & deploy** | Security hardening, nightly backups, deploy behind the Mac mini's host proxy on the app's own tailnet hostname, restore test | §8 |
+| **M6 · Navigation (2.0.0)** | Floating dock and phone tab bar in place of the sidebar, More screen, Start sheet, the redrawn Today, version 2.0.0 | 18, 22 |
 
 ## 10. Decisions and open decisions
 
@@ -278,7 +288,7 @@ Rules:
 - **SQLite** (decided 2026-11-26): WAL mode, `modernc.org/sqlite` (pure Go, no CGO), per-connection pragmas in the DSN (`foreign_keys(1)`, `busy_timeout(5000)`, `synchronous(NORMAL)`, `journal_mode(WAL)`), a small in-house migration runner on `embed.FS` that runs on API startup and as a `migrate` subcommand (same as Penny Pincher). Keep SQL plain so a later move to Postgres stays possible.
 - **Web UI: shadcn/ui** on Tailwind CSS v4, `new-york` style, components owned in `web/src/components/ui/` (same as Penny Pincher).
 - **Visual design: "Forge"** (decided 2026-11-26), per the design canvas (§1): a near-black, blue-tinted dark theme; **orange is the action colour** (main buttons, Done, progress, streaks, PRs) and **blue is information** (targets, the target prompt, charts, links, focus rings). Headings Space Grotesk, body Inter, shorthand and numbers in code JetBrains Mono. Tokens are in `web/AGENTS.md`. **Dark only:** there is no light theme and no theme setting (decided 2026-11-26).
-- **Navigation** (decided 2026-11-26): the sidebar holds Today, Routines, Exercises, History, Search, Analytics and Import (Search added 2026-12-14). **Settings and Admin live in the profile menu** at the bottom left (avatar, display name, role), with Sign out.
+- **Navigation** (decided 2026-12-15, 2.0.0, replacing the sidebar of 2026-11-26): a floating dock on desktop and a bottom tab bar on phones, as in Penny Pincher's redesign (§6, use case 22). Search is in the dock and on More. **Settings and Admin live in the avatar menu** (desktop) and on More (phone). The desktop dock has no Start or Resume button; desktop starts and resumes from Today.
 - **Accent colour** (decided 2026-11-26): Orange (default), Blue, Green, Red or a custom hex, saved **per device in localStorage**. It drives `--primary` and `--chart-1`; button text switches to black or white for contrast. Red moves destructive actions to an outlined style, and Blue moves the info colour to teal, so roles stay distinct.
 - **Charts are hand-built** React/SVG components on the design tokens, no charting library (same as Penny Pincher). Revisit only if line charts prove painful, and record the change here.
 - **Plan vs log** (decided 2026-11-26): one variant per exercise, variation, context, style and scheme, each with its own target load; logs never change retroactively (§5).
@@ -288,7 +298,7 @@ Rules:
 - **Supersets** (decided 2026-11-26): any two or more members, including the same exercise twice with different variations or variants.
 - **Muscle groups** (decided 2026-11-26): an exercise has one primary and optional secondary groups; only the primary counts for volume and streaks. Cardio is a seeded group. Groups in use are deprecated, not deleted.
 - **Routine dates** (decided 2026-11-26): `created_at` and `updated_at`; `updated_at` changes only when items are added, removed or reordered.
-- **Today's Suggested routine** (decided 2026-11-26): keep the user's order and mark the one gone longest without being done as Suggested.
+- **Most overdue first** (decided 2026-12-15, replacing "your order with one Suggested"): Today and the Start sheet show one routine per group, most overdue first (§6, use case 18). The Routines page keeps your order and its Suggested badge (the most overdue routine overall).
 - **Export** (decided 2026-11-26): CSV workout log in the import template's columns, plus a JSON full backup; both in M4.
 - **Import similar names and aliases** (decided 2026-11-26): similar names are a review question; "Same exercise" saves an alias (§6, use case 12).
 - **Split chosen at first sign-in** (decided 2026-11-26): nothing is seeded by default; the person picks a split (§6, use case 14) and gets an empty routine group for each day of it.
