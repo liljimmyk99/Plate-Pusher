@@ -42,7 +42,7 @@ function useNow() {
   return now;
 }
 
-/** The full-screen frame of the workout screen (no sidebar; phone-first). */
+/** The full-screen frame of the workout screen (no dock or tab bar; phone-first). */
 function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-background text-foreground">

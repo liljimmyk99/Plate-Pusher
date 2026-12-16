@@ -8,7 +8,7 @@ const week = weekly([{ volume: 2_162_500, reps: 246, workouts: 3 }]);
 const freq = frequency({ workouts: [3], goal_streak: 3 });
 
 describe("Today · This week", () => {
-  it("shows the weekly goal streak, volume and reps, and PRs on the last workout", async () => {
+  it("shows goal progress with the weekly goal streak, volume and reps, and PRs on the last workout", async () => {
     const { api } = renderApp({
       path: "/",
       routes: {
@@ -30,8 +30,9 @@ describe("Today · This week", () => {
         "GET /v1/analytics/weekly": week,
       },
     });
-    const numbers = await screen.findByLabelText("This week's numbers");
-    await within(numbers).findByText("3 weeks");
+    expect(await screen.findByText("1 of 3 · 3-week streak")).toBeInTheDocument();
+    const numbers = screen.getByLabelText("This week's numbers");
+    await within(numbers).findByText("21,625 lb");
     expect(numbers).toHaveTextContent("Volume21,625 lb");
     expect(numbers).toHaveTextContent("Reps246");
     expect(api.called("GET", "/v1/analytics/weekly")[0].query.get("from")).toBe(thisMonday());

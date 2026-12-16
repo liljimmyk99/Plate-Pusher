@@ -20,15 +20,14 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 /**
- * The mark plus the wordmark in Space Grotesk. `hideName` keeps the wordmark
- * for screen readers only (the collapsed rail).
+ * The mark plus the wordmark in Space Grotesk.
  */
-export function Brand({ size = "md", hideName = false }: { size?: keyof typeof sizes; hideName?: boolean }) {
+export function Brand({ size = "md" }: { size?: keyof typeof sizes }) {
   const s = sizes[size];
   return (
     <div data-slot="brand" className={cn("flex items-center text-foreground", s.root)}>
       <BrandMark className={s.mark} />
-      <span className={cn("font-heading font-semibold", s.name, hideName && "sr-only")}>Plate Pusher</span>
+      <span className={cn("font-heading font-semibold", s.name)}>Plate Pusher</span>
     </div>
   );
 }

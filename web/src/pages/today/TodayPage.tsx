@@ -1,4 +1,4 @@
-import { ChevronRight, Play, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
@@ -11,13 +11,11 @@ import {
   useStartWorkout,
   useWeekly,
   useWorkoutsInRange,
-  type Routine,
   type Workout,
 } from "@/api";
 import { LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCount, formatVolume } from "@/lib/analytics";
 import { addDays, dowLabel, localToday, weekStartOf } from "@/lib/dates";
@@ -27,6 +25,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { routineMeta } from "../routines/routineText";
+import { RoutineGroupList } from "./RoutineGroupList";
 import { SectionLabel } from "@/components/SectionLabel";
 
 const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" });
@@ -65,8 +64,9 @@ function ResumeCard({ workout }: { workout: Workout }) {
 }
 
 /**
- * This week: goal progress, a Monday–Sunday strip of days trained, and the
- * weekly goal streak, volume and reps (the same numbers as Analytics).
+ * This week: goal progress and the weekly goal streak in one line, a
+ * Monday–Sunday strip of squares (filled on days a workout was finished,
+ * today outlined until then), and volume and reps (the same numbers as Analytics).
  */
 function ThisWeek({ goal }: { goal: number | undefined }) {
   const today = localToday();
@@ -80,12 +80,15 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
   const items = week.data?.items ?? [];
   const dates = new Set(items.map((w) => w.date));
   const count = items.length;
-  const days = DAYS.map((l, i) => ({ l, date: addDays(monday, i) }));
-  const trained = days.filter((d) => dates.has(d.date)).map((d) => DAY_NAMES[days.indexOf(d)]);
+  const days = DAYS.map((l, i) => ({ l, name: DAY_NAMES[i], date: addDays(monday, i) }));
+  const trained = days.filter((d) => dates.has(d.date)).map((d) => d.name);
+  const line = [goal ? goalProgress({ workouts: count, goal }) : `${count} this week`, streak ? `${streak}-week streak` : undefined]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <SectionCard
       title="This week"
-      description={goal ? `Goal: ${goal} ${goal === 1 ? "workout" : "workouts"} a week` : undefined}
+      description={line}
       action={
         <Link to="/analytics" className="text-sm text-link">
           Analytics
@@ -95,43 +98,39 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
       {week.isError ? (
         <LoadError message={errorMessage(week.error)} onRetry={() => void week.refetch()} />
       ) : (
-        <div className="flex flex-wrap items-center gap-6">
-          <p className="m-0 font-heading text-2xl font-semibold text-primary tabular-nums" aria-label={`${count} of ${goal ?? "?"} workouts this week`}>
-            {goal ? goalProgress({ workouts: count, goal }) : count}
-          </p>
-          <div
-            role="img"
-            aria-label={trained.length ? `Trained ${trained.join(", ")}` : "No days trained yet this week"}
-            className="flex min-w-48 flex-1 gap-1"
-          >
-            {days.map((d, i) => (
-              <span key={d.date} className="flex flex-1 flex-col items-center gap-1">
-                <span
-                  className={cn(
-                    "h-1.5 w-full rounded-full",
-                    dates.has(d.date) ? "bg-primary" : d.date === today ? "bg-planned-border" : "bg-accent",
-                  )}
-                />
-                <span className="text-xs text-muted-foreground" title={DAY_NAMES[i]}>
-                  {d.l}
-                </span>
+        <div
+          role="img"
+          aria-label={trained.length ? `Trained ${trained.join(", ")}` : "No days trained yet this week"}
+          className="grid grid-cols-7 gap-1.5"
+        >
+          {days.map((d) => {
+            const state = dates.has(d.date) ? "trained" : d.date === today ? "today" : "rest";
+            return (
+              <span
+                key={d.date}
+                data-state={state}
+                title={d.name}
+                className={cn(
+                  "flex h-11 items-center justify-center rounded-lg text-xs",
+                  state === "trained" && "bg-primary font-bold text-primary-foreground",
+                  state === "today" && "border-2 border-primary text-foreground",
+                  state === "rest" && "bg-accent text-muted-foreground",
+                )}
+              >
+                {d.l}
               </span>
-            ))}
-          </div>
+            );
+          })}
         </div>
       )}
-      <dl aria-label="This week's numbers" className="m-0 mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <dl aria-label="This week's numbers" className="m-0 mt-4 grid grid-cols-2 gap-2.5">
         {[
-          ["Streak", streak === undefined ? "—" : `${streak} ${streak === 1 ? "week" : "weeks"}`],
           ["Volume", totals ? formatVolume(totals.volume) : "—"],
           ["Reps", totals ? formatCount(totals.reps) : "—"],
         ].map(([label, value]) => (
-          <div
-            key={label}
-            className={cn("flex min-w-0 flex-col gap-0.5 rounded-xl border bg-background px-3 py-2", label === "Streak" && "col-span-2 sm:col-span-1")}
-          >
+          <div key={label} className="flex min-w-0 flex-col gap-0.5 rounded-xl border bg-background px-3 py-2">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={cn("m-0 font-heading text-lg font-semibold whitespace-nowrap tabular-nums", label === "Streak" && streak ? "text-primary" : undefined)}>{value}</dd>
+            <dd className="m-0 font-heading text-lg font-semibold whitespace-nowrap tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -163,9 +162,8 @@ function LastWorkout() {
 
 /**
  * Today (use case 18): the workout in progress (Resume), this week (goal
- * progress and days trained), Start from a routine (the user's order, one
- * marked Suggested by the API: the one gone longest without being done,
- * never-done first), Start Empty Workout, and the last workout.
+ * progress, streak and days trained), Start from a routine (one per group, most
+ * overdue first; see RoutineGroupList), Start Empty Workout, and the last workout.
  */
 export function TodayPage() {
   const navigate = useNavigate();
@@ -176,7 +174,6 @@ export function TodayPage() {
   const start = useStartWorkout();
   const list = routines.data ?? [];
   const busy = Boolean(current.data);
-  const groupName = (r: Routine) => groups.data?.find((g) => g.id === r.group_id)?.name;
   const begin = (routineId?: string) =>
     start.mutate(
       { routine_id: routineId, date: localToday() },
@@ -191,61 +188,50 @@ export function TodayPage() {
       title="Today"
       eyebrow={longDate.format(new Date())}
     >
-      {current.data && <ResumeCard workout={current.data} />}
-      <ThisWeek goal={settings.data?.weekly_goal} />
-      <SectionCard title="Start from a routine" description={inProgress}>
-        {routines.isError ? (
-          <LoadError message={errorMessage(routines.error)} onRetry={() => void routines.refetch()} />
-        ) : routines.isPending ? (
-          <LoadingSection label="routines" />
-        ) : list.length === 0 ? (
-          <div className="flex flex-col items-start gap-3">
-            <p className="m-0 text-muted-foreground">No routines yet. Build one from your exercises.</p>
-            <Button asChild>
-              <Link to="/routines/new">
-                <Plus aria-hidden /> New routine
-              </Link>
-            </Button>
-          </div>
-        ) : (
-          <ul aria-label="Routines" className="m-0 flex list-none flex-col gap-2 p-0">
-            {list.map((r) => (
-              <li
-                key={r.id}
-                aria-label={r.suggested ? `${r.name} (suggested)` : r.name}
-                className="flex min-h-15 items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5"
-              >
-                <Link to={`/routines?selected=${r.id}`} className="flex min-w-0 flex-1 flex-col gap-0.5 text-foreground no-underline">
-                  <span className="flex flex-wrap items-center gap-2 font-semibold">
-                    {r.name}
-                    {r.suggested && <Badge>Suggested</Badge>}
-                  </span>
-                  <span className="text-meta text-muted-foreground">{[groupName(r), routineMeta(r)].filter(Boolean).join(" · ")}</span>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+        {current.data && <ResumeCard workout={current.data} />}
+        <ThisWeek goal={settings.data?.weekly_goal} />
+        <SectionCard
+          title="Start from a routine"
+          description={inProgress}
+          // Right column on desktop; the left column stacks from the top beside it.
+          className="lg:col-start-2 lg:row-span-3 lg:row-start-1"
+        >
+          {routines.isError ? (
+            <LoadError message={errorMessage(routines.error)} onRetry={() => void routines.refetch()} />
+          ) : routines.isPending || groups.isPending ? (
+            <LoadingSection label="routines" />
+          ) : list.length === 0 ? (
+            <div className="flex flex-col items-start gap-3">
+              <p className="m-0 text-muted-foreground">No routines yet. Build one from your exercises.</p>
+              <Button asChild>
+                <Link to="/routines/new">
+                  <Plus aria-hidden /> New routine
                 </Link>
-                <Button
-                  variant={r.suggested ? "default" : "outline"}
-                  disabled={busy || start.isPending}
-                  title={inProgress}
-                  aria-label={`Start ${r.name}`}
-                  onClick={() => begin(r.id)}
-                >
-                  <Play aria-hidden /> Start
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
-      <Button
-        variant="outline"
-        className="h-12 border-dashed border-planned-border bg-transparent"
-        disabled={busy || start.isPending}
-        title={inProgress}
-        onClick={() => begin()}
-      >
-        <Plus aria-hidden /> Start Empty Workout
-      </Button>
-      <LastWorkout />
+              </Button>
+            </div>
+          ) : (
+            <RoutineGroupList
+              routines={list}
+              groups={groups.data ?? []}
+              onStart={begin}
+              disabled={busy || start.isPending}
+              title={inProgress}
+              meta={routineMeta}
+            />
+          )}
+          <Button
+            variant="outline"
+            className="mt-3 h-12 w-full border-dashed border-planned-border bg-transparent"
+            disabled={busy || start.isPending}
+            title={inProgress}
+            onClick={() => begin()}
+          >
+            <Plus aria-hidden /> Start Empty Workout
+          </Button>
+        </SectionCard>
+        <LastWorkout />
+      </div>
     </Page>
   );
 }

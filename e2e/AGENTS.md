@@ -37,7 +37,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | Gate | Item | Spec |
 |---|---|---|
 | M0 | Sign in, sign out (revokes the session), wrong password, expired session, forced password change, change password in Settings, lock-out after 10 failures | `auth.spec.ts` |
-| M0 | Sidebar screens; profile menu opens Settings and Sign out; Admin shows only for admins; a member can't open Admin; phone navigation sheet | `shell.spec.ts` |
+| M0 | App shell (redrawn in M6, below): the account menu opens Settings and Sign out; Admin shows only for admins; a member can't open Admin | `shell.spec.ts` |
 | M0 | `/healthz`, HTTPS, security headers and HSTS on the stack; no CSP violations | `smoke.spec.ts` |
 | M1 | Create exercises (weighted, bodyweight, assisted, duration) with a primary and secondary muscle group and how-to notes; archive one, delete one without history | `library.spec.ts` |
 | M1 | Variations: a new exercise gets "Standard"; add, rename and archive variations; the exercise page groups variants by variation | `variations.spec.ts` |
@@ -57,7 +57,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M2 | Target prompt (straight and drop): Update changes the target, Keep doesn't; the logged weights are kept either way | `target-prompts.spec.ts` |
 | M2 | Reload mid-workout resumes it; a failed set save shows Retry | `logging.spec.ts` |
 | M2 | Editing a target or routine afterwards leaves past workouts unchanged; logging doesn't change a routine's modified date | `history.spec.ts` |
-| M2 | Today: Resume, the Suggested routine (oldest last done, never-done first), Start Empty Workout | `today.spec.ts` |
+| M2 | Today: Resume, the most overdue routine (oldest last done, never-done first; redrawn in M6), Start Empty Workout | `today.spec.ts` |
 | M2 | History by week with goal progress and the routine filter; open a workout, edit a set (target unchanged), delete it | `history.spec.ts` |
 | M2 | Unanswered target prompts are listed on the finish summary | `target-prompts.spec.ts` |
 | M2 | Start Empty Workout and add exercises as you go; logged as an Empty workout, no routine created | `deviations.spec.ts` |
@@ -86,6 +86,9 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | Post-M5 | Settings sections (#184): the section menu and deep links (an unknown section lands on Account); on `phone`, the grouped list opens each section with a way back; the weekly goal follows the account while accent and weight step stay on the device; add, rename and reorder muscle groups (deprecate and delete ask first); undo an import from Data after its confirm; members see no Server group and `/settings/backups` sends them to Account | `settings.spec.ts`, `muscle-groups.spec.ts` |
 | Post-M5 | Settings → Backups (admins only): **Back up now** shows its busy state, then "Saved on the Mac mini to" with the stack's `BACKUP_HOST_DIR` path and the `scp` line for `BACKUP_SSH_HOST`; the snapshot is listed as Manual and is in the API's `/backups`; the Server group on `phone`; a member gets `403` on `/v1/admin/backups` | `admin.spec.ts` |
 | Post-M5 | Import review edits: one bulk edit fixes several problem rows, skip with undo and redo, revert to file and undo it, the history sheet, the changes kept after reload; the import leaves the skipped row out and history shows the fixed sets | `import-edit.spec.ts` |
+| M6 | Desktop dock: the seven screens in order, each opens and is marked current; the avatar menu shows name and @username, opens Settings and Admin (admins only, marked current) and signs out | `shell.spec.ts`, `auth.spec.ts` |
+| M6 | Phone tab bar (Today, Routines, Start, History, More); More lists the other screens (Admin only for admins), keeps More current and signs out; the Start sheet (Esc closes it) starts a routine on `/workout` with no tab bar, and the centre button then reads Resume | `shell.spec.ts` |
+| M6 | Today lists one routine per group, groups most overdue first (never done first), only the first row highlighted; "N more routines" expands a group (`aria-expanded`) and Show less collapses it | `today.spec.ts` |
 
 ### Manual checklist (each gate)
 

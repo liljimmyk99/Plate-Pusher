@@ -1,101 +1,43 @@
-import { Menu } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
-import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { useEffect, useRef } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
-import { useMe } from "../api";
-import { Brand } from "../components/Brand";
-import { displayName, initials } from "./me";
-import { SETTINGS_PATH, TODAY_PATH } from "./navigation";
-import { AccountMenuContent } from "./ProfileMenu";
-import { readSidebarCollapsed, writeSidebarCollapsed } from "./sidebarPreference";
-import { AppSidebar } from "./Sidebar";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Dock } from "./Dock";
+import { SETTINGS_PATH } from "./navigation";
+import { TabBar } from "./TabBar";
 
 /**
- * The frame every signed-in screen lives in: the sidebar (an icon rail when
- * collapsed, a sheet below 768px) plus fluid main content.
+ * The frame every signed-in screen lives in: fluid main content with the
+ * floating dock, or the tab bar below 768px. `data-app-shell` turns on the
+ * clearance that keeps them off the content (index.css).
  */
 export function AppShell() {
-  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
+  const mobile = useIsMobile();
   const mainRef = useMainFocusOnNavigation();
   useSettingsShortcut();
   useSearchShortcut();
-
-  const onOpenChange = (open: boolean) => {
-    setCollapsed(!open);
-    writeSidebarCollapsed(!open);
-  };
+  const toastOffset = { bottom: "var(--nav-clearance)" };
 
   return (
-    <SidebarProvider open={!collapsed} onOpenChange={onOpenChange}>
+    <div data-app-shell className="flex min-h-dvh flex-col">
       <a
         href="#main"
         className="absolute top-2 left-2 z-[100] -translate-y-[200%] rounded-md bg-card px-4 py-2 font-semibold text-link focus:translate-y-0 inline-flex min-h-11 items-center"
       >
         Skip to content
       </a>
-      <AppSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PhoneTopBar />
-        {/* min-w-0 lets wide cards scroll inside themselves, never the page. */}
-        <main
-          id="main"
-          tabIndex={-1}
-          ref={mainRef}
-          className="min-w-0 flex-1 px-[clamp(1rem,4vw,2.5rem)] pt-8 pb-12 focus:outline-none"
-        >
-          <Outlet />
-        </main>
-      </div>
-      <Toaster />
-    </SidebarProvider>
-  );
-}
-
-/**
- * Below 768px (design canvas, phone screens): the button that opens the
- * navigation sheet, the brand (a link to Today), and the signed-in user's initials, which open
- * the account menu (Settings, Admin, Sign out).
- */
-function PhoneTopBar() {
-  const { isMobile } = useSidebar();
-  const me = useMe().data;
-  if (!isMobile) return null;
-  const name = displayName(me);
-  return (
-    <header className="flex items-center gap-2.5 px-3 pt-3 pb-2.5">
-      <SidebarTrigger
-        aria-label="Open navigation"
-        aria-haspopup="dialog"
-        className="size-11 rounded-lg bg-card text-foreground hover:bg-accent hover:text-foreground"
+      {/* min-w-0 lets wide cards scroll inside themselves, never the page. */}
+      <main
+        id="main"
+        tabIndex={-1}
+        ref={mainRef}
+        className="min-w-0 flex-1 px-[clamp(1rem,4vw,2.5rem)] pt-8 pb-[calc(var(--nav-clearance)+1.5rem)] focus:outline-none"
       >
-        <Menu className="size-5" />
-      </SidebarTrigger>
-      <div className="min-w-0 flex-1">
-        <Link
-          to={TODAY_PATH}
-          aria-label="Plate Pusher, go to Today"
-          className="inline-flex min-h-11 max-w-full items-center rounded-md text-inherit no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <Brand size="sm" />
-        </Link>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Account menu for ${name}`}
-          className="flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-full bg-accent text-meta font-semibold text-chart-3"
-          >
-            {initials(name)}
-          </span>
-        </DropdownMenuTrigger>
-        <AccountMenuContent side="bottom" align="end" />
-      </DropdownMenu>
-    </header>
+        <Outlet />
+      </main>
+      {mobile ? <TabBar /> : <Dock />}
+      <Toaster offset={toastOffset} mobileOffset={toastOffset} />
+    </div>
   );
 }
 
@@ -120,7 +62,7 @@ function useMainFocusOnNavigation() {
   return mainRef;
 }
 
-/** ⌘, (Ctrl+, elsewhere) opens Settings, as the profile menu advertises. */
+/** ⌘, (Ctrl+, elsewhere) opens Settings, as the account menu advertises. */
 function useSettingsShortcut() {
   const navigate = useNavigate();
   useEffect(() => {

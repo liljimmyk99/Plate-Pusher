@@ -5,9 +5,9 @@ describe("prefs", () => {
 
   it("merges into the one prefs key", () => {
     writePrefs({ accent: "green" });
-    writePrefs({ sidebarCollapsed: true });
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ accent: "green", sidebarCollapsed: true });
-    expect(readPrefs()).toEqual({ accent: "green", sidebarCollapsed: true });
+    writePrefs({ keepAwake: true });
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ accent: "green", keepAwake: true });
+    expect(readPrefs()).toEqual({ accent: "green", keepAwake: true });
   });
 
   it("survives broken or blocked storage", () => {
