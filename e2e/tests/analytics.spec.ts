@@ -126,6 +126,6 @@ test("weekly-goal and muscle-group streaks across weeks, a week below goal and t
   await page.reload();
   await expect(page.getByRole("group", { name: "Weekly goal streak" })).toContainText("4 weeks");
   await page.goto("/");
-  await expect(page.getByLabel("This week's numbers")).toContainText("4 weeks");
+  await expect(page.getByRole("region", { name: "This week" })).toContainText("4-week streak");
   await api.dispose();
 });

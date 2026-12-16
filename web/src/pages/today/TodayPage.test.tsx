@@ -43,21 +43,43 @@ function render(routines: ReturnType<typeof routine>[], opts: { current?: Return
 }
 
 describe("Today", () => {
-  it("keeps the user's order, marks the one Suggested routine, and starts a workout from it", async () => {
+  it("lists one routine per group, most overdue first, and starts a workout from it", async () => {
     const { user, api } = render([
-      routine({ id: "a", name: "Legs A", group_id: "rg1" }),
-      routine({ id: "b", name: "Legs B", group_id: "rg1", suggested: true }),
-      routine({ id: "c", name: "Loose" }),
+      routine({ id: "a", name: "Legs A", group_id: "rg1", sort_order: 1, last_done: "2026-12-01" }),
+      routine({ id: "b", name: "Legs B", group_id: "rg1", sort_order: 2 }),
+      routine({ id: "c", name: "Loose", last_done: "2026-11-01" }),
     ]);
-    const list = await screen.findByRole("list", { name: "Routines" });
-    const items = within(list).getAllByRole("listitem");
-    expect(items.map((li) => li.getAttribute("aria-label"))).toEqual(["Legs A", "Legs B (suggested)", "Loose"]);
-    expect(within(items[1]).getByText("Suggested")).toBeInTheDocument();
-    expect(within(items[0]).getByText("Legs · 1 item · never done")).toBeInTheDocument();
-    await user.click(within(items[1]).getByRole("button", { name: "Start Legs B" }));
+    const legs = await screen.findByRole("list", { name: "Legs" });
+    expect(within(legs).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(legs).getByRole("listitem")).toHaveTextContent("Most overdue · Legs · 1 item · never done");
+    // Only the very first row is highlighted.
+    const starts = screen.getAllByRole("button", { name: /^Start (Legs|Loose)/ });
+    expect(starts.map((b) => b.getAttribute("aria-label"))).toEqual(["Start Legs B", "Start Loose"]);
+    expect(screen.getAllByText("Most overdue ·")).toHaveLength(1);
+    expect(starts[0].className).toContain("bg-primary");
+    expect(starts[1].className).not.toContain("bg-primary");
+    await user.click(starts[0]);
     expect(api.called("POST", "/v1/workouts")[0].body).toEqual({ routine_id: "b", date: localToday() });
     // The workout screen. It re-asks the server on arrival, so query afresh rather than hold one node.
     await waitFor(() => expect(screen.getByRole("heading", { name: "Legs B" })).toBeInTheDocument(), { timeout: 3000 });
+  });
+
+  it("expands a group's other routines and collapses them again", async () => {
+    const { user } = render([
+      routine({ id: "a", name: "Legs A", group_id: "rg1", sort_order: 1 }),
+      routine({ id: "b", name: "Legs B", group_id: "rg1", sort_order: 2 }),
+      routine({ id: "c", name: "Legs C", group_id: "rg1", sort_order: 3 }),
+    ]);
+    const more = await screen.findByRole("button", { name: "2 more routines in Legs" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Start Legs B" })).not.toBeInTheDocument();
+    await user.click(more);
+    expect(within(screen.getByRole("list", { name: "Legs" })).getAllByRole("listitem")).toHaveLength(3);
+    const less = screen.getByRole("button", { name: "Show less of Legs" });
+    expect(less).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Start Legs C" })).toHaveClass("border");
+    await user.click(less);
+    expect(screen.queryByRole("button", { name: "Start Legs B" })).not.toBeInTheDocument();
   });
 
   it("starts an empty workout with the device's local date", async () => {
@@ -82,9 +104,29 @@ describe("Today", () => {
 
   it("shows this week's goal progress, days trained and the last workout", async () => {
     render([], { week: [listItem("w2", addDays(monday, 2), "Pull Day"), listItem("w1", monday, null)] });
-    expect(await screen.findByText("2 of 3")).toBeInTheDocument();
+    expect(await screen.findByText(/^2 of 3/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Trained Monday, Wednesday" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Last workout: Pull Day/ })).toHaveAttribute("href", "/history/w2");
     expect(screen.getByRole("link", { name: "New routine" })).toHaveAttribute("href", "/routines/new");
+  });
+});
+
+describe("Today · week squares", () => {
+  const state = (i: number) => screen.getByTitle(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]).dataset.state;
+  const todayIndex = (new Date().getDay() + 6) % 7;
+
+  it("fills trained days and outlines today until a workout is finished", async () => {
+    const other = (todayIndex + 1) % 7;
+    render([], { week: [listItem("w1", addDays(monday, other), "Pull Day")] });
+    await screen.findByText(/^1 of 3/);
+    expect(state(other)).toBe("trained");
+    expect(state(todayIndex)).toBe("today");
+    expect(state((todayIndex + 2) % 7)).toBe("rest");
+  });
+
+  it("fills today once a workout is finished today", async () => {
+    render([], { week: [listItem("w1", localToday(), "Pull Day")] });
+    await screen.findByText(/^1 of 3/);
+    expect(state(todayIndex)).toBe("trained");
   });
 });
