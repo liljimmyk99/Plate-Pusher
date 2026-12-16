@@ -18,6 +18,8 @@ test("straight and drop prompts: Update changes the target, Keep doesn't, logged
   await makeRoutine(api, "Push A", [{ variant_id: vb.id }, { variant_id: vr.id }, { variant_id: vf.id }]);
 
   await page.goto("/");
+  // Push B is the one shown first (never done, earlier in the user's order).
+  await page.getByRole("button", { name: "1 more routine in No group" }).click();
   await page.getByRole("button", { name: "Start Push A" }).click();
   // Straight: heavier than planned → Update.
   await page.getByRole("button", { name: "More weight, set 1" }).click();
