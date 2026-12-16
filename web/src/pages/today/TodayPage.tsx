@@ -82,7 +82,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
   const count = items.length;
   const days = DAYS.map((l, i) => ({ l, name: DAY_NAMES[i], date: addDays(monday, i) }));
   const trained = days.filter((d) => dates.has(d.date)).map((d) => d.name);
-  const line = [goal ? goalProgress({ workouts: count, goal }) : `${count} this week`, streak === undefined ? undefined : `${streak}-week streak`]
+  const line = [goal ? goalProgress({ workouts: count, goal }) : `${count} this week`, streak ? `${streak}-week streak` : undefined]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -188,10 +188,15 @@ export function TodayPage() {
       title="Today"
       eyebrow={longDate.format(new Date())}
     >
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
         {current.data && <ResumeCard workout={current.data} />}
         <ThisWeek goal={settings.data?.weekly_goal} />
-        <SectionCard title="Start from a routine" description={inProgress}>
+        <SectionCard
+          title="Start from a routine"
+          description={inProgress}
+          // Right column on desktop; the left column stacks from the top beside it.
+          className="lg:col-start-2 lg:row-span-3 lg:row-start-1"
+        >
           {routines.isError ? (
             <LoadError message={errorMessage(routines.error)} onRetry={() => void routines.refetch()} />
           ) : routines.isPending || groups.isPending ? (
