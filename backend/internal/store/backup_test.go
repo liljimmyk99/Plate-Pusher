@@ -67,7 +67,7 @@ func TestBackupHoldsEverythingTheUserOwns(t *testing.T) {
 	if err := dec.Decode(&doc); err != nil {
 		t.Fatalf("not valid backup JSON: %v\n%s", err, buf.String())
 	}
-	if doc.Version != 1 || doc.ExportedAt == "" || len(doc.MuscleGroups) != 6 || len(doc.RoutineGroups) != 1 || len(doc.Routines) != 1 {
+	if doc.Version != 2 || doc.ExportedAt == "" || len(doc.MuscleGroups) != 6 || len(doc.RoutineGroups) != 1 || len(doc.Routines) != 1 {
 		t.Fatalf("doc = %+v", doc)
 	}
 	// Exercises: the user's own, with variations, variants, targets and aliases.
@@ -79,7 +79,8 @@ func TestBackupHoldsEverythingTheUserOwns(t *testing.T) {
 		t.Fatal("another user's exercise in the backup")
 	}
 	bench := byName["Bench Press"]
-	if len(bench.Aliases) != 1 || bench.Aliases[0] != "Bench-Press" || len(bench.Variations) != 1 || bench.PrimaryMuscleGroupID != f.g["Chest"] {
+	if len(bench.Aliases) != 1 || bench.Aliases[0].Alias != "Bench-Press" || len(bench.Variations) != 1 || bench.GroupIDs[0] != f.g["Chest"] ||
+		bench.Variations[0].Name != nil || bench.Variations[0].Tracking != TrackingWeightReps {
 		t.Fatalf("bench = %+v", bench)
 	}
 	if len(bench.Variants) != 1 || len(bench.Variants[0].Targets) != 2 || *bench.Variants[0].TargetWeight != 12500 || *bench.Variants[0].Targets[1].TargetWeight != 12500 {

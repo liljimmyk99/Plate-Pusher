@@ -28,7 +28,9 @@ var errMergeSources = badRequest("merge_sources",
 // sources onto it, keeping variation and variant ids, so routines, supersets,
 // targets, workouts and logged sets keep pointing at the same rows (no logged
 // set is written). Source names and aliases become aliases of the new
-// exercise, and the sources are deleted. It can't be undone.
+// exercise, and the sources are deleted. It can't be undone. Sources may
+// differ in tracking and load: those live on the variations and move with
+// them.
 func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput) (Exercise, error) {
 	if len(in.SourceIDs) < 2 || len(in.SourceIDs) > 3 {
 		return Exercise{}, errMergeSources
@@ -58,16 +60,6 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		}
 		sources = append(sources, e)
 	}
-	// shortcut: M7 shim, replaced by #227 (no tracking or load refusal).
-	for _, e := range sources[1:] {
-		if e.Variations[0].Tracking != sources[0].Variations[0].Tracking {
-			return Exercise{}, conflict("merge_tracking_mismatch", "Only exercises with the same tracking type can be merged.")
-		}
-		if e.Variations[0].Load != sources[0].Variations[0].Load {
-			return Exercise{}, conflict("merge_load_mismatch", "Only exercises with the same load type can be merged.")
-		}
-	}
-
 	if len(in.Variations) != len(sourceOf) {
 		return Exercise{}, errMergeSources
 	}
@@ -165,7 +157,7 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		return Exercise{}, err
 	}
 	for _, e := range sources {
-		if _, err := addAliasTx(ctx, tx, userID, newID, e.Name); err != nil {
+		if _, err := addAliasTx(ctx, tx, userID, newID, nil, e.Name); err != nil {
 			return Exercise{}, err
 		}
 	}

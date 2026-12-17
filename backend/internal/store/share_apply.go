@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
@@ -91,7 +92,7 @@ func (s *shareImporter) run() (ShareImportResult, error) {
 	for ei, e := range f.Exercises {
 		for vi, va := range e.Variations {
 			for _, v := range va.Variants {
-				s.pos[v.Ref] = shareVarPos{ei: ei, vi: vi, variant: v, tracking: e.Tracking, load: e.Load}
+				s.pos[v.Ref] = shareVarPos{ei: ei, vi: vi, variant: v, tracking: va.Tracking, load: va.Load}
 			}
 		}
 	}
@@ -320,58 +321,36 @@ func (s *shareImporter) gids(names []string) ([]int64, error) {
 	return out, nil
 }
 
-// variationGroups gives a variation its own groups (it inherits otherwise).
-func (s *shareImporter) variationGroups(id int64, va ShareVariation) error {
-	if va.PrimaryGroup == nil {
-		return nil
-	}
-	p, err := s.gid(*va.PrimaryGroup)
-	if err != nil {
+// variationExtras gives a variation the file's extra groups. A deprecated
+// group the caller already has is kept, as for an exercise's groups.
+func (s *shareImporter) variationExtras(id int64, va ShareVariation) error {
+	ids, err := s.gids(va.ExtraGroups)
+	if err != nil || len(ids) == 0 {
 		return err
 	}
-	sec, err := s.gids(va.SecondaryGroups)
-	if err != nil {
-		return err
-	}
-	// shortcut: M7 shim, replaced by #227 (a version 1 variation's own groups
-	// are read as extras on the exercise's).
-	ids := append([]int64{p}, sec...)
-	if err := checkGroups(s.ctx, s.tx, s.uid, "variations", ids, s.keep); err != nil {
+	if err := checkGroups(s.ctx, s.tx, s.uid, "extra_groups", ids, s.keep); err != nil {
 		return err
 	}
 	return writeExtras(s.ctx, s.tx, s.uid, id, ids)
 }
 
-func (s *shareImporter) newVariation(exerciseID int64, va ShareVariation, record bool) (int64, error) {
-	name, err := cleanName("name", va.Name)
+// newVariation adds a file variation to an exercise. Naming the caller's
+// unnamed only variation follows CreateVariation: existing names it.
+func (s *shareImporter) newVariation(exerciseID int64, va ShareVariation, existing string, record bool) (int64, error) {
+	if va.Name == nil {
+		return 0, errVariationNameRequired
+	}
+	id, err := createVariationTx(s.ctx, s.tx, s.uid, exerciseID, NewVariation{Name: *va.Name, ExistingName: existing,
+		Tracking: va.Tracking, Load: va.Load, Notes: va.Notes})
 	if err != nil {
 		return 0, err
 	}
-	notes, err := cleanNotes(va.Notes)
-	if err != nil {
-		return 0, err
-	}
-	if err := nameUnnamedVariation(s.ctx, s.tx, exerciseID); err != nil {
-		return 0, err
-	}
-	res, err := s.tx.ExecContext(s.ctx,
-		`INSERT INTO variations (user_id, exercise_id, name, sort_order, notes, tracking, load)
-		 SELECT ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), ?, f.tracking, f.load
-		   FROM variations f WHERE f.exercise_id = ? ORDER BY f.sort_order, f.id LIMIT 1`,
-		s.uid, exerciseID, name, exerciseID, notes, exerciseID)
-	if isUniqueViolation(err) {
-		return 0, errVariationExists
-	}
-	if err != nil {
-		return 0, err
-	}
-	id, _ := res.LastInsertId()
 	if record {
 		if err := recordCreated(s.ctx, s.tx, s.importID, s.uid, "variation", id); err != nil {
 			return 0, err
 		}
 	}
-	return id, s.variationGroups(id, va)
+	return id, s.variationExtras(id, va)
 }
 
 // exercise settles one exercise of the file: the caller's own (matched or
@@ -395,13 +374,14 @@ func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResoluti
 		if !ok {
 			return x, invalid("resolutions", "exercise_id is not one of your exercises")
 		}
-		created, err := addAliasTx(s.ctx, s.tx, s.uid, got.ID, n.Name)
+		got = got.pick(got.ExerciseRef)
+		created, err := addAliasTx(s.ctx, s.tx, s.uid, got.ID, nil, n.Name)
 		if err != nil {
 			return x, err
 		}
 		if created {
 			var aid int64
-			if err := s.tx.QueryRowContext(s.ctx, `SELECT id FROM exercise_aliases WHERE user_id = ? AND exercise_id = ? AND alias = ?`, s.uid, got.ID, n.Name).Scan(&aid); err != nil {
+			if err := s.tx.QueryRowContext(s.ctx, `SELECT id FROM exercise_aliases WHERE user_id = ? AND exercise_id = ? AND alias = ?`, s.uid, got.ID, strings.TrimSpace(n.Name)).Scan(&aid); err != nil {
 				return x, err
 			}
 			if err := recordCreated(s.ctx, s.tx, s.importID, s.uid, "alias", aid); err != nil {
@@ -417,16 +397,13 @@ func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResoluti
 
 	x.variation = make([]int64, len(e.Variations))
 	if existing == nil {
-		primary, err := s.gid(e.PrimaryGroup)
+		groups, err := s.gids(e.MuscleGroups)
 		if err != nil {
 			return x, err
 		}
-		sec, err := s.gids(e.SecondaryGroups)
-		if err != nil {
-			return x, err
-		}
-		x.id, err = createExerciseTx(s.ctx, s.tx, s.uid, NewExercise{Name: e.Name, GroupIDs: append([]int64{primary}, sec...),
-			Tracking: e.Tracking, Load: e.Load, Notes: e.Notes, FirstVariationName: e.Variations[0].Name, KeepGroups: s.keep})
+		first := e.Variations[0]
+		x.id, err = createExerciseTx(s.ctx, s.tx, s.uid, NewExercise{Name: e.Name, GroupIDs: groups,
+			Tracking: first.Tracking, Load: first.Load, Notes: first.Notes, FirstVariationName: deref(first.Name), KeepGroups: s.keep})
 		if err != nil {
 			return x, err
 		}
@@ -435,60 +412,56 @@ func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResoluti
 			return x, err
 		}
 		s.sum.ExercisesCreated++
-		first := e.Variations[0]
-		notes, err := cleanNotes(first.Notes)
-		if err != nil {
-			return x, err
-		}
 		if err := s.tx.QueryRowContext(s.ctx, `SELECT id FROM variations WHERE exercise_id = ? AND user_id = ? ORDER BY id LIMIT 1`, x.id, s.uid).Scan(&x.variation[0]); err != nil {
 			return x, err
 		}
-		if _, err := s.tx.ExecContext(s.ctx, `UPDATE variations SET notes = ? WHERE id = ?`, notes, x.variation[0]); err != nil {
-			return x, err
-		}
-		if err := s.variationGroups(x.variation[0], first); err != nil {
+		if err := s.variationExtras(x.variation[0], first); err != nil {
 			return x, err
 		}
 		for i := 1; i < len(e.Variations); i++ {
-			if x.variation[i], err = s.newVariation(x.id, e.Variations[i], false); err != nil {
+			if x.variation[i], err = s.newVariation(x.id, e.Variations[i], "", false); err != nil {
 				return x, err
 			}
 		}
 		return x, nil
 	}
 
-	if existing.Tracking != e.Tracking {
-		return x, invalid("resolutions", n.Name+" is a different kind of exercise (weight × reps or timed) than yours")
-	}
 	x.id = existing.ID
-	byName := map[string]int64{}
-	byID := map[int64]bool{}
+	byID := map[int64]Variation{}
 	for _, v := range existing.Variations {
-		byName[lc(shareVariationName(v))] = v.ID
-		byID[v.ID] = true
+		byID[v.ID] = v
 	}
 	for i, va := range e.Variations {
 		var mapped int64
 		for _, m := range s.in.VariationMap {
-			if lc(m.Exercise) == lc(e.Name) && lc(m.Variation) == lc(va.Name) {
+			if lc(m.Exercise) == lc(e.Name) && ((m.Variation == nil && va.Name == nil) || (m.Variation != nil && va.Name != nil && lc(*m.Variation) == lc(*va.Name))) {
 				mapped = m.VariationID
 			}
 		}
+		var to Variation
 		switch {
 		case mapped != 0:
-			if !byID[mapped] {
+			v, ok := byID[mapped]
+			if !ok {
 				return x, invalid("variation_map", "variation_id isn't a variation of "+existing.Name)
 			}
-			x.variation[i] = mapped
-		case byName[lc(va.Name)] != 0:
-			x.variation[i] = byName[lc(va.Name)]
+			to = v
 		default:
-			id, err := s.newVariation(x.id, va, true)
-			if err != nil {
-				return x, err
+			v, ok := shareVariationFor(existing, va)
+			if !ok {
+				id, err := s.newVariation(x.id, va, r.ExistingVariationName, true)
+				if err != nil {
+					return x, err
+				}
+				x.variation[i] = id
+				continue
 			}
-			x.variation[i] = id
+			to = v
 		}
+		if to.Tracking != va.Tracking {
+			return x, invalid("resolutions", n.Name+" is done a different way (weight × reps or timed) than your variation")
+		}
+		x.variation[i] = to.ID
 	}
 	return x, nil
 }

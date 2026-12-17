@@ -98,17 +98,19 @@ func toImportRow(p imports.Parsed) api.ImportRow {
 	return out
 }
 
+func toImportVariation(v store.Variation) api.ImportVariation {
+	return api.ImportVariation{Id: fmtID(v.ID), Name: nullableOf(v.Name), DisplayName: v.DisplayName, ExerciseName: v.ExerciseName,
+		ShownVariationName: nullableOf(v.ShownName), Archived: v.Archived, Tracking: api.Tracking(v.Tracking), Load: api.Load(v.Load)}
+}
+
 func toImportExercise(e store.ImportExercise) api.ImportExercise {
-	// shortcut: M7 shim, replaced by #227 (tracking and load per variation, and
-	// the matched variation from display names and aliases).
 	vs := make([]api.ImportVariation, len(e.Variations))
 	for i, v := range e.Variations {
-		vs[i] = api.ImportVariation{Id: fmtID(v.ID), Name: nullableOf(v.Name), DisplayName: v.DisplayName, ExerciseName: v.ExerciseName,
-			ShownVariationName: nullableOf(v.ShownName), Archived: v.Archived, Tracking: api.Tracking(e.Tracking), Load: api.Load(e.Load)}
+		vs[i] = toImportVariation(v)
 	}
 	out := api.ImportExercise{Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived, Variations: vs, Variation: nullable.NewNullNullable[api.ImportVariation]()}
-	if len(vs) == 1 {
-		out.Variation.Set(vs[0])
+	if e.Variation != nil {
+		out.Variation.Set(toImportVariation(*e.Variation))
 	}
 	return out
 }
@@ -329,14 +331,27 @@ func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestOb
 		}
 		c.SaveRoutine = save
 	}
-	for _, r := range req.Body.Resolutions {
+	if c.Resolutions, err = toResolutions(req.Body.Resolutions); err != nil {
+		return nil, err
+	}
+	sum, err := store.CommitImport(ctx, s.data, uid, id, c)
+	if err != nil {
+		return nil, err
+	}
+	return api.CommitImport200JSONResponse(toImportSummary(sum)), nil
+}
+
+// toResolutions reads import (and share import) answers.
+func toResolutions(in []api.ImportResolution) ([]store.ImportResolution, error) {
+	var out []store.ImportResolution
+	for _, r := range in {
 		res := store.ImportResolution{Name: r.Name, Action: string(r.Action)}
+		var err error
 		if res.ExerciseID, err = parseOptID("resolutions", r.ExerciseId); err != nil {
 			return nil, err
 		}
-		if r.MuscleGroupIds != nil && len(*r.MuscleGroupIds) > 0 {
-			// shortcut: M7 shim, replaced by #227 (only the first group is kept).
-			if res.MuscleGroupID, err = parseOptID("resolutions", &(*r.MuscleGroupIds)[0]); err != nil {
+		if r.MuscleGroupIds != nil {
+			if res.MuscleGroupIDs, err = parseIDs("resolutions", *r.MuscleGroupIds); err != nil {
 				return nil, err
 			}
 		}
@@ -346,13 +361,12 @@ func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestOb
 		if r.VariationName != nil {
 			res.VariationName = *r.VariationName
 		}
-		c.Resolutions = append(c.Resolutions, res)
+		if r.ExistingVariationName != nil {
+			res.ExistingVariationName = *r.ExistingVariationName
+		}
+		out = append(out, res)
 	}
-	sum, err := store.CommitImport(ctx, s.data, uid, id, c)
-	if err != nil {
-		return nil, err
-	}
-	return api.CommitImport200JSONResponse(toImportSummary(sum)), nil
+	return out, nil
 }
 
 func (s *Server) UndoImport(ctx context.Context, req api.UndoImportRequestObject) (api.UndoImportResponseObject, error) {

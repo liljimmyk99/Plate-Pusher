@@ -104,11 +104,11 @@ func newImportFixture(t *testing.T) importFixture {
 func allResolutions(f importFixture) []ImportResolution {
 	return []ImportResolution{
 		{Name: "Bench-Press", Action: ResolveSame, ExerciseID: &f.bench.ID},
-		{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])},
-		{Name: "Plank", Action: ResolveNew, MuscleGroupID: ptr(f.g["Legs"])},
-		{Name: "Hammer Curl", Action: ResolveNew, MuscleGroupID: ptr(f.g["Arms"]), VariationName: "Neutral grip"},
-		{Name: "Dip", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])},
-		{Name: "Nonsense", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])},
+		{Name: "Cable Fly", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}},
+		{Name: "Plank", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Legs"]}},
+		{Name: "Hammer Curl", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Arms"]}, VariationName: "Neutral grip"},
+		{Name: "Dip", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}},
+		{Name: "Nonsense", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}},
 	}
 }
 
@@ -258,7 +258,7 @@ func TestUndoKeepsWhatLaterWorkUses(t *testing.T) {
 	f := newImportFixture(t)
 	rec := upload(t, f.h, f.u, "| Name | Amount | Weight |\n|---|---|---|\n| Cable Fly | 3x12 | 30 |\n")
 	sum, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Date: "2025-04-01", Routine: "Chest day",
-		Resolutions: []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])}}})
+		Resolutions: []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}}}})
 	if err != nil || sum.Workouts != 1 || sum.ExercisesCreated != 1 {
 		t.Fatalf("%+v %v", sum, err)
 	}
@@ -331,7 +331,7 @@ func TestImportResolutionsAreChecked(t *testing.T) {
 		{Name: "Cable Fly", Action: ResolveSame},
 		{Name: "Cable Fly", Action: ResolveSame, ExerciseID: &foreign.ID},
 		{Name: "Cable Fly", Action: ResolveNew},
-		{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(og["Legs"])},
+		{Name: "Cable Fly", Action: ResolveNew, MuscleGroupIDs: []int64{og["Legs"]}},
 	} {
 		if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: []ImportResolution{r}}); err == nil {
 			t.Errorf("accepted %+v", r)
@@ -464,7 +464,7 @@ func TestUndoPreviewLeavesOutWhatLaterWorkUses(t *testing.T) {
 	f := newImportFixture(t)
 	rec := upload(t, f.h, f.u, "| Name | Amount | Weight |\n|---|---|---|\n| Cable Fly | 3x12 | 30 |\n")
 	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Date: "2025-04-01",
-		Resolutions: []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])}}}); err != nil {
+		Resolutions: []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}}}}); err != nil {
 		t.Fatal(err)
 	}
 	ex, _ := ListExercises(ctx, f.h.db, f.u, ExerciseFilter{Query: "Cable Fly"})
@@ -530,7 +530,7 @@ const routineFile = `| Date | Routine | Name | Amount | Weight |
 `
 
 func routineResolutions(f importFixture) []ImportResolution {
-	return []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupID: ptr(f.g["Chest"])}}
+	return []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}}}
 }
 
 func TestImportCanSaveAWorkoutAsARoutine(t *testing.T) {

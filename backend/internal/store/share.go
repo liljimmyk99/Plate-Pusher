@@ -16,7 +16,7 @@ import (
 
 const (
 	ShareFormat  = "plate-pusher-share"
-	ShareVersion = 1
+	ShareVersion = 2 // written; version 1 is still read (upgradeShare)
 
 	ShareRoutineKind  = "routine"
 	ShareExerciseKind = "exercise"
@@ -43,22 +43,30 @@ type ShareVariant struct {
 	TargetSeconds *int64      `json:"target_seconds"`
 }
 
+// ShareVariation and ShareExercise are version 2. The fields marked v1 are
+// only read from version 1 files, which upgradeShare moves into version 2.
 type ShareVariation struct {
-	Name            string         `json:"name"`
-	Notes           *string        `json:"notes"`
-	PrimaryGroup    *string        `json:"primary_group"`
-	SecondaryGroups []string       `json:"secondary_groups"`
-	Variants        []ShareVariant `json:"variants"`
+	Name        *string        `json:"name"` // nil only for an exercise's only variation
+	Tracking    string         `json:"tracking"`
+	Load        string         `json:"load"`
+	Notes       *string        `json:"notes"`
+	ExtraGroups []string       `json:"extra_groups"`
+	Variants    []ShareVariant `json:"variants"`
+
+	PrimaryGroup    *string  `json:"primary_group,omitempty"`    // v1
+	SecondaryGroups []string `json:"secondary_groups,omitempty"` // v1
 }
 
 type ShareExercise struct {
-	Name            string           `json:"name"`
-	Tracking        string           `json:"tracking"`
-	Load            string           `json:"load"`
-	PrimaryGroup    string           `json:"primary_group"`
-	SecondaryGroups []string         `json:"secondary_groups"`
-	Notes           *string          `json:"notes"`
-	Variations      []ShareVariation `json:"variations"`
+	Name         string           `json:"name"`
+	MuscleGroups []string         `json:"muscle_groups"`
+	Variations   []ShareVariation `json:"variations"`
+
+	Tracking        string   `json:"tracking,omitempty"`         // v1
+	Load            string   `json:"load,omitempty"`             // v1
+	PrimaryGroup    string   `json:"primary_group,omitempty"`    // v1
+	SecondaryGroups []string `json:"secondary_groups,omitempty"` // v1
+	Notes           *string  `json:"notes,omitempty"`            // v1
 }
 
 type ShareSuperset struct {
@@ -149,23 +157,8 @@ func newShareBuilder(ctx context.Context, q queryer, uid int64, kind string, wei
 	return b, rows.Err()
 }
 
-// exercise writes an exercise in the version 1 shape: tracking, load and notes
-// from its first variation, its first group as the primary, and a variation
-// with extras lists its effective groups. An unnamed variation is "Standard".
-// shortcut: M7 shim, replaced by #227 (share version 2).
 func (b *shareBuilder) exercise(e Exercise) ShareExercise {
-	f := e.Variations[0]
-	return ShareExercise{Name: e.Name, Tracking: f.Tracking, Load: f.Load, PrimaryGroup: b.groups[e.GroupIDs[0]],
-		SecondaryGroups: b.names(e.GroupIDs[1:]), Notes: f.Notes, Variations: []ShareVariation{}}
-}
-
-// shareVariationName is a variation's name in a version 1 share file.
-// shortcut: M7 shim, replaced by #227 (nullable names in version 2).
-func shareVariationName(v Variation) string {
-	if v.Name == nil {
-		return DefaultVariation
-	}
-	return *v.Name
+	return ShareExercise{Name: e.Name, MuscleGroups: b.names(e.GroupIDs), Variations: []ShareVariation{}}
 }
 
 func (b *shareBuilder) names(ids []int64) []string {
@@ -202,11 +195,8 @@ func (b *shareBuilder) variation(v Variant) (int, int, error) {
 		if err != nil {
 			return 0, 0, err
 		}
-		sv := ShareVariation{Name: shareVariationName(va), Notes: va.Notes, SecondaryGroups: []string{}, Variants: []ShareVariant{}}
-		if len(va.ExtraGroupIDs) > 0 {
-			p := b.groups[va.EffectiveGroupIDs[0]]
-			sv.PrimaryGroup, sv.SecondaryGroups = &p, b.names(va.EffectiveGroupIDs[1:])
-		}
+		sv := ShareVariation{Name: va.Name, Tracking: va.Tracking, Load: va.Load, Notes: va.Notes,
+			ExtraGroups: b.names(va.ExtraGroupIDs), Variants: []ShareVariant{}}
 		ex := &b.file.Exercises[ei]
 		vi = len(ex.Variations)
 		b.vnIdx[va.ID] = vi
