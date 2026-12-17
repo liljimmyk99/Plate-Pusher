@@ -265,7 +265,8 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 		args = append(args, id)
 	}
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, name, archived, tracking, load FROM exercises WHERE user_id = ? AND id IN (`+placeholders(len(ids))+`)`, args...)
+		`SELECT e.id, e.name, e.archived, f.tracking, f.load FROM exercises e JOIN variations f ON f.id = `+firstVariationSQL+`
+		  WHERE e.user_id = ? AND e.id IN (`+placeholders(len(ids))+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -601,6 +602,9 @@ func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID
 		if err != nil {
 			return 0, err
 		}
+		if err := nameUnnamedVariation(ctx, tx, exerciseID); err != nil {
+			return 0, err
+		}
 		var id int64
 		err = tx.QueryRowContext(ctx, `SELECT id FROM variations WHERE exercise_id = ? AND user_id = ? AND name = ?`, exerciseID, userID, name).Scan(&id)
 		if err == nil {
@@ -610,9 +614,10 @@ func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID
 			return 0, err
 		}
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO variations (user_id, exercise_id, name, sort_order)
-			 VALUES (?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?))`,
-			userID, exerciseID, name, exerciseID)
+			`INSERT INTO variations (user_id, exercise_id, name, sort_order, tracking, load)
+			 SELECT ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), f.tracking, f.load
+			   FROM variations f WHERE f.exercise_id = ? ORDER BY f.sort_order, f.id LIMIT 1`,
+			userID, exerciseID, name, exerciseID, exerciseID)
 		if err != nil {
 			return 0, err
 		}
@@ -1013,12 +1018,12 @@ var undoSteps = []undoStep{
 		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.superset_id = supersets.id)`},
 	{"variant", "variants",
 		`(SELECT e.name FROM exercises e WHERE e.id = variants.exercise_id) || ' · ' ||
-		 (SELECT va.name FROM variations va WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
+		 (SELECT ` + variationNameSQL("va") + ` FROM variations va WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
 		`NOT EXISTS (SELECT 1 FROM logged_sets s WHERE s.variant_id = variants.id)
 		 AND NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.variant_id = variants.id OR e.swapped_from_variant_id = variants.id)
 		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.variant_id = variants.id)`},
 	{"variation", "variations",
-		`(SELECT e.name FROM exercises e WHERE e.id = variations.exercise_id) || ' · ' || variations.name`,
+		`(SELECT e.name FROM exercises e WHERE e.id = variations.exercise_id) || ' · ' || ` + variationNameSQL("variations"),
 		`NOT EXISTS (SELECT 1 FROM variants v WHERE v.variation_id = variations.id)`},
 	{"alias", "exercise_aliases", `exercise_aliases.alias`, `1 = 1`},
 	{"exercise", "exercises", `exercises.name`, `NOT EXISTS (SELECT 1 FROM variants v WHERE v.exercise_id = exercises.id)`},

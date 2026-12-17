@@ -51,7 +51,7 @@ func TestSearchExercises(t *testing.T) {
 	for q, variations := range map[string][]string{
 		"ÜBUNG":          {},                // name
 		"flexion":        {},                // alias
-		"elbows curl":    {},                // how-to notes
+		"elbows curl":    {"Standard"},      // how-to notes, on the first variation since migration 0012 (shortcut: M7 shim, #227 updates search)
 		"incline":        {"Incline bench"}, // variation name
 		"οδος":           {"Incline bench"}, // variation notes, either sigma
 		" curl  INCLINE": {"Incline bench"},

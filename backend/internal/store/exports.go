@@ -20,7 +20,7 @@ const (
 // memory but the entry being built. It writes nothing.
 func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to string, fn func(imports.ExportEntry) error) error {
 	q := `SELECT w.id, w.date, w.routine_name, e.id, e.notes,
-	             s.variant_id, ex.name, ex.tracking, ex.load, s.set_number,
+	             s.variant_id, ex.name, va.tracking, va.load, s.set_number,
 	             g.weight, g.reps, g.seconds, g.to_failure
 	        FROM workouts w
 	        JOIN workout_entries e ON e.workout_id = w.id
@@ -28,6 +28,7 @@ func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to
 	        JOIN set_segments g ON g.logged_set_id = s.id
 	        JOIN variants v ON v.id = s.variant_id
 	        JOIN exercises ex ON ex.id = v.exercise_id
+	        JOIN variations va ON va.id = v.variation_id
 	        LEFT JOIN superset_members sm ON sm.superset_id = e.superset_id AND sm.variant_id = s.variant_id
 	       WHERE w.user_id = ? AND w.finished_at IS NOT NULL`
 	args := []any{userID}

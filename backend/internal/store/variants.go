@@ -59,7 +59,7 @@ func schemeErr(e *domain.SchemeError) error {
 	return badRequest(e.Code, "Invalid "+e.Field+": "+e.Issue+".")
 }
 
-const variantSelect = `SELECT v.id, v.exercise_id, e.name, e.tracking, e.load, v.variation_id, va.name, v.superset_id,
+const variantSelect = `SELECT v.id, v.exercise_id, e.name, va.tracking, va.load, v.variation_id, ` + "coalesce(va.name, '" + DefaultVariation + "')" + `, v.superset_id,
        v.style, v.sets, v.reps, v.target_weight, v.target_seconds, v.to_failure, v.scheme_key, v.archived,
        (SELECT max(w.date) FROM logged_sets s JOIN workout_entries we ON we.id = s.entry_id
           JOIN workouts w ON w.id = we.workout_id WHERE s.variant_id = v.id AND w.finished_at IS NOT NULL)
@@ -192,8 +192,7 @@ func getOrCreateVariant(ctx context.Context, tx *sql.Tx, userID int64, spec Vari
 	var exerciseID int64
 	var tracking string
 	err = tx.QueryRowContext(ctx,
-		`SELECT va.exercise_id, e.tracking FROM variations va JOIN exercises e ON e.id = va.exercise_id
-		  WHERE va.id = ? AND va.user_id = ?`, spec.VariationID, userID).Scan(&exerciseID, &tracking)
+		`SELECT va.exercise_id, va.tracking FROM variations va WHERE va.id = ? AND va.user_id = ?`, spec.VariationID, userID).Scan(&exerciseID, &tracking)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, invalid("variation_id", "is not one of your variations")
 	}

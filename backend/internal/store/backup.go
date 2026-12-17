@@ -258,9 +258,10 @@ func backupMuscleGroups(ctx context.Context, q queryer, userID int64) ([]backupM
 
 func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExercise, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT e.id, e.name, e.tracking, e.load, e.notes, e.archived,
-		        coalesce((SELECT muscle_group_id FROM exercise_muscle_groups g WHERE g.exercise_id = e.id AND g.is_primary = 1), 0)
-		   FROM exercises e WHERE e.user_id = ? ORDER BY e.id`, userID)
+		`SELECT e.id, e.name, f.tracking, f.load, f.notes, e.archived,
+		        coalesce((SELECT muscle_group_id FROM exercise_muscle_groups m WHERE m.exercise_id = e.id AND `+firstGroupSQL+`), 0)
+		   FROM exercises e JOIN variations f ON f.id = `+firstVariationSQL+`
+		  WHERE e.user_id = ? ORDER BY e.id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +285,7 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 	}
 
 	// Secondary groups, aliases and variations, each one query for all exercises.
-	if err := each(ctx, q, `SELECT exercise_id, muscle_group_id FROM exercise_muscle_groups WHERE user_id = ? AND is_primary = 0 ORDER BY muscle_group_id`, userID,
+	if err := each(ctx, q, `SELECT exercise_id, muscle_group_id FROM exercise_muscle_groups m WHERE user_id = ? AND NOT `+firstGroupSQL+` ORDER BY muscle_group_id`, userID,
 		func(sc func(...any) error) error {
 			var eid, mg int64
 			if err := sc(&eid, &mg); err != nil {
@@ -310,7 +311,7 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		return nil, err
 	}
 	vpos := map[int64][2]int{} // variation id → (exercise index, variation index)
-	if err := each(ctx, q, `SELECT exercise_id, id, name, sort_order, archived, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
+	if err := each(ctx, q, `SELECT exercise_id, id, `+variationNameSQL("")+`, sort_order, archived, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
 		func(sc func(...any) error) error {
 			var eid int64
 			var v backupVariation
@@ -326,7 +327,8 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		}); err != nil {
 		return nil, err
 	}
-	if err := each(ctx, q, `SELECT variation_id, muscle_group_id, is_primary FROM variation_muscle_groups WHERE user_id = ? ORDER BY variation_id, is_primary DESC, muscle_group_id`, userID,
+	if err := each(ctx, q, `SELECT variation_id, muscle_group_id, rowid = (SELECT min(o.rowid) FROM variation_muscle_groups o WHERE o.variation_id = m.variation_id)
+		   FROM variation_muscle_groups m WHERE user_id = ? ORDER BY variation_id, rowid`, userID,
 		func(sc func(...any) error) error {
 			var vid, g int64
 			var primary bool

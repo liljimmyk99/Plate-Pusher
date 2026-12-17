@@ -75,7 +75,7 @@ func prEventsSQL(where string) string {
 	  WINDOW w AS (PARTITION BY c.scope, c.sid, c.kind, c.weight_key ORDER BY c.date, c.started_at, c.workout_id
 	               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING))
 	SELECT ev.kind, ev.scope, ev.exercise_id, x.name, ev.load, ev.variant_id,
-	       CASE WHEN ev.variant_id IS NULL THEN NULL ELSE va.name || ' · ' || v.scheme_key END,
+	       CASE WHEN ev.variant_id IS NULL THEN NULL ELSE ` + variationNameSQL("va") + ` || ' · ' || v.scheme_key END,
 	       ev.workout_id, ev.date, ev.value, ev.weight_key, ev.previous
 	  FROM ev
 	  JOIN exercises x ON x.id = ev.exercise_id

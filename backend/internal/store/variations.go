@@ -10,8 +10,10 @@ import (
 type Variation struct {
 	ID         int64
 	ExerciseID int64
-	Name       string
+	Name       string // "Standard" when unnamed (shortcut: M7 shim, replaced by #225)
 	SortOrder  int64
+	Tracking   string
+	Load       string
 	Archived   bool
 	Notes      *string
 	Groups     *GroupChoice // nil: inherits the exercise's groups
@@ -32,11 +34,30 @@ type VariationPatch struct {
 	Groups    *GroupChoice // nil with GroupsSet inherits the exercise's again
 }
 
+// variationNameSQL reads a variation's name (alias a, or the bare column),
+// an unnamed one as "Standard", which the M7 shims treat as hidden.
+// shortcut: M7 shim, replaced by #225 (names are nullable and display names
+// come from the store).
+func variationNameSQL(a string) string {
+	if a != "" {
+		a += "."
+	}
+	return "coalesce(" + a + "name, '" + DefaultVariation + "')"
+}
+
+// nameUnnamedVariation names an exercise's unnamed only variation "Standard"
+// before another variation is added (a NULL name is refused once there are
+// two). shortcut: M7 shim, replaced by #225 (the request names both).
+func nameUnnamedVariation(ctx context.Context, q queryer, exerciseID int64) error {
+	_, err := q.ExecContext(ctx, `UPDATE variations SET name = ? WHERE exercise_id = ? AND name IS NULL`, DefaultVariation, exerciseID)
+	return err
+}
+
 var errVariationExists = conflict("variation_exists", "This exercise already has a variation with this name.")
 
 func listVariations(ctx context.Context, q queryer, userID int64, where string, args []any) ([]Variation, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, exercise_id, name, sort_order, archived, notes FROM variations WHERE user_id = ? `+where+
+		`SELECT id, exercise_id, `+variationNameSQL("")+`, sort_order, tracking, load, archived, notes FROM variations WHERE user_id = ? `+where+
 			` ORDER BY exercise_id, sort_order, id`, append([]any{userID}, args...)...)
 	if err != nil {
 		return nil, err
@@ -46,7 +67,7 @@ func listVariations(ctx context.Context, q queryer, userID int64, where string, 
 	for rows.Next() {
 		var v Variation
 		var notes sql.NullString
-		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.Name, &v.SortOrder, &v.Archived, &notes); err != nil {
+		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.Name, &v.SortOrder, &v.Tracking, &v.Load, &v.Archived, &notes); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -59,7 +80,8 @@ func listVariations(ctx context.Context, q queryer, userID int64, where string, 
 		return out, err
 	}
 	groups, err := q.QueryContext(ctx,
-		`SELECT m.variation_id, m.muscle_group_id, m.is_primary
+		`SELECT m.variation_id, m.muscle_group_id,
+		        m.rowid = (SELECT min(o.rowid) FROM variation_muscle_groups o WHERE o.variation_id = m.variation_id)
 		   FROM variation_muscle_groups m JOIN muscle_groups g ON g.id = m.muscle_group_id
 		  WHERE m.user_id = ? ORDER BY g.sort_order, g.id`, userID)
 	if err != nil {
@@ -113,10 +135,19 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 	if !ok {
 		return Variation{}, ErrNotFound
 	}
-	res, err := db.ExecContext(ctx,
-		`INSERT INTO variations (user_id, exercise_id, name, sort_order)
-		 VALUES (?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?))`,
-		userID, exerciseID, n, exerciseID)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return Variation{}, err
+	}
+	defer tx.Rollback()
+	if err := nameUnnamedVariation(ctx, tx, exerciseID); err != nil {
+		return Variation{}, err
+	}
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO variations (user_id, exercise_id, name, sort_order, tracking, load)
+		 SELECT ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), f.tracking, f.load
+		   FROM variations f WHERE f.exercise_id = ? ORDER BY f.sort_order, f.id LIMIT 1`,
+		userID, exerciseID, n, exerciseID, exerciseID)
 	if isUniqueViolation(err) {
 		return Variation{}, errVariationExists
 	}
@@ -124,6 +155,9 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 		return Variation{}, err
 	}
 	id, _ := res.LastInsertId()
+	if err := tx.Commit(); err != nil {
+		return Variation{}, err
+	}
 	return GetVariation(ctx, db, userID, id)
 }
 

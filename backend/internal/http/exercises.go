@@ -21,9 +21,9 @@ func nameFields(exercise, variation string) (string, nullable.Nullable[string]) 
 	return exercise + " · " + variation, nullable.NewNullableWithValue(variation)
 }
 
-// toVariation maps a store variation onto the M7 shape, taking tracking, load,
-// notes and groups from its exercise.
-// shortcut: M7 shim, replaced by #225 (variations own these fields after #224).
+// toVariation maps a store variation onto the M7 shape, working out extras and
+// effective groups from the exercise's primary and secondaries.
+// shortcut: M7 shim, replaced by #225 (the store reads them from the view).
 func toVariation(e store.Exercise, v store.Variation) api.Variation {
 	display, shown := nameFields(e.Name, v.Name)
 	exGroups := append([]int64{e.PrimaryGroupID}, e.SecondaryGroupIDs...)
@@ -40,15 +40,11 @@ func toVariation(e store.Exercise, v store.Variation) api.Variation {
 			}
 		}
 	}
-	notes := v.Notes
-	if notes == nil {
-		notes = e.Notes
-	}
 	return api.Variation{
 		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), Name: nullable.NewNullableWithValue(v.Name),
 		DisplayName: display, ExerciseName: e.Name, ShownVariationName: shown,
-		SortOrder: int(v.SortOrder), Archived: v.Archived, Tracking: api.Tracking(e.Tracking), Load: api.Load(e.Load),
-		Notes: nullableOf(notes), ExtraMuscleGroupIds: fmtIDs(extra), EffectiveMuscleGroupIds: fmtIDs(append(exGroups, extra...)),
+		SortOrder: int(v.SortOrder), Archived: v.Archived, Tracking: api.Tracking(v.Tracking), Load: api.Load(v.Load),
+		Notes: nullableOf(v.Notes), ExtraMuscleGroupIds: fmtIDs(extra), EffectiveMuscleGroupIds: fmtIDs(append(exGroups, extra...)),
 	}
 }
 
@@ -129,8 +125,8 @@ func (s *Server) CreateExercise(ctx context.Context, req api.CreateExerciseReque
 	return api.CreateExercise201JSONResponse(toExercise(e)), nil
 }
 
-// shortcut: M7 shim, replaced by #225 (first variation unnamed, with its own
-// fields and extra groups; the store still keeps them on the exercise).
+// shortcut: M7 shim, replaced by #225 (first variation unnamed and with its
+// extra groups; the store still names it "Standard" and ignores extras).
 func newExerciseFrom(b api.ExerciseCreate) (store.NewExercise, error) {
 	primary, secondary, err := groupsFrom("muscle_group_ids", b.MuscleGroupIds)
 	if err != nil {
@@ -222,7 +218,8 @@ func (s *Server) CreateVariation(ctx context.Context, req api.CreateVariationReq
 		return nil, err
 	}
 	// shortcut: M7 shim, replaced by #225 (existing_variation_name, tracking,
-	// load, notes and extra groups are ignored until variations own them).
+	// load, notes and extra groups are ignored; the store names an unnamed
+	// first variation "Standard" and copies its tracking and load).
 	sv, err := store.CreateVariation(ctx, s.data, uid, id, req.Body.Name)
 	v, err := s.variationOut(ctx, uid, sv, err)
 	if err != nil {
@@ -253,7 +250,7 @@ func (s *Server) UpdateVariation(ctx context.Context, req api.UpdateVariationReq
 	}
 	b := req.Body
 	// shortcut: M7 shim, replaced by #225 (clearing a name, tracking, load and
-	// extra groups are ignored until variations own them).
+	// extra groups are ignored; the store keeps tracking and load exercise-wide).
 	p := store.VariationPatch{}
 	if b.Name.IsSpecified() && !b.Name.IsNull() {
 		n := b.Name.MustGet()

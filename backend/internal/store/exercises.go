@@ -71,15 +71,21 @@ func validLoad(l string) bool {
 	return l == LoadWeighted || l == LoadBodyweight || l == LoadAssisted
 }
 
+// firstVariationSQL is the id of exercise e's first variation, whose
+// tracking, load and notes the store's Exercise still reports.
+// shortcut: M7 shim, replaced by #225 (callers read them per variation).
+const firstVariationSQL = `(SELECT id FROM variations WHERE exercise_id = e.id ORDER BY sort_order, id LIMIT 1)`
+
 // loadExercises fills full Exercise values for the given ids (nil means the
 // filter decides) with a fixed number of queries, never one per exercise.
 func loadExercises(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Exercise, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT e.id, e.name, e.tracking, e.load, e.notes, e.archived, e.created_at,
+		`SELECT e.id, e.name, f.tracking, f.load, f.notes, e.archived, e.created_at,
 		        (SELECT max(w.date) FROM variants v JOIN logged_sets s ON s.variant_id = v.id
 		           JOIN workout_entries we ON we.id = s.entry_id JOIN workouts w ON w.id = we.workout_id
 		          WHERE v.exercise_id = e.id AND w.finished_at IS NOT NULL)
-		   FROM exercises e WHERE e.user_id = ? `+where+` ORDER BY e.name COLLATE NOCASE, e.id`,
+		   FROM exercises e JOIN variations f ON f.id = `+firstVariationSQL+`
+		  WHERE e.user_id = ? `+where+` ORDER BY e.name COLLATE NOCASE, e.id`,
 		append([]any{userID}, args...)...)
 	if err != nil {
 		return nil, err
@@ -105,7 +111,7 @@ func loadExercises(ctx context.Context, q queryer, userID int64, where string, a
 	}
 
 	groups, err := q.QueryContext(ctx,
-		`SELECT m.exercise_id, m.muscle_group_id, m.is_primary
+		`SELECT m.exercise_id, m.muscle_group_id, `+firstGroupSQL+`
 		   FROM exercise_muscle_groups m JOIN muscle_groups g ON g.id = m.muscle_group_id
 		  WHERE m.user_id = ? ORDER BY g.sort_order, g.id`, userID)
 	if err != nil {
@@ -226,6 +232,11 @@ func checkGroups(ctx context.Context, q queryer, userID, primary int64, secondar
 	return nil
 }
 
+// firstGroupSQL is true for the muscle-group row m written first, which the
+// store still reports as the primary (writeGroupRows writes it first).
+// shortcut: M7 shim, replaced by #225 (groups are equal; no primary).
+const firstGroupSQL = `m.rowid = (SELECT min(o.rowid) FROM exercise_muscle_groups o WHERE o.exercise_id = m.exercise_id)`
+
 func writeGroups(ctx context.Context, tx *sql.Tx, userID, exerciseID, primary int64, secondary []int64) error {
 	return writeGroupRows(ctx, tx, "exercise_muscle_groups", "exercise_id", userID, exerciseID, primary, secondary)
 }
@@ -236,12 +247,12 @@ func writeGroupRows(ctx context.Context, tx *sql.Tx, table, col string, userID, 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE `+col+` = ? AND user_id = ?`, ownerID, userID); err != nil {
 		return err
 	}
-	ins := `INSERT INTO ` + table + ` (` + col + `, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, ?)`
-	if _, err := tx.ExecContext(ctx, ins, ownerID, primary, userID, 1); err != nil {
+	ins := `INSERT INTO ` + table + ` (` + col + `, muscle_group_id, user_id) VALUES (?, ?, ?)`
+	if _, err := tx.ExecContext(ctx, ins, ownerID, primary, userID); err != nil {
 		return err
 	}
 	for _, g := range secondary {
-		if _, err := tx.ExecContext(ctx, ins, ownerID, g, userID, 0); err != nil {
+		if _, err := tx.ExecContext(ctx, ins, ownerID, g, userID); err != nil {
 			return err
 		}
 	}
@@ -305,8 +316,7 @@ func createExerciseTx(ctx context.Context, tx *sql.Tx, userID int64, n NewExerci
 		return 0, err
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO exercises (user_id, name, tracking, load, notes) VALUES (?, ?, ?, ?, ?)`,
-		userID, name, n.Tracking, n.Load, notes)
+		`INSERT INTO exercises (user_id, name) VALUES (?, ?)`, userID, name)
 	if isUniqueViolation(err) {
 		return 0, errExerciseExists
 	}
@@ -318,7 +328,8 @@ func createExerciseTx(ctx context.Context, tx *sql.Tx, userID int64, n NewExerci
 		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO variations (user_id, exercise_id, name, sort_order) VALUES (?, ?, ?, 1)`, userID, id, vname); err != nil {
+		`INSERT INTO variations (user_id, exercise_id, name, sort_order, tracking, load, notes) VALUES (?, ?, ?, 1, ?, ?, ?)`,
+		userID, id, vname, n.Tracking, n.Load, notes); err != nil {
 		return 0, err
 	}
 	return id, nil
@@ -336,7 +347,9 @@ func UpdateExercise(ctx context.Context, db *sql.DB, userID, id int64, p Exercis
 	if err != nil {
 		return Exercise{}, err
 	}
-	sets, args := []string{}, []any{}
+	// shortcut: M7 shim, replaced by #225: tracking and load still change on
+	// every variation, and notes on the first one.
+	sets, args, vsets, vargs := []string{}, []any{}, []string{}, []any{}
 	if p.Name != nil {
 		name, err := cleanName("name", *p.Name)
 		if err != nil {
@@ -351,7 +364,7 @@ func UpdateExercise(ctx context.Context, db *sql.DB, userID, id int64, p Exercis
 		if cur.VariantCount > 0 {
 			return Exercise{}, conflict("tracking_locked", "Tracking can't change once the exercise has variants.")
 		}
-		sets, args = append(sets, "tracking = ?"), append(args, *p.Tracking)
+		vsets, vargs = append(vsets, "tracking = ?"), append(vargs, *p.Tracking)
 	}
 	if p.Load != nil && *p.Load != cur.Load {
 		if !validLoad(*p.Load) {
@@ -362,16 +375,24 @@ func UpdateExercise(ctx context.Context, db *sql.DB, userID, id int64, p Exercis
 		} else if h {
 			return Exercise{}, conflict("load_locked", "The load type can't change once the exercise has logged sets.")
 		}
-		sets, args = append(sets, "load = ?"), append(args, *p.Load)
+		vsets, vargs = append(vsets, "load = ?"), append(vargs, *p.Load)
 	}
 	if p.NotesSet {
 		notes, err := cleanNotes(p.Notes)
 		if err != nil {
 			return Exercise{}, err
 		}
-		sets, args = append(sets, "notes = ?"), append(args, notes)
+		if _, err := tx.ExecContext(ctx, `UPDATE variations SET notes = ? WHERE id = ?`, notes, cur.Variations[0].ID); err != nil {
+			return Exercise{}, err
+		}
 	}
-	if len(sets) > 0 {
+	if len(vsets) > 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE variations SET `+strings.Join(vsets, ", ")+` WHERE exercise_id = ? AND user_id = ?`,
+			append(vargs, id, userID)...); err != nil {
+			return Exercise{}, err
+		}
+	}
+	if len(sets) > 0 || len(vsets) > 0 || p.NotesSet {
 		sets = append(sets, "updated_at = ?")
 		args = append(args, nowTS(), id, userID)
 		_, err := tx.ExecContext(ctx, `UPDATE exercises SET `+strings.Join(sets, ", ")+` WHERE id = ? AND user_id = ?`, args...)
