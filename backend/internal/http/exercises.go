@@ -310,13 +310,13 @@ func (s *Server) GetExercisePage(ctx context.Context, req api.GetExercisePageReq
 	if err != nil {
 		return nil, err
 	}
-	p, err := store.GetExercisePage(ctx, s.data, uid, id)
+	p, err := store.GetExercisePage(ctx, s.data, uid, id, req.Params.Today.Format("2006-01-02"))
 	if err != nil {
 		return nil, err
 	}
 	out := api.ExercisePage{Exercise: toExercise(p.Exercise), Supersets: make([]api.Superset, len(p.Supersets)),
-		Overview: toOverview(p.Overview, req.Params.Today.Format("2006-01-02")), VariantStats: toVariantStats(p.VariantStats)}
-	out.Variations = pageVariations(p, out.Exercise.Variations)
+		Overview: toOverview(p.Overview), VariantStats: toVariantStats(p.VariantStats)}
+	out.Variations = pageVariations(p)
 	for i, ss := range p.Supersets {
 		out.Supersets[i] = toSuperset(ss)
 	}

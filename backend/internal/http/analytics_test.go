@@ -70,16 +70,21 @@ func TestVariantProgressionHistoryAndPageAPI(t *testing.T) {
 	var pg api.ExercisePage
 	a.jsonCall("GET", "/v1/exercises/"+v.ExerciseId+"/page?today=2026-11-18", tokMember, nil, 200, &pg)
 	if len(pg.Variations) != 1 || len(pg.Variations[0].E1rmSeries) != 2 || pg.Overview.ThisWeek.Sets != 1 || pg.Overview.LastDone.MustGet().Format("2006-01-02") != "2026-11-17" ||
-		len(pg.VariantStats) != 1 || pg.VariantStats[0].BestWeight.MustGet() != 10000 || len(pg.VariantStats[0].Trend) != 2 {
+		len(pg.VariantStats) != 1 || pg.VariantStats[0].BestWeight.MustGet() != 10000 || len(pg.VariantStats[0].Trend) != 2 ||
+		pg.Variations[0].BestE1rm.MustGet() != 13333 || len(pg.Variations[0].Prs) != 4 || pg.Variations[0].VariantCount != 1 {
 		t.Fatalf("page = %+v", pg)
 	}
 }
 
 func TestRecordsAndSummaryAPI(t *testing.T) {
 	a := newTestAPI(t)
-	_, r := newRoutineWithVariant(t, a, tokMember, "Row")
+	v, r := newRoutineWithVariant(t, a, tokMember, "Row")
 	finishedWorkout(t, a, tokMember, r.Id, "2026-11-10", seg(9000, 10))
 	sum := finishedWorkout(t, a, tokMember, r.Id, "2026-11-12", seg(9500, 10))
+	// The finish summary names the variation.
+	if p := sum.NewPrs[0]; p.VariationId != v.VariationId || p.DisplayName != v.DisplayName || p.ExerciseId != v.ExerciseId {
+		t.Fatalf("pr names = %+v, variant %+v", p, v)
+	}
 	if len(sum.NewPrs) != 4 || sum.NewPrs[0].Scope != api.PersonalRecordScopeVariation || sum.NewPrs[0].Kind != api.PersonalRecordKindHeaviest ||
 		sum.NewPrs[0].Value != 9500 || sum.NewPrs[0].Previous != 9000 || !sum.NewPrs[0].VariantId.IsNull() || sum.NewPrs[2].VariantLabel.MustGet() != "3x10" {
 		t.Fatalf("new prs = %+v", sum.NewPrs)

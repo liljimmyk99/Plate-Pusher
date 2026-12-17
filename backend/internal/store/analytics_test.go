@@ -145,7 +145,7 @@ func noMG(ws []WeekTotals) []WeekTotals {
 	return out
 }
 
-func TestMuscleGroupVolumePrimaryOnly(t *testing.T) {
+func TestMuscleGroupVolumeFullCredit(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	g := groupIDs(t, f.h, f.u)
 	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", GroupIDs: []int64{g["Back"], g["Arms"], g["Shoulders"]}})
@@ -168,16 +168,14 @@ func TestMuscleGroupVolumePrimaryOnly(t *testing.T) {
 	for _, m := range a.Weeks[0].MuscleGroups {
 		got += fmt.Sprintf("%s(dep=%v) sets=%d reps=%d vol=%d; ", m.Name, m.Deprecated, m.Sets, m.Reps, m.Volume)
 	}
-	want := "Legs(dep=false) sets=1 reps=0 vol=0; Chest(dep=false) sets=1 reps=5 vol=67500; Back(dep=true) sets=3 reps=26 vol=180000; "
+	// The three-group Row adds all of itself to Back, Shoulders and Arms.
+	want := "Legs(dep=false) sets=1 reps=0 vol=0; Chest(dep=false) sets=1 reps=5 vol=67500; Back(dep=true) sets=3 reps=26 vol=180000; " +
+		"Shoulders(dep=false) sets=2 reps=18 vol=180000; Arms(dep=false) sets=2 reps=18 vol=180000; "
 	if got != want {
 		t.Fatalf("muscle groups\n got %s\nwant %s", got, want)
 	}
-	// Arms and Shoulders are only secondary: they never add anything.
-	var vol int64
-	for _, m := range a.Weeks[0].MuscleGroups {
-		vol += m.Volume
-	}
-	if vol != a.Weeks[0].Volume {
-		t.Fatalf("groups add up to %d, week is %d", vol, a.Weeks[0].Volume)
+	// The week counts each set once.
+	if w := noMG(a.Weeks)[0]; fmt.Sprint(w) != fmt.Sprint(WeekTotals{Start: "2026-11-23", End: "2026-11-29", Workouts: 1, Sets: 5, Reps: 31, Volume: 247500}) {
+		t.Fatalf("week = %+v", w)
 	}
 }

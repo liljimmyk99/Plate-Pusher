@@ -19,7 +19,7 @@ const e1rmSQL = `CASE WHEN load <> 'assisted' AND reps BETWEEN 1 AND 12 AND weig
 // of it: the working weight (heaviest first segment, or the least for
 // assisted), the longest duration and the best estimated 1RM. It takes one
 // argument, the user id.
-const variantWorkoutSQL = `SELECT variant_id, exercise_id, workout_id, MIN(date) AS date, MIN(started_at) AS started_at,
+const variantWorkoutSQL = `SELECT variant_id, MIN(variation_id) AS variation_id, exercise_id, workout_id, MIN(date) AS date, MIN(started_at) AS started_at,
         MIN(load) AS load,
         CASE WHEN MIN(tracking) = 'duration' THEN NULL
              WHEN MIN(load) = 'assisted' THEN MIN(CASE WHEN position = 1 THEN weight END)
@@ -243,12 +243,22 @@ type ExerciseWeek struct {
 	Sets, Reps, Volume int64
 }
 
-// ExerciseOverview is the exercise page's overview across every variant.
+// ExerciseOverview is the exercise page's overview across every variation.
+// It has no estimated 1RM, which never combines variations.
 type ExerciseOverview struct {
-	E1RMSeries []E1RMPoint
-	Weekly     []ExerciseWeek
-	LastDone   *string
-	PRs        []PR
+	ThisWeek ExerciseWeek
+	Weekly   []ExerciseWeek
+	LastDone *string
+}
+
+// VariationStats is one variation's history on the exercise page: its own
+// estimated 1RM series and PRs.
+type VariationStats struct {
+	VariationID int64
+	LastDone    *string
+	E1RMSeries  []E1RMPoint
+	BestE1RM    *int64
+	PRs         []PR
 }
 
 // TrendPoint is one workout on a variant card's sparkline.
@@ -264,54 +274,96 @@ type VariantStats struct {
 	Trend                             []TrendPoint
 }
 
-// exerciseOverview builds the overview and per-variant stats of an
-// exercise in a fixed number of grouped queries.
-func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64) (ExerciseOverview, []VariantStats, error) {
-	ov := ExerciseOverview{E1RMSeries: []E1RMPoint{}, Weekly: []ExerciseWeek{}}
-	rows, err := db.QueryContext(ctx, `SELECT workout_id, MIN(date), MAX(e1rm) FROM (`+variantWorkoutSQL+`)
-	  WHERE exercise_id = ? GROUP BY workout_id HAVING MAX(e1rm) IS NOT NULL
-	  ORDER BY MIN(date), MIN(started_at), workout_id`, userID, exerciseID)
-	if err != nil {
-		return ov, nil, err
-	}
-	for rows.Next() {
-		var p E1RMPoint
-		if err := rows.Scan(&p.WorkoutID, &p.Date, &p.E1RM); err != nil {
-			rows.Close()
-			return ov, nil, err
+// exerciseOverview builds the overview, per-variation and per-variant stats
+// of an exercise in a fixed number of grouped queries, however many variants
+// it has. today (YYYY-MM-DD) picks this week.
+func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64, today string) (ExerciseOverview, map[int64]*VariationStats, []VariantStats, error) {
+	ov := ExerciseOverview{Weekly: []ExerciseWeek{}}
+	byVar := map[int64]*VariationStats{}
+	varOf := func(id int64) *VariationStats {
+		if byVar[id] == nil {
+			byVar[id] = &VariationStats{VariationID: id, E1RMSeries: []E1RMPoint{}, PRs: []PR{}}
 		}
-		ov.E1RMSeries = append(ov.E1RMSeries, p)
+		return byVar[id]
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return ov, nil, err
-	}
-	rows, err = db.QueryContext(ctx, `SELECT ws, sets, reps, volume FROM (
+	rows, err := db.QueryContext(ctx, `SELECT ws, sets, reps, volume FROM (
 	    SELECT `+weekStartSQL("date")+` AS ws, COUNT(DISTINCT set_id) AS sets, SUM(rep_n) AS reps, SUM(volume) AS volume
 	      FROM (`+segFactsSQL+`) WHERE exercise_id = ? GROUP BY ws ORDER BY ws DESC LIMIT 52)
 	  ORDER BY ws`, userID, exerciseID)
 	if err != nil {
-		return ov, nil, err
+		return ov, nil, nil, err
 	}
 	for rows.Next() {
 		var w ExerciseWeek
 		if err := rows.Scan(&w.Start, &w.Sets, &w.Reps, &w.Volume); err != nil {
 			rows.Close()
-			return ov, nil, err
+			return ov, nil, nil, err
 		}
 		ov.Weekly = append(ov.Weekly, w)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return ov, nil, err
+		return ov, nil, nil, err
 	}
-	var last sql.NullString
-	if err := db.QueryRowContext(ctx, `SELECT MAX(date) FROM (`+segFactsSQL+`) WHERE exercise_id = ?`, userID, exerciseID).Scan(&last); err != nil {
-		return ov, nil, err
+	if err := db.QueryRowContext(ctx, `SELECT `+weekStartSQL("?"), today, today).Scan(&ov.ThisWeek.Start); err != nil {
+		return ov, nil, nil, err
 	}
-	ov.LastDone = nullStr(last)
-	if ov.PRs, err = exercisePRs(ctx, db, userID, exerciseID); err != nil {
-		return ov, nil, err
+	for _, w := range ov.Weekly {
+		if w.Start == ov.ThisWeek.Start {
+			ov.ThisWeek = w
+		}
+	}
+	// Last done, per variation (the exercise's is the latest of them).
+	rows, err = db.QueryContext(ctx, `SELECT variation_id, MAX(date) FROM (`+segFactsSQL+`) WHERE exercise_id = ? GROUP BY variation_id`, userID, exerciseID)
+	if err != nil {
+		return ov, nil, nil, err
+	}
+	for rows.Next() {
+		var id int64
+		var last string
+		if err := rows.Scan(&id, &last); err != nil {
+			rows.Close()
+			return ov, nil, nil, err
+		}
+		varOf(id).LastDone = &last
+		if ov.LastDone == nil || last > *ov.LastDone {
+			ov.LastDone = &last
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return ov, nil, nil, err
+	}
+	// Est. 1RM per variation per workout: the best across that variation's variants only.
+	rows, err = db.QueryContext(ctx, `SELECT variation_id, workout_id, MIN(date), MAX(e1rm) FROM (`+variantWorkoutSQL+`)
+	  WHERE exercise_id = ? GROUP BY variation_id, workout_id HAVING MAX(e1rm) IS NOT NULL
+	  ORDER BY variation_id, MIN(date), MIN(started_at), workout_id`, userID, exerciseID)
+	if err != nil {
+		return ov, nil, nil, err
+	}
+	for rows.Next() {
+		var id int64
+		var p E1RMPoint
+		if err := rows.Scan(&id, &p.WorkoutID, &p.Date, &p.E1RM); err != nil {
+			rows.Close()
+			return ov, nil, nil, err
+		}
+		v := varOf(id)
+		v.E1RMSeries = append(v.E1RMSeries, p)
+		if v.BestE1RM == nil || p.E1RM > *v.BestE1RM {
+			v.BestE1RM = &p.E1RM
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return ov, nil, nil, err
+	}
+	prs, err := variationPRs(ctx, db, userID, exerciseID)
+	if err != nil {
+		return ov, nil, nil, err
+	}
+	for id, ps := range prs {
+		varOf(id).PRs = ps
 	}
 
 	stats := []VariantStats{}
@@ -320,14 +372,14 @@ func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64)
 	        CASE WHEN MIN(load) = 'assisted' THEN MIN(working_weight) ELSE MAX(working_weight) END, MAX(seconds), MAX(e1rm)
 	   FROM (`+variantWorkoutSQL+`) WHERE exercise_id = ? GROUP BY variant_id ORDER BY variant_id`, userID, exerciseID)
 	if err != nil {
-		return ov, nil, err
+		return ov, nil, nil, err
 	}
 	for rows.Next() {
 		var s VariantStats
 		var bw, bs, be sql.NullInt64
 		if err := rows.Scan(&s.VariantID, &bw, &bs, &be); err != nil {
 			rows.Close()
-			return ov, nil, err
+			return ov, nil, nil, err
 		}
 		s.BestWeight, s.BestSeconds, s.BestE1RM, s.Trend = nullInt(bw), nullInt(bs), nullInt(be), []TrendPoint{}
 		idx[s.VariantID] = len(stats)
@@ -335,7 +387,7 @@ func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return ov, nil, err
+		return ov, nil, nil, err
 	}
 	rows, err = db.QueryContext(ctx, `SELECT variant_id, date, value FROM (
 	    SELECT variant_id, date, started_at, workout_id, COALESCE(working_weight, seconds, 0) AS value,
@@ -343,18 +395,18 @@ func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64)
 	      FROM (`+variantWorkoutSQL+`) WHERE exercise_id = ?)
 	  WHERE rn <= 12 ORDER BY variant_id, date, started_at, workout_id`, userID, exerciseID)
 	if err != nil {
-		return ov, nil, err
+		return ov, nil, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var vid int64
 		var p TrendPoint
 		if err := rows.Scan(&vid, &p.Date, &p.Value); err != nil {
-			return ov, nil, err
+			return ov, nil, nil, err
 		}
 		if i, ok := idx[vid]; ok {
 			stats[i].Trend = append(stats[i].Trend, p)
 		}
 	}
-	return ov, stats, rows.Err()
+	return ov, byVar, stats, rows.Err()
 }
