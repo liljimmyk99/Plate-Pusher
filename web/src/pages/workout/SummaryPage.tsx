@@ -7,7 +7,7 @@ import { LoadingSection } from "@/components/LoadingSection";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { formatVolume } from "@/lib/analytics";
-import { entryName, setLabel } from "@/lib/logging";
+import { entryLoad, entryName, setLabel } from "@/lib/logging";
 import { TargetPromptCard } from "./TargetPromptCard";
 import { SectionLabel } from "@/components/SectionLabel";
 
@@ -78,12 +78,11 @@ export function SummaryPage() {
             </h2>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {w.entries.map((e) => {
-                const load = e.variant?.load ?? e.superset?.members[0]?.variant.load ?? "weighted";
                 return (
                   <li key={e.id} className="rounded-xl border bg-card px-3.5 py-2.5">
                     <div className="font-semibold">{entryName(e)}</div>
                     <div className="text-meta text-muted-foreground tabular-nums">
-                      {e.status === "skipped" ? "Skipped" : e.sets.map((s) => setLabel(s, load)).join(", ") || "No sets"}
+                      {e.status === "skipped" ? "Skipped" : e.sets.map((s) => setLabel(s, entryLoad(e, s.variant_id))).join(", ") || "No sets"}
                     </div>
                   </li>
                 );

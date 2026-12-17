@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useId, useState } from "react";
-import { ApiError, errorMessage, unwrap, useLibMutation, useVariants, type Exercise, type Variant, type VariantScheme } from "@/api";
+import { ApiError, errorMessage, unwrap, useLibMutation, useVariants, type Exercise, type Variant, type VariantScheme, type Variation } from "@/api";
 import { ErrorAlert } from "@/components/LoadError";
 import { AddVariationSheet } from "@/components/library/AddVariationSheet";
 import { Chip } from "@/components/library/Chip";
@@ -12,7 +12,6 @@ import { schemeLabel, styleLabel, variantLabel } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
 import type { PickResult, PickTarget } from "./pick";
 import { SectionLabel } from "@/components/SectionLabel";
-import { exFields, exLoad, exTracking } from "@/lib/m7shim";
 
 const OTHER = "other";
 const NEW = "new";
@@ -21,7 +20,8 @@ const NEW = "new";
  * The shared variation-then-scheme picker (web/AGENTS.md "Add exercise"):
  * 1 · Which variation? (chips, plus Other… to name a new one), then
  * 2 · Sets & reps for it: an existing variant (with the routines using it)
- * or New scheme. Picking an existing scheme reuses its variant.
+ * or New scheme. Picking an existing scheme reuses its variant. A
+ * single-variation exercise skips step 1 and offers "+ Add a variation".
  */
 export function VariationPicker({
   exercise,
@@ -39,36 +39,43 @@ export function VariationPicker({
   const all = useVariants(exercise.id).data ?? [];
   const isolated = (variationId: string) => all.filter((v) => v.variation_id === variationId && v.superset_id === null);
 
+  const single = variations.length === 1;
   const firstVariation = variations[0]?.id ?? OTHER;
   const [variation, setVariation] = useState<string>(firstVariation);
+  // Other… and "+ Add a variation" open the add-variation sheet, which names an unnamed first variation too.
   const [adding, setAdding] = useState(false);
   // "" means "the variation's first variant, or New scheme when it has none".
   const [scheme, setScheme] = useState<string>("");
   const [draft, setDraft] = useState<SchemeDraft>(newDraft);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const options = isolated(variation);
+  const options = variation === OTHER ? [] : isolated(variation);
   // Until the variants load, or when the variation changes, start on its first variant.
   const chosen: Variant | undefined = options.find((v) => v.id === scheme);
   const effectiveScheme = chosen ? scheme : options.length && scheme !== NEW ? options[0].id : scheme;
   const picked = options.find((v) => v.id === effectiveScheme);
-  const variationName = variations.find((v) => v.id === variation)?.name ?? "";
+  const current = variations.find((v) => v.id === variation);
+  const variationName = current?.name ?? "";
+  // A new variation starts with the first one's tracking and load (the server's default).
+  const fields = current ?? variations[0] ?? { tracking: "weight_reps" as const, load: "weighted" as const };
+  const showStep1 = !single;
 
   const pick = useLibMutation(async (api): Promise<PickResult> => {
     const variationId = variation;
+    const displayName = current?.display_name ?? exercise.name;
     if (variation === OTHER) throw new Error("Add a variation first.");
     let body: VariantScheme;
     if (picked) {
       if (target === "routine") return { kind: "variant", variant: picked };
-      const copy = draftToScheme(draftFromVariant(picked), variationId, exFields(exercise));
+      const copy = draftToScheme(draftFromVariant(picked), variationId, fields);
       body = copy.scheme!;
     } else {
-      const r = draftToScheme(draft, variationId, exFields(exercise));
+      const r = draftToScheme(draft, variationId, fields);
       if (!r.scheme) throw new Error(r.problem);
       body = r.scheme;
     }
     if (target === "superset") {
-      return { kind: "scheme", scheme: body, exerciseName: exercise.name, variationName, label: variantLabelOf(body, exercise) };
+      return { kind: "scheme", scheme: body, displayName, label: variantLabelOf(body, fields) };
     }
     try {
       return { kind: "variant", variant: await unwrap(api.POST("/v1/variants", { body })) };
@@ -83,7 +90,8 @@ export function VariationPicker({
     }
   });
 
-  const addLabel = `Add ${variationName || "new variation"} · ${picked ? schemeLabel(picked) : "new scheme"}`;
+  const addName = current?.display_name ?? exercise.name;
+  const addLabel = `Add ${addName} · ${picked ? schemeLabel(picked) : "new scheme"}`;
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-primary bg-card p-3">
       <div className="flex items-center gap-2">
@@ -93,24 +101,24 @@ export function VariationPicker({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel id={`${id}-v`}>
-          1 · Which variation?
-        </SectionLabel>
-        <div role="radiogroup" aria-labelledby={`${id}-v`} className="flex flex-wrap gap-1.5">
-          {variations.map((v) => (
-            <Chip key={v.id} role="radio" aria-checked={variation === v.id} selected={variation === v.id} onClick={() => (setVariation(v.id), setScheme(""))}>
-              {v.name}
-            </Chip>
-          ))}
-          <Chip onClick={() => setAdding(true)}>Other…</Chip>
+      {showStep1 && (
+        <div className="flex flex-col gap-1.5">
+          <SectionLabel id={`${id}-v`}>1 · Which variation?</SectionLabel>
+          <div role="radiogroup" aria-labelledby={`${id}-v`} className="flex flex-wrap gap-1.5">
+            {variations.map((v) => (
+              <Chip key={v.id} role="radio" aria-checked={variation === v.id} selected={variation === v.id} onClick={() => (setVariation(v.id), setScheme(""))}>
+                {v.name}
+              </Chip>
+            ))}
+            <Chip onClick={() => setAdding(true)}>Other…</Chip>
+          </div>
         </div>
-        <AddVariationSheet exercise={exercise} open={adding} onOpenChange={setAdding} onAdded={(v) => (setVariation(v.id), setScheme(NEW))} />
-      </div>
+      )}
+      <AddVariationSheet exercise={exercise} open={adding} onOpenChange={setAdding} onAdded={(v) => (setVariation(v.id), setScheme(NEW))} />
 
       <div className="flex flex-col gap-1.5">
         <SectionLabel id={`${id}-s`}>
-          {`2 · Sets & reps for ${variationName || "the new variation"}`}
+          {showStep1 ? `2 · Sets & reps for ${variationName || "the new variation"}` : "Sets & reps"}
         </SectionLabel>
         <div role="radiogroup" aria-labelledby={`${id}-s`} className="flex flex-col gap-1.5">
           {options.map((v) => (
@@ -120,8 +128,13 @@ export function VariationPicker({
         </div>
         {!picked && (
           <div className="rounded-lg border bg-background p-3">
-            <SchemeForm exercise={exFields(exercise)} value={draft} onChange={setDraft} />
+            <SchemeForm exercise={{ ...fields, name: exercise.name }} value={draft} onChange={setDraft} />
           </div>
+        )}
+        {single && (
+          <Button type="button" variant="link" className="h-11 self-start px-0" onClick={() => setAdding(true)}>
+            + Add a variation
+          </Button>
         )}
         {target === "superset" && picked && (
           <p className="m-0 text-meta text-muted-foreground">The superset gets its own copy of this scheme, with its own target</p>
@@ -171,7 +184,7 @@ function sameScheme(v: Variant, s: VariantScheme): boolean {
   return v.to_failure === !!s.to_failure && (v.reps ?? null) === (s.reps ?? null);
 }
 
-function variantLabelOf(s: VariantScheme, e: Exercise): string {
+function variantLabelOf(s: VariantScheme, f: Pick<Variation, "tracking" | "load">): string {
   return variantLabel({
     style: s.style,
     sets: s.sets,
@@ -180,7 +193,7 @@ function variantLabelOf(s: VariantScheme, e: Exercise): string {
     steps: s.steps ?? [],
     target_weight: s.target_weight ?? null,
     target_seconds: s.target_seconds ?? null,
-    tracking: exTracking(e),
-    load: exLoad(e),
+    tracking: f.tracking,
+    load: f.load,
   });
 }

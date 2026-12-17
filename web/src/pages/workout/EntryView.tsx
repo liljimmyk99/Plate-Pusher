@@ -2,12 +2,12 @@ import { useState } from "react";
 import { errorMessage, newClientId, useExercise, useExpandShorthand, type WorkoutEntry } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { lastTimeLabel, variationNote } from "@/lib/logging";
+import { lastTimeLabel } from "@/lib/logging";
 import { variantLabel } from "@/lib/scheme";
 import { SetRows } from "./SetRows";
 import type { Drafts } from "./useDrafts";
 
-/** How-to notes under the exercise name, as a collapsible line: the exercise's, then the variation's (use case 2). */
+/** The variation's how-to notes under its name, as a collapsible line (use case 2). */
 export function HowTo({ exerciseId, variationId }: { exerciseId: string; variationId?: string }) {
   const exercise = useExercise(exerciseId).data;
   const notes = exercise?.variations.find((x) => x.id === variationId)?.notes ?? "";
@@ -15,7 +15,7 @@ export function HowTo({ exerciseId, variationId }: { exerciseId: string; variati
   const lines = notes.split("\n").filter((l) => l.trim());
   return (
     <details className="rounded-lg text-sm text-muted-foreground">
-      <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-link">How to</summary>
+      <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-link">How to do it</summary>
       <ul className="m-0 flex flex-col gap-1 pl-5">
         {lines.map((l, i) => (
           <li key={i}>{l}</li>
@@ -26,8 +26,9 @@ export function HowTo({ exerciseId, variationId }: { exerciseId: string; variati
 }
 
 /**
- * One isolated entry on the workout screen: the target (`3 × 10 @ 135`), the
- * variation, last time's numbers and the how-to notes, then the set rows,
+ * One isolated entry on the workout screen: the exercise as the title with the
+ * variation on its own line (so a long name never wraps the header), the target
+ * (`3 × 10 @ 135`), last time's numbers and the how-to notes, then the set rows,
  * Add set / Add drop, and the shorthand field.
  */
 export function EntryView({
@@ -47,7 +48,6 @@ export function EntryView({
   const [shorthand, setShorthand] = useState("");
   const [shortError, setShortError] = useState<string | null>(null);
   const expand = useExpandShorthand();
-  const note = variationNote(v);
   const last = lastTimeLabel(entry.last_sets, v.load);
   const skipped = entry.status === "skipped";
 
@@ -67,15 +67,15 @@ export function EntryView({
           <h2 id={`entry-${entry.id}`} className="m-0 font-heading text-2xl leading-tight font-semibold tracking-[-0.01em]">
             {v.exercise_name}
           </h2>
+          {v.shown_variation_name && <p className="m-0 mt-0.5 text-[15px] font-semibold text-chart-3">{v.shown_variation_name}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <Badge variant="info" className="text-sm tabular-nums" aria-label={`Target ${variantLabel(v)}`}>
               {variantLabel(v)}
             </Badge>
-            {note && <span className="text-meta text-muted-foreground">{note}</span>}
             {last && <span className="text-meta text-muted-foreground tabular-nums">{last}</span>}
           </div>
           {entry.swapped_from && (
-            <p className="m-0 mt-1 text-meta text-muted-foreground">{`Swapped from ${entry.swapped_from.exercise_name}`}</p>
+            <p className="m-0 mt-1 text-meta text-muted-foreground">{`Swapped from ${entry.swapped_from.display_name}`}</p>
           )}
           {entry.notes && <p className="m-0 mt-1 text-meta text-muted-foreground">{`Note: ${entry.notes}`}</p>}
         </div>

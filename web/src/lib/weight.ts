@@ -15,7 +15,7 @@ export function formatPounds(hundredths: number): string {
   return `${whole}.${String(frac).padStart(2, "0").replace(/0$/, "")}`;
 }
 
-/** What a weight means for an exercise's load type: "135", "BW + 25", "Assist 5". */
+/** What a weight means for a variation's load type: "135", "BW + 25", "Assist 5". */
 export function formatWeight(hundredths: number, load: LoadType): string {
   switch (load) {
     case "bodyweight":

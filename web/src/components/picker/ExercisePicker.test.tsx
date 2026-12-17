@@ -41,7 +41,7 @@ describe("variation-then-scheme picker", () => {
     await user.click(screen.getByRole("radio", { name: "Incline bench" }));
     const schemes = screen.getByRole("radiogroup", { name: "2 · Sets & reps for Incline bench" });
     expect(within(schemes).getByRole("radio", { name: /4 × 8 @ 25.*in Pull/ })).toHaveAttribute("aria-checked", "true");
-    await user.click(screen.getByRole("button", { name: "Add Incline bench · 4 × 8" }));
+    await user.click(screen.getByRole("button", { name: "Add Curl · Incline bench · 4 × 8" }));
     expect(picked).toEqual([{ kind: "variant", variant: i48 }]);
     expect(api.called("POST", "/v1/variants")).toHaveLength(0);
   });
@@ -54,7 +54,7 @@ describe("variation-then-scheme picker", () => {
     await user.clear(screen.getByRole("textbox", { name: "Sets" }));
     await user.type(screen.getByRole("textbox", { name: "Sets" }), "4");
     await user.type(screen.getByRole("textbox", { name: "Target lb" }), "30");
-    await user.click(screen.getByRole("button", { name: "Add Standing · new scheme" }));
+    await user.click(screen.getByRole("button", { name: "Add Curl · Standing · new scheme" }));
     expect(api.called("POST", "/v1/variants")[0].body).toEqual({ variation_id: "std", style: "straight", sets: 4, reps: 10, target_weight: 3000 });
     expect(picked).toEqual([{ kind: "variant", variant: created }]);
   });
@@ -68,7 +68,7 @@ describe("variation-then-scheme picker", () => {
     await user.clear(screen.getByRole("textbox", { name: "Reps" }));
     await user.type(screen.getByRole("textbox", { name: "Reps" }), "14");
     await user.type(screen.getByRole("textbox", { name: "Target lb" }), "99");
-    await user.click(screen.getByRole("button", { name: "Add Standing · new scheme" }));
+    await user.click(screen.getByRole("button", { name: "Add Curl · Standing · new scheme" }));
     expect(picked).toEqual([{ kind: "variant", variant: s314 }]);
   });
 
@@ -88,20 +88,50 @@ describe("variation-then-scheme picker", () => {
     expect(api.called("POST", "/v1/exercises/e-curl/variations")[0].body).toMatchObject({ name: "Decline" });
     expect(await screen.findByRole("radio", { name: "Decline" })).toHaveAttribute("aria-checked", "true");
     await user.type(screen.getByRole("textbox", { name: "Target lb" }), "20");
-    await user.click(screen.getByRole("button", { name: "Add Decline · new scheme" }));
+    await user.click(screen.getByRole("button", { name: "Add Curl · Decline · new scheme" }));
     expect(api.called("POST", "/v1/variants")[0].body).toMatchObject({ variation_id: "dec" });
+  });
+
+  it("a single-variation exercise skips step 1, and + Add a variation names both", async () => {
+    const press = exercise({ name: "Press", variations: [{ id: "p1", name: null }] });
+    const p310 = variant(press, { id: "p310", variation_id: "p1", sets: 3, reps: 10, target_weight: 4000 });
+    const made = { ...press.variations[0], id: "p2", name: "Seated", display_name: "Press · Seated", shown_variation_name: "Seated" };
+    const named = { ...press.variations[0], name: "Standing", display_name: "Press · Standing", shown_variation_name: "Standing" };
+    let list = [press];
+    const { user, api } = render("routine", {
+      "GET /v1/exercises": () => ({ items: list }),
+      "GET /v1/variants": { items: [p310] },
+      "POST /v1/exercises/:id/variations": () => ((list = [{ ...press, variations: [named, made] }]), [201, made]),
+      "POST /v1/variants": [201, variant(press, { id: "p2v" })],
+    });
+    await user.click(await screen.findByRole("button", { name: /^Press/ }));
+    await screen.findByRole("radiogroup", { name: "Sets & reps" });
+    expect(screen.queryByRole("radiogroup", { name: "1 · Which variation?" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Press · 3 × 10" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "+ Add a variation" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add a variation" });
+    const existing = within(sheet).getByRole("textbox", { name: /Existing variation/ });
+    await user.clear(existing);
+    await user.type(existing, "Standing");
+    await user.type(within(sheet).getByRole("textbox", { name: "New variation" }), "Seated");
+    await user.click(within(sheet).getByRole("button", { name: "Add Seated" }));
+    expect(api.called("POST", "/v1/exercises/e-press/variations")[0].body).toMatchObject({ name: "Seated", existing_variation_name: "Standing" });
+    expect(await screen.findByRole("radio", { name: "Seated" })).toHaveAttribute("aria-checked", "true");
+    await user.type(screen.getByRole("textbox", { name: "Target lb" }), "30");
+    await user.click(screen.getByRole("button", { name: "Add Press · Seated · new scheme" }));
+    expect(api.called("POST", "/v1/variants")[0].body).toMatchObject({ variation_id: "p2" });
   });
 
   it("for a superset, an existing scheme is copied, not reused", async () => {
     const { user, api, picked } = render("superset");
     await chooseCurl(user);
-    await user.click(screen.getByRole("button", { name: "Add Standing · 3 × 14" }));
+    await user.click(screen.getByRole("button", { name: "Add Curl · Standing · 3 × 14" }));
     expect(api.called("POST", "/v1/variants")).toHaveLength(0);
     expect(picked[0]).toMatchObject({
       kind: "scheme",
       scheme: { variation_id: "std", style: "straight", sets: 3, reps: 14, target_weight: 2500 },
-      exerciseName: "Curl",
-      variationName: "Standing",
+      displayName: "Curl · Standing",
     });
   });
 
