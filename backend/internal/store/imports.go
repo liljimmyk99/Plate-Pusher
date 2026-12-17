@@ -283,7 +283,7 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	vs, err := listVariations(ctx, q, userID, `AND exercise_id IN (`+placeholders(len(ids))+`)`, args[1:])
+	vs, err := listVariations(ctx, q, userID, `AND va.exercise_id IN (`+placeholders(len(ids))+`)`, args[1:])
 	if err != nil {
 		return nil, err
 	}
@@ -563,7 +563,7 @@ func resolveName(ctx context.Context, tx *sql.Tx, userID, importID int64, n Impo
 			return t, invalid("resolutions", "new needs a muscle_group_id")
 		}
 		eid, err := createExerciseTx(ctx, tx, userID, NewExercise{
-			Name: n.Name, PrimaryGroupID: *r.MuscleGroupID, Tracking: n.Tracking, Load: n.Load, FirstVariationName: r.VariationName,
+			Name: n.Name, GroupIDs: []int64{*r.MuscleGroupID}, Tracking: n.Tracking, Load: n.Load, FirstVariationName: r.VariationName,
 		})
 		if err != nil {
 			return t, err
@@ -1017,13 +1017,13 @@ var undoSteps = []undoStep{
 		`NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.superset_id = supersets.id)
 		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.superset_id = supersets.id)`},
 	{"variant", "variants",
-		`(SELECT e.name FROM exercises e WHERE e.id = variants.exercise_id) || ' · ' ||
-		 (SELECT ` + variationNameSQL("va") + ` FROM variations va WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
+		`(SELECT ` + displayNameSQL("e", "va") + ` FROM variations va JOIN exercises e ON e.id = va.exercise_id
+		   WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
 		`NOT EXISTS (SELECT 1 FROM logged_sets s WHERE s.variant_id = variants.id)
 		 AND NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.variant_id = variants.id OR e.swapped_from_variant_id = variants.id)
 		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.variant_id = variants.id)`},
 	{"variation", "variations",
-		`(SELECT e.name FROM exercises e WHERE e.id = variations.exercise_id) || ' · ' || ` + variationNameSQL("variations"),
+		`(SELECT ` + displayNameSQL("e", "variations") + ` FROM exercises e WHERE e.id = variations.exercise_id)`,
 		`NOT EXISTS (SELECT 1 FROM variants v WHERE v.variation_id = variations.id)`},
 	{"alias", "exercise_aliases", `exercise_aliases.alias`, `1 = 1`},
 	{"exercise", "exercises", `exercises.name`, `NOT EXISTS (SELECT 1 FROM variants v WHERE v.exercise_id = exercises.id)`},

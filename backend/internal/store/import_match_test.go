@@ -11,9 +11,9 @@ func TestMatchNames(t *testing.T) {
 	u := addTestUser(t, ctx, h, "one")
 	other := addTestUser(t, ctx, h, "two")
 	g := groupIDs(t, h, u)
-	bench := mustExercise(t, h, u, NewExercise{Name: "Bench Press", PrimaryGroupID: g["Chest"]})
-	db := mustExercise(t, h, u, NewExercise{Name: "Dumbbell Curl", PrimaryGroupID: g["Arms"]})
-	mustExercise(t, h, other, NewExercise{Name: "Leg Extension", PrimaryGroupID: groupIDs(t, h, other)["Legs"]})
+	bench := mustExercise(t, h, u, NewExercise{Name: "Bench Press", GroupIDs: []int64{g["Chest"]}})
+	db := mustExercise(t, h, u, NewExercise{Name: "Dumbbell Curl", GroupIDs: []int64{g["Arms"]}})
+	mustExercise(t, h, other, NewExercise{Name: "Leg Extension", GroupIDs: []int64{groupIDs(t, h, other)["Legs"]}})
 
 	tx, _ := h.db.BeginTx(ctx, nil)
 	if made, err := addAliasTx(ctx, tx, u, bench.ID, "Flat Bar Press"); err != nil || !made {
@@ -52,7 +52,7 @@ func TestAliasMakesLaterImportsMatchAutomatically(t *testing.T) {
 	h := newTestDBHandle(t)
 	u := addTestUser(t, ctx, h, "one")
 	g := groupIDs(t, h, u)
-	row := mustExercise(t, h, u, NewExercise{Name: "Barbell Row", PrimaryGroupID: g["Back"]})
+	row := mustExercise(t, h, u, NewExercise{Name: "Barbell Row", GroupIDs: []int64{g["Back"]}})
 	first, _ := MatchNames(ctx, h.db, u, []string{"Bent Over Rows"})
 	if first[0].Kind != MatchNew {
 		t.Fatalf("first = %+v", first[0])
@@ -73,8 +73,8 @@ func TestAddAliasRules(t *testing.T) {
 	h := newTestDBHandle(t)
 	u := addTestUser(t, ctx, h, "one")
 	g := groupIDs(t, h, u)
-	a := mustExercise(t, h, u, NewExercise{Name: "Squat", PrimaryGroupID: g["Legs"]})
-	b := mustExercise(t, h, u, NewExercise{Name: "Leg Press", PrimaryGroupID: g["Legs"]})
+	a := mustExercise(t, h, u, NewExercise{Name: "Squat", GroupIDs: []int64{g["Legs"]}})
+	b := mustExercise(t, h, u, NewExercise{Name: "Leg Press", GroupIDs: []int64{g["Legs"]}})
 	tx, _ := h.db.BeginTx(ctx, nil)
 	defer tx.Rollback()
 	if made, err := addAliasTx(ctx, tx, u, a.ID, "squat"); err != nil || made {
@@ -105,7 +105,7 @@ func TestMatchNamesIsTenantScoped(t *testing.T) {
 	h := newTestDBHandle(t)
 	u := addTestUser(t, ctx, h, "one")
 	v := addTestUser(t, ctx, h, "two")
-	mustExercise(t, h, v, NewExercise{Name: "Bench Press", PrimaryGroupID: groupIDs(t, h, v)["Chest"]})
+	mustExercise(t, h, v, NewExercise{Name: "Bench Press", GroupIDs: []int64{groupIDs(t, h, v)["Chest"]}})
 	got, _ := MatchNames(ctx, h.db, u, []string{"Bench Press", "bench-press"})
 	if got[0].Kind != MatchNew || got[1].Kind != MatchNew {
 		t.Fatalf("another user's exercise matched: %+v", got)

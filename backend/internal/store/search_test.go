@@ -39,8 +39,8 @@ func TestSearchExercises(t *testing.T) {
 	u := addTestUser(t, ctx, h, "one")
 	g := groupIDs(t, h, u)
 	notes := "Keep elbows tucked"
-	e := mustExercise(t, h, u, NewExercise{Name: "Übung Curl", PrimaryGroupID: g["Arms"], Notes: &notes})
-	inc, err := CreateVariation(ctx, h.db, u, e.ID, "Incline bench")
+	e := mustExercise(t, h, u, NewExercise{Name: "Übung Curl", GroupIDs: []int64{g["Arms"]}, Notes: &notes})
+	inc, err := CreateVariation(ctx, h.db, u, e.ID, NewVariation{Name: "Incline bench", ExistingName: "Standard"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestSearchExercises(t *testing.T) {
 		}
 		got := []string{}
 		for _, v := range r.Exercises[0].MatchedVariations {
-			got = append(got, v.Name)
+			got = append(got, *v.Name)
 		}
 		if !slices.Equal(got, variations) {
 			t.Errorf("%q: variations = %v, want %v", q, got, variations)
@@ -76,7 +76,7 @@ func TestSearchExercises(t *testing.T) {
 			t.Errorf("%q: %+v", q, r.Exercises)
 		}
 	}
-	mustExercise(t, h, u, NewExercise{Name: "ab curl", PrimaryGroupID: g["Arms"]})
+	mustExercise(t, h, u, NewExercise{Name: "ab curl", GroupIDs: []int64{g["Arms"]}})
 	if r := search(t, h, u, "curl"); len(r.Exercises) != 2 || r.Exercises[0].Name != "ab curl" {
 		t.Fatalf("order = %+v", r.Exercises)
 	}
@@ -128,7 +128,7 @@ func TestSearchWorkouts(t *testing.T) {
 	names := []string{"Skipped Press", "Planned Row", "Done Swap"}
 	var variants []Variant
 	for _, n := range names {
-		e := mustExercise(t, f.h, f.u, NewExercise{Name: n, PrimaryGroupID: g["Chest"]})
+		e := mustExercise(t, f.h, f.u, NewExercise{Name: n, GroupIDs: []int64{g["Chest"]}})
 		variants = append(variants, mustVariant(t, f.h, f.u, straight(e.Variations[0].ID, 3, 5, 100)))
 	}
 	w := f.start(t, false, "2026-03-02")
@@ -148,10 +148,10 @@ func TestSearchWorkouts(t *testing.T) {
 	exec(t, f.h, `UPDATE workouts SET finished_at = '2026-03-02T10:00:00Z' WHERE id = ?`, w.ID)
 
 	for q, want := range map[string]string{
-		"empty strong":   "-",                    // no routine, workout notes
-		"tempo":          "-",                    // entry note, held by no exercise
-		"swap":           "Done Swap · Standard", // logged
-		"strong swap":    "Done Swap · Standard",
+		"empty strong":   "-",         // no routine, workout notes
+		"tempo":          "-",         // entry note, held by no exercise
+		"swap":           "Done Swap", // logged
+		"strong swap":    "Done Swap",
 		"skipped":        "none",
 		"planned":        "none",
 		"strong planned": "none",

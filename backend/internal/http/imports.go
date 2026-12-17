@@ -103,9 +103,8 @@ func toImportExercise(e store.ImportExercise) api.ImportExercise {
 	// the matched variation from display names and aliases).
 	vs := make([]api.ImportVariation, len(e.Variations))
 	for i, v := range e.Variations {
-		display, shown := nameFields(e.Name, v.Name)
-		vs[i] = api.ImportVariation{Id: fmtID(v.ID), Name: nullable.NewNullableWithValue(v.Name), DisplayName: display, ExerciseName: e.Name,
-			ShownVariationName: shown, Archived: v.Archived, Tracking: api.Tracking(e.Tracking), Load: api.Load(e.Load)}
+		vs[i] = api.ImportVariation{Id: fmtID(v.ID), Name: nullableOf(v.Name), DisplayName: v.DisplayName, ExerciseName: v.ExerciseName,
+			ShownVariationName: nullableOf(v.ShownName), Archived: v.Archived, Tracking: api.Tracking(e.Tracking), Load: api.Load(e.Load)}
 	}
 	out := api.ImportExercise{Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived, Variations: vs, Variation: nullable.NewNullNullable[api.ImportVariation]()}
 	if len(vs) == 1 {

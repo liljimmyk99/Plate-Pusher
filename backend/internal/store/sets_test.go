@@ -100,7 +100,7 @@ func TestLogSupersetRounds(t *testing.T) {
 func TestLogSetValidation(t *testing.T) {
 	f := newWorkoutFixture(t)
 	g := groupIDs(t, f.h, f.u)
-	plank := mustExercise(t, f.h, f.u, NewExercise{Name: "Plank", PrimaryGroupID: g["Cardio"], Tracking: TrackingDuration})
+	plank := mustExercise(t, f.h, f.u, NewExercise{Name: "Plank", GroupIDs: []int64{g["Cardio"]}, Tracking: TrackingDuration})
 	sixty := int64(60)
 	pv := mustVariant(t, f.h, f.u, VariantSpec{VariationID: plank.Variations[0].ID, Scheme: domain.Scheme{Style: domain.StyleStraight, Sets: 3, TargetSeconds: &sixty}})
 	r := mustRoutine(t, f.h, f.u, NewRoutine{Name: "Mixed", Items: []ItemInput{item(f.v1), item(pv)}})
@@ -214,7 +214,7 @@ func TestHistoryBlocksDeleteAndLoad(t *testing.T) {
 	wantRule(t, DeleteVariation(ctx, f.h.db, f.u, f.std), "variation_has_history")
 	// The superset was only planned (no sets) but its entry is history.
 	wantRule(t, DeleteSuperset(ctx, f.h.db, f.u, f.ss.ID), "superset_has_history")
-	_, err := UpdateExercise(ctx, f.h.db, f.u, f.curl.ID, ExercisePatch{Load: str(LoadAssisted)})
+	_, err := UpdateVariation(ctx, f.h.db, f.u, f.std, VariationPatch{Load: str(LoadAssisted)})
 	wantRule(t, err, "load_locked")
 	if _, err := SetVariantArchived(ctx, f.h.db, f.u, f.v1.ID, true); err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func TestHistoryBlocksDeleteAndLoad(t *testing.T) {
 func TestExpandShorthandOnEntries(t *testing.T) {
 	f := newWorkoutFixture(t)
 	g := groupIDs(t, f.h, f.u)
-	dip := mustExercise(t, f.h, f.u, NewExercise{Name: "Dip", PrimaryGroupID: g["Chest"], Load: LoadBodyweight})
+	dip := mustExercise(t, f.h, f.u, NewExercise{Name: "Dip", GroupIDs: []int64{g["Chest"]}, Load: LoadBodyweight})
 	dv := mustVariant(t, f.h, f.u, straight(dip.Variations[0].ID, 3, 10, 0))
 	r := mustRoutine(t, f.h, f.u, NewRoutine{Name: "BW", Items: []ItemInput{item(dv), ssItem(f.ss)}})
 	w, err := StartWorkout(f.ctx, f.h.db, f.u, &r.ID, "2026-11-28")

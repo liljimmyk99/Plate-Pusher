@@ -39,11 +39,10 @@ func toVariant(v store.Variant) api.Variant {
 	for i, r := range v.UsedBy {
 		used[i] = api.RoutineRef{Id: fmtID(r.ID), Name: r.Name}
 	}
-	display, shown := nameFields(v.ExerciseName, v.VariationName)
 	return api.Variant{
 		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), ExerciseName: v.ExerciseName,
 		Tracking: api.Tracking(v.Tracking), Load: api.Load(v.Load),
-		VariationId: fmtID(v.VariationID), DisplayName: display, ShownVariationName: shown,
+		VariationId: fmtID(v.VariationID), DisplayName: v.DisplayName, ShownVariationName: nullableOf(v.ShownName),
 		SupersetId: nullableOf(fmtIDp(v.SupersetID)), Style: api.Style(v.Style),
 		Sets: int(v.Sets), Reps: nullableInt(v.Reps), Steps: steps,
 		TargetWeight: nullableOf(v.TargetWeight), TargetSeconds: nullableInt(v.TargetSeconds),

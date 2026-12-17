@@ -256,6 +256,16 @@ func backupMuscleGroups(ctx context.Context, q queryer, userID int64) ([]backupM
 	return out, rows.Err()
 }
 
+// firstVariationSQL is the id of exercise e's first variation, whose tracking,
+// load and notes the version 1 backup and import review still report for the
+// exercise. firstGroupSQL is true for the exercise's first muscle-group row,
+// which the version 1 backup reports as its primary.
+// shortcut: M7 shim, replaced by #227 (backup version 2, per-variation fields).
+const (
+	firstVariationSQL = `(SELECT id FROM variations WHERE exercise_id = e.id ORDER BY sort_order, id LIMIT 1)`
+	firstGroupSQL     = `m.rowid = (SELECT min(o.rowid) FROM exercise_muscle_groups o WHERE o.exercise_id = m.exercise_id)`
+)
+
 func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExercise, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT e.id, e.name, f.tracking, f.load, f.notes, e.archived,
@@ -311,7 +321,7 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		return nil, err
 	}
 	vpos := map[int64][2]int{} // variation id → (exercise index, variation index)
-	if err := each(ctx, q, `SELECT exercise_id, id, `+variationNameSQL("")+`, sort_order, archived, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
+	if err := each(ctx, q, `SELECT exercise_id, id, coalesce(name, '`+DefaultVariation+`'), sort_order, archived, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
 		func(sc func(...any) error) error {
 			var eid int64
 			var v backupVariation

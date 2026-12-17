@@ -333,10 +333,13 @@ func (s *shareImporter) variationGroups(id int64, va ShareVariation) error {
 	if err != nil {
 		return err
 	}
-	if err := checkGroups(s.ctx, s.tx, s.uid, p, sec, s.keep); err != nil {
+	// shortcut: M7 shim, replaced by #227 (a version 1 variation's own groups
+	// are read as extras on the exercise's).
+	ids := append([]int64{p}, sec...)
+	if err := checkGroups(s.ctx, s.tx, s.uid, "variations", ids, s.keep); err != nil {
 		return err
 	}
-	return writeGroupRows(s.ctx, s.tx, "variation_muscle_groups", "variation_id", s.uid, id, p, sec)
+	return writeExtras(s.ctx, s.tx, s.uid, id, ids)
 }
 
 func (s *shareImporter) newVariation(exerciseID int64, va ShareVariation, record bool) (int64, error) {
@@ -422,7 +425,7 @@ func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResoluti
 		if err != nil {
 			return x, err
 		}
-		x.id, err = createExerciseTx(s.ctx, s.tx, s.uid, NewExercise{Name: e.Name, PrimaryGroupID: primary, SecondaryGroupIDs: sec,
+		x.id, err = createExerciseTx(s.ctx, s.tx, s.uid, NewExercise{Name: e.Name, GroupIDs: append([]int64{primary}, sec...),
 			Tracking: e.Tracking, Load: e.Load, Notes: e.Notes, FirstVariationName: e.Variations[0].Name, KeepGroups: s.keep})
 		if err != nil {
 			return x, err
@@ -461,7 +464,7 @@ func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResoluti
 	byName := map[string]int64{}
 	byID := map[int64]bool{}
 	for _, v := range existing.Variations {
-		byName[lc(v.Name)] = v.ID
+		byName[lc(shareVariationName(v))] = v.ID
 		byID[v.ID] = true
 	}
 	for i, va := range e.Variations {

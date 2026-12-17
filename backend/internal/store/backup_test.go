@@ -25,7 +25,7 @@ func TestBackupHoldsEverythingTheUserOwns(t *testing.T) {
 	f := newImportFixture(t)
 	other := addTestUser(t, ctx, f.h, "two")
 	og := groupIDs(t, f.h, other)
-	mustExercise(t, f.h, other, NewExercise{Name: "Someone Else's Lift", PrimaryGroupID: og["Legs"]})
+	mustExercise(t, f.h, other, NewExercise{Name: "Someone Else's Lift", GroupIDs: []int64{og["Legs"]}})
 
 	// An import (alias, new exercise, a superset, drop set, duration) ...
 	rec := upload(t, f.h, f.u, importFile)
