@@ -3,7 +3,7 @@ import { useState } from "react";
 import { errorMessage, fieldErrors, unwrap, useLibMutation, useMuscleGroups, type Exercise } from "@/api";
 import { FormField } from "@/components/FormField";
 import { ErrorAlert } from "@/components/LoadError";
-import { MuscleGroupPicker, type GroupChoice } from "@/components/library/MuscleGroupPicker";
+import { MuscleGroupPicker } from "@/components/library/MuscleGroupPicker";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { mergeMismatch, mergeRows } from "@/lib/merge";
 import { toast } from "@/lib/toast";
-import { primaryGroup, secondaryGroups } from "@/lib/m7shim";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -46,10 +45,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
   const groups = useMuscleGroups(true).data ?? [];
   const [step, setStep] = useState<"form" | "confirm">("form");
   const [name, setName] = useState(sources[0].name);
-  const [choice, setChoice] = useState<GroupChoice>({
-    primary: primaryGroup(sources[0]),
-    secondary: secondaryGroups(sources[0]),
-  });
+  const [choice, setChoice] = useState(sources[0].muscle_group_ids);
   const [notes, setNotes] = useState("");
   const [rows, setRows] = useState(() => mergeRows(sources));
   const merge = useLibMutation((api) =>
@@ -58,7 +54,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
         body: {
           name: name.trim(),
           // shortcut: M7 shim, replaced by #232 (the notes field goes; notes live on variations).
-          muscle_group_ids: [...(choice.primary ? [choice.primary] : []), ...choice.secondary],
+          muscle_group_ids: choice,
           sources: sources.map((e) => e.id),
           variations: rows.map((r) => ({
             variation_id: r.variationId,
@@ -75,7 +71,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
     mismatch ??
     (!name.trim()
       ? "Name the new exercise."
-      : !choice.primary
+      : !choice.length
         ? "Pick at least one muscle group."
         : names.some((n) => !n)
           ? "Name every variation."

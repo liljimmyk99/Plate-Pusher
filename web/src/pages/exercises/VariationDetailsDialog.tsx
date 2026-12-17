@@ -2,12 +2,11 @@ import { useState } from "react";
 import { errorMessage, fieldErrors, unwrap, useLibMutation, useMuscleGroups, type Exercise, type Variation } from "@/api";
 import { FormField } from "@/components/FormField";
 import { ErrorAlert } from "@/components/LoadError";
-import { MuscleGroupPicker, type GroupChoice } from "@/components/library/MuscleGroupPicker";
+import { MuscleGroupPicker } from "@/components/library/MuscleGroupPicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { primaryGroup, secondaryGroups } from "@/lib/m7shim";
 
 /**
  * A variation's own notes and muscle groups (use cases 2 and 16). Groups
@@ -40,21 +39,19 @@ function Body({ exercise, variation, onDone }: { exercise: Exercise; variation: 
   // shortcut: M7 shim, replaced by #230 (extra groups instead of own primary and secondaries).
   const extras = variation.extra_muscle_group_ids;
   const [inherit, setInherit] = useState(extras.length === 0);
-  const [choice, setChoice] = useState<GroupChoice>(
-    extras.length ? { primary: extras[0], secondary: extras.slice(1) } : { primary: primaryGroup(exercise), secondary: secondaryGroups(exercise) },
-  );
+  const [choice, setChoice] = useState(extras.length ? extras : exercise.muscle_group_ids);
   const save = useLibMutation((api) =>
     unwrap(
       api.PATCH("/v1/variations/{id}", {
         params: { path: { id: variation.id } },
         body: {
           notes: notes.trim() || null,
-          extra_muscle_group_ids: inherit ? [] : [...(choice.primary ? [choice.primary] : []), ...choice.secondary],
+          extra_muscle_group_ids: inherit ? [] : choice,
         },
       }),
     ),
   );
-  const problem = !inherit && !choice.primary ? "Pick at least one muscle group." : null;
+  const problem = !inherit && !choice.length ? "Pick at least one muscle group." : null;
   const errors = fieldErrors(save.error);
   return (
     <form

@@ -9,9 +9,8 @@ export const exTracking = (e: Pick<Exercise, "variations">) => e.variations[0]?.
 export const exLoad = (e: Pick<Exercise, "variations">) => e.variations[0]?.load ?? "weighted";
 export const exNotes = (e: Pick<Exercise, "variations">) => e.variations[0]?.notes ?? null;
 
-/** The first muscle group as the old primary, the rest as secondaries (#228). */
+/** The first muscle group as the old primary (#229, #231). */
 export const primaryGroup = (e: Pick<Exercise, "muscle_group_ids">): string | null => e.muscle_group_ids[0] ?? null;
-export const secondaryGroups = (e: Pick<Exercise, "muscle_group_ids">) => e.muscle_group_ids.slice(1);
 
 /** A variation name where the old UI showed one ("Standard" when hidden) (#229–#231). */
 export const variationLabel = (v: { shown_variation_name: string | null }) => v.shown_variation_name ?? "Standard";
