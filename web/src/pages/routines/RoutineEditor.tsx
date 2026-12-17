@@ -47,6 +47,7 @@ import { DuplicateDialog } from "./DuplicateDialog";
 import { GroupSelect } from "./GroupSelect";
 import { routineDates, suggestedName } from "./routineText";
 import { StackedLabel } from "@/components/FormField";
+import { variationLabel } from "@/lib/m7shim";
 
 /** One item being edited: an isolated variant or a superset. */
 type Item = { key: string; variant?: Variant; superset?: Superset };
@@ -318,7 +319,7 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
   const [editing, setEditing] = useState(false);
   const [changing, setChanging] = useState(false);
   const others = variant.used_by.filter((r) => r.id !== routineId).map((r) => r.name);
-  const label = `${variant.variation_name} · ${variantLabel(variant)}`;
+  const label = `${variationLabel(variant)} · ${variantLabel(variant)}`;
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">

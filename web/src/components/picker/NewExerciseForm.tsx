@@ -6,6 +6,7 @@ import { emptyExercise, exerciseBody, exerciseProblem, type ExerciseValues } fro
 import { SchemeForm } from "@/components/library/SchemeForm";
 import { draftToScheme, newDraft, type SchemeDraft } from "@/components/library/schemeDraft";
 import { Button } from "@/components/ui/button";
+import { variationName } from "@/lib/m7shim";
 import { variantLabel } from "@/lib/scheme";
 import type { PickResult, PickTarget } from "./pick";
 
@@ -32,12 +33,12 @@ export function NewExerciseForm({
     // Check the scheme before creating anything (the variation id comes later).
     const check = draftToScheme(draft, "_", value);
     if (!check.scheme) throw new Error(check.problem);
-    const ex = await unwrap(api.POST("/v1/exercises", { body: { ...exerciseBody(value), notes: value.notes.trim() || undefined } }));
+    const ex = await unwrap(api.POST("/v1/exercises", { body: exerciseBody(value) }));
     const variation = ex.variations[0];
     const scheme = { ...check.scheme, variation_id: variation.id };
     if (target === "superset") {
-      const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, to_failure: !!scheme.to_failure, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: ex.tracking, load: ex.load });
-      return { kind: "scheme", scheme, exerciseName: ex.name, variationName: variation.name, label };
+      const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, to_failure: !!scheme.to_failure, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: variation.tracking, load: variation.load });
+      return { kind: "scheme", scheme, exerciseName: ex.name, variationName: variationName(variation), label };
     }
     return { kind: "variant", variant: await unwrap(api.POST("/v1/variants", { body: scheme })) };
   });

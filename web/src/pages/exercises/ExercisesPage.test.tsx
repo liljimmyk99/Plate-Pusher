@@ -3,8 +3,8 @@ import { renderApp } from "../../test/renderApp";
 import { exercise, gid, groups } from "../../test/libraryFixtures";
 
 const curl = exercise({ name: "Curl", variant_count: 2 });
-const press = exercise({ name: "Overhead Press", primary_muscle_group_id: gid("Shoulders"), secondary_muscle_group_ids: [gid("Arms")] });
-const squat = exercise({ name: "Squat", primary_muscle_group_id: gid("Legs") });
+const press = exercise({ name: "Overhead Press", muscle_group_ids: [gid("Shoulders"), gid("Arms")] });
+const squat = exercise({ name: "Squat", muscle_group_ids: [gid("Legs")] });
 const oldOne = exercise({ name: "Old Curl", archived: true });
 
 function render(path = "/exercises") {
@@ -61,10 +61,8 @@ describe("Exercises", () => {
     const [post] = api.called("POST", "/v1/exercises");
     expect(post.body).toMatchObject({
       name: "Hammer Curl",
-      primary_muscle_group_id: gid("Arms"),
-      secondary_muscle_group_ids: [gid("Back")],
-      tracking: "weight_reps",
-      load: "bodyweight",
+      muscle_group_ids: [gid("Arms"), gid("Back")],
+      first_variation: { tracking: "weight_reps", load: "bodyweight" },
     });
   });
 
@@ -84,10 +82,10 @@ describe("Exercises", () => {
 describe("Merge exercises", () => {
   const hammer = exercise({
     name: "Hammer Curl",
-    primary_muscle_group_id: gid("Back"),
+    muscle_group_ids: [gid("Back")],
     variations: [
-      { id: "h-std", exercise_id: "e-hammer-curl", name: "Standard", sort_order: 1, archived: false, notes: null, muscle_groups: null },
-      { id: "h-cab", exercise_id: "e-hammer-curl", name: "Cable", sort_order: 2, archived: false, notes: null, muscle_groups: null },
+      { id: "h-std", exercise_id: "e-hammer-curl", name: "Standard", sort_order: 1, archived: false, notes: null },
+      { id: "h-cab", exercise_id: "e-hammer-curl", name: "Cable", sort_order: 2, archived: false, notes: null },
     ],
   });
   const plank = exercise({ name: "Plank", tracking: "duration" });
@@ -141,8 +139,7 @@ describe("Merge exercises", () => {
 
     expect(api.called("POST", "/v1/exercises/merge")[0].body).toEqual({
       name: "Curls",
-      primary_muscle_group_id: gid("Arms"),
-      secondary_muscle_group_ids: [],
+      muscle_group_ids: [gid("Arms")],
       sources: ["e-curl", "e-hammer-curl"],
       variations: [
         { variation_id: "e-curl-std", name: "Curl" },

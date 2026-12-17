@@ -10,8 +10,7 @@ import type { Drafts } from "./useDrafts";
 /** How-to notes under the exercise name, as a collapsible line: the exercise's, then the variation's (use case 2). */
 export function HowTo({ exerciseId, variationId }: { exerciseId: string; variationId?: string }) {
   const exercise = useExercise(exerciseId).data;
-  const own = exercise?.variations.find((x) => x.id === variationId)?.notes;
-  const notes = [exercise?.notes, own].filter(Boolean).join("\n");
+  const notes = exercise?.variations.find((x) => x.id === variationId)?.notes ?? "";
   if (!notes) return null;
   const lines = notes.split("\n").filter((l) => l.trim());
   return (

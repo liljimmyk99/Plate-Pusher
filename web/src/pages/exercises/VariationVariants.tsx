@@ -8,6 +8,7 @@ import { VariantCard } from "@/components/library/VariantCard";
 import { Button } from "@/components/ui/button";
 import { withOthers } from "@/lib/library";
 import { SectionLabel } from "@/components/SectionLabel";
+import { pageVariants } from "@/lib/m7shim";
 
 const grid = "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]";
 
@@ -33,7 +34,7 @@ export function VariationVariants({
   /** The variant whose detail is open. */
   openId?: string;
 }) {
-  const variants = page.variants.filter(
+  const variants = pageVariants(page).filter(
     (v) => v.variation_id === variation.id && v.superset_id === null && (showArchived || !v.archived),
   );
   return (
@@ -73,13 +74,13 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
       className="flex flex-col gap-3 rounded-xl border border-primary bg-card p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const r = draftToScheme(draft, variation.id, exercise);
+        const r = draftToScheme(draft, variation.id, variation);
         setProblem(r.problem ?? null);
         if (r.scheme) add.mutate(r.scheme, { onSuccess: () => setDraft(null) });
       }}
     >
       <span className="text-sm font-semibold">{`New ${variation.name} variant`}</span>
-      <SchemeForm exercise={exercise} value={draft} onChange={setDraft} />
+      <SchemeForm exercise={{ name: exercise.name, tracking: variation.tracking, load: variation.load }} value={draft} onChange={setDraft} />
       {(problem || add.isError) && (
         <ErrorAlert>{problem ?? (exists ? `${variation.name} already has this scheme.` : errorMessage(add.error))}</ErrorAlert>
       )}

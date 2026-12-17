@@ -42,14 +42,18 @@ func (s *Server) GetWeeklyAnalytics(ctx context.Context, req api.GetWeeklyAnalyt
 
 func dateOfStr(s string) api.Date { return api.Date{Time: mustDate(s)} }
 
-func toOverview(o store.ExerciseOverview) api.ExerciseOverview {
-	out := api.ExerciseOverview{E1rmSeries: make([]api.E1rmPoint, len(o.E1RMSeries)), Weekly: make([]api.ExerciseWeek, len(o.Weekly)),
-		LastDone: nullable.NewNullNullable[api.Date](), Prs: toPRs(o.PRs)}
-	for i, p := range o.E1RMSeries {
-		out.E1rmSeries[i] = api.E1rmPoint{WorkoutId: fmtID(p.WorkoutID), Date: dateOfStr(p.Date), E1rm: p.E1RM}
-	}
+// toOverview picks this week out of the weekly series.
+// shortcut: M7 shim, replaced by #226 (the store computes the overview).
+func toOverview(o store.ExerciseOverview, today string) api.ExerciseOverview {
+	t := mustDate(today)
+	monday := t.AddDate(0, 0, -((int(t.Weekday()) + 6) % 7))
+	out := api.ExerciseOverview{Weekly: make([]api.ExerciseWeek, len(o.Weekly)), LastDone: nullable.NewNullNullable[api.Date](),
+		ThisWeek: api.ExerciseWeek{WeekStart: api.Date{Time: monday}}}
 	for i, w := range o.Weekly {
 		out.Weekly[i] = api.ExerciseWeek{WeekStart: dateOfStr(w.Start), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume}
+		if w.Start == monday.Format("2006-01-02") {
+			out.ThisWeek = out.Weekly[i]
+		}
 	}
 	if o.LastDone != nil {
 		out.LastDone.Set(dateOfStr(*o.LastDone))
@@ -115,8 +119,12 @@ func toPRs(ps []store.PR) []api.PersonalRecord {
 	out := make([]api.PersonalRecord, len(ps))
 	for i, p := range ps {
 		out[i] = api.PersonalRecord{
-			Kind: api.PersonalRecordKind(p.Kind), Scope: api.PersonalRecordScope(p.Scope),
+			Kind: api.PersonalRecordKind(p.Kind), Scope: prScope(p.Scope),
+			// shortcut: M7 shim, replaced by #226 (per-variation PRs with their
+			// variation; until then the scope "exercise" reads as "variation" and
+			// variation_id is empty).
 			ExerciseId: fmtID(p.ExerciseID), ExerciseName: p.ExerciseName, Load: api.Load(p.Load),
+			DisplayName: p.ExerciseName, ShownVariationName: nullable.NewNullNullable[string](),
 			VariantId: nullableOf(fmtIDp(p.VariantID)), VariantLabel: nullableOf(p.VariantLabel),
 			WorkoutId: fmtID(p.WorkoutID), Date: dateOfStr(p.Date), Value: p.Value, Weight: nullableOf(p.Weight), Previous: p.Previous,
 		}
@@ -171,4 +179,45 @@ func (s *Server) GetFrequency(ctx context.Context, req api.GetFrequencyRequestOb
 			Streak: int(m.Streak), TrainedThisWeek: m.TrainedThisWeek, LastTrained: lt}
 	}
 	return api.GetFrequency200JSONResponse(out), nil
+}
+
+// shortcut: M7 shim, replaced by #226.
+func prScope(s string) api.PersonalRecordScope {
+	if s == "exercise" {
+		return api.PersonalRecordScopeVariation
+	}
+	return api.PersonalRecordScope(s)
+}
+
+// pageVariations groups the page's variants by variation. A single-variation
+// exercise gets the exercise-wide est. 1RM series and PRs (the same thing then).
+// shortcut: M7 shim, replaced by #226 (per-variation est. 1RM and PRs).
+func pageVariations(p store.ExercisePage, vs []api.Variation) []api.ExercisePageVariation {
+	out := make([]api.ExercisePageVariation, len(vs))
+	for i, v := range vs {
+		row := api.ExercisePageVariation{Variation: v, LastDone: nullable.NewNullNullable[api.Date](), E1rmSeries: []api.E1rmPoint{},
+			BestE1rm: nullable.NewNullNullable[int64](), Prs: []api.PersonalRecord{}, Variants: []api.Variant{}}
+		var last *string
+		for _, sv := range p.Variants {
+			if fmtID(sv.VariationID) != v.Id {
+				continue
+			}
+			row.Variants = append(row.Variants, toVariant(sv))
+			if sv.LastDone != nil && (last == nil || *sv.LastDone > *last) {
+				last = sv.LastDone
+			}
+		}
+		row.VariantCount, row.LastDone = len(row.Variants), dateOf(last)
+		if len(vs) == 1 {
+			row.Prs = toPRs(p.Overview.PRs)
+			for _, e := range p.Overview.E1RMSeries {
+				row.E1rmSeries = append(row.E1rmSeries, api.E1rmPoint{WorkoutId: fmtID(e.WorkoutID), Date: dateOfStr(e.Date), E1rm: e.E1RM})
+				if !row.BestE1rm.IsSpecified() || row.BestE1rm.IsNull() || e.E1RM > row.BestE1rm.MustGet() {
+					row.BestE1rm.Set(e.E1RM)
+				}
+			}
+		}
+		out[i] = row
+	}
+	return out
 }

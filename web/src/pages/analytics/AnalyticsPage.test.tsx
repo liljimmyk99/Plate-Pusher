@@ -4,7 +4,7 @@ import type { Schemas, VariantProgression } from "@/api";
 type ExercisePage = Schemas["ExercisePage"];
 import { PREFS_KEY } from "@/lib/prefs";
 import { frequency, pr, weekly } from "../../test/analyticsFixtures";
-import { exercise, variant } from "../../test/libraryFixtures";
+import { exercise, exercisePage, variant } from "../../test/libraryFixtures";
 import { renderApp } from "../../test/renderApp";
 
 const bench = exercise({ name: "Bench" });
@@ -12,7 +12,8 @@ const pull = exercise({ name: "Pull-up", load: "assisted" });
 const vb = variant(bench, { id: "vb", sets: 3, reps: 10, target_weight: 13500 });
 const vp = variant(pull, { id: "vp", sets: 3, reps: 8, target_weight: 5000 });
 
-const page = (e: typeof bench, v: typeof vb, e1rm: number[]): ExercisePage => ({
+const page = (e: typeof bench, v: typeof vb, e1rm: number[]): ExercisePage =>
+  exercisePage({
   exercise: e,
   variants: [v],
   supersets: [],
@@ -23,7 +24,7 @@ const page = (e: typeof bench, v: typeof vb, e1rm: number[]): ExercisePage => ({
     prs: [],
   },
   variant_stats: [{ variant_id: v.id, best_weight: 14000, best_seconds: null, best_e1rm: null, trend: [] }],
-});
+  });
 
 const progression = (v: typeof vb, lower: boolean): VariantProgression => ({
   variant: v,

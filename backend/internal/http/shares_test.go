@@ -186,7 +186,7 @@ func TestShareKeepsTheRecipientsOwnTarget(t *testing.T) {
 	}
 	var found bool
 	for _, v := range rv.Variants {
-		if v.Exercise == "Bench Press" && v.Variation == "Standard" {
+		if v.Exercise == "Bench Press" && v.Variation.IsSpecified() && !v.Variation.IsNull() && v.Variation.MustGet() == "Standard" {
 			found = true
 			if v.Status != "existing" || v.OwnTarget.MustGet() != "@ 155" || v.Label != "3x10" {
 				t.Fatalf("variant review = %+v", v)
@@ -319,7 +319,7 @@ func TestShareExerciseAndMuscleGroups(t *testing.T) {
 	}
 	var ex api.Exercise
 	a.jsonCall("GET", "/v1/exercises/"+*res.ExerciseId, tokAdmin, nil, 200, &ex)
-	if ex.Name != "Bench Press" || len(ex.Variations) != 2 || ex.Notes.MustGet() != "Elbows tucked" {
+	if ex.Name != "Bench Press" || len(ex.Variations) != 2 || ex.Variations[0].Notes.MustGet() != "Elbows tucked" {
 		t.Fatalf("exercise = %+v", ex)
 	}
 	var groups api.MuscleGroupList

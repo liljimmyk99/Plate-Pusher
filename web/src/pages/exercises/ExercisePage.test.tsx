@@ -1,13 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import { renderApp } from "../../test/renderApp";
-import { exercise, groups, superset, variant } from "../../test/libraryFixtures";
+import { exercise, exercisePage, groups, superset, variant } from "../../test/libraryFixtures";
 
 const curl = exercise({
   name: "Curl",
   notes: "Elbows in\nSlow down",
   variations: [
-    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null, muscle_groups: null },
-    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null, muscle_groups: null },
+    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null },
+    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null },
   ],
 });
 
@@ -19,13 +19,13 @@ const vDrop = variant(curl, { id: "vdrop", variation_id: "inc", style: "drop", s
 const vOld = variant(curl, { id: "vold", variation_id: "std", sets: 5, reps: 5, archived: true });
 const inSS = variant(curl, { id: "vss", variation_id: "std", sets: 3, reps: 12, target_weight: 3000 });
 const ss = superset("s1", [inSS, variant(push, { id: "vp" })]);
-const page = {
+const page = exercisePage({
   exercise: curl,
   variants: [v314, v410, vOld, vDrop, { ...inSS, superset_id: "s1" }],
   supersets: [ss],
   overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] },
   variant_stats: [],
-};
+});
 
 function render(routes: Record<string, unknown> = {}) {
   return renderApp({
@@ -51,7 +51,7 @@ describe("Exercise page", () => {
     const box = within(howTo).getByRole("textbox", { name: /How-to notes/ });
     await user.clear(box);
     await user.click(within(howTo).getByRole("button", { name: "Save notes" }));
-    expect(api.called("PATCH", "/v1/exercises/e-curl")[0].body).toEqual({ notes: null });
+    expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: null });
   });
 
   it("renames, reorders and adds variations", async () => {
@@ -142,25 +142,22 @@ describe("Exercise page", () => {
 });
 
 describe("Variation notes and groups", () => {
-  it("shows a variation's own groups and notes and edits them", async () => {
+  it("shows a variation's extra groups and notes and edits them", async () => {
     const own = {
       ...curl,
-      variations: [
-        { ...curl.variations[0], notes: "Squeeze at the top", muscle_groups: { primary_muscle_group_id: groups[1].id, secondary_muscle_group_ids: [] } },
-        curl.variations[1],
-      ],
+      variations: [curl.variations[0], { ...curl.variations[1], notes: "Squeeze at the top", extra_muscle_group_ids: [groups[1].id] }],
     };
     const { user, api } = render({ "GET /v1/exercises/:id/page": { ...page, exercise: own } });
-    const std = await screen.findByRole("group", { name: "Variation Standing" });
-    expect(await within(std).findByText(`Muscle groups: ${groups[1].name} (only ${groups[1].name} counts)`)).toBeInTheDocument();
-    expect(within(std).getByRole("list", { name: "Notes for Standing" })).toHaveTextContent("Squeeze at the top");
-    expect(within(screen.getByRole("group", { name: "Variation Incline bench" })).getByText("Muscle groups: same as the exercise")).toBeInTheDocument();
+    const inc = await screen.findByRole("group", { name: "Variation Incline bench" });
+    expect(await within(inc).findByText(`Muscle groups: also ${groups[1].name}`)).toBeInTheDocument();
+    expect(within(inc).getByRole("list", { name: "Notes for Incline bench" })).toHaveTextContent("Squeeze at the top");
+    expect(within(screen.getByRole("group", { name: "Variation Standing" })).getByText("Muscle groups: same as the exercise")).toBeInTheDocument();
 
-    await user.click(within(std).getByRole("button", { name: "Notes & groups for Standing" }));
-    const dialog = await screen.findByRole("dialog", { name: "Curl · Standing" });
+    await user.click(within(inc).getByRole("button", { name: "Notes & groups for Incline bench" }));
+    const dialog = await screen.findByRole("dialog", { name: "Curl · Incline bench" });
     await user.click(within(dialog).getByRole("checkbox", { name: "Same muscle groups as the exercise" }));
     await user.clear(within(dialog).getByLabelText("Variation notes"));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: null, muscle_groups: null });
+    expect(api.called("PATCH", "/v1/variations/inc")[0].body).toEqual({ notes: null, extra_muscle_group_ids: [] });
   });
 });

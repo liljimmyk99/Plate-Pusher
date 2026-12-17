@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { ImportReview, ImportRow, ImportSummary } from "@/api";
 import { describeMember } from "@/lib/importText";
-import { exercise, groups } from "@/test/libraryFixtures";
+import { exercise, groups, importRef, importVariation } from "@/test/libraryFixtures";
 import { renderApp } from "@/test/renderApp";
 
 const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
@@ -22,7 +22,7 @@ const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
 });
 
 const bench = exercise({ name: "Bench Press" });
-const benchRef = { id: bench.id, name: bench.name, archived: false, tracking: "weight_reps", load: "weighted", variations: bench.variations.map((v) => ({ id: v.id, name: v.name, archived: false })) } as const;
+const benchRef = importRef(bench);
 
 const seg = (weight: number, reps: number) => ({ weight, reps, seconds: null, to_failure: false });
 const member = (name: string, over: Record<string, unknown> = {}) => ({
@@ -278,7 +278,7 @@ describe("Import: review", () => {
     expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
       resolutions: [
         { name: "Bench-Press", action: "same", exercise_id: bench.id },
-        { name: "Cable Fly", action: "new", muscle_group_id: "g2" },
+        { name: "Cable Fly", action: "new", muscle_group_ids: ["g2"] },
       ],
     });
     expect(await screen.findByRole("heading", { level: 1, name: "Import done" })).toBeInTheDocument();
@@ -330,7 +330,7 @@ describe("Import: review", () => {
   });
 
   it("shows a warning for a matched exercise that can't hold the rows, and lets a variation be picked", async () => {
-    const inc = { id: "inc", name: "Incline", archived: false };
+    const inc = importVariation(bench, { id: "inc", name: "Incline" });
     const r = review({
       names: [
         {
@@ -438,7 +438,7 @@ describe("Import: review", () => {
     await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
     await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
     expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
-      resolutions: [{ name: "Cable Fly", action: "new", muscle_group_id: "g2" }],
+      resolutions: [{ name: "Cable Fly", action: "new", muscle_group_ids: ["g2"] }],
       save_routine: { name: "My Pull", group_id: "rg1" },
     });
   });

@@ -30,6 +30,7 @@ import { VariantDetail } from "./VariantDetail";
 import { VariationDetailsDialog } from "./VariationDetailsDialog";
 import { VariationVariants } from "./VariationVariants";
 import { SectionLabel } from "@/components/SectionLabel";
+import { exNotes, exTracking, pageVariants, primaryGroup } from "@/lib/m7shim";
 
 /**
  * An exercise's page (use cases 2 and 16): how-to notes, the overview across
@@ -85,8 +86,8 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
     }, 0);
     return () => clearTimeout(t);
   }, [linkedId, locationKey]);
-  const primary = groups.find((g) => g.id === exercise.primary_muscle_group_id)?.name ?? "";
-  const tracking = exercise.tracking === "duration" ? "duration" : "weight × reps";
+  const primary = groups.find((g) => g.id === primaryGroup(exercise))?.name ?? "";
+  const tracking = exTracking(exercise) === "duration" ? "duration" : "weight × reps";
 
   const archive = useLibMutation((api, archived: boolean) =>
     unwrap(api.POST(archived ? "/v1/exercises/{id}/archive" : "/v1/exercises/{id}/unarchive", { params: { path: { id: exercise.id } } })),
@@ -99,7 +100,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
   });
 
   const variations = exercise.variations.filter((v) => showArchived || !v.archived);
-  const open = openId ? page.variants.find((v) => v.id === openId) : undefined;
+  const open = openId ? pageVariants(page).find((v) => v.id === openId) : undefined;
   // Move to an opened variant's detail (desktop keeps the page above it). This
   // runs after the shell focuses the page heading on navigation, hence the timeout.
   const openedId = open?.id;
@@ -207,16 +208,17 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
 function HowTo({ exercise }: { exercise: Exercise }) {
   const [draft, setDraft] = useState<string | null>(null);
   const save = useLibMutation((api, notes: string) =>
-    unwrap(api.PATCH("/v1/exercises/{id}", { params: { path: { id: exercise.id } }, body: { notes: notes.trim() || null } })),
+    // shortcut: M7 shim, replaced by #229 (notes per variation).
+    unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: exercise.variations[0].id } }, body: { notes: notes.trim() || null } })),
   );
-  const lines = (exercise.notes ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = (exNotes(exercise) ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   return (
     <SectionCard
       title="How to do it"
       description="Shown under the exercise name while you log it. Applies to every variant."
       action={
         draft === null && (
-          <Button variant="outline" onClick={() => setDraft(exercise.notes ?? "")}>
+          <Button variant="outline" onClick={() => setDraft(exNotes(exercise) ?? "")}>
             Edit notes
           </Button>
         )
@@ -274,11 +276,9 @@ function VariationGroup({
   const [name, setName] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const groups = useMuscleGroups(true).data ?? [];
-  const own = variation.muscle_groups;
-  const groupNames = own
-    ? [own.primary_muscle_group_id, ...own.secondary_muscle_group_ids].map((id) => groups.find((g) => g.id === id)?.name).filter(Boolean)
-    : [];
-  const noteLines = (variation.notes ?? "")
+  const groupNames = variation.extra_muscle_group_ids.map((id) => groups.find((g) => g.id === id)?.name).filter(Boolean);
+  // shortcut: M7 shim, replaced by #229: the first variation's notes are the How to do it card.
+  const noteLines = (variation.id === exercise.variations[0]?.id ? "" : (variation.notes ?? ""))
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
@@ -341,11 +341,9 @@ function VariationGroup({
         </div>
       )}
       <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
-      {(!own || groupNames.length > 0) && (
-        <p className="m-0 text-meta text-muted-foreground">
-          {own ? `Muscle groups: ${groupNames.join(", ")} (only ${groupNames[0]} counts)` : "Muscle groups: same as the exercise"}
-        </p>
-      )}
+      <p className="m-0 text-meta text-muted-foreground">
+        {groupNames.length > 0 ? `Muscle groups: also ${groupNames.join(", ")}` : "Muscle groups: same as the exercise"}
+      </p>
       {noteLines.length > 0 && (
         <ul aria-label={`Notes for ${variation.name}`} className="m-0 flex flex-col gap-1 pl-5 text-sm">
           {noteLines.map((l, i) => (

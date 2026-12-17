@@ -1,4 +1,5 @@
 import type { Exercise, Superset, Variant } from "@/api";
+import { variationLabel } from "./m7shim";
 
 /** "2 variations · 3 variants · never done" */
 export function exerciseMeta(e: Exercise): string {
@@ -17,7 +18,7 @@ export function usedByLabel(v: Pick<Variant, "used_by">): string {
 /** A superset member's name: the exercise, plus the variation when the exercise is in the superset twice. */
 export function memberName(s: Superset, v: Variant): string {
   const twice = s.members.filter((m) => m.variant.exercise_id === v.exercise_id).length > 1;
-  return twice ? `${v.exercise_name} · ${v.variation_name}` : v.exercise_name;
+  return twice ? `${v.exercise_name} · ${variationLabel(v)}` : v.exercise_name;
 }
 
 /** "with Tricep Pushdown" for a member of a superset: the other members named. */

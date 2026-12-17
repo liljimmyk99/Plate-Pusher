@@ -54,9 +54,12 @@ export function frequency(over: Partial<Frequency> & { workouts?: number[] } = {
 export function pr(over: Partial<PersonalRecord> = {}): PersonalRecord {
   return {
     kind: "heaviest",
-    scope: "exercise",
+    scope: "variation",
     exercise_id: "e-bench",
     exercise_name: "Bench",
+    variation_id: "bench-std",
+    display_name: "Bench",
+    shown_variation_name: null,
     load: "weighted",
     variant_id: null,
     variant_label: null,

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { exercise, groups } from "../../test/libraryFixtures";
+import { exercise, exercisePage, groups } from "../../test/libraryFixtures";
 import { renderApp } from "../../test/renderApp";
 import type { FakeRequest } from "../../test/fakeApi";
 
@@ -107,7 +107,7 @@ describe("Search page", () => {
   it("opens a variation result: the exercise page shows and focuses it", async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    const variation = { exercise_id: "e-curl", notes: null, muscle_groups: null };
+    const variation = { exercise_id: "e-curl", notes: null };
     const curl = exercise({
       name: "Curl",
       variations: [
@@ -120,13 +120,13 @@ describe("Search page", () => {
       routes: {
         "GET /v1/search": results,
         "GET /v1/muscle-groups": { items: groups },
-        "GET /v1/exercises/:id/page": {
+        "GET /v1/exercises/:id/page": exercisePage({
           exercise: curl,
           variants: [],
           supersets: [],
           overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] },
           variant_stats: [],
-        },
+        }),
       },
     });
     const variations = await screen.findByRole("list", { name: "Variations of Curl" });

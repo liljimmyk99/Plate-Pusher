@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import type { Schemas, VariantProgression } from "@/api";
 import { pr } from "../../test/analyticsFixtures";
-import { exercise, groups, variant } from "../../test/libraryFixtures";
+import { exercise, exercisePage, groups, variant } from "../../test/libraryFixtures";
 import { renderApp } from "../../test/renderApp";
 
 type Page = Schemas["ExercisePage"];
@@ -18,7 +18,7 @@ const vPlanned = variant(bench, { id: "vplan", sets: 4, reps: 8, target_weight: 
 const pull = exercise({ name: "Pull-up", load: "assisted" });
 const vAssist = variant(pull, { id: "vassist", sets: 3, reps: 8, target_weight: 5000, last_done: "2026-11-16" });
 
-const benchPage: Page = {
+const benchPage: Page = exercisePage({
   exercise: bench,
   variants: [v310, v58, vDrop, vPlanned],
   supersets: [],
@@ -39,15 +39,15 @@ const benchPage: Page = {
     { variant_id: "v58", best_weight: 15500, best_seconds: null, best_e1rm: 18083, trend: [{ date: "2026-11-12", value: 15500 }] },
     { variant_id: "vdrop", best_weight: 10500, best_seconds: null, best_e1rm: 13500, trend: [{ date: "2026-11-14", value: 10500 }] },
   ],
-};
+});
 
-const pullPage: Page = {
+const pullPage: Page = exercisePage({
   exercise: pull,
   variants: [vAssist],
   supersets: [],
   overview: { e1rm_series: [], weekly: [{ week_start: "2026-11-16", sets: 3, reps: 24, volume: 0 }], last_done: "2026-11-16", prs: [] },
   variant_stats: [{ variant_id: "vassist", best_weight: 3500, best_seconds: null, best_e1rm: null, trend: [{ date: "2026-11-02", value: 5000 }, { date: "2026-11-16", value: 3500 }] }],
-};
+});
 
 const point = (date: string, over: Partial<VariantProgression["points"][number]>) => ({
   workout_id: `w-${date}`, date, working_weight: null, step_weights: null, seconds: null, e1rm: null,

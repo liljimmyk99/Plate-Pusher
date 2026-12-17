@@ -7,7 +7,7 @@
 import type { Schemas } from "@/api";
 import { longDateLabel } from "./dates";
 import { variantLabel, schemeLabel } from "./scheme";
-import { formatDuration, formatWeight } from "./weight";
+import { formatDuration, formatWeight, type LoadType } from "./weight";
 
 export type ShareFile = Schemas["ShareFile"];
 type ShareExercise = Schemas["ShareExercise"];
@@ -149,11 +149,16 @@ export function slug(text: string): string {
 
 export const shareFileName = (s: ShareFile) => `plate-pusher-${s.kind}-${slug(shareTitle(s))}.json`;
 
-type Found = { ex: ShareExercise; variation: string; v: ShareVariant };
+type Found = { ex: ShareExercise; vn: Schemas["ShareVariation"]; variation: string; v: ShareVariant };
+
+// shortcut: M7 shim, replaced by #232: tracking and load from the variation
+// (version 2) or the exercise (version 1); an unnamed variation reads "Standard".
+const trackingOf = (f: Pick<Found, "ex" | "vn">) => f.vn.tracking ?? f.ex.tracking ?? "weight_reps";
+const loadOf = (f: Pick<Found, "ex" | "vn">) => f.vn.load ?? f.ex.load ?? "weighted";
 
 function index(s: ShareFile): Map<string, Found> {
   const map = new Map<string, Found>();
-  for (const ex of s.exercises) for (const vn of ex.variations) for (const v of vn.variants) map.set(v.ref, { ex, variation: vn.name, v });
+  for (const ex of s.exercises) for (const vn of ex.variations) for (const v of vn.variants) map.set(v.ref, { ex, vn, variation: vn.name ?? "Standard", v });
   return map;
 }
 
@@ -167,8 +172,8 @@ function labelOf(f: Found, weights: boolean): string {
     to_failure: v.to_failure,
     target_weight: v.target_weight ?? 0,
     target_seconds: v.target_seconds,
-    tracking: f.ex.tracking,
-    load: f.ex.load,
+    tracking: trackingOf(f),
+    load: loadOf(f),
     steps: v.steps.map((s) => ({ reps: s.reps, to_failure: s.to_failure, target_weight: s.target_weight ?? 0 })),
   };
   return weights ? variantLabel(full) : schemeLabel(full);
@@ -176,14 +181,14 @@ function labelOf(f: Found, weights: boolean): string {
 
 const nameOf = (f: Found) => (f.variation.toLowerCase() === "standard" ? f.ex.name : `${f.ex.name} · ${f.variation}`);
 
-function segmentText(g: ShareSegment, load: ShareExercise["load"], weights: boolean): string {
+function segmentText(g: ShareSegment, load: LoadType, weights: boolean): string {
   const n = g.reps != null ? String(g.reps) : g.seconds != null ? formatDuration(g.seconds) : "";
   const count = `${n}${g.to_failure ? "F" : ""}`;
   return weights && g.weight != null ? `${count}@${formatWeight(g.weight, load)}` : count;
 }
 
 /** "135 × 10, 10, 9" for sets at one weight, otherwise each set in full. */
-function setsText(sets: Schemas["ShareSet"][], load: ShareExercise["load"], weights: boolean): string {
+function setsText(sets: Schemas["ShareSet"][], load: LoadType, weights: boolean): string {
   const single = sets.every((s) => s.segments.length === 1 && s.segments[0].reps != null && !s.segments[0].to_failure);
   const w = new Set(sets.map((s) => s.segments[0]?.weight));
   if (single && w.size === 1 && weights && sets[0]?.segments[0].weight != null) {
@@ -216,7 +221,7 @@ export function shareLines(s: ShareFile): string[] {
     const ex = s.exercises[0];
     for (const vn of ex?.variations ?? []) {
       count += vn.variants.length;
-      for (const v of vn.variants) body.push(`- ${vn.name}: ${labelOf({ ex, variation: vn.name, v }, weights)}`);
+      for (const v of vn.variants) body.push(`- ${vn.name ?? "Standard"}: ${labelOf({ ex, vn, variation: vn.name ?? "Standard", v }, weights)}`);
     }
   } else if (s.workout) {
     count = s.workout.entries.length;
@@ -227,7 +232,7 @@ export function shareLines(s: ShareFile): string[] {
         body.push(`${i + 1}. Superset: ${names.join(" + ")}`);
       } else {
         const f = e.variant ? found.get(e.variant) : undefined;
-        if (f) body.push(`${i + 1}. ${nameOf(f)}: ${setsText(e.sets, f.ex.load, weights) || "no sets"}`);
+        if (f) body.push(`${i + 1}. ${nameOf(f)}: ${setsText(e.sets, loadOf(f), weights) || "no sets"}`);
       }
     });
   }

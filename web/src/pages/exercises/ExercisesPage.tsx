@@ -15,6 +15,7 @@ import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
 import { MergeExercisesDialog } from "./MergeExercisesDialog";
 import { SectionLabel } from "@/components/SectionLabel";
+import { primaryGroup } from "@/lib/m7shim";
 
 const MAX_MERGE = 3;
 
@@ -42,10 +43,10 @@ export function ExercisesPage() {
     const list = (exercises.data ?? []).filter(
       (e) =>
         (!q || e.name.toLowerCase().includes(q)) &&
-        (!groupFilter || e.primary_muscle_group_id === groupFilter || e.secondary_muscle_group_ids.includes(groupFilter)),
+        (!groupFilter || e.muscle_group_ids.includes(groupFilter)),
     );
     return (groups.data ?? [])
-      .map((g) => ({ group: g, items: list.filter((e) => e.primary_muscle_group_id === g.id) }))
+      .map((g) => ({ group: g, items: list.filter((e) => primaryGroup(e) === g.id) }))
       .filter((s) => s.items.length > 0);
   }, [exercises.data, groups.data, query, groupFilter]);
 

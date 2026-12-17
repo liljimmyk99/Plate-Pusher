@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
@@ -166,7 +168,7 @@ func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObje
 			if err != nil {
 				return nil, err
 			}
-			in.VariationMap = append(in.VariationMap, store.ShareVariationMap{Exercise: m.Exercise, Variation: m.Variation, VariationID: ids[0]})
+			in.VariationMap = append(in.VariationMap, store.ShareVariationMap{Exercise: m.Exercise, Variation: variationNameOf(m.Variation), VariationID: ids[0]})
 		}
 	}
 	if b.Groups != nil {
@@ -200,4 +202,14 @@ func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObje
 	}
 	out := api.ShareImportResult{ImportId: fmtID(r.ImportID), RoutineId: fmtIDp(r.RoutineID), ExerciseId: fmtIDp(r.ExerciseID)}
 	return api.ImportShare201JSONResponse(out), nil
+}
+
+// variationNameOf reads a share file's variation name; null (an unnamed only
+// variation) is the store's "Standard" until variations can be unnamed.
+// shortcut: M7 shim, replaced by #227.
+func variationNameOf(n nullable.Nullable[string]) string {
+	if !n.IsSpecified() || n.IsNull() {
+		return "Standard"
+	}
+	return n.MustGet()
 }

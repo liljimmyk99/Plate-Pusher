@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { primaryGroup, secondaryGroups } from "@/lib/m7shim";
 
 /**
  * A variation's own notes and muscle groups (use cases 2 and 16). Groups
@@ -36,17 +37,11 @@ export function VariationDetailsDialog({
 function Body({ exercise, variation, onDone }: { exercise: Exercise; variation: Variation; onDone: () => void }) {
   const groups = useMuscleGroups(true).data ?? [];
   const [notes, setNotes] = useState(variation.notes ?? "");
-  const [inherit, setInherit] = useState(variation.muscle_groups === null);
+  // shortcut: M7 shim, replaced by #230 (extra groups instead of own primary and secondaries).
+  const extras = variation.extra_muscle_group_ids;
+  const [inherit, setInherit] = useState(extras.length === 0);
   const [choice, setChoice] = useState<GroupChoice>(
-    variation.muscle_groups
-      ? {
-          primary: variation.muscle_groups.primary_muscle_group_id,
-          secondary: variation.muscle_groups.secondary_muscle_group_ids,
-        }
-      : {
-          primary: exercise.primary_muscle_group_id,
-          secondary: exercise.secondary_muscle_group_ids,
-        },
+    extras.length ? { primary: extras[0], secondary: extras.slice(1) } : { primary: primaryGroup(exercise), secondary: secondaryGroups(exercise) },
   );
   const save = useLibMutation((api) =>
     unwrap(
@@ -54,12 +49,7 @@ function Body({ exercise, variation, onDone }: { exercise: Exercise; variation: 
         params: { path: { id: variation.id } },
         body: {
           notes: notes.trim() || null,
-          muscle_groups: inherit
-            ? null
-            : {
-                primary_muscle_group_id: choice.primary ?? "",
-                secondary_muscle_group_ids: choice.secondary,
-              },
+          extra_muscle_group_ids: inherit ? [] : [...(choice.primary ? [choice.primary] : []), ...choice.secondary],
         },
       }),
     ),

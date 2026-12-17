@@ -5,6 +5,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { formatCount, formatVolume, formatVolumeShort, monthDay } from "@/lib/analytics";
 import { formatPounds } from "@/lib/weight";
 import { SectionLabel } from "@/components/SectionLabel";
+import { exLoad, exTracking, pageE1rm, pagePrs } from "@/lib/m7shim";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -22,14 +23,15 @@ function Stat({ label, value }: { label: string; value: string }) {
  */
 export function ExerciseOverview({ page }: { page: ExercisePageData }) {
   const { overview, exercise } = page;
-  const e1rm = overview.e1rm_series;
+  const e1rm = pageE1rm(page);
+  const prs = pagePrs(page);
   const best = e1rm.length ? Math.max(...e1rm.map((p) => p.e1rm)) : null;
   const weeks = overview.weekly;
   const lastWeek = weeks.at(-1);
   // Volume when there is any; otherwise reps (assisted), otherwise sets (timed).
   const measure = weeks.some((w) => w.volume > 0) ? "volume" : weeks.some((w) => w.reps > 0) ? "reps" : "sets";
-  const assisted = exercise.load === "assisted";
-  const timed = exercise.tracking === "duration";
+  const assisted = exLoad(exercise) === "assisted";
+  const timed = exTracking(exercise) === "duration";
   if (!overview.last_done) {
     return (
       <SectionCard title="Overview">
@@ -66,10 +68,10 @@ export function ExerciseOverview({ page }: { page: ExercisePageData }) {
             height={200}
           />
         </div>
-        {overview.prs.length > 0 && (
+        {prs.length > 0 && (
           <div className="flex flex-col gap-2">
             <h3 className="m-0 text-sm font-semibold">Recent PRs</h3>
-            <PRList prs={overview.prs} label={`${exercise.name} PRs`} />
+            <PRList prs={prs} label={`${exercise.name} PRs`} />
           </div>
         )}
       </div>

@@ -12,6 +12,7 @@ import { schemeLabel, styleLabel, variantLabel } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
 import type { PickResult, PickTarget } from "./pick";
 import { SectionLabel } from "@/components/SectionLabel";
+import { exFields, exLoad, exTracking } from "@/lib/m7shim";
 
 const OTHER = "other";
 const NEW = "new";
@@ -64,10 +65,10 @@ export function VariationPicker({
     let body: VariantScheme;
     if (picked) {
       if (target === "routine") return { kind: "variant", variant: picked };
-      const copy = draftToScheme(draftFromVariant(picked), variationId, exercise);
+      const copy = draftToScheme(draftFromVariant(picked), variationId, exFields(exercise));
       body = copy.scheme!;
     } else {
-      const r = draftToScheme(draft, variationId, exercise);
+      const r = draftToScheme(draft, variationId, exFields(exercise));
       if (!r.scheme) throw new Error(r.problem);
       body = r.scheme;
     }
@@ -128,7 +129,7 @@ export function VariationPicker({
         </div>
         {!picked && (
           <div className="rounded-lg border bg-background p-3">
-            <SchemeForm exercise={exercise} value={draft} onChange={setDraft} />
+            <SchemeForm exercise={exFields(exercise)} value={draft} onChange={setDraft} />
           </div>
         )}
         {target === "superset" && picked && (
@@ -188,7 +189,7 @@ function variantLabelOf(s: VariantScheme, e: Exercise): string {
     steps: s.steps ?? [],
     target_weight: s.target_weight ?? null,
     target_seconds: s.target_seconds ?? null,
-    tracking: e.tracking,
-    load: e.load,
+    tracking: exTracking(e),
+    load: exLoad(e),
   });
 }

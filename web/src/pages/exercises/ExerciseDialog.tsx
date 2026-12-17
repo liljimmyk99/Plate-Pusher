@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errorMessage, fieldErrors, unwrap, useLibMutation, useMuscleGroups, type Exercise } from "@/api";
 import { ExerciseFields } from "@/components/library/ExerciseFields";
-import { emptyExercise, exerciseBody, exerciseProblem, valuesOf, type ExerciseValues } from "@/components/library/exerciseValues";
+import { emptyExercise, exerciseBody, exerciseProblem, exerciseUpdateBody, valuesOf, type ExerciseValues } from "@/components/library/exerciseValues";
 import { ErrorAlert } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,17 +30,13 @@ export function ExerciseDialog({
 function ExerciseDialogBody({ exercise, onDone }: { exercise?: Exercise; onDone: (e: Exercise) => void }) {
   const groups = useMuscleGroups(true).data ?? [];
   const [value, setValue] = useState<ExerciseValues>(() => (exercise ? valuesOf(exercise) : emptyExercise));
-  const save = useLibMutation((api, v: ExerciseValues) => {
-    const body = exerciseBody(v);
+  const save = useLibMutation(async (api, v: ExerciseValues) => {
     if (exercise) {
-      return unwrap(
-        api.PATCH("/v1/exercises/{id}", {
-          params: { path: { id: exercise.id } },
-          body: { ...body, tracking: exercise.variant_count > 0 ? undefined : body.tracking, notes: v.notes.trim() || null },
-        }),
-      );
+      // shortcut: M7 shim, replaced by #228 (the only variation's notes, edited here).
+      await unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: exercise.variations[0].id } }, body: { notes: v.notes.trim() || null } }));
+      return unwrap(api.PATCH("/v1/exercises/{id}", { params: { path: { id: exercise.id } }, body: exerciseUpdateBody(v) }));
     }
-    return unwrap(api.POST("/v1/exercises", { body: { ...body, notes: v.notes.trim() || undefined } }));
+    return unwrap(api.POST("/v1/exercises", { body: exerciseBody(v) }));
   });
   const problem = exerciseProblem(value);
   return (

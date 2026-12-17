@@ -3,7 +3,7 @@
  * turned into a request with `draftToScheme`, which converts every weight
  * to hundredths exactly and says what's missing.
  */
-import type { Exercise, Variant, VariantScheme } from "@/api";
+import type { Variant, VariantScheme, Variation } from "@/api";
 import { formatPounds, parseDuration, parsePounds } from "@/lib/weight";
 
 export interface StepDraft {
@@ -63,13 +63,13 @@ const int = (s: string, min: number, max: number): number | null => {
 };
 
 /** An empty weight means BW on a bodyweight exercise and Unassisted on an assisted one. */
-const weightOf = (s: string, load: Exercise["load"]): number | null =>
+const weightOf = (s: string, load: Variation["load"]): number | null =>
   s.trim() === "" && load !== "weighted" ? 0 : parsePounds(s);
 
 export type DraftResult = { scheme: VariantScheme; problem?: undefined } | { scheme?: undefined; problem: string };
 
 /** Turns a draft into a `VariantScheme` for a variation, or says what's wrong. */
-export function draftToScheme(d: SchemeDraft, variationId: string, ex: Pick<Exercise, "tracking" | "load">): DraftResult {
+export function draftToScheme(d: SchemeDraft, variationId: string, ex: Pick<Variation, "tracking" | "load">): DraftResult {
   const sets = int(d.sets, 1, 99);
   if (sets === null) return { problem: "Sets must be a whole number from 1 to 99." };
   if (ex.tracking === "duration") {

@@ -7,13 +7,13 @@ import type { PickResult } from "./pick";
 const curl = exercise({
   name: "Curl",
   variations: [
-    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null, muscle_groups: null },
-    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null, muscle_groups: null },
+    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null },
+    { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null },
   ],
 });
 const s314 = variant(curl, { id: "s314", variation_id: "std", sets: 3, reps: 14, target_weight: 2500, used_by: [{ id: "r1", name: "Arms A" }] });
 const i48 = variant(curl, { id: "i48", variation_id: "inc", sets: 4, reps: 8, target_weight: 2500, used_by: [{ id: "r2", name: "Pull" }] });
-const squat = exercise({ name: "Squat", primary_muscle_group_id: gid("Legs") });
+const squat = exercise({ name: "Squat", muscle_group_ids: [gid("Legs")] });
 
 function render(target: "routine" | "superset", routes: Record<string, unknown> = {}) {
   const picked: PickResult[] = [];
@@ -74,7 +74,7 @@ describe("variation-then-scheme picker", () => {
 
   it("Other… names and creates a new variation first", async () => {
     const { user, api } = render("routine", {
-      "POST /v1/exercises/:id/variations": [201, { id: "dec", exercise_id: "e-curl", name: "Decline", sort_order: 3, archived: false, notes: null, muscle_groups: null }],
+      "POST /v1/exercises/:id/variations": [201, { id: "dec", exercise_id: "e-curl", name: "Decline", sort_order: 3, archived: false, notes: null }],
       "POST /v1/variants": [201, variant(curl, { id: "d1" })],
     });
     await chooseCurl(user);
@@ -100,7 +100,7 @@ describe("variation-then-scheme picker", () => {
   });
 
   it("creates a new exercise with its first scheme in one step", async () => {
-    const made = exercise({ name: "Cable Row", id: "row", primary_muscle_group_id: gid("Back") });
+    const made = exercise({ name: "Cable Row", id: "row", muscle_group_ids: [gid("Back")] });
     const { user, api, picked } = render("routine", {
       "POST /v1/exercises": [201, made],
       "POST /v1/variants": [201, variant(made, { id: "rv" })],
@@ -114,7 +114,7 @@ describe("variation-then-scheme picker", () => {
     await user.click(within(f).getByRole("button", { name: "Legs" }));
     await user.type(within(f).getByRole("textbox", { name: "Target lb" }), "100");
     await user.click(within(f).getByRole("button", { name: "Create & add to routine" }));
-    expect(api.called("POST", "/v1/exercises")[0].body).toMatchObject({ name: "Cable Row", primary_muscle_group_id: gid("Legs") });
+    expect(api.called("POST", "/v1/exercises")[0].body).toMatchObject({ name: "Cable Row", muscle_group_ids: [gid("Legs")] });
     expect(api.called("POST", "/v1/variants")[0].body).toEqual({ variation_id: "row-std", style: "straight", sets: 3, reps: 10, target_weight: 10000 });
     expect(picked).toHaveLength(1);
   });

@@ -20,7 +20,7 @@ func importLog(t *testing.T, a *testAPI, file string, names ...string) {
 	json.Unmarshal(rec.Body.Bytes(), &rv)
 	var res []map[string]any
 	for _, n := range names {
-		res = append(res, map[string]any{"name": n, "action": "new", "muscle_group_id": g})
+		res = append(res, map[string]any{"name": n, "action": "new", "muscle_group_ids": []string{g}})
 	}
 	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": res}, 200, nil)
 }
