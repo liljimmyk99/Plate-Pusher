@@ -72,17 +72,23 @@ describe("variation-then-scheme picker", () => {
     expect(picked).toEqual([{ kind: "variant", variant: s314 }]);
   });
 
-  it("Other… names and creates a new variation first", async () => {
+  it("Other… adds a variation in the sheet, then picks a scheme for it", async () => {
+    const dec = { ...curl.variations[0], id: "dec", name: "Decline", display_name: "Curl · Decline", shown_variation_name: "Decline", sort_order: 3 };
+    let list = [curl, squat];
     const { user, api } = render("routine", {
-      "POST /v1/exercises/:id/variations": [201, { id: "dec", exercise_id: "e-curl", name: "Decline", sort_order: 3, archived: false, notes: null }],
+      "GET /v1/exercises": () => ({ items: list }),
+      "POST /v1/exercises/:id/variations": () => ((list = [{ ...curl, variations: [...curl.variations, dec] }, squat]), [201, dec]),
       "POST /v1/variants": [201, variant(curl, { id: "d1" })],
     });
     await chooseCurl(user);
-    await user.click(screen.getByRole("radio", { name: "Other…" }));
-    await user.type(screen.getByRole("textbox", { name: "Name the variation" }), "Decline");
+    await user.click(screen.getByRole("button", { name: "Other…" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add a variation" });
+    await user.type(within(sheet).getByRole("textbox", { name: "New variation" }), "Decline");
+    await user.click(within(sheet).getByRole("button", { name: "Add Decline" }));
+    expect(api.called("POST", "/v1/exercises/e-curl/variations")[0].body).toMatchObject({ name: "Decline" });
+    expect(await screen.findByRole("radio", { name: "Decline" })).toHaveAttribute("aria-checked", "true");
     await user.type(screen.getByRole("textbox", { name: "Target lb" }), "20");
     await user.click(screen.getByRole("button", { name: "Add Decline · new scheme" }));
-    expect(api.called("POST", "/v1/exercises/e-curl/variations")[0].body).toEqual({ name: "Decline" });
     expect(api.called("POST", "/v1/variants")[0].body).toMatchObject({ variation_id: "dec" });
   });
 
