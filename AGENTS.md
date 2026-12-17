@@ -19,6 +19,8 @@ Delivered as a responsive web app backed by one self-hosted API. A native iOS ap
 
 **Navigation, Today and the Start sheet (2.0.0):** the canvas "Plate Pusher navigation options" (https://claude.ai/artifact/XTAvMQegqqtPmAE5fpCwxi) replaces the sidebar and Today screens of the canvas above.
 
+**Exercise groups (M7):** the **Exercise groups (M7)** page of the canvas "Plate Pusher — new navigation" (https://claude.ai/artifact/Tu7QnjMAMna69E3YUVSCSu). Its numbered pins and notes mark each change from the **Current app** page of the same canvas.
+
 ## 2. Repo layout (monorepo)
 
 ```
@@ -105,6 +107,7 @@ Rules:
   - **Straight:** compares the working weight (the heaviest weight across the entry's sets, the least assistance for an assisted exercise, or the longest duration) with the target load; Update sets the target to it.
   - **Drop:** compares the first logged set's step weights with the target step weights; Update replaces the target weights.
 - Any logged set can still have several segments, so an unplanned drop on a straight-set day is logged as it happened. It counts as a straight entry for prompts (its first segment is the working weight).
+- **Archiving down to one variation** hides the remaining variation's name (the display name becomes the exercise name); its name is kept and comes back if another variation is restored. The archive dialog says so and shows the name before and after.
 - **Exercises, variations, variants and supersets with logged sets can never be deleted**, only archived. Archived ones are hidden from pickers but kept in history and analytics. Unused ones can be deleted.
 - **Muscle groups in use are deprecated, not deleted.** A muscle group used by any exercise or variation can't be deleted, only deprecated (and restored). Unused groups can be deleted. Deprecating a group never changes an exercise, a variation, a logged set or past analytics.
 - **Muscle-group credit is full.** A logged set counts toward **every** effective muscle group of its variation: a pullover set adds its reps and volume to Chest, Shoulders and Back, and trains all three for streaks. Overall totals count each set once, so per-group numbers can add up to more than the total.
@@ -182,8 +185,8 @@ Rules:
     Accent, weight step and screen-awake are per-device preferences kept in the browser; everything else is stored on the server.
 16. **Exercise page: every variation, every variant and its trend.** Opening an exercise shows every way it is done:
     - The exercise's **muscle groups** at the top.
-    - **Overview** for the whole exercise: weekly reps and volume and the last time it was done. Then **per variation**: its best estimated 1RM over time (comparable across that variation's rep schemes, never across variations) and its PRs.
-    - **Variants**, grouped as **Isolated**, then by **variation** (e.g. Neutral Grip Dumbbell, Wide-Grip Barbell, Seated), each with its **how-to notes** (editable), load type and extra muscle groups, holding any number of straight and drop variants; and **In supersets** (each superset with its other members named, e.g. "with Tricep Pushdown"). Each variation has Rename and an Add variant tile; **Add variation** creates a new one (naming the first too if it has no name). A single-variation exercise shows no variation heading: its notes and variants sit directly under Isolated. Each variant shows its scheme and target load, the routines that use it, when it was last done, its best, and a small trend line.
+    - **Overview** for the whole exercise: this week's reps and volume, the last time it was done, and weekly volume over time. Estimated 1RM and PRs are **per variation** only (comparable across that variation's rep schemes, never across variations) and appear in each variation's row, not in the overview.
+    - **Variations** as **collapsible rows** (name, variant count, last done, a small est. 1RM trend, best est. 1RM and PR). The most recently done variation is open by default; any row opens on tap. An open row shows its load type and tracking, its extra muscle groups, its **how-to notes** (Edit notes in place) and its straight and drop variants. The exercise and every variation have the same **Edit ▾** menu (rename, load and tracking, muscle groups, archive). A variation with no history is shown as planned ("No history yet"); and **In supersets** (each superset with its other members named, e.g. "with Tricep Pushdown"). Each variation has Rename and an Add variant tile; **Add variation** creates a new one (naming the first too if it has no name). A single-variation exercise shows no variation heading: its notes and variants sit directly under Isolated. Each variant shows its scheme and target load, the routines that use it, when it was last done, its best, and a small trend line.
     - Opening a variant shows its **progression** (working weight per workout, or each step's weight for a drop set, or duration, with the target load over time as a step line, plus estimated 1RM where it applies) and its **history** (every workout it was done in, with every set).
     - Variants with no history yet are listed as planned. Archived variants and variations are hidden behind a filter.
     - The target load of any variant can be edited here.
