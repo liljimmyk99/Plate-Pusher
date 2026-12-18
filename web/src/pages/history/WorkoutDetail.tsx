@@ -63,7 +63,7 @@ function SetEditor({ workoutId, entry, set, variant }: { workoutId: string; entr
   const update = useUpdateSet();
   const remove = useDeleteSet();
   const timed = variant.tracking === "duration";
-  const label = `${variant.exercise_name} set ${set.round_number ?? set.set_number}`;
+  const label = `${variant.display_name} set ${set.round_number ?? set.set_number}`;
   const save = () => {
     const out = rowToSegments({ key: set.id, status: "pending", segments: segs }, variant);
     if (typeof out === "string") return setProblem(out);
@@ -129,7 +129,7 @@ function EntryBlock({ workout, entry, editing }: { workout: Workout; entry: Work
         {entry.superset && <Badge variant="superset">Superset</Badge>}
         {v?.style === "drop" && <Badge variant="drop">Drop set</Badge>}
         {entry.status === "skipped" && <Badge variant="planned">Skipped</Badge>}
-        {entry.swapped_from && <Badge variant="outline">{`Swapped from ${entry.swapped_from.exercise_name}`}</Badge>}
+        {entry.swapped_from && <Badge variant="outline">{`Swapped from ${entry.swapped_from.display_name}`}</Badge>}
         {entry.ad_hoc && <Badge variant="outline">Added</Badge>}
       </div>
       {v && <span className="text-meta text-info tabular-nums">{`Planned ${variantLabel(v)}`}</span>}

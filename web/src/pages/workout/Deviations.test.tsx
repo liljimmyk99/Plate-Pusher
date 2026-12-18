@@ -46,7 +46,7 @@ describe("Deviations", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Swap exercise" }));
     const dialog = await screen.findByRole("dialog", { name: "Swap Bench Press" });
     await user.click(await within(dialog).findByRole("button", { name: /^Dip/ }));
-    await user.click(await within(dialog).findByRole("button", { name: /^Add Standard · 3 × 8/ }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Add Dip · 3 × 8/ }));
     expect(await screen.findByRole("heading", { name: "Dip" })).toBeInTheDocument();
     expect(screen.getByText("Swapped from Bench Press")).toBeInTheDocument();
     expect(api.called("POST", "/v1/workouts/w1/entries/e1/swap")[0].body).toEqual({ variant_id: "vd" });
@@ -60,7 +60,7 @@ describe("Deviations", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Add exercise" }));
     const dialog = await screen.findByRole("dialog", { name: "Add exercise" });
     await user.click(await within(dialog).findByRole("button", { name: /^Dip/ }));
-    await user.click(await within(dialog).findByRole("button", { name: /^Add Standard · 3 × 8/ }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Add Dip · 3 × 8/ }));
     expect(await screen.findByRole("heading", { name: "Dip" })).toBeInTheDocument();
     expect(screen.getByText(/entry 3 of 3/)).toBeInTheDocument();
     expect(api.called("POST", "/v1/workouts/w1/entries")[0].body).toEqual({ variant_id: "vd" });

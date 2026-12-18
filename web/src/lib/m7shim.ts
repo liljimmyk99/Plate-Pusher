@@ -12,7 +12,7 @@ export const exNotes = (e: Pick<Exercise, "variations">) => e.variations[0]?.not
 /** The first muscle group as the old primary (#229, #231). */
 export const primaryGroup = (e: Pick<Exercise, "muscle_group_ids">): string | null => e.muscle_group_ids[0] ?? null;
 
-/** A variation name where the old UI showed one ("Standard" when hidden) (#230, #231). */
+/** A variation name where the old UI showed one ("Standard" when hidden) (#229, #230, #232). */
 export const variationLabel = (v: { shown_variation_name: string | null }) => v.shown_variation_name ?? "Standard";
 export const variationName = (v: { name: string | null }) => v.name ?? "Standard";
 
@@ -20,7 +20,3 @@ export const variationName = (v: { name: string | null }) => v.name ?? "Standard
 export const pageVariants = (p: ExercisePageData) => p.variations.flatMap((r) => r.variants);
 /** The est. 1RM series of every variation together (Analytics, #232). */
 export const pageE1rm = (p: ExercisePageData) => p.variations.flatMap((r) => r.e1rm_series);
-
-/** An exercise's name with its first variation's tracking and load, for forms
- * that still take them per exercise (#231). */
-export const exFields = (e: Pick<Exercise, "name" | "variations">) => ({ name: e.name, tracking: exTracking(e), load: exLoad(e) });

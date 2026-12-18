@@ -42,7 +42,7 @@ export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; o
     <div
       role="group"
       className="flex flex-col gap-2"
-      aria-label={`Target for ${variant.exercise_name}`}
+      aria-label={`Target for ${variant.display_name}`}
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
           e.preventDefault();
