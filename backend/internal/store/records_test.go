@@ -139,7 +139,7 @@ func TestPRVariantLabel(t *testing.T) {
 			label = *p.VariantLabel
 		}
 	}
-	if label != "Incline · 3x12" {
+	if label != "3x12" {
 		t.Fatalf("label = %q", label)
 	}
 }

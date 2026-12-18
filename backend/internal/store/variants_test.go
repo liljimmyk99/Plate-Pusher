@@ -38,9 +38,9 @@ func newVariantFixture(t *testing.T) *variantFixture {
 	h := newTestDBHandle(t)
 	f := &variantFixture{h: h, u: addTestUser(t, ctx, h, "one"), other: addTestUser(t, ctx, h, "two")}
 	g := groupIDs(t, h, f.u)
-	f.curl = mustExercise(t, h, f.u, NewExercise{Name: "Curl", PrimaryGroupID: g["Arms"]})
+	f.curl = mustExercise(t, h, f.u, NewExercise{Name: "Curl", GroupIDs: []int64{g["Arms"]}})
 	f.std = f.curl.Variations[0].ID
-	inc, err := CreateVariation(ctx, h.db, f.u, f.curl.ID, "Incline")
+	inc, err := CreateVariation(ctx, h.db, f.u, f.curl.ID, NewVariation{Name: "Incline", ExistingName: "Standard"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestVariantGetOrCreate(t *testing.T) {
 	ctx := context.Background()
 	f := newVariantFixture(t)
 	a, existed, err := CreateVariant(ctx, f.h.db, f.u, straight(f.std, 3, 14, 9500))
-	if err != nil || existed || a.SchemeKey != "3x14" || *a.TargetWeight != 9500 || a.ExerciseName != "Curl" || a.VariationName != "Standard" {
+	if err != nil || existed || a.SchemeKey != "3x14" || *a.TargetWeight != 9500 || a.ExerciseName != "Curl" || a.DisplayName != "Curl · Standard" {
 		t.Fatalf("create = %+v existed=%v err=%v", a, existed, err)
 	}
 	// The same scheme again returns the existing variant, target unchanged.
@@ -82,7 +82,7 @@ func TestVariantSchemeErrors(t *testing.T) {
 	_, _, err = CreateVariant(ctx, f.h.db, f.u, straight(f.std, 3, 10, -100))
 	wantRule(t, err, "negative_weight")
 	g := groupIDs(t, f.h, f.u)
-	plank := mustExercise(t, f.h, f.u, NewExercise{Name: "Plank", PrimaryGroupID: g["Arms"], Tracking: TrackingDuration})
+	plank := mustExercise(t, f.h, f.u, NewExercise{Name: "Plank", GroupIDs: []int64{g["Arms"]}, Tracking: TrackingDuration})
 	_, _, err = CreateVariant(ctx, f.h.db, f.u, drop(plank.Variations[0].ID, domain.Step{Reps: 1, Weight: 0}, domain.Step{Reps: 1, Weight: 0}))
 	wantRule(t, err, "drop_needs_weight_reps")
 	secs := int64(60)

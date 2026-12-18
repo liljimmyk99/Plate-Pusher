@@ -81,7 +81,7 @@ func TestRecordsAndSummaryAPI(t *testing.T) {
 	finishedWorkout(t, a, tokMember, r.Id, "2026-11-10", seg(9000, 10))
 	sum := finishedWorkout(t, a, tokMember, r.Id, "2026-11-12", seg(9500, 10))
 	if len(sum.NewPrs) != 4 || sum.NewPrs[0].Scope != api.PersonalRecordScopeVariation || sum.NewPrs[0].Kind != api.PersonalRecordKindHeaviest ||
-		sum.NewPrs[0].Value != 9500 || sum.NewPrs[0].Previous != 9000 || !sum.NewPrs[0].VariantId.IsNull() || sum.NewPrs[2].VariantLabel.MustGet() != "Standard · 3x10" {
+		sum.NewPrs[0].Value != 9500 || sum.NewPrs[0].Previous != 9000 || !sum.NewPrs[0].VariantId.IsNull() || sum.NewPrs[2].VariantLabel.MustGet() != "3x10" {
 		t.Fatalf("new prs = %+v", sum.NewPrs)
 	}
 	var again api.WorkoutSummary

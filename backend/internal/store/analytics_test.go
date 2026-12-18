@@ -26,7 +26,7 @@ func newAnalyticsFixture(t *testing.T) *analyticsFixture {
 	f := &analyticsFixture{workoutFixture: newWorkoutFixture(t)}
 	g := groupIDs(t, f.h, f.u)
 	mk := func(name, group, tracking, load string) int64 {
-		return mustExercise(t, f.h, f.u, NewExercise{Name: name, PrimaryGroupID: g[group], Tracking: tracking, Load: load}).Variations[0].ID
+		return mustExercise(t, f.h, f.u, NewExercise{Name: name, GroupIDs: []int64{g[group]}, Tracking: tracking, Load: load}).Variations[0].ID
 	}
 	f.bench = mustVariant(t, f.h, f.u, straight(mk("Bench", "Chest", TrackingWeightReps, LoadWeighted), 3, 10, 13500))
 	f.dips = mustVariant(t, f.h, f.u, straight(mk("Dips", "Chest", TrackingWeightReps, LoadBodyweight), 3, 10, 0))
@@ -148,7 +148,7 @@ func noMG(ws []WeekTotals) []WeekTotals {
 func TestMuscleGroupVolumePrimaryOnly(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	g := groupIDs(t, f.h, f.u)
-	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", PrimaryGroupID: g["Back"], SecondaryGroupIDs: []int64{g["Arms"], g["Shoulders"]}})
+	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", GroupIDs: []int64{g["Back"], g["Arms"], g["Shoulders"]}})
 	rv := mustVariant(t, f.h, f.u, straight(row.Variations[0].ID, 3, 10, 10000))
 	f.workoutWith(t, "2026-11-24",
 		done{rv, []NewSet{segs(reps(10000, 10)), segs(reps(10000, 8))}},

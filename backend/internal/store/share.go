@@ -149,6 +149,25 @@ func newShareBuilder(ctx context.Context, q queryer, uid int64, kind string, wei
 	return b, rows.Err()
 }
 
+// exercise writes an exercise in the version 1 shape: tracking, load and notes
+// from its first variation, its first group as the primary, and a variation
+// with extras lists its effective groups. An unnamed variation is "Standard".
+// shortcut: M7 shim, replaced by #227 (share version 2).
+func (b *shareBuilder) exercise(e Exercise) ShareExercise {
+	f := e.Variations[0]
+	return ShareExercise{Name: e.Name, Tracking: f.Tracking, Load: f.Load, PrimaryGroup: b.groups[e.GroupIDs[0]],
+		SecondaryGroups: b.names(e.GroupIDs[1:]), Notes: f.Notes, Variations: []ShareVariation{}}
+}
+
+// shareVariationName is a variation's name in a version 1 share file.
+// shortcut: M7 shim, replaced by #227 (nullable names in version 2).
+func shareVariationName(v Variation) string {
+	if v.Name == nil {
+		return DefaultVariation
+	}
+	return *v.Name
+}
+
 func (b *shareBuilder) names(ids []int64) []string {
 	out := []string{}
 	for _, id := range ids {
@@ -175,9 +194,7 @@ func (b *shareBuilder) variation(v Variant) (int, int, error) {
 		}
 		ei = len(b.file.Exercises)
 		b.exIdx[e.ID] = ei
-		b.file.Exercises = append(b.file.Exercises, ShareExercise{
-			Name: e.Name, Tracking: e.Tracking, Load: e.Load, PrimaryGroup: b.groups[e.PrimaryGroupID],
-			SecondaryGroups: b.names(e.SecondaryGroupIDs), Notes: e.Notes, Variations: []ShareVariation{}})
+		b.file.Exercises = append(b.file.Exercises, b.exercise(e))
 	}
 	vi, ok := b.vnIdx[v.VariationID]
 	if !ok {
@@ -185,10 +202,10 @@ func (b *shareBuilder) variation(v Variant) (int, int, error) {
 		if err != nil {
 			return 0, 0, err
 		}
-		sv := ShareVariation{Name: va.Name, Notes: va.Notes, SecondaryGroups: []string{}, Variants: []ShareVariant{}}
-		if va.Groups != nil {
-			p := b.groups[va.Groups.Primary]
-			sv.PrimaryGroup, sv.SecondaryGroups = &p, b.names(va.Groups.Secondary)
+		sv := ShareVariation{Name: shareVariationName(va), Notes: va.Notes, SecondaryGroups: []string{}, Variants: []ShareVariant{}}
+		if len(va.ExtraGroupIDs) > 0 {
+			p := b.groups[va.EffectiveGroupIDs[0]]
+			sv.PrimaryGroup, sv.SecondaryGroups = &p, b.names(va.EffectiveGroupIDs[1:])
 		}
 		ex := &b.file.Exercises[ei]
 		vi = len(ex.Variations)
@@ -308,8 +325,7 @@ func BuildExerciseShare(ctx context.Context, q queryer, uid, id int64, weights b
 		}
 	}
 	if len(b.file.Exercises) == 0 {
-		b.file.Exercises = append(b.file.Exercises, ShareExercise{Name: e.Name, Tracking: e.Tracking, Load: e.Load,
-			PrimaryGroup: b.groups[e.PrimaryGroupID], SecondaryGroups: b.names(e.SecondaryGroupIDs), Notes: e.Notes, Variations: []ShareVariation{}})
+		b.file.Exercises = append(b.file.Exercises, b.exercise(e))
 	}
 	return b.file, nil
 }

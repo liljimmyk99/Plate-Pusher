@@ -25,7 +25,7 @@ func shareFixture(t *testing.T, a *testAPI) string {
 	}
 	bench := newExercise(t, a, tok, "Bench Press", map[string]any{"notes": "Elbows tucked"})
 	var incline api.Variation
-	a.jsonCall("POST", "/v1/exercises/"+bench.Id+"/variations", tok, map[string]string{"name": "Incline"}, 201, &incline)
+	a.jsonCall("POST", "/v1/exercises/"+bench.Id+"/variations", tok, map[string]string{"name": "Incline", "existing_variation_name": "Standard"}, 201, &incline)
 	straight := variant(bench.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "reps": 10, "target_weight": 13500})
 	failure := variant(incline.Id, map[string]any{"style": "straight", "sets": 3, "to_failure": true, "target_weight": 10000})
 	drop := variant(incline.Id, map[string]any{"style": "drop", "sets": 1, "steps": []map[string]any{

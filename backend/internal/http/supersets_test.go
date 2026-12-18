@@ -10,7 +10,7 @@ func TestSupersetsAPI(t *testing.T) {
 	a := newTestAPI(t)
 	e := newExercise(t, a, tokMember, "Curl", nil)
 	var inc api.Variation
-	a.jsonCall("POST", "/v1/exercises/"+e.Id+"/variations", tokMember, map[string]string{"name": "Incline"}, 201, &inc)
+	a.jsonCall("POST", "/v1/exercises/"+e.Id+"/variations", tokMember, map[string]string{"name": "Incline", "existing_variation_name": "Standard"}, 201, &inc)
 	member := func(variation string, reps int) map[string]any {
 		return map[string]any{"scheme": map[string]any{"variation_id": variation, "style": "straight", "sets": 3, "reps": reps, "target_weight": 2500}}
 	}

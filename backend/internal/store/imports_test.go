@@ -90,10 +90,10 @@ func newImportFixture(t *testing.T) importFixture {
 	h := newTestDBHandle(t)
 	u := addTestUser(t, ctx, h, "one")
 	g := groupIDs(t, h, u)
-	bench := mustExercise(t, h, u, NewExercise{Name: "Bench Press", PrimaryGroupID: g["Chest"]})
-	pull := mustExercise(t, h, u, NewExercise{Name: "Pull Up", PrimaryGroupID: g["Back"], Load: LoadBodyweight})
-	mustExercise(t, h, u, NewExercise{Name: "Bicep Curl", PrimaryGroupID: g["Arms"]})
-	mustExercise(t, h, u, NewExercise{Name: "Tricep Pushdown", PrimaryGroupID: g["Arms"]})
+	bench := mustExercise(t, h, u, NewExercise{Name: "Bench Press", GroupIDs: []int64{g["Chest"]}})
+	pull := mustExercise(t, h, u, NewExercise{Name: "Pull Up", GroupIDs: []int64{g["Back"]}, Load: LoadBodyweight})
+	mustExercise(t, h, u, NewExercise{Name: "Bicep Curl", GroupIDs: []int64{g["Arms"]}})
+	mustExercise(t, h, u, NewExercise{Name: "Tricep Pushdown", GroupIDs: []int64{g["Arms"]}})
 	// An existing 3x10 bench variant with its own target load.
 	if _, _, err := CreateVariant(ctx, h.db, u, straight(bench.Variations[0].ID, 3, 10, 11500)); err != nil {
 		t.Fatal(err)
@@ -324,7 +324,7 @@ func TestImportResolutionsAreChecked(t *testing.T) {
 	f := newImportFixture(t)
 	other := addTestUser(t, ctx, f.h, "two")
 	og := groupIDs(t, f.h, other)
-	foreign := mustExercise(t, f.h, other, NewExercise{Name: "Foreign", PrimaryGroupID: og["Legs"]})
+	foreign := mustExercise(t, f.h, other, NewExercise{Name: "Foreign", GroupIDs: []int64{og["Legs"]}})
 	rec := upload(t, f.h, f.u, "| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-04-01 | Cable Fly | 3x10 | 30 |\n")
 	for _, r := range []ImportResolution{
 		{Name: "Cable Fly", Action: "maybe"},
@@ -364,7 +364,7 @@ func TestImportResolutionsAreChecked(t *testing.T) {
 func TestMapToExistingExerciseAndVariation(t *testing.T) {
 	ctx := context.Background()
 	f := newImportFixture(t)
-	incline, err := CreateVariation(ctx, f.h.db, f.u, f.bench.ID, "Incline")
+	incline, err := CreateVariation(ctx, f.h.db, f.u, f.bench.ID, NewVariation{Name: "Incline", ExistingName: "Standard"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +379,7 @@ func TestMapToExistingExerciseAndVariation(t *testing.T) {
 	vs, _ := ListVariants(ctx, f.h.db, f.u, f.bench.ID, true)
 	got := map[string]string{}
 	for _, v := range vs {
-		got[v.VariationName] = v.SchemeKey
+		got[*v.ShownName] = v.SchemeKey
 	}
 	if got["Incline"] != "3x10" || got["Flat"] != "3x5" || got["Standard"] != "3x10" {
 		t.Fatalf("variants = %v", got)
@@ -443,7 +443,7 @@ func TestUndoPreviewListsExactlyWhatUndoDeletes(t *testing.T) {
 		}
 		return false
 	}
-	if !hasVariant("Cable Fly · Standard · 3x12") || !hasVariant("Pull Up · Standard · 3x8") {
+	if !hasVariant("Cable Fly · 3x12") || !hasVariant("Pull Up · 3x8") {
 		t.Fatalf("variants = %v", pv.Variants)
 	}
 	// The undo then removes exactly those exercises.
@@ -473,7 +473,7 @@ func TestUndoPreviewLeavesOutWhatLaterWorkUses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pv.Exercises) != 0 || len(pv.Variants) != 1 || pv.Variants[0] != "Cable Fly · Standard · 3x12" {
+	if len(pv.Exercises) != 0 || len(pv.Variants) != 1 || pv.Variants[0] != "Cable Fly · 3x12" {
 		t.Fatalf("preview = %+v (the exercise stays: a later variant uses it)", pv)
 	}
 }

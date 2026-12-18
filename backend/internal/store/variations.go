@@ -4,61 +4,88 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 )
 
-// Variation is a named way of doing an exercise.
-type Variation struct {
-	ID         int64
-	ExerciseID int64
-	Name       string // "Standard" when unnamed (shortcut: M7 shim, replaced by #225)
-	SortOrder  int64
-	Tracking   string
-	Load       string
-	Archived   bool
-	Notes      *string
-	Groups     *GroupChoice // nil: inherits the exercise's groups
-}
-
-// GroupChoice is a primary muscle group and any secondary ones.
-type GroupChoice struct {
-	Primary   int64
-	Secondary []int64
-}
-
-// VariationPatch changes only the fields that are set.
-type VariationPatch struct {
-	Name      *string
-	NotesSet  bool
-	Notes     *string // nil with NotesSet clears
-	GroupsSet bool
-	Groups    *GroupChoice // nil with GroupsSet inherits the exercise's again
-}
-
-// variationNameSQL reads a variation's name (alias a, or the bare column),
-// an unnamed one as "Standard", which the M7 shims treat as hidden.
-// shortcut: M7 shim, replaced by #225 (names are nullable and display names
-// come from the store).
-func variationNameSQL(a string) string {
-	if a != "" {
-		a += "."
-	}
-	return "coalesce(" + a + "name, '" + DefaultVariation + "')"
-}
+// DefaultVariation is the name a share file (version 1) gives an unnamed
+// variation. shortcut: M7 shim, replaced by #227 (share version 2 keeps names nullable).
+const DefaultVariation = "Standard"
 
 // nameUnnamedVariation names an exercise's unnamed only variation "Standard"
-// before another variation is added (a NULL name is refused once there are
-// two). shortcut: M7 shim, replaced by #225 (the request names both).
+// before an import or share adds another (a NULL name is refused once there
+// are two). shortcut: M7 shim, replaced by #227 (review names both).
 func nameUnnamedVariation(ctx context.Context, q queryer, exerciseID int64) error {
 	_, err := q.ExecContext(ctx, `UPDATE variations SET name = ? WHERE exercise_id = ? AND name IS NULL`, DefaultVariation, exerciseID)
 	return err
 }
 
-var errVariationExists = conflict("variation_exists", "This exercise already has a variation with this name.")
+// Variation is one way of doing an exercise. It is unnamed only while it is
+// its exercise's only variation.
+type Variation struct {
+	ID                int64
+	ExerciseID        int64
+	Name              *string
+	ExerciseName      string
+	DisplayName       string  // "Exercise · Variation", or the exercise name (displayNameSQL)
+	ShownName         *string // the name when the display name shows it
+	SortOrder         int64
+	Tracking          string
+	Load              string
+	Archived          bool
+	Notes             *string
+	ExtraGroupIDs     []int64 // added to the exercise's, in muscle-group order
+	EffectiveGroupIDs []int64 // the exercise's plus the extras, in muscle-group order
+}
 
+// NewVariation is what CreateVariation needs. Tracking and load default to
+// the exercise's first variation's.
+type NewVariation struct {
+	Name          string
+	ExistingName  string // names the existing variation when it is unnamed
+	Tracking      string
+	Load          string
+	Notes         *string
+	ExtraGroupIDs []int64
+}
+
+// VariationPatch changes only the fields that are set.
+type VariationPatch struct {
+	NameSet   bool
+	Name      *string // nil with NameSet clears (only for an only variation)
+	Tracking  *string
+	Load      *string
+	NotesSet  bool
+	Notes     *string // nil with NotesSet clears
+	ExtrasSet bool
+	Extras    []int64
+}
+
+// shownNameSQL is variation va's name when its exercise has two or more
+// unarchived variations, else NULL. With displayNameSQL it is the one place
+// the display-name rule lives (root AGENTS.md §5); archiving down to one
+// variation hides the survivor's name without rewriting anything.
+func shownNameSQL(va string) string {
+	return `(CASE WHEN (SELECT count(*) FROM variations o WHERE o.exercise_id = ` + va + `.exercise_id AND o.archived = 0) > 1 THEN ` + va + `.name END)`
+}
+
+// displayNameSQL is "Exercise · Variation" for exercise e and variation va,
+// or the exercise name when the variation's name isn't shown.
+func displayNameSQL(e, va string) string {
+	return e + `.name || coalesce(' · ' || ` + shownNameSQL(va) + `, '')`
+}
+
+var (
+	errVariationExists       = conflict("variation_exists", "This exercise already has a variation with this name.")
+	errVariationNameRequired = badRequest("variation_name_required", "Every variation needs a name once an exercise has two or more.")
+)
+
+// listVariations returns the user's variations matching where (on va and e).
 func listVariations(ctx context.Context, q queryer, userID int64, where string, args []any) ([]Variation, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, exercise_id, `+variationNameSQL("")+`, sort_order, tracking, load, archived, notes FROM variations WHERE user_id = ? `+where+
-			` ORDER BY exercise_id, sort_order, id`, append([]any{userID}, args...)...)
+		`SELECT va.id, va.exercise_id, va.name, e.name, `+displayNameSQL("e", "va")+`, `+shownNameSQL("va")+`,
+		        va.sort_order, va.tracking, va.load, va.archived, va.notes
+		   FROM variations va JOIN exercises e ON e.id = va.exercise_id
+		  WHERE va.user_id = ? `+where+` ORDER BY va.exercise_id, va.sort_order, va.id`, append([]any{userID}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -66,12 +93,14 @@ func listVariations(ctx context.Context, q queryer, userID int64, where string, 
 	idx := map[int64]int{}
 	for rows.Next() {
 		var v Variation
-		var notes sql.NullString
-		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.Name, &v.SortOrder, &v.Tracking, &v.Load, &v.Archived, &notes); err != nil {
+		var name, shown, notes sql.NullString
+		if err := rows.Scan(&v.ID, &v.ExerciseID, &name, &v.ExerciseName, &v.DisplayName, &shown,
+			&v.SortOrder, &v.Tracking, &v.Load, &v.Archived, &notes); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		v.Notes = nullStr(notes)
+		v.Name, v.ShownName, v.Notes = nullStr(name), nullStr(shown), nullStr(notes)
+		v.ExtraGroupIDs, v.EffectiveGroupIDs = []int64{}, []int64{}
 		idx[v.ID] = len(out)
 		out = append(out, v)
 	}
@@ -79,32 +108,31 @@ func listVariations(ctx context.Context, q queryer, userID int64, where string, 
 	if err := rows.Err(); err != nil || len(out) == 0 {
 		return out, err
 	}
+	// Extras skip a group the exercise has since been given; effective groups
+	// come from the view.
 	groups, err := q.QueryContext(ctx,
-		`SELECT m.variation_id, m.muscle_group_id,
-		        m.rowid = (SELECT min(o.rowid) FROM variation_muscle_groups o WHERE o.variation_id = m.variation_id)
-		   FROM variation_muscle_groups m JOIN muscle_groups g ON g.id = m.muscle_group_id
-		  WHERE m.user_id = ? ORDER BY g.sort_order, g.id`, userID)
+		`SELECT f.variation_id, f.muscle_group_id,
+		        NOT EXISTS (SELECT 1 FROM variations x JOIN exercise_muscle_groups em ON em.exercise_id = x.exercise_id
+		                     WHERE x.id = f.variation_id AND em.muscle_group_id = f.muscle_group_id)
+		   FROM variation_effective_muscle_groups f JOIN muscle_groups g ON g.id = f.muscle_group_id
+		  WHERE f.user_id = ? ORDER BY g.sort_order, g.id`, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer groups.Close()
 	for groups.Next() {
 		var vid, g int64
-		var primary bool
-		if err := groups.Scan(&vid, &g, &primary); err != nil {
+		var extra bool
+		if err := groups.Scan(&vid, &g, &extra); err != nil {
 			return nil, err
 		}
 		i, ok := idx[vid]
 		if !ok {
 			continue
 		}
-		if out[i].Groups == nil {
-			out[i].Groups = &GroupChoice{Secondary: []int64{}}
-		}
-		if primary {
-			out[i].Groups.Primary = g
-		} else {
-			out[i].Groups.Secondary = append(out[i].Groups.Secondary, g)
+		out[i].EffectiveGroupIDs = append(out[i].EffectiveGroupIDs, g)
+		if extra {
+			out[i].ExtraGroupIDs = append(out[i].ExtraGroupIDs, g)
 		}
 	}
 	return out, groups.Err()
@@ -112,7 +140,7 @@ func listVariations(ctx context.Context, q queryer, userID int64, where string, 
 
 // GetVariation returns one of the user's variations, or ErrNotFound.
 func GetVariation(ctx context.Context, q queryer, userID, id int64) (Variation, error) {
-	vs, err := listVariations(ctx, q, userID, `AND id = ?`, []any{id})
+	vs, err := listVariations(ctx, q, userID, `AND va.id = ?`, []any{id})
 	if err != nil {
 		return Variation{}, err
 	}
@@ -122,32 +150,93 @@ func GetVariation(ctx context.Context, q queryer, userID, id int64) (Variation, 
 	return vs[0], nil
 }
 
-// CreateVariation adds a variation at the end of the exercise's list.
-func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, name string) (Variation, error) {
-	n, err := cleanName("name", name)
+// extrasKeep is what a variation's extras may keep although deprecated:
+// its own extras and its exercise's groups.
+func extrasKeep(ctx context.Context, q queryer, userID, exerciseID int64, own []int64) (map[int64]bool, error) {
+	keep := map[int64]bool{}
+	for _, g := range own {
+		keep[g] = true
+	}
+	rows, err := q.QueryContext(ctx, `SELECT muscle_group_id FROM exercise_muscle_groups WHERE exercise_id = ? AND user_id = ?`, exerciseID, userID)
 	if err != nil {
-		return Variation{}, err
+		return nil, err
 	}
-	ok, err := exists(ctx, db, `SELECT 1 FROM exercises WHERE id = ? AND user_id = ?`, exerciseID, userID)
-	if err != nil {
-		return Variation{}, err
+	defer rows.Close()
+	for rows.Next() {
+		var g int64
+		if err := rows.Scan(&g); err != nil {
+			return nil, err
+		}
+		keep[g] = true
 	}
-	if !ok {
-		return Variation{}, ErrNotFound
-	}
+	return keep, rows.Err()
+}
+
+// CreateVariation adds a variation at the end of the exercise's list. The
+// exercise's first variation, when unnamed, is named in the same
+// transaction (both names are needed from then on).
+func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, n NewVariation) (Variation, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return Variation{}, err
 	}
 	defer tx.Rollback()
-	if err := nameUnnamedVariation(ctx, tx, exerciseID); err != nil {
+	ex, err := GetExercise(ctx, tx, userID, exerciseID)
+	if err != nil {
 		return Variation{}, err
 	}
+	if strings.TrimSpace(n.Name) == "" {
+		return Variation{}, errVariationNameRequired
+	}
+	name, err := cleanName("name", n.Name)
+	if err != nil {
+		return Variation{}, err
+	}
+	first := ex.Variations[0]
+	if n.Tracking == "" {
+		n.Tracking = first.Tracking
+	}
+	if n.Load == "" {
+		n.Load = first.Load
+	}
+	tracking, load, err := variationFields(n.Tracking, n.Load)
+	if err != nil {
+		return Variation{}, err
+	}
+	notes, err := cleanNotes(n.Notes)
+	if err != nil {
+		return Variation{}, err
+	}
+	keep, err := extrasKeep(ctx, tx, userID, exerciseID, nil)
+	if err != nil {
+		return Variation{}, err
+	}
+	if err := checkGroups(ctx, tx, userID, "extra_muscle_group_ids", n.ExtraGroupIDs, keep); err != nil {
+		return Variation{}, err
+	}
+	for _, v := range ex.Variations {
+		if v.Name != nil {
+			continue
+		}
+		// Only an only variation can be unnamed.
+		if strings.TrimSpace(n.ExistingName) == "" {
+			return Variation{}, errVariationNameRequired
+		}
+		existing, err := cleanName("existing_variation_name", n.ExistingName)
+		if err != nil {
+			return Variation{}, err
+		}
+		if strings.EqualFold(existing, name) {
+			return Variation{}, errVariationExists
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE variations SET name = ? WHERE id = ? AND user_id = ?`, existing, v.ID, userID); err != nil {
+			return Variation{}, err
+		}
+	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO variations (user_id, exercise_id, name, sort_order, tracking, load)
-		 SELECT ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), f.tracking, f.load
-		   FROM variations f WHERE f.exercise_id = ? ORDER BY f.sort_order, f.id LIMIT 1`,
-		userID, exerciseID, n, exerciseID, exerciseID)
+		`INSERT INTO variations (user_id, exercise_id, name, sort_order, tracking, load, notes)
+		 VALUES (?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), ?, ?, ?)`,
+		userID, exerciseID, name, exerciseID, tracking, load, notes)
 	if isUniqueViolation(err) {
 		return Variation{}, errVariationExists
 	}
@@ -155,6 +244,9 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 		return Variation{}, err
 	}
 	id, _ := res.LastInsertId()
+	if err := writeExtras(ctx, tx, userID, id, n.ExtraGroupIDs); err != nil {
+		return Variation{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Variation{}, err
 	}
@@ -163,11 +255,12 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 
 // RenameVariation renames a variation. Logged sets are never touched.
 func RenameVariation(ctx context.Context, db *sql.DB, userID, id int64, name string) (Variation, error) {
-	return UpdateVariation(ctx, db, userID, id, VariationPatch{Name: &name})
+	return UpdateVariation(ctx, db, userID, id, VariationPatch{NameSet: true, Name: &name})
 }
 
-// UpdateVariation renames a variation and sets its notes and own muscle
-// groups. Logged sets are never touched.
+// UpdateVariation changes a variation's name, tracking, load, notes and extra
+// muscle groups. Tracking is locked once it has variants and load once it has
+// logged sets. Logged sets are never touched.
 func UpdateVariation(ctx context.Context, db *sql.DB, userID, id int64, p VariationPatch) (Variation, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -178,12 +271,53 @@ func UpdateVariation(ctx context.Context, db *sql.DB, userID, id int64, p Variat
 	if err != nil {
 		return Variation{}, err
 	}
-	if p.Name != nil {
-		n, err := cleanName("name", *p.Name)
+	sets, args := []string{}, []any{}
+	if p.NameSet {
+		var name *string
+		if p.Name != nil {
+			n, err := cleanName("name", *p.Name)
+			if err != nil {
+				return Variation{}, err
+			}
+			name = &n
+		} else if others, err := exists(ctx, tx, `SELECT 1 FROM variations WHERE exercise_id = ? AND id <> ?`, cur.ExerciseID, id); err != nil {
+			return Variation{}, err
+		} else if others {
+			return Variation{}, errVariationNameRequired
+		}
+		sets, args = append(sets, "name = ?"), append(args, name)
+	}
+	if p.Tracking != nil && *p.Tracking != cur.Tracking {
+		if !validTracking(*p.Tracking) {
+			return Variation{}, invalid("tracking", "must be weight_reps or duration")
+		}
+		if used, err := exists(ctx, tx, `SELECT 1 FROM variants WHERE variation_id = ?`, id); err != nil {
+			return Variation{}, err
+		} else if used {
+			return Variation{}, conflict("tracking_locked", "Tracking can't change once the variation has variants.")
+		}
+		sets, args = append(sets, "tracking = ?"), append(args, *p.Tracking)
+	}
+	if p.Load != nil && *p.Load != cur.Load {
+		if !validLoad(*p.Load) {
+			return Variation{}, invalid("load", "must be weighted, bodyweight or assisted")
+		}
+		if h, err := variationHasHistory(ctx, tx, id); err != nil {
+			return Variation{}, err
+		} else if h {
+			return Variation{}, conflict("load_locked", "The load type can't change once the variation has logged sets.")
+		}
+		sets, args = append(sets, "load = ?"), append(args, *p.Load)
+	}
+	if p.NotesSet {
+		notes, err := cleanNotes(p.Notes)
 		if err != nil {
 			return Variation{}, err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE variations SET name = ? WHERE id = ? AND user_id = ?`, n, id, userID)
+		sets, args = append(sets, "notes = ?"), append(args, notes)
+	}
+	if len(sets) > 0 {
+		_, err := tx.ExecContext(ctx, `UPDATE variations SET `+strings.Join(sets, ", ")+` WHERE id = ? AND user_id = ?`, append(args, id, userID)...)
 		if isUniqueViolation(err) {
 			return Variation{}, errVariationExists
 		}
@@ -191,17 +325,15 @@ func UpdateVariation(ctx context.Context, db *sql.DB, userID, id int64, p Variat
 			return Variation{}, err
 		}
 	}
-	if p.NotesSet {
-		notes, err := cleanNotes(p.Notes)
+	if p.ExtrasSet {
+		keep, err := extrasKeep(ctx, tx, userID, cur.ExerciseID, cur.ExtraGroupIDs)
 		if err != nil {
 			return Variation{}, err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE variations SET notes = ? WHERE id = ? AND user_id = ?`, notes, id, userID); err != nil {
+		if err := checkGroups(ctx, tx, userID, "extra_muscle_group_ids", p.Extras, keep); err != nil {
 			return Variation{}, err
 		}
-	}
-	if p.GroupsSet {
-		if err := setVariationGroups(ctx, tx, userID, cur, p.Groups); err != nil {
+		if err := writeExtras(ctx, tx, userID, id, p.Extras); err != nil {
 			return Variation{}, err
 		}
 	}
@@ -209,41 +341,6 @@ func UpdateVariation(ctx context.Context, db *sql.DB, userID, id int64, p Variat
 		return Variation{}, err
 	}
 	return GetVariation(ctx, db, userID, id)
-}
-
-// setVariationGroups replaces a variation's own groups (nil inherits). A
-// deprecated group may stay when the variation or its exercise already has it.
-func setVariationGroups(ctx context.Context, tx *sql.Tx, userID int64, v Variation, g *GroupChoice) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM variation_muscle_groups WHERE variation_id = ? AND user_id = ?`, v.ID, userID); err != nil {
-		return err
-	}
-	if g == nil {
-		return nil
-	}
-	keep := map[int64]bool{}
-	if v.Groups != nil {
-		keep[v.Groups.Primary] = true
-		for _, s := range v.Groups.Secondary {
-			keep[s] = true
-		}
-	}
-	rows, err := tx.QueryContext(ctx, `SELECT muscle_group_id FROM exercise_muscle_groups WHERE exercise_id = ?`, v.ExerciseID)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		keep[id] = true
-	}
-	rows.Close()
-	if err := checkGroups(ctx, tx, userID, g.Primary, g.Secondary, keep); err != nil {
-		return err
-	}
-	return writeGroupRows(ctx, tx, "variation_muscle_groups", "variation_id", userID, v.ID, g.Primary, g.Secondary)
 }
 
 // SetVariationArchived archives or unarchives a variation. Always allowed.

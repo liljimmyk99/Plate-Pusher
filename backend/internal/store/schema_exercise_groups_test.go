@@ -195,11 +195,12 @@ func TestMigration0012ExerciseGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if curl.PrimaryGroupID != 1 || !slices.Equal(curl.SecondaryGroupIDs, []int64{2}) || len(curl.Variations) != 2 {
+	if !slices.Equal(curl.GroupIDs, []int64{1, 2}) || len(curl.Variations) != 2 {
 		t.Errorf("curl = %+v", curl)
 	}
 	plank, err := GetExercise(ctx, db, 1, 2)
-	if err != nil || plank.Tracking != TrackingDuration || plank.Load != LoadBodyweight || plank.Variations[0].Name != DefaultVariation {
+	if err != nil || plank.Variations[0].Tracking != TrackingDuration || plank.Variations[0].Load != LoadBodyweight ||
+		plank.Variations[0].Name != nil || plank.Variations[0].DisplayName != plank.Name {
 		t.Errorf("plank = %+v, %v", plank, err)
 	}
 
@@ -208,15 +209,15 @@ func TestMigration0012ExerciseGroups(t *testing.T) {
 	wantFail(t, db, "unnamed second variation", `INSERT INTO variations (user_id, exercise_id) VALUES (1, 1)`)
 	wantFail(t, db, "clear a name beside another", `UPDATE variations SET name = NULL WHERE id = 2`)
 	wantFail(t, db, "same name ignoring case", `UPDATE variations SET name = 'INCLINE' WHERE id = 1`)
-	// The store names the unnamed one first.
-	if v, err := CreateVariation(ctx, db, 1, 2, "Side"); err != nil || v.Tracking != TrackingDuration || v.Load != LoadBodyweight {
+	// The store names the unnamed one in the same transaction.
+	if v, err := CreateVariation(ctx, db, 1, 2, NewVariation{Name: "Side", ExistingName: "Front"}); err != nil || v.Tracking != TrackingDuration || v.Load != LoadBodyweight {
 		t.Errorf("create beside an unnamed one = %+v, %v", v, err)
 	}
 
 	// Load lock and history checks hold.
 	wantFail(t, db, "load of a variation with logged sets", `UPDATE variations SET load = 'weighted' WHERE id = 4`)
 	weighted := LoadWeighted
-	_, err = UpdateExercise(ctx, db, 1, 3, ExercisePatch{Load: &weighted})
+	_, err = UpdateVariation(ctx, db, 1, 4, VariationPatch{Load: &weighted})
 	wantRule(t, err, "load_locked")
 	wantRule(t, DeleteExercise(ctx, db, 1, 3), "exercise_has_history")
 	wantFail(t, db, "delete a variant with history", `DELETE FROM variants WHERE id = 1`)
@@ -228,7 +229,7 @@ func TestMigration0012ExerciseGroups(t *testing.T) {
 	if _, err := GetVariation(ctx, db, 2, 1); !errors.Is(err, ErrNotFound) {
 		t.Errorf("other user's variation = %v", err)
 	}
-	if es, err := ListExercises(ctx, db, 2, ExerciseFilter{}); err != nil || len(es) != 1 || es[0].ID != 4 || es[0].Notes == nil || *es[0].Notes != "Theirs" {
+	if es, err := ListExercises(ctx, db, 2, ExerciseFilter{}); err != nil || len(es) != 1 || es[0].ID != 4 || es[0].Variations[0].Notes == nil || *es[0].Variations[0].Notes != "Theirs" {
 		t.Errorf("user 2 exercises = %+v, %v", es, err)
 	}
 }

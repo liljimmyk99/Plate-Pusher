@@ -344,7 +344,7 @@ func PreviewShare(ctx context.Context, q queryer, uid int64, f *ShareFile) (Shar
 		for _, va := range e.Variations {
 			var vid int64
 			for _, ev := range vars {
-				if lc(ev.Name) == lc(va.Name) {
+				if lc(shareVariationName(ev)) == lc(va.Name) {
 					vid = ev.ID
 				}
 			}

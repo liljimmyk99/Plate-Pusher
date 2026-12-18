@@ -2,86 +2,36 @@ package http
 
 import (
 	"context"
-	"strings"
-
-	"github.com/oapi-codegen/nullable"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
-// nameFields returns a variation's display name and shown variation name.
-// shortcut: M7 shim, replaced by #225 (the store computes display names from
-// the count of unarchived variations; until then a variation named "Standard"
-// is the hidden one, as the web did before).
-func nameFields(exercise, variation string) (string, nullable.Nullable[string]) {
-	if variation == "" || strings.EqualFold(variation, "standard") {
-		return exercise, nullable.NewNullNullable[string]()
-	}
-	return exercise + " · " + variation, nullable.NewNullableWithValue(variation)
-}
-
-// toVariation maps a store variation onto the M7 shape, working out extras and
-// effective groups from the exercise's primary and secondaries.
-// shortcut: M7 shim, replaced by #225 (the store reads them from the view).
-func toVariation(e store.Exercise, v store.Variation) api.Variation {
-	display, shown := nameFields(e.Name, v.Name)
-	exGroups := append([]int64{e.PrimaryGroupID}, e.SecondaryGroupIDs...)
-	on := map[int64]bool{}
-	for _, g := range exGroups {
-		on[g] = true
-	}
-	extra := []int64{}
-	if v.Groups != nil {
-		for _, g := range append([]int64{v.Groups.Primary}, v.Groups.Secondary...) {
-			if !on[g] {
-				on[g] = true
-				extra = append(extra, g)
-			}
-		}
-	}
+func toVariation(v store.Variation) api.Variation {
 	return api.Variation{
-		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), Name: nullable.NewNullableWithValue(v.Name),
-		DisplayName: display, ExerciseName: e.Name, ShownVariationName: shown,
+		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), Name: nullableOf(v.Name),
+		DisplayName: v.DisplayName, ExerciseName: v.ExerciseName, ShownVariationName: nullableOf(v.ShownName),
 		SortOrder: int(v.SortOrder), Archived: v.Archived, Tracking: api.Tracking(v.Tracking), Load: api.Load(v.Load),
-		Notes: nullableOf(v.Notes), ExtraMuscleGroupIds: fmtIDs(extra), EffectiveMuscleGroupIds: fmtIDs(append(exGroups, extra...)),
+		Notes: nullableOf(v.Notes), ExtraMuscleGroupIds: fmtIDs(v.ExtraGroupIDs), EffectiveMuscleGroupIds: fmtIDs(v.EffectiveGroupIDs),
 	}
 }
 
-// variationOut loads the variation's exercise to fill the M7 fields.
-// shortcut: M7 shim, replaced by #225.
-func (s *Server) variationOut(ctx context.Context, uid int64, v store.Variation, err error) (api.Variation, error) {
-	if err != nil {
-		return api.Variation{}, err
+// optIDs parses an optional list of ids (nil stays nil).
+func optIDs(field string, ids *[]string) ([]int64, error) {
+	if ids == nil {
+		return nil, nil
 	}
-	e, err := store.GetExercise(ctx, s.data, uid, v.ExerciseID)
-	if err != nil {
-		return api.Variation{}, err
-	}
-	return toVariation(e, v), nil
-}
-
-// groupsFrom splits M7's equal muscle groups into the store's primary and
-// secondaries. shortcut: M7 shim, replaced by #225 (no primary after #224).
-func groupsFrom(field string, ids []string) (int64, []int64, error) {
-	if len(ids) == 0 {
-		return 0, nil, &store.RuleError{Status: 400, Code: "muscle_groups_required", Message: "Choose at least one muscle group."}
-	}
-	n, err := parseIDs(field, ids)
-	if err != nil {
-		return 0, nil, err
-	}
-	return n[0], n[1:], nil
+	return parseIDs(field, *ids)
 }
 
 func toExercise(e store.Exercise) api.Exercise {
 	vs := make([]api.Variation, len(e.Variations))
 	for i, v := range e.Variations {
-		vs[i] = toVariation(e, v)
+		vs[i] = toVariation(v)
 	}
 	return api.Exercise{
 		Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived,
-		MuscleGroupIds: fmtIDs(append([]int64{e.PrimaryGroupID}, e.SecondaryGroupIDs...)),
+		MuscleGroupIds: fmtIDs(e.GroupIDs),
 		Variations:     vs, VariantCount: int(e.VariantCount), LastDone: dateOf(e.LastDone), CreatedAt: tsOf(e.CreatedAt),
 	}
 }
@@ -125,22 +75,21 @@ func (s *Server) CreateExercise(ctx context.Context, req api.CreateExerciseReque
 	return api.CreateExercise201JSONResponse(toExercise(e)), nil
 }
 
-// shortcut: M7 shim, replaced by #225 (first variation unnamed and with its
-// extra groups; the store still names it "Standard" and ignores extras).
 func newExerciseFrom(b api.ExerciseCreate) (store.NewExercise, error) {
-	primary, secondary, err := groupsFrom("muscle_group_ids", b.MuscleGroupIds)
+	groups, err := parseIDs("muscle_group_ids", b.MuscleGroupIds)
 	if err != nil {
 		return store.NewExercise{}, err
 	}
 	f := b.FirstVariation
-	n := store.NewExercise{Name: b.Name, PrimaryGroupID: primary, SecondaryGroupIDs: secondary, Notes: f.Notes}
+	n := store.NewExercise{Name: b.Name, GroupIDs: groups, Notes: f.Notes}
 	if f.Tracking != nil {
 		n.Tracking = string(*f.Tracking)
 	}
 	if f.Load != nil {
 		n.Load = string(*f.Load)
 	}
-	return n, nil
+	n.ExtraGroupIDs, err = optIDs("extra_muscle_group_ids", f.ExtraMuscleGroupIds)
+	return n, err
 }
 
 func (s *Server) GetExercise(ctx context.Context, req api.GetExerciseRequestObject) (api.GetExerciseResponseObject, error) {
@@ -163,12 +112,11 @@ func (s *Server) UpdateExercise(ctx context.Context, req api.UpdateExerciseReque
 	b := req.Body
 	p := store.ExercisePatch{Name: b.Name}
 	if b.MuscleGroupIds != nil {
-		// shortcut: M7 shim, replaced by #225 (equal groups, no primary).
-		primary, secondary, err := groupsFrom("muscle_group_ids", *b.MuscleGroupIds)
+		groups, err := parseIDs("muscle_group_ids", *b.MuscleGroupIds)
 		if err != nil {
 			return nil, err
 		}
-		p.PrimaryGroupID, p.SecondaryGroupIDs = &primary, &secondary
+		p.GroupIDs = &groups
 	}
 	e, err := store.UpdateExercise(ctx, s.data, uid, id, p)
 	if err != nil {
@@ -217,15 +165,25 @@ func (s *Server) CreateVariation(ctx context.Context, req api.CreateVariationReq
 	if err != nil {
 		return nil, err
 	}
-	// shortcut: M7 shim, replaced by #225 (existing_variation_name, tracking,
-	// load, notes and extra groups are ignored; the store names an unnamed
-	// first variation "Standard" and copies its tracking and load).
-	sv, err := store.CreateVariation(ctx, s.data, uid, id, req.Body.Name)
-	v, err := s.variationOut(ctx, uid, sv, err)
+	b := req.Body
+	n := store.NewVariation{Name: b.Name, Notes: b.Notes}
+	if b.ExistingVariationName != nil {
+		n.ExistingName = *b.ExistingVariationName
+	}
+	if b.Tracking != nil {
+		n.Tracking = string(*b.Tracking)
+	}
+	if b.Load != nil {
+		n.Load = string(*b.Load)
+	}
+	if n.ExtraGroupIDs, err = optIDs("extra_muscle_group_ids", b.ExtraMuscleGroupIds); err != nil {
+		return nil, err
+	}
+	v, err := store.CreateVariation(ctx, s.data, uid, id, n)
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateVariation201JSONResponse(v), nil
+	return api.CreateVariation201JSONResponse(toVariation(v)), nil
 }
 
 func (s *Server) ReorderVariations(ctx context.Context, req api.ReorderVariationsRequestObject) (api.ReorderVariationsResponseObject, error) {
@@ -249,12 +207,27 @@ func (s *Server) UpdateVariation(ctx context.Context, req api.UpdateVariationReq
 		return nil, err
 	}
 	b := req.Body
-	// shortcut: M7 shim, replaced by #225 (clearing a name, tracking, load and
-	// extra groups are ignored; the store keeps tracking and load exercise-wide).
 	p := store.VariationPatch{}
-	if b.Name.IsSpecified() && !b.Name.IsNull() {
-		n := b.Name.MustGet()
-		p.Name = &n
+	if b.Name.IsSpecified() {
+		p.NameSet = true
+		if !b.Name.IsNull() {
+			n := b.Name.MustGet()
+			p.Name = &n
+		}
+	}
+	if b.Tracking != nil {
+		t := string(*b.Tracking)
+		p.Tracking = &t
+	}
+	if b.Load != nil {
+		l := string(*b.Load)
+		p.Load = &l
+	}
+	if b.ExtraMuscleGroupIds != nil {
+		p.ExtrasSet = true
+		if p.Extras, err = parseIDs("extra_muscle_group_ids", *b.ExtraMuscleGroupIds); err != nil {
+			return nil, err
+		}
 	}
 	if b.Notes.IsSpecified() {
 		p.NotesSet = true
@@ -263,12 +236,11 @@ func (s *Server) UpdateVariation(ctx context.Context, req api.UpdateVariationReq
 			p.Notes = &n
 		}
 	}
-	sv, err := store.UpdateVariation(ctx, s.data, uid, id, p)
-	v, err := s.variationOut(ctx, uid, sv, err)
+	v, err := store.UpdateVariation(ctx, s.data, uid, id, p)
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateVariation200JSONResponse(v), nil
+	return api.UpdateVariation200JSONResponse(toVariation(v)), nil
 }
 
 func (s *Server) MergeExercises(ctx context.Context, req api.MergeExercisesRequestObject) (api.MergeExercisesResponseObject, error) {
@@ -278,8 +250,7 @@ func (s *Server) MergeExercises(ctx context.Context, req api.MergeExercisesReque
 	}
 	b := req.Body
 	in := store.MergeInput{Name: b.Name}
-	// shortcut: M7 shim, replaced by #227 (equal groups, extras on variations).
-	if in.PrimaryGroupID, in.SecondaryGroupIDs, err = groupsFrom("muscle_group_ids", b.MuscleGroupIds); err != nil {
+	if in.GroupIDs, err = parseIDs("muscle_group_ids", b.MuscleGroupIds); err != nil {
 		return nil, err
 	}
 	if in.SourceIDs, err = parseIDs("sources", b.Sources); err != nil {
@@ -315,12 +286,11 @@ func (s *Server) ArchiveVariation(ctx context.Context, req api.ArchiveVariationR
 	if err != nil {
 		return nil, err
 	}
-	sv, err := store.SetVariationArchived(ctx, s.data, uid, id, true)
-	v, err := s.variationOut(ctx, uid, sv, err)
+	v, err := store.SetVariationArchived(ctx, s.data, uid, id, true)
 	if err != nil {
 		return nil, err
 	}
-	return api.ArchiveVariation200JSONResponse(v), nil
+	return api.ArchiveVariation200JSONResponse(toVariation(v)), nil
 }
 
 func (s *Server) UnarchiveVariation(ctx context.Context, req api.UnarchiveVariationRequestObject) (api.UnarchiveVariationResponseObject, error) {
@@ -328,12 +298,11 @@ func (s *Server) UnarchiveVariation(ctx context.Context, req api.UnarchiveVariat
 	if err != nil {
 		return nil, err
 	}
-	sv, err := store.SetVariationArchived(ctx, s.data, uid, id, false)
-	v, err := s.variationOut(ctx, uid, sv, err)
+	v, err := store.SetVariationArchived(ctx, s.data, uid, id, false)
 	if err != nil {
 		return nil, err
 	}
-	return api.UnarchiveVariation200JSONResponse(v), nil
+	return api.UnarchiveVariation200JSONResponse(toVariation(v)), nil
 }
 
 func (s *Server) GetExercisePage(ctx context.Context, req api.GetExercisePageRequestObject) (api.GetExercisePageResponseObject, error) {
