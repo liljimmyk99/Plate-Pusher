@@ -7,10 +7,17 @@ import type { ImportCommit, ImportName, ImportReview, ImportResolution } from "@
 export interface Choice {
   action?: "same" | "new";
   exerciseId?: string;
-  muscleGroupId?: string;
+  /** A new exercise's muscle groups (one or more, all equal). */
+  muscleGroupIds?: string[];
   variationId?: string;
   /** A new variation to create on the exercise, typed inline. Set instead of `variationId`. */
   variationName?: string;
+  /**
+   * The exercise's only variation has no name, so a new variation names it
+   * too (`existingVariationName`), as when adding a variation.
+   */
+  namesExisting?: boolean;
+  existingVariationName?: string;
 }
 
 export type Choices = Record<string, Choice>;
@@ -20,10 +27,10 @@ export function needsAnswer(n: ImportName): boolean {
   return n.kind === "similar" || n.kind === "new";
 }
 
-/** Whether the choice is complete: `same` knows its exercise, `new` its muscle group. */
+/** Whether the choice is complete: `same` knows its exercise, `new` at least one muscle group. */
 export function isAnswered(c: Choice | undefined): boolean {
   if (!c?.action) return false;
-  return c.action === "same" ? Boolean(c.exerciseId) : Boolean(c.muscleGroupId);
+  return c.action === "same" ? Boolean(c.exerciseId) : Boolean(c.muscleGroupIds?.length);
 }
 
 /** The names still to decide, similar ones first (they are the review questions). */
@@ -31,19 +38,25 @@ export function pendingNames(names: ImportName[], choices: Choices): ImportName[
   return names.filter((n) => needsAnswer(n) && !isAnswered(choices[n.name]));
 }
 
-/** The names whose "New variation…" is chosen but not named yet (they block Import). */
+/**
+ * The names whose "New variation…" is chosen but not named yet, or whose
+ * exercise's unnamed variation still needs a name (they block Import).
+ */
 export function unnamedVariations(names: ImportName[], choices: Choices): ImportName[] {
   return names.filter((n) => {
     const c = choices[n.name];
     if (c?.variationName === undefined) return false;
     if (needsAnswer(n) && c.action !== "same") return false;
-    return c.variationName.trim() === "";
+    return c.variationName.trim() === "" || (c.namesExisting === true && !c.existingVariationName?.trim());
   });
 }
 
-/** The variation part of a `same` resolution: a new name, or an existing id. */
-function variationOf(c: Choice): Pick<ImportResolution, "variation_id" | "variation_name"> {
-  if (c.variationName !== undefined && c.variationName.trim() !== "") return { variation_name: c.variationName.trim() };
+/** The variation part of a `same` resolution: a new name (naming the unnamed one too), or an existing id. */
+function variationOf(c: Choice): Pick<ImportResolution, "variation_id" | "variation_name" | "existing_variation_name"> {
+  if (c.variationName !== undefined && c.variationName.trim() !== "") {
+    const existing = c.namesExisting ? c.existingVariationName?.trim() : undefined;
+    return { variation_name: c.variationName.trim(), ...(existing ? { existing_variation_name: existing } : {}) };
+  }
   return c.variationId ? { variation_id: c.variationId } : {};
 }
 
@@ -99,7 +112,7 @@ export function buildResolutions(names: ImportName[], choices: Choices): ImportR
       resolutions.push(
         c!.action === "same"
           ? { name: n.name, action: "same", exercise_id: c!.exerciseId, ...variationOf(c!) }
-          : { name: n.name, action: "new", muscle_group_ids: c!.muscleGroupId ? [c!.muscleGroupId] : [] },
+          : { name: n.name, action: "new", muscle_group_ids: c!.muscleGroupIds ?? [] },
       );
     } else if (c) {
       // An exact or alias match only picks (or names) a variation.

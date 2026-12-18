@@ -16,16 +16,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { mergeMismatch, mergeRows } from "@/lib/merge";
+import { extraGroups, mergeRows } from "@/lib/merge";
 import { toast } from "@/lib/toast";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
  * Merge exercises (use case 19): name the new exercise, its muscle groups and
- * notes, and every variation it takes over; then a warning that it can't be
- * undone before anything changes.
+ * every variation it takes over; then a warning that it can't be undone
+ * before anything changes. Tracking, load and notes stay on each variation,
+ * so the sources don't have to match.
  */
 export function MergeExercisesDialog({
   sources,
@@ -45,16 +45,14 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
   const groups = useMuscleGroups(true).data ?? [];
   const [step, setStep] = useState<"form" | "confirm">("form");
   const [name, setName] = useState(sources[0].name);
-  const [choice, setChoice] = useState(sources[0].muscle_group_ids);
-  const [notes, setNotes] = useState("");
+  const [groupIds, setGroupIds] = useState(sources[0].muscle_group_ids);
   const [rows, setRows] = useState(() => mergeRows(sources));
   const merge = useLibMutation((api) =>
     unwrap(
       api.POST("/v1/exercises/merge", {
         body: {
           name: name.trim(),
-          // shortcut: M7 shim, replaced by #232 (the notes field goes; notes live on variations).
-          muscle_group_ids: choice,
+          muscle_group_ids: groupIds,
           sources: sources.map((e) => e.id),
           variations: rows.map((r) => ({
             variation_id: r.variationId,
@@ -65,19 +63,19 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
     ),
   );
 
-  const mismatch = mergeMismatch(sources);
   const names = rows.map((r) => r.name.trim().toLowerCase());
-  const problem =
-    mismatch ??
-    (!name.trim()
-      ? "Name the new exercise."
-      : !choice.length
-        ? "Pick at least one muscle group."
-        : names.some((n) => !n)
-          ? "Name every variation."
-          : new Set(names).size !== names.length
-            ? "Variation names must be different."
-            : null);
+  const problem = !name.trim()
+    ? "Name the new exercise."
+    : groupIds.length === 0
+      ? "Pick at least one muscle group."
+      : names.some((n) => !n)
+        ? "Name every variation."
+        : new Set(names).size !== names.length
+          ? "Variation names must be different."
+          : null;
+  const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "";
+  const unnamed = sources.filter((e) => e.variations.length === 1 && e.variations[0].name === null);
+  const extras = extraGroups(sources, groupIds);
   const errors = fieldErrors(merge.error);
 
   const move = (i: number, by: number) =>
@@ -116,18 +114,15 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
                 {`${sourceNames} become one new exercise. Each one's variations, targets, routines and history move over as variations of it.`}
               </DialogDescription>
             </DialogHeader>
-            {mismatch && <ErrorAlert>{mismatch}</ErrorAlert>}
             {merge.isError && <ErrorAlert>{errorMessage(merge.error)}</ErrorAlert>}
             <FormField label="New exercise name" error={errors.name}>
               {(c) => <Input {...c} value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
             </FormField>
-            <MuscleGroupPicker groups={groups} value={choice} onChange={setChoice} />
-            <p className="m-0 -mt-3 text-meta text-muted-foreground">
-              An exercise tagged with other groups keeps them on its variations, so analytics don't shift
-            </p>
-            <FormField label="How-to notes" description="Each exercise's own notes move to its variations">
-              {(c) => <Textarea {...c} value={notes} maxLength={4000} rows={3} onChange={(e) => setNotes(e.target.value)} />}
-            </FormField>
+            <MuscleGroupPicker
+              groups={groups}
+              value={groupIds}
+              onChange={setGroupIds}
+            />
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
               <legend className="mb-1.5 p-0 text-sm font-semibold">Variations</legend>
               <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -135,20 +130,20 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
                   <li key={r.variationId} className="flex items-center gap-2 rounded-lg border bg-background p-2">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <Input
-                        aria-label={`Name for ${r.source} · ${r.from}`}
+                        aria-label={`Name for ${r.from === null ? r.source : `${r.source} · ${r.from}`}`}
                         value={r.name}
                         maxLength={80}
                         autoComplete="off"
                         onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                       />
-                      <span className="text-meta text-muted-foreground">{`From ${r.source} · ${r.from}`}</span>
+                      <span className="text-meta text-muted-foreground">{r.from === null ? `From ${r.source} (unnamed)` : `From ${r.source} · ${r.from}`}</span>
                     </div>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       className="size-11"
-                      aria-label={`Move ${r.name || r.from} up`}
+                      aria-label={`Move ${r.name || r.from || r.source} up`}
                       disabled={i === 0}
                       onClick={() => move(i, -1)}
                     >
@@ -159,7 +154,7 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
                       variant="ghost"
                       size="icon"
                       className="size-11"
-                      aria-label={`Move ${r.name || r.from} down`}
+                      aria-label={`Move ${r.name || r.from || r.source} down`}
                       disabled={i === rows.length - 1}
                       onClick={() => move(i, 1)}
                     >
@@ -169,8 +164,17 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
                 ))}
               </ol>
             </fieldset>
+            <ul aria-label="What happens" className="m-0 flex list-none flex-col gap-1.5 rounded-lg border bg-background p-3 text-sm text-muted-foreground">
+              {unnamed.map((e) => (
+                <li key={e.id}>{`${e.name}'s only variation had no name, so it takes the exercise's name.`}</li>
+              ))}
+              <li>Tracking, load and notes stay on each variation, so the sources don't have to match.</li>
+              {extras.map((x) => (
+                <li key={x.source}>{`${x.source} also counted toward ${x.groups.map(groupName).join(", ")}. That's added to its variations as an extra, so past analytics don't change.`}</li>
+              ))}
+            </ul>
             <DialogFooter>
-              {problem && !mismatch && <p className="m-0 mr-auto self-center text-meta text-muted-foreground">{problem}</p>}
+              {problem && <p className="m-0 mr-auto self-center text-meta text-muted-foreground">{problem}</p>}
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
               </Button>
