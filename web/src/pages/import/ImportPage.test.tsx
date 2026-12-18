@@ -269,8 +269,7 @@ describe("Import: review", () => {
     expect(button).toBeDisabled();
     expect(screen.getByText(/1 new exercise still to set up/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
-    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await user.click(await within(screen.getByRole("listitem", { name: "Cable Fly" })).findByRole("button", { name: "Chest" }));
     await waitFor(() => expect(button).toBeEnabled());
 
     await user.click(button);
@@ -288,8 +287,7 @@ describe("Import: review", () => {
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: "Different" }));
     expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
-    await user.click(screen.getByRole("combobox", { name: "Muscle group for Bench-Press" }));
-    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await user.click(await within(screen.getByRole("listitem", { name: "Bench-Press" })).findByRole("button", { name: "Chest" }));
     await user.click(screen.getByRole("combobox", { name: "Match Cable Fly to an existing exercise" }));
     await user.click(await screen.findByRole("option", { name: "Bench Press" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
@@ -303,8 +301,7 @@ describe("Import: review", () => {
     });
     const { user, api } = setup(r);
     expect(await screen.findByRole("heading", { level: 2, name: "When was this workout?" })).toBeInTheDocument();
-    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
-    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await user.click(await within(screen.getByRole("listitem", { name: "Cable Fly" })).findByRole("button", { name: "Chest" }));
     const date = screen.getByLabelText("Date");
     await user.clear(date);
     await user.type(date, "2026-03-02");
@@ -357,7 +354,7 @@ describe("Import: review", () => {
     await user.click(await screen.findByRole("option", { name: "Bench Press" }));
     // Shown even when the exercise has only one variation.
     const variation = screen.getByRole("combobox", { name: "Variation for Cable Fly" });
-    expect(variation).toHaveTextContent("Standard");
+    expect(variation).toHaveTextContent("Bench Press");
     await user.click(variation);
     await user.click(await screen.findByRole("option", { name: "New variation…" }));
     expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
@@ -380,7 +377,7 @@ describe("Import: review", () => {
     await user.click(await screen.findByRole("option", { name: "New variation…" }));
     await user.type(screen.getByLabelText("New variation name for Cable Fly"), "Wide");
     await user.click(screen.getByRole("combobox", { name: "Variation for Cable Fly" }));
-    await user.click(await screen.findByRole("option", { name: "Standard" }));
+    await user.click(await screen.findByRole("option", { name: "Bench Press" }));
     expect(screen.queryByLabelText("New variation name for Cable Fly")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
     await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
@@ -415,6 +412,58 @@ describe("Import: review", () => {
     });
   });
 
+  it("names the unnamed variation too when a new variation is added to its exercise", async () => {
+    const solo = exercise({ name: "Lat Pulldown", variations: [{ id: "lat-1", name: null }] });
+    const ref = importRef(solo);
+    const r = review({
+      names: [{ name: "Lat Pulldown", kind: "exact", rows: 1, tracking: "weight_reps", load: "weighted", similar: [], warnings: [], exercise: ref }],
+      rows: [row(3, "| Lat Pulldown | 3x10 | 135 |", "Lat Pulldown")],
+    });
+    const { user, api } = setup(r);
+    const item = await screen.findByRole("listitem", { name: "Lat Pulldown" });
+    await user.click(within(item).getByRole("combobox", { name: "Variation for Lat Pulldown" }));
+    await user.click(await screen.findByRole("option", { name: "New variation…" }));
+    await user.type(within(item).getByLabelText("New variation name for Lat Pulldown"), "Wide grip");
+    // The exercise's only variation has no name yet, so Import waits for one.
+    expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeDisabled();
+    expect(screen.getByText("Name the new variation for Lat Pulldown, and the variation it already has.")).toBeInTheDocument();
+    await user.type(within(item).getByLabelText("Name for Lat Pulldown's current variation"), " Close grip ");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [{ name: "Lat Pulldown", action: "same", variation_name: "Wide grip", existing_variation_name: "Close grip" }],
+    });
+  });
+
+  it("maps a similar name to the variation it matched, and creates a new exercise with several groups", async () => {
+    const curl = exercise({ name: "Bicep Curl", variations: [{ id: "c-std", name: "Standing" }, { id: "c-seat", name: "Seated" }] });
+    const ref = { ...importRef(curl), variation: importVariation(curl, { id: "c-seat", name: "Seated" }) };
+    const r = review({
+      names: [
+        { name: "Seated DB Curl", kind: "similar", rows: 1, exercise: null, similar: [ref], tracking: "weight_reps", load: "weighted", warnings: [] },
+        review().names[1],
+      ],
+      rows: [row(3, "| Seated DB Curl | 3x10 | 30 |", "Seated DB Curl"), row(4, "| Cable Fly | 3x12 | 30 |", "Cable Fly")],
+    });
+    const { user, api } = setup(r);
+    const similar = await screen.findByRole("listitem", { name: "Seated DB Curl" });
+    expect(within(similar).getByText("Bicep Curl · Seated")).toBeInTheDocument();
+    await user.click(within(similar).getByRole("button", { name: "Same exercise" }));
+    expect(within(similar).getByRole("combobox", { name: "Variation for Seated DB Curl" })).toHaveTextContent("Seated");
+    const fly = screen.getByRole("listitem", { name: "Cable Fly" });
+    await user.click(await within(fly).findByRole("button", { name: "Chest" }));
+    await user.click(within(fly).getByRole("button", { name: "Shoulders" }));
+    await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
+    await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));
+    expect(api.called("POST", "/v1/imports/i1/commit")[0].body).toEqual({
+      resolutions: [
+        { name: "Seated DB Curl", action: "same", exercise_id: curl.id, variation_id: "c-seat" },
+        { name: "Cable Fly", action: "new", muscle_group_ids: ["g2", "g4"] },
+      ],
+    });
+  });
+
   it("saves the workout as a routine with the name and group the user chooses", async () => {
     const r = review({ names: [review().names[1]], rows: [row(3, "| 2025-03-14 | Pull | Cable Fly | 3x12 | 30 |", "Cable Fly")] });
     const { user, api } = setup(r);
@@ -432,8 +481,7 @@ describe("Import: review", () => {
     await user.click(within(section).getByRole("combobox", { name: "Group" }));
     await user.click(await screen.findByRole("option", { name: "Push" }));
     expect(within(section).getByText(/Undoing this import also removes the routine/)).toBeInTheDocument();
-    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
-    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await user.click(await within(screen.getByRole("listitem", { name: "Cable Fly" })).findByRole("button", { name: "Chest" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Import 1 workout" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Import 1 workout" }));
     await waitFor(() => expect(api.called("POST", "/v1/imports/i1/commit")).toHaveLength(1));

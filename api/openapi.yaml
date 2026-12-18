@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Plate Pusher API
-  version: 2.0.0
+  version: 2.1.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -4364,6 +4364,12 @@ components:
           description: |
             A variation to find or create on the exercise instead of `variation_id`. The default is the variation the name
             matched, else the exercise's first variation.
+        existing_variation_name:
+          type: string
+          maxLength: 80
+          description: |
+            Names the exercise's unnamed only variation when `variation_name` (or a share's named variation) creates a
+            second one, as when adding a variation (`400 variation_name_required` without it).
     ImportCommit:
       type: object
       required: [resolutions]

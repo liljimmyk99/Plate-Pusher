@@ -1731,6 +1731,10 @@ type ImportResolution struct {
 	// Examples: 42
 	ExerciseId *Id `json:"exercise_id,omitempty"`
 
+	// ExistingVariationName Names the exercise's unnamed only variation when `variation_name` (or a share's named variation) creates a
+	// second one, as when adding a variation (`400 variation_name_required` without it).
+	ExistingVariationName *string `json:"existing_variation_name,omitempty"`
+
 	// MuscleGroupIds One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty).
 	MuscleGroupIds *MuscleGroupIds `json:"muscle_group_ids,omitempty"`
 

@@ -6,7 +6,6 @@ import { emptyExercise, exerciseBody, exerciseProblem, type ExerciseValues } fro
 import { SchemeForm } from "@/components/library/SchemeForm";
 import { draftToScheme, newDraft, type SchemeDraft } from "@/components/library/schemeDraft";
 import { Button } from "@/components/ui/button";
-import { variationName } from "@/lib/m7shim";
 import { variantLabel } from "@/lib/scheme";
 import type { PickResult, PickTarget } from "./pick";
 
@@ -38,7 +37,7 @@ export function NewExerciseForm({
     const scheme = { ...check.scheme, variation_id: variation.id };
     if (target === "superset") {
       const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, to_failure: !!scheme.to_failure, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: variation.tracking, load: variation.load });
-      return { kind: "scheme", scheme, exerciseName: ex.name, variationName: variationName(variation), label };
+      return { kind: "scheme", scheme, displayName: variation.display_name, label };
     }
     return { kind: "variant", variant: await unwrap(api.POST("/v1/variants", { body: scheme })) };
   });

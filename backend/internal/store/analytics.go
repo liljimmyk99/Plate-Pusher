@@ -15,14 +15,13 @@ import (
 //   - volume: weight × reps, where bodyweight weight is the added weight and
 //     assisted and duration segments add nothing.
 //
-// group_id is the primary muscle group that counts for the set: the
-// variation's own primary when it has one, else the exercise's.
+// Muscle-group numbers join variation_id to variation_effective_muscle_groups
+// (full credit to every effective group); overall totals never do, so each
+// set counts once there.
 //
 // It takes one argument, the user id, and is used as a subquery.
 const segFactsSQL = `SELECT w.id AS workout_id, w.date AS date, w.started_at AS started_at,
-        l.id AS set_id, l.variant_id AS variant_id, v.exercise_id AS exercise_id,
-        COALESCE((SELECT vm.muscle_group_id FROM variation_muscle_groups vm WHERE vm.variation_id = v.variation_id AND vm.is_primary = 1),
-                 (SELECT em.muscle_group_id FROM exercise_muscle_groups em WHERE em.exercise_id = v.exercise_id AND em.is_primary = 1)) AS group_id,
+        l.id AS set_id, l.variant_id AS variant_id, v.exercise_id AS exercise_id, v.variation_id AS variation_id,
         x.load AS load, x.tracking AS tracking, g.position AS position,
         g.weight AS weight, g.reps AS reps, g.seconds AS seconds, g.to_failure AS to_failure,
         COALESCE(g.reps, 0) AS rep_n,
@@ -32,7 +31,7 @@ const segFactsSQL = `SELECT w.id AS workout_id, w.date AS date, w.started_at AS 
    JOIN logged_sets l ON l.entry_id = e.id
    JOIN set_segments g ON g.logged_set_id = l.id
    JOIN variants v ON v.id = l.variant_id
-   JOIN exercises x ON x.id = v.exercise_id
+   JOIN variations x ON x.id = v.variation_id
   WHERE w.user_id = ? AND w.finished_at IS NOT NULL`
 
 // maxRangeWeeks caps an analytics date range.
@@ -45,8 +44,8 @@ type WeekTotals struct {
 	MuscleGroups                 []MuscleGroupWeek
 }
 
-// MuscleGroupWeek is one muscle group's totals in a week, counting each
-// exercise toward its primary group only.
+// MuscleGroupWeek is one muscle group's totals in a week. Every set counts in
+// full toward each effective group of its variation, so groups overlap.
 type MuscleGroupWeek struct {
 	ID                 int64
 	Name               string
@@ -153,11 +152,12 @@ func Weekly(ctx context.Context, db *sql.DB, userID int64, from, to string) (Wee
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	// Per muscle group: the primary group only (the variation's own, else the exercise's).
+	// Per muscle group: full credit to every effective group of the set's variation.
 	rows, err = db.QueryContext(ctx, `SELECT `+weekStartSQL("f.date")+` AS ws, mg.id, mg.name, mg.deprecated,
 	        COUNT(DISTINCT f.set_id), SUM(f.rep_n), SUM(f.volume)
 	   FROM (`+segFactsSQL+`) f
-	   JOIN muscle_groups mg ON mg.id = f.group_id
+	   JOIN variation_effective_muscle_groups eg ON eg.variation_id = f.variation_id
+	   JOIN muscle_groups mg ON mg.id = eg.muscle_group_id
 	  WHERE f.date BETWEEN ? AND ?
 	  GROUP BY ws, mg.id ORDER BY ws, mg.sort_order, mg.id`, userID, from, to)
 	if err != nil {

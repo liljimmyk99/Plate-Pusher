@@ -50,6 +50,35 @@ describe("Workout screen", () => {
     expect(screen.getByRole("button", { name: "Done, set 3" })).toBeInTheDocument();
   });
 
+  it("titles an entry with the exercise and puts the variation on its own line", async () => {
+    const curl = exercise({
+      name: "Bicep Curl",
+      variations: [
+        { id: "ngd", name: "Neutral Grip Dumbbell With A Long Name", notes: "Palms in the whole rep" },
+        { id: "rope", name: "Neutral Grip Rope", notes: "Rope notes" },
+      ],
+    });
+    const a = variant(curl, { id: "va", variation_id: "ngd" });
+    const b = variant(curl, { id: "vb", variation_id: "rope" });
+    const server = workoutServer(workout({ entries: [isoEntry("e1", a), isoEntry("e2", b), isoEntry("e3", v1)] }));
+    renderApp({ path: "/workout", routes: { ...server.routes, [`GET /v1/exercises/${curl.id}`]: curl, [`GET /v1/exercises/${bench.id}`]: bench } });
+    const title = await screen.findByRole("heading", { name: "Bicep Curl" });
+    const name = screen.getByText("Neutral Grip Dumbbell With A Long Name");
+    expect(title).not.toContainElement(name);
+    expect(title.parentElement).toContainElement(name);
+    expect(await screen.findByText("Palms in the whole rep")).toBeInTheDocument();
+    expect(screen.queryByText("Rope notes")).not.toBeInTheDocument();
+    // Up next: the exercise, then its variation below.
+    expect(screen.getByText("Neutral Grip Rope")).toBeInTheDocument();
+  });
+
+  it("a single-variation exercise shows just its name", async () => {
+    setup();
+    const title = await screen.findByRole("heading", { name: "Bench Press" });
+    expect(title.parentElement!.querySelectorAll("p")).toHaveLength(0);
+    expect(await screen.findByText("How to do it")).toBeInTheDocument();
+  });
+
   it("moves the weight by the weight step from Settings", async () => {
     localStorage.setItem("prefs", JSON.stringify({ weightStep: 250 }));
     const { user } = setup();

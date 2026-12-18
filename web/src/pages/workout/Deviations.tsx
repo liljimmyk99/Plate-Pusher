@@ -94,7 +94,7 @@ export function EntryMenu({ workoutId, entry }: { workoutId: string; entry: Work
           if (r.kind !== "variant") return;
           act.mutate(
             { ...ref, action: "swap", body: { variant_id: r.variant.id } },
-            { onSuccess: () => toast(`Swapped for ${r.variant.exercise_name}.`), onError: fail },
+            { onSuccess: () => toast(`Swapped for ${r.variant.display_name}.`), onError: fail },
           );
         }}
       />

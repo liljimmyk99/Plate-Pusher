@@ -59,7 +59,7 @@ On each device, accept the certificate warning (Caddy's local certificate author
 
 An admin called "Demo Lifter" who chose **Push / Pull / Legs** at first sign-in (weekly goal 3), with:
 
-- **Exercises** in every muscle group, some with how-to notes and secondary groups: Bench Press (with an Incline variation), Overhead Press, Lateral Raise, Dip (bodyweight), Cable Row, Lat Pulldown (with a Wide grip variation), Pull-up (assisted), Bicep Curl (with an Incline bench variation), Tricep Pushdown, Back Squat, Romanian Deadlift, Leg Press, Plank and Bike Intervals (both timed).
+- **Exercises** in every muscle group, some with how-to notes and several groups: Bench Press (Flat and Incline variations), Overhead Press, Lateral Raise, Dip (bodyweight), Cable Row, Lat Pulldown (Close grip and Wide grip), Pull-up (assisted), Bicep Curl (Standing and Incline bench), Tricep Pushdown, Back Squat, Romanian Deadlift, Leg Press, Plank and Bike Intervals (both timed).
 - **Variants** of every style: straight sets, drop sets (Cable Row, Lateral Raise), timed sets, and two schemes of one variation (Bench Press 4 × 8 and 3 × 12; Bicep Curl 3 × 14 and 4 × 10), each with its own target.
 - **A superset,** "Arm finisher": Incline bench curls with Tricep Pushdowns.
 - **Routines** in the Push, Pull and Legs groups (two each), one with no group ("Conditioning"), and an empty "Extras" group. Some variants are shared by two routines, so changing a target in one shows in the other.

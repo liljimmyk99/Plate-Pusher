@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { WorkoutEntry } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { entryName, lastTimeLabel, supersetRounds, variationNote } from "@/lib/logging";
+import { entryName, lastTimeLabel, supersetRounds } from "@/lib/logging";
 import { memberLetter, variantLabel } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
 import { HowTo } from "./EntryView";
@@ -80,11 +80,10 @@ export function SupersetView({
             const letter = memberLetter(m.position);
             const sets = entry.sets.filter((s) => s.variant_id === v.id && s.round_number === round);
             const last = lastTimeLabel(entry.last_sets.filter((s) => s.variant_id === v.id), v.load);
-            const note = variationNote(v);
             return (
               <div key={v.id} className="flex flex-col gap-2 rounded-xl border bg-card p-2 sm:p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-semibold">{`${letter} · ${v.exercise_name}${note ? ` · ${note}` : ""}`}</span>
+                  <span className="font-semibold">{`${letter} · ${v.display_name}`}</span>
                   {v.style !== "drop" && <span className="text-meta text-info tabular-nums">{variantLabel(v)}</span>}
                 </div>
                 {v.style === "drop" && <span className="font-mono text-meta text-info tabular-nums">{variantLabel(v)}</span>}

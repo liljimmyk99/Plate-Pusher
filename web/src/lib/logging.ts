@@ -4,6 +4,7 @@
  * entry has got. Weights stay integer hundredths of a pound throughout.
  */
 import type { LoggedSet, SegmentInput, Variant, Workout, WorkoutEntry } from "@/api";
+import { supersetName } from "./library";
 import { formatDuration, formatPounds, formatWeight, type LoadType } from "./weight";
 
 /** One segment of a set being edited: weight as typed, reps or seconds as typed. To failure, the amount may be empty. */
@@ -157,15 +158,16 @@ export function firstOpenEntry(w: Workout): number {
   return i >= 0 ? i : Math.max(w.entries.length - 1, 0);
 }
 
-/** The entry's name: the exercise, or "Curl + Pushdown" for a superset. */
-export function entryName(e: WorkoutEntry): string {
-  if (e.variant) return e.variant.exercise_name;
-  return e.superset?.name ?? (e.superset?.members ?? []).map((m) => m.variant.exercise_name).join(" + ");
+/** The load type of one of the entry's variants (its variation's: weighted, BW, assisted). */
+export function entryLoad(e: WorkoutEntry, variantId: string): LoadType {
+  const v = e.variant?.id === variantId ? e.variant : e.superset?.members.find((m) => m.variant.id === variantId)?.variant;
+  return v?.load ?? e.variant?.load ?? "weighted";
 }
 
-/** The variation, when it says something ("Incline bench"); empty for "Standard". */
-export function variationNote(v: Pick<Variant, "shown_variation_name">): string {
-  return v.shown_variation_name ?? "";
+/** The entry's one-line name: the display name ("Curl · Incline bench"), or "Curl + Pushdown" for a superset. */
+export function entryName(e: WorkoutEntry): string {
+  if (e.variant) return e.variant.display_name;
+  return e.superset ? supersetName(e.superset) : "";
 }
 
 /** Minutes and seconds since a timestamp: "18:24". */

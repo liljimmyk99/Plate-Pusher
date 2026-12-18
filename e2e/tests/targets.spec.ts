@@ -27,7 +27,7 @@ test("changing a target once shows in every routine using that variant, and nowh
   await card.getByRole("button", { name: /Edit target/ }).click();
   await card.getByRole("textbox", { name: "Target weight" }).fill("32.5");
   await card.getByRole("button", { name: "Save target" }).click();
-  await expect(card).toContainText("Standard · 3 × 12 @ 32.5");
+  await expect(card).toContainText("3 × 12 @ 32.5");
 
   await page.goto(`/routines/${b.id}`);
   await expect(page.getByRole("article", { name: "1. Bicep Curl" })).toContainText("3 × 12 @ 32.5");
@@ -51,13 +51,13 @@ test("straight, drop and superset targets are independent; one exercise is strai
   await makeRoutine(api, "Drop day", [{ variant_id: dr.id }, { superset_id: ss.id }]);
 
   await page.goto(`/exercises/${curl.id}`);
-  await editTarget(page, page.getByRole("article", { name: "Standard 10 → 8 → 6" }), ["32.5", "27.5", "22.5"]);
-  await expect(page.getByRole("article", { name: "Standard 10 → 8 → 6" })).toContainText("Target @ 32.5 → 27.5 → 22.5");
+  await editTarget(page, page.getByRole("article", { name: "10 → 8 → 6" }), ["32.5", "27.5", "22.5"]);
+  await expect(page.getByRole("article", { name: "10 → 8 → 6" })).toContainText("Target @ 32.5 → 27.5 → 22.5");
   expect((await api.json("GET", `/v1/variants/${st.id}`)).target_weight).toBe(3000);
   const member = (await api.json("GET", `/v1/supersets/${ss.id}`)).members[0].variant;
   expect(member.target_weight).toBe(3000);
 
-  await editTarget(page, page.getByRole("article", { name: "Standard 3 × 10" }).first(), ["35"]);
+  await editTarget(page, page.getByRole("article", { name: "3 × 10" }).first(), ["35"]);
   expect((await api.json("GET", `/v1/variants/${dr.id}`)).steps.map((s: { target_weight: number }) => s.target_weight)).toEqual([3250, 2750, 2250]);
   expect((await api.json("GET", `/v1/supersets/${ss.id}`)).members[0].variant.target_weight).toBe(3000);
   await api.dispose();
@@ -67,7 +67,7 @@ test("supersets with a drop member and the same exercise twice; drops in any dir
   const api = await Api.as(account);
   const curl = await makeExercise(api, "Bicep Curl");
   const std = curl.variations[0];
-  await makeVariation(api, curl.id, "Incline bench");
+  await makeVariation(api, curl.id, "Incline bench", "Standard");
 
   // Falling, rising and mixed drop steps are accepted; one step is refused.
   for (const steps of [[[10, 30], [8, 25]], [[6, 20], [8, 25], [10, 30]], [[10, 25], [10, 25], [12, 20]]] as [number, number][][]) {
@@ -94,7 +94,7 @@ test("supersets with a drop member and the same exercise twice; drops in any dir
     await dialog.getByRole("radio", { name: variation }).click();
     await dialog.getByRole("radio", { name: "New scheme" }).click();
     await dialog.getByRole("textbox", { name: "Target lb" }).fill("25");
-    await dialog.getByRole("button", { name: `Add ${variation} · new scheme` }).click();
+    await dialog.getByRole("button", { name: `Add Bicep Curl · ${variation} · new scheme` }).click();
   }
   await expect(dialog.getByRole("listitem")).toHaveText([/A.*Bicep Curl · Standard/, /B.*Bicep Curl · Incline bench/]);
   await dialog.getByRole("button", { name: "Add superset to routine" }).click();
@@ -103,6 +103,6 @@ test("supersets with a drop member and the same exercise twice; drops in any dir
   await expect(page).toHaveURL(/selected=/);
   const saved = await api.json("GET", `/v1/routines/${routine.id}`);
   expect(saved.items).toHaveLength(2);
-  expect(saved.items[1].superset.members.map((m: { variant: { variation_name: string } }) => m.variant.variation_name)).toEqual(["Standard", "Incline bench"]);
+  expect(saved.items[1].superset.members.map((m: { variant: { shown_variation_name: string } }) => m.variant.shown_variation_name)).toEqual(["Standard", "Incline bench"]);
   await api.dispose();
 });

@@ -87,7 +87,7 @@ func TestMuscleGroupLifecycle(t *testing.T) {
 
 	// Delete refused while in use, allowed once unused.
 	ex := mustExec(t, h.db, `INSERT INTO exercises (user_id, name) VALUES (?, 'Plank')`, u)
-	mustExec(t, h.db, `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 1)`, ex, g.ID, u)
+	mustExec(t, h.db, `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id) VALUES (?, ?, ?)`, ex, g.ID, u)
 	wantRule(t, DeleteMuscleGroup(ctx, h.db, u, g.ID), "muscle_group_in_use")
 	mustExec(t, h.db, `DELETE FROM exercises WHERE id = ?`, ex)
 	if err := DeleteMuscleGroup(ctx, h.db, u, g.ID); err != nil {

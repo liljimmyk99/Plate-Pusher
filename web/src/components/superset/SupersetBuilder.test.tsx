@@ -35,7 +35,7 @@ async function addMember(user: ReturnType<typeof render>["user"], name: RegExp, 
   await user.click(await screen.findByRole("button", { name }));
   await user.click(screen.getByRole("radio", { name: variation }));
   await user.type(screen.getByRole("textbox", { name: "Target lb" }), weight);
-  await user.click(screen.getByRole("button", { name: `Add ${variation} · new scheme` }));
+  await user.click(screen.getByRole("button", { name: `Add Curl · ${variation} · new scheme` }));
 }
 
 describe("superset builder", () => {

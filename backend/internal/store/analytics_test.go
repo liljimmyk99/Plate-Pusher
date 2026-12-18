@@ -26,7 +26,7 @@ func newAnalyticsFixture(t *testing.T) *analyticsFixture {
 	f := &analyticsFixture{workoutFixture: newWorkoutFixture(t)}
 	g := groupIDs(t, f.h, f.u)
 	mk := func(name, group, tracking, load string) int64 {
-		return mustExercise(t, f.h, f.u, NewExercise{Name: name, PrimaryGroupID: g[group], Tracking: tracking, Load: load}).Variations[0].ID
+		return mustExercise(t, f.h, f.u, NewExercise{Name: name, GroupIDs: []int64{g[group]}, Tracking: tracking, Load: load}).Variations[0].ID
 	}
 	f.bench = mustVariant(t, f.h, f.u, straight(mk("Bench", "Chest", TrackingWeightReps, LoadWeighted), 3, 10, 13500))
 	f.dips = mustVariant(t, f.h, f.u, straight(mk("Dips", "Chest", TrackingWeightReps, LoadBodyweight), 3, 10, 0))
@@ -145,10 +145,10 @@ func noMG(ws []WeekTotals) []WeekTotals {
 	return out
 }
 
-func TestMuscleGroupVolumePrimaryOnly(t *testing.T) {
+func TestMuscleGroupVolumeFullCredit(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	g := groupIDs(t, f.h, f.u)
-	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", PrimaryGroupID: g["Back"], SecondaryGroupIDs: []int64{g["Arms"], g["Shoulders"]}})
+	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", GroupIDs: []int64{g["Back"], g["Arms"], g["Shoulders"]}})
 	rv := mustVariant(t, f.h, f.u, straight(row.Variations[0].ID, 3, 10, 10000))
 	f.workoutWith(t, "2026-11-24",
 		done{rv, []NewSet{segs(reps(10000, 10)), segs(reps(10000, 8))}},
@@ -168,16 +168,14 @@ func TestMuscleGroupVolumePrimaryOnly(t *testing.T) {
 	for _, m := range a.Weeks[0].MuscleGroups {
 		got += fmt.Sprintf("%s(dep=%v) sets=%d reps=%d vol=%d; ", m.Name, m.Deprecated, m.Sets, m.Reps, m.Volume)
 	}
-	want := "Legs(dep=false) sets=1 reps=0 vol=0; Chest(dep=false) sets=1 reps=5 vol=67500; Back(dep=true) sets=3 reps=26 vol=180000; "
+	// The three-group Row adds all of itself to Back, Shoulders and Arms.
+	want := "Legs(dep=false) sets=1 reps=0 vol=0; Chest(dep=false) sets=1 reps=5 vol=67500; Back(dep=true) sets=3 reps=26 vol=180000; " +
+		"Shoulders(dep=false) sets=2 reps=18 vol=180000; Arms(dep=false) sets=2 reps=18 vol=180000; "
 	if got != want {
 		t.Fatalf("muscle groups\n got %s\nwant %s", got, want)
 	}
-	// Arms and Shoulders are only secondary: they never add anything.
-	var vol int64
-	for _, m := range a.Weeks[0].MuscleGroups {
-		vol += m.Volume
-	}
-	if vol != a.Weeks[0].Volume {
-		t.Fatalf("groups add up to %d, week is %d", vol, a.Weeks[0].Volume)
+	// The week counts each set once.
+	if w := noMG(a.Weeks)[0]; fmt.Sprint(w) != fmt.Sprint(WeekTotals{Start: "2026-11-23", End: "2026-11-29", Workouts: 1, Sets: 5, Reps: 31, Volume: 247500}) {
+		t.Fatalf("week = %+v", w)
 	}
 }

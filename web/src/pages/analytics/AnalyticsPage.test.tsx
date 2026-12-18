@@ -97,19 +97,62 @@ describe("Analytics", () => {
     expect(screen.getByRole("listitem", { name: "Legs: 0 weeks streak" })).toBeInTheDocument();
   });
 
+  it("puts this week's total, each set once, before the overlapping muscle-group bars", async () => {
+    render();
+    const card = (await screen.findByRole("heading", { name: "This week" })).closest("section") ?? document.body;
+    const total = within(card).getByText("total volume, each set counted once");
+    expect(total.parentElement).toHaveTextContent("12,000 lb");
+    expect(within(card).getByText("A set can count toward several groups, so these overlap.")).toBeInTheDocument();
+    const bars = within(card).getByRole("table", { name: "Volume by muscle group this week" });
+    expect(total.compareDocumentPosition(bars) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("charts est. 1RM per variation, never across variations", async () => {
+    const curl = exercise({ name: "Curl", variations: [{ id: "c-rope", name: "Rope" }, { id: "c-bar", name: "Barbell" }] });
+    const vr = variant(curl, { id: "vr", variation_id: "c-rope" });
+    const vbar = variant(curl, { id: "vbar", variation_id: "c-bar" });
+    const data = exercisePage({
+      exercise: curl,
+      variants: [vr, vbar],
+      supersets: [],
+      overview: { e1rm_series: [{ workout_id: "w1", date: "2026-11-01", e1rm: 5000 }], weekly: [], last_done: "2026-11-01", prs: [] },
+      variant_stats: [],
+    });
+    data.variations[1].e1rm_series = [
+      { workout_id: "w2", date: "2026-11-02", e1rm: 9000 },
+      { workout_id: "w3", date: "2026-11-03", e1rm: 9500 },
+    ];
+    const { user } = renderApp({
+      path: "/analytics",
+      routes: {
+        "GET /v1/analytics/weekly": weekly([{ volume: 0, reps: 0 }]),
+        "GET /v1/analytics/frequency": frequency(),
+        "GET /v1/analytics/records": { items: [] },
+        "GET /v1/exercises": { items: [curl] },
+        "GET /v1/exercises/:id/page": data,
+      },
+    });
+    const rope = await screen.findByRole("table", { name: "Curl · Rope: best estimated 1RM per workout" });
+    expect(within(rope).getAllByRole("row")).toHaveLength(2);
+    await user.click(screen.getByRole("combobox", { name: "Variation" }));
+    await user.click(await screen.findByRole("option", { name: "Barbell" }));
+    const bar = await screen.findByRole("table", { name: "Curl · Barbell: best estimated 1RM per workout" });
+    expect(within(bar).getAllByRole("row")).toHaveLength(3);
+  });
+
   it("lists recent PRs, or says there are none", async () => {
     render({
       records: [
         pr(),
-        pr({ kind: "most_reps", scope: "variant", variant_id: "vb", variant_label: "Standard · 3x10", value: 12, weight: 13500, previous: 10 }),
-        pr({ kind: "heaviest", exercise_name: "Pull-up", load: "assisted", value: 2000, previous: 3500 }),
+        pr({ kind: "most_reps", scope: "variant", variant_id: "vb", variant_label: "3x10", value: 12, weight: 13500, previous: 10 }),
+        pr({ kind: "heaviest", exercise_name: "Pull-up", display_name: "Pull-up · Band", load: "assisted", value: 2000, previous: 3500 }),
       ],
     });
     const list = await screen.findByRole("list", { name: "Recent PRs" });
     const items = within(list).getAllByRole("listitem");
     expect(items[0]).toHaveAccessibleName(expect.stringMatching(/^Heaviest: Bench, 140 \(was 135\)/));
-    expect(items[1]).toHaveAccessibleName(expect.stringMatching(/^Most reps: Bench · Standard · 3x10, 12 reps @ 135 \(was 10 reps\)/));
-    expect(items[2]).toHaveAccessibleName(expect.stringMatching(/^Least assistance: Pull-up, Assist 20 \(was Assist 35\)/));
+    expect(items[1]).toHaveAccessibleName(expect.stringMatching(/^Most reps: Bench · 3x10, 12 reps @ 135 \(was 10 reps\)/));
+    expect(items[2]).toHaveAccessibleName(expect.stringMatching(/^Least assistance: Pull-up · Band, Assist 20 \(was Assist 35\)/));
   });
 
   it("no PRs yet", async () => {
@@ -127,7 +170,7 @@ describe("Analytics", () => {
     await user.click(await screen.findByRole("option", { name: "Pull-up" }));
     expect(await screen.findByText("No estimated 1RM for assisted exercises")).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Working weight" }));
-    const table = await screen.findByRole("table", { name: /Pull-up · Standard .*: working weight per workout/ });
+    const table = await screen.findByRole("table", { name: /^Pull-up 3 × 8: working weight per workout/ });
     expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "Assistance", "Target"]);
     expect(within(table).getAllByRole("row")[2]).toHaveTextContent("Assist 35Assist 50");
     expect(screen.getByText("Lower is better")).toBeInTheDocument();

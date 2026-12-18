@@ -23,13 +23,14 @@ type backupMuscleGroup struct {
 }
 
 type backupVariation struct {
-	ID                int64   `json:"id"`
-	Name              string  `json:"name"`
-	SortOrder         int64   `json:"sort_order"`
-	Archived          bool    `json:"archived"`
-	Notes             *string `json:"notes"`
-	PrimaryGroupID    *int64  `json:"primary_muscle_group_id"`    // nil: inherits the exercise's
-	SecondaryGroupIDs []int64 `json:"secondary_muscle_group_ids"` // empty when it inherits
+	ID            int64   `json:"id"`
+	Name          *string `json:"name"`
+	SortOrder     int64   `json:"sort_order"`
+	Archived      bool    `json:"archived"`
+	Tracking      string  `json:"tracking"`
+	Load          string  `json:"load"`
+	Notes         *string `json:"notes"`
+	ExtraGroupIDs []int64 `json:"extra_muscle_group_ids"`
 }
 
 type backupStep struct {
@@ -61,18 +62,19 @@ type backupVariant struct {
 	Targets       []backupTarget `json:"targets"`
 }
 
+type backupAlias struct {
+	Alias       string `json:"alias"`
+	VariationID *int64 `json:"variation_id"`
+}
+
 type backupExercise struct {
-	ID                      int64             `json:"id"`
-	Name                    string            `json:"name"`
-	Tracking                string            `json:"tracking"`
-	Load                    string            `json:"load"`
-	Notes                   *string           `json:"notes"`
-	Archived                bool              `json:"archived"`
-	PrimaryMuscleGroupID    int64             `json:"primary_muscle_group_id"`
-	SecondaryMuscleGroupIDs []int64           `json:"secondary_muscle_group_ids"`
-	Aliases                 []string          `json:"aliases"`
-	Variations              []backupVariation `json:"variations"`
-	Variants                []backupVariant   `json:"variants"`
+	ID         int64             `json:"id"`
+	Name       string            `json:"name"`
+	Archived   bool              `json:"archived"`
+	GroupIDs   []int64           `json:"muscle_group_ids"`
+	Aliases    []backupAlias     `json:"aliases"`
+	Variations []backupVariation `json:"variations"`
+	Variants   []backupVariant   `json:"variants"`
 }
 
 type backupSuperset struct {
@@ -181,7 +183,7 @@ func WriteBackup(ctx context.Context, db *sql.DB, userID int64, w io.Writer) err
 	defer tx.Rollback()
 	j := newJSONStream(w)
 
-	j.raw(`{"version":1,"exported_at":`)
+	j.raw(`{"version":2,"exported_at":`)
 	j.value(nowTS())
 
 	j.raw(`,"muscle_groups":`)
@@ -257,10 +259,7 @@ func backupMuscleGroups(ctx context.Context, q queryer, userID int64) ([]backupM
 }
 
 func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExercise, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT e.id, e.name, e.tracking, e.load, e.notes, e.archived,
-		        coalesce((SELECT muscle_group_id FROM exercise_muscle_groups g WHERE g.exercise_id = e.id AND g.is_primary = 1), 0)
-		   FROM exercises e WHERE e.user_id = ? ORDER BY e.id`, userID)
+	rows, err := q.QueryContext(ctx, `SELECT id, name, archived FROM exercises WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -268,13 +267,11 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 	idx := map[int64]int{}
 	for rows.Next() {
 		var e backupExercise
-		var notes sql.NullString
-		if err := rows.Scan(&e.ID, &e.Name, &e.Tracking, &e.Load, &notes, &e.Archived, &e.PrimaryMuscleGroupID); err != nil {
+		if err := rows.Scan(&e.ID, &e.Name, &e.Archived); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		e.Notes = nullStr(notes)
-		e.SecondaryMuscleGroupIDs, e.Aliases, e.Variations, e.Variants = []int64{}, []string{}, []backupVariation{}, []backupVariant{}
+		e.GroupIDs, e.Aliases, e.Variations, e.Variants = []int64{}, []backupAlias{}, []backupVariation{}, []backupVariant{}
 		idx[e.ID] = len(out)
 		out = append(out, e)
 	}
@@ -283,26 +280,28 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		return nil, err
 	}
 
-	// Secondary groups, aliases and variations, each one query for all exercises.
-	if err := each(ctx, q, `SELECT exercise_id, muscle_group_id FROM exercise_muscle_groups WHERE user_id = ? AND is_primary = 0 ORDER BY muscle_group_id`, userID,
+	// Groups, aliases and variations, each one query for all exercises.
+	if err := each(ctx, q, `SELECT exercise_id, muscle_group_id FROM exercise_muscle_groups WHERE user_id = ? ORDER BY exercise_id, rowid`, userID,
 		func(sc func(...any) error) error {
 			var eid, mg int64
 			if err := sc(&eid, &mg); err != nil {
 				return err
 			}
 			e := &out[idx[eid]]
-			e.SecondaryMuscleGroupIDs = append(e.SecondaryMuscleGroupIDs, mg)
+			e.GroupIDs = append(e.GroupIDs, mg)
 			return nil
 		}); err != nil {
 		return nil, err
 	}
-	if err := each(ctx, q, `SELECT exercise_id, alias FROM exercise_aliases WHERE user_id = ? ORDER BY id`, userID,
+	if err := each(ctx, q, `SELECT exercise_id, alias, variation_id FROM exercise_aliases WHERE user_id = ? ORDER BY id`, userID,
 		func(sc func(...any) error) error {
 			var eid int64
-			var a string
-			if err := sc(&eid, &a); err != nil {
+			var a backupAlias
+			var vid sql.NullInt64
+			if err := sc(&eid, &a.Alias, &vid); err != nil {
 				return err
 			}
+			a.VariationID = nullInt(vid)
 			e := &out[idx[eid]]
 			e.Aliases = append(e.Aliases, a)
 			return nil
@@ -310,15 +309,15 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		return nil, err
 	}
 	vpos := map[int64][2]int{} // variation id → (exercise index, variation index)
-	if err := each(ctx, q, `SELECT exercise_id, id, name, sort_order, archived, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
+	if err := each(ctx, q, `SELECT exercise_id, id, name, sort_order, archived, tracking, load, notes FROM variations WHERE user_id = ? ORDER BY exercise_id, sort_order, id`, userID,
 		func(sc func(...any) error) error {
 			var eid int64
 			var v backupVariation
-			var notes sql.NullString
-			if err := sc(&eid, &v.ID, &v.Name, &v.SortOrder, &v.Archived, &notes); err != nil {
+			var name, notes sql.NullString
+			if err := sc(&eid, &v.ID, &name, &v.SortOrder, &v.Archived, &v.Tracking, &v.Load, &notes); err != nil {
 				return err
 			}
-			v.Notes, v.SecondaryGroupIDs = nullStr(notes), []int64{}
+			v.Name, v.Notes, v.ExtraGroupIDs = nullStr(name), nullStr(notes), []int64{}
 			e := &out[idx[eid]]
 			vpos[v.ID] = [2]int{idx[eid], len(e.Variations)}
 			e.Variations = append(e.Variations, v)
@@ -326,23 +325,18 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 		}); err != nil {
 		return nil, err
 	}
-	if err := each(ctx, q, `SELECT variation_id, muscle_group_id, is_primary FROM variation_muscle_groups WHERE user_id = ? ORDER BY variation_id, is_primary DESC, muscle_group_id`, userID,
+	// Extras: a variation's own groups its exercise doesn't already have.
+	if err := each(ctx, q, `SELECT m.variation_id, m.muscle_group_id FROM variation_muscle_groups m JOIN variations va ON va.id = m.variation_id
+		  WHERE m.user_id = ? AND m.muscle_group_id NOT IN (SELECT muscle_group_id FROM exercise_muscle_groups x WHERE x.exercise_id = va.exercise_id)
+		  ORDER BY m.variation_id, m.rowid`, userID,
 		func(sc func(...any) error) error {
 			var vid, g int64
-			var primary bool
-			if err := sc(&vid, &g, &primary); err != nil {
+			if err := sc(&vid, &g); err != nil {
 				return err
 			}
-			p, ok := vpos[vid]
-			if !ok {
-				return nil
-			}
+			p := vpos[vid]
 			v := &out[p[0]].Variations[p[1]]
-			if primary {
-				v.PrimaryGroupID = &g
-			} else {
-				v.SecondaryGroupIDs = append(v.SecondaryGroupIDs, g)
-			}
+			v.ExtraGroupIDs = append(v.ExtraGroupIDs, g)
 			return nil
 		}); err != nil {
 		return nil, err

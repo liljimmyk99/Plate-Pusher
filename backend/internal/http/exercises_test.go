@@ -34,7 +34,19 @@ func TestExercisesAPI(t *testing.T) {
 		t.Fatalf("patched = %+v", e)
 	}
 	var v api.Variation
-	a.jsonCall("POST", "/v1/exercises/"+e.Id+"/variations", tokMember, map[string]string{"name": "Front"}, 201, &v)
+	vurl := "/v1/exercises/" + e.Id + "/variations"
+	wantError(t, a.call("POST", vurl, tokMember, jsonOf(t, map[string]string{"name": "Front"})), 400, api.ErrorErrorCodeVariationNameRequired)
+	a.jsonCall("POST", vurl, tokMember, map[string]any{"name": "Front", "existing_variation_name": "Back", "load": "bodyweight",
+		"extra_muscle_group_ids": []string{g}}, 201, &v)
+	if v.DisplayName != "Squat · Front" || v.ShownVariationName.MustGet() != "Front" || v.Load != api.LoadBodyweight || len(v.ExtraMuscleGroupIds) != 0 {
+		t.Fatalf("second variation = %+v", v)
+	}
+	var first api.Variation
+	wantError(t, a.call("PATCH", "/v1/variations/"+e.Variations[0].Id, tokMember, `{"name": null}`), 400, api.ErrorErrorCodeVariationNameRequired)
+	a.jsonCall("PATCH", "/v1/variations/"+e.Variations[0].Id, tokMember, map[string]any{"tracking": "duration", "notes": nil}, 200, &first)
+	if first.DisplayName != "Squat · Back" || first.Tracking != api.TrackingDuration || !first.Notes.IsNull() {
+		t.Fatalf("first variation = %+v", first)
+	}
 	a.jsonCall("PUT", "/v1/exercises/"+e.Id+"/variations/order", tokMember, map[string]any{"ids": []string{v.Id, e.Variations[0].Id}}, 204, nil)
 	a.jsonCall("POST", "/v1/variations/"+v.Id+"/archive", tokMember, nil, 200, &v)
 	a.jsonCall("POST", "/v1/variations/"+v.Id+"/unarchive", tokMember, nil, 200, &v)

@@ -9,12 +9,10 @@ import (
 
 // MergeInput is what MergeExercises needs (root AGENTS.md §6, use case 19).
 type MergeInput struct {
-	Name              string
-	PrimaryGroupID    int64
-	SecondaryGroupIDs []int64
-	Notes             *string
-	SourceIDs         []int64          // 2–3 distinct exercises
-	Variations        []MergeVariation // every variation of every source, in the new order
+	Name       string
+	GroupIDs   []int64
+	SourceIDs  []int64          // 2–3 distinct exercises
+	Variations []MergeVariation // every variation of every source, in the new order
 }
 
 // MergeVariation names one source variation on the merged exercise.
@@ -30,7 +28,9 @@ var errMergeSources = badRequest("merge_sources",
 // sources onto it, keeping variation and variant ids, so routines, supersets,
 // targets, workouts and logged sets keep pointing at the same rows (no logged
 // set is written). Source names and aliases become aliases of the new
-// exercise, and the sources are deleted. It can't be undone.
+// exercise, and the sources are deleted. It can't be undone. Sources may
+// differ in tracking and load: those live on the variations and move with
+// them.
 func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput) (Exercise, error) {
 	if len(in.SourceIDs) < 2 || len(in.SourceIDs) > 3 {
 		return Exercise{}, errMergeSources
@@ -55,21 +55,11 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		for _, v := range e.Variations {
 			sourceOf[v.ID] = len(sources)
 		}
-		keep[e.PrimaryGroupID] = true
-		for _, g := range e.SecondaryGroupIDs {
+		for _, g := range e.GroupIDs {
 			keep[g] = true
 		}
 		sources = append(sources, e)
 	}
-	for _, e := range sources[1:] {
-		if e.Tracking != sources[0].Tracking {
-			return Exercise{}, conflict("merge_tracking_mismatch", "Only exercises with the same tracking type can be merged.")
-		}
-		if e.Load != sources[0].Load {
-			return Exercise{}, conflict("merge_load_mismatch", "Only exercises with the same load type can be merged.")
-		}
-	}
-
 	if len(in.Variations) != len(sourceOf) {
 		return Exercise{}, errMergeSources
 	}
@@ -97,11 +87,10 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 	if err != nil {
 		return Exercise{}, err
 	}
-	notes, err := cleanNotes(in.Notes)
-	if err != nil {
-		return Exercise{}, err
+	if len(in.GroupIDs) == 0 {
+		return Exercise{}, errGroupsRequired
 	}
-	if err := checkGroups(ctx, tx, userID, in.PrimaryGroupID, in.SecondaryGroupIDs, keep); err != nil {
+	if err := checkGroups(ctx, tx, userID, "muscle_group_ids", in.GroupIDs, keep); err != nil {
 		return Exercise{}, err
 	}
 
@@ -117,8 +106,7 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		}
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO exercises (user_id, name, tracking, load, notes) VALUES (?, ?, ?, ?, ?)`,
-		userID, name, sources[0].Tracking, sources[0].Load, notes)
+		`INSERT INTO exercises (user_id, name) VALUES (?, ?)`, userID, name)
 	if isUniqueViolation(err) {
 		return Exercise{}, errExerciseExists
 	}
@@ -126,11 +114,10 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		return Exercise{}, err
 	}
 	newID, _ := res.LastInsertId()
-	if err := writeGroups(ctx, tx, userID, newID, in.PrimaryGroupID, in.SecondaryGroupIDs); err != nil {
+	if err := writeGroups(ctx, tx, userID, newID, in.GroupIDs); err != nil {
 		return Exercise{}, err
 	}
 
-	newGroups := GroupChoice{Primary: in.PrimaryGroupID, Secondary: in.SecondaryGroupIDs}
 	for i, mv := range in.Variations {
 		src := sources[sourceOf[mv.VariationID]]
 		var v Variation
@@ -139,22 +126,19 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 				v = sv
 			}
 		}
-		vnotes := joinNotes(src.Notes, v.Notes)
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE variations SET exercise_id = ?, name = ?, sort_order = ?, notes = ? WHERE id = ? AND user_id = ?`,
-			newID, names[i], i+1, vnotes, v.ID, userID); err != nil {
+			`UPDATE variations SET exercise_id = ?, name = ?, sort_order = ? WHERE id = ? AND user_id = ?`,
+			newID, names[i], i+1, v.ID, userID); err != nil {
 			return Exercise{}, err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE variants SET exercise_id = ? WHERE variation_id = ? AND user_id = ?`,
 			newID, v.ID, userID); err != nil {
 			return Exercise{}, err
 		}
-		srcGroups := GroupChoice{Primary: src.PrimaryGroupID, Secondary: src.SecondaryGroupIDs}
-		if v.Groups == nil && !sameGroups(srcGroups, newGroups) {
-			if err := writeGroupRows(ctx, tx, "variation_muscle_groups", "variation_id", userID, v.ID,
-				srcGroups.Primary, srcGroups.Secondary); err != nil {
-				return Exercise{}, err
-			}
+		// Every set keeps counting toward the groups it did: what the new
+		// exercise lacks becomes an extra.
+		if err := writeExtras(ctx, tx, userID, v.ID, v.EffectiveGroupIDs); err != nil {
+			return Exercise{}, err
 		}
 	}
 
@@ -173,7 +157,7 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		return Exercise{}, err
 	}
 	for _, e := range sources {
-		if _, err := addAliasTx(ctx, tx, userID, newID, e.Name); err != nil {
+		if _, err := addAliasTx(ctx, tx, userID, newID, nil, e.Name); err != nil {
 			return Exercise{}, err
 		}
 	}
@@ -181,28 +165,4 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		return Exercise{}, err
 	}
 	return GetExercise(ctx, db, userID, newID)
-}
-
-// joinNotes puts a source exercise's how-to notes before a variation's own.
-func joinNotes(exercise, variation *string) *string {
-	switch {
-	case exercise == nil:
-		return variation
-	case variation == nil:
-		return exercise
-	}
-	s := *exercise + "\n" + *variation
-	return &s
-}
-
-func sameGroups(a, b GroupChoice) bool {
-	if a.Primary != b.Primary || len(a.Secondary) != len(b.Secondary) {
-		return false
-	}
-	for _, g := range a.Secondary {
-		if !slices.Contains(b.Secondary, g) {
-			return false
-		}
-	}
-	return true
 }

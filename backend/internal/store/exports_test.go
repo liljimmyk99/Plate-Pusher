@@ -78,7 +78,7 @@ func TestCSVExportImportsBackToTheSameSets(t *testing.T) {
 	resFor := func(g map[string]int64) []ImportResolution {
 		var rs []ImportResolution
 		for _, n := range names {
-			rs = append(rs, ImportResolution{Name: n, Action: ResolveNew, MuscleGroupID: ptr(g["Chest"])})
+			rs = append(rs, ImportResolution{Name: n, Action: ResolveNew, MuscleGroupIDs: []int64{g["Chest"]}})
 		}
 		return rs
 	}
@@ -156,7 +156,7 @@ func TestCSVExportDateRangeAndScope(t *testing.T) {
 	rec := upload(t, h, a, roundTripFile)
 	var rs []ImportResolution
 	for _, n := range []string{"Row", "Squat", "Fly", "Pull Up", "Assisted Dip", "Curl", "Plank", "Hammer Curl", "Pushdown", "Cable Fly"} {
-		rs = append(rs, ImportResolution{Name: n, Action: ResolveNew, MuscleGroupID: ptr(g["Chest"])})
+		rs = append(rs, ImportResolution{Name: n, Action: ResolveNew, MuscleGroupIDs: []int64{g["Chest"]}})
 	}
 	if _, err := CommitImport(ctx, h.db, a, rec.ID, ImportCommit{Resolutions: rs}); err != nil {
 		t.Fatal(err)

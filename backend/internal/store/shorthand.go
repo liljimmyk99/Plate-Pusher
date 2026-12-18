@@ -52,7 +52,7 @@ func ExpandShorthand(ctx context.Context, db *sql.DB, userID, workoutID, entryID
 		return Entry{}, false, conflict("entry_skipped", "This entry was skipped. Unskip it to log sets.")
 	}
 	var tracking, load string
-	if err := tx.QueryRowContext(ctx, `SELECT e.tracking, e.load FROM variants v JOIN exercises e ON e.id = v.exercise_id WHERE v.id = ?`,
+	if err := tx.QueryRowContext(ctx, `SELECT va.tracking, va.load FROM variants v JOIN variations va ON va.id = v.variation_id WHERE v.id = ?`,
 		*ref.variantID).Scan(&tracking, &load); err != nil {
 		return Entry{}, false, err
 	}

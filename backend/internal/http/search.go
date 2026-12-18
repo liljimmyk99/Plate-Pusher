@@ -5,8 +5,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/oapi-codegen/nullable"
-
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
@@ -49,9 +47,8 @@ func toSearchResults(r store.SearchResults) api.SearchResults {
 	for i, e := range r.Exercises {
 		vs := make([]api.SearchVariation, len(e.MatchedVariations))
 		for j, v := range e.MatchedVariations {
-			display, shown := nameFields(e.Name, v.Name) // shortcut: M7 shim, replaced by #225
-			vs[j] = api.SearchVariation{Id: fmtID(v.ID), Name: nullable.NewNullableWithValue(v.Name), DisplayName: display,
-				ExerciseName: e.Name, ShownVariationName: shown, Archived: v.Archived}
+			vs[j] = api.SearchVariation{Id: fmtID(v.ID), Name: nullableOf(v.Name), DisplayName: v.DisplayName,
+				ExerciseName: v.ExerciseName, ShownVariationName: nullableOf(v.ShownName), Archived: v.Archived}
 		}
 		out.Exercises[i] = api.SearchExercise{Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived, MatchedVariations: vs}
 	}

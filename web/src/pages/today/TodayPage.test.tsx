@@ -92,7 +92,7 @@ describe("Today", () => {
   it("shows the workout in progress with Resume, and blocks starting another", async () => {
     const current = workout({
       routine_name: "Push",
-      entries: [isoEntry("e1", v, { sets: [loggedSet("v1", [[1, 1]]), loggedSet("v1", [[1, 1]])] }), isoEntry("e2", { ...v, exercise_name: "Lunge" })],
+      entries: [isoEntry("e1", v, { sets: [loggedSet("v1", [[1, 1]]), loggedSet("v1", [[1, 1]])] }), isoEntry("e2", { ...v, exercise_name: "Lunge", display_name: "Lunge" })],
     });
     render([routine({ id: "a", name: "Legs A" })], { current });
     const card = await screen.findByRole("region", { name: "Workout in progress" });

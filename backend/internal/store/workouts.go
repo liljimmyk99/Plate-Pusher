@@ -55,9 +55,10 @@ type Entry struct {
 
 // EntryPrompt is a target prompt for one of an entry's variants.
 type EntryPrompt struct {
-	VariantID     int64
-	ExerciseName  string
-	VariationName string
+	VariantID    int64
+	ExerciseName string
+	DisplayName  string
+	ShownName    *string
 	domain.Prompt
 }
 
@@ -93,7 +94,7 @@ func entryPrompts(e Entry) []EntryPrompt {
 			plan.Steps = append(plan.Steps, st.Weight)
 		}
 		if p := domain.TargetPrompt(plan, sets); p != nil {
-			out = append(out, EntryPrompt{VariantID: v.ID, ExerciseName: v.ExerciseName, VariationName: v.VariationName, Prompt: *p})
+			out = append(out, EntryPrompt{VariantID: v.ID, ExerciseName: v.ExerciseName, DisplayName: v.DisplayName, ShownName: v.ShownName, Prompt: *p})
 		}
 	}
 	return out

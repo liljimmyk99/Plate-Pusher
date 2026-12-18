@@ -23,7 +23,8 @@ type Variant struct {
 	Tracking      string
 	Load          string
 	VariationID   int64
-	VariationName string
+	DisplayName   string  // its variation's (displayNameSQL)
+	ShownName     *string // its variation's name when shown
 	SupersetID    *int64
 	Style         string
 	Sets          int64
@@ -59,7 +60,7 @@ func schemeErr(e *domain.SchemeError) error {
 	return badRequest(e.Code, "Invalid "+e.Field+": "+e.Issue+".")
 }
 
-const variantSelect = `SELECT v.id, v.exercise_id, e.name, e.tracking, e.load, v.variation_id, va.name, v.superset_id,
+var variantSelect = `SELECT v.id, v.exercise_id, e.name, va.tracking, va.load, v.variation_id, ` + displayNameSQL("e", "va") + `, ` + shownNameSQL("va") + `, v.superset_id,
        v.style, v.sets, v.reps, v.target_weight, v.target_seconds, v.to_failure, v.scheme_key, v.archived,
        (SELECT max(w.date) FROM logged_sets s JOIN workout_entries we ON we.id = s.entry_id
           JOIN workouts w ON w.id = we.workout_id WHERE s.variant_id = v.id AND w.finished_at IS NOT NULL)
@@ -81,14 +82,14 @@ func loadVariants(ctx context.Context, q queryer, userID int64, where string, ar
 	for rows.Next() {
 		var v Variant
 		var ss, reps, tw, tsec sql.NullInt64
-		var last sql.NullString
-		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.ExerciseName, &v.Tracking, &v.Load, &v.VariationID, &v.VariationName,
+		var last, shown sql.NullString
+		if err := rows.Scan(&v.ID, &v.ExerciseID, &v.ExerciseName, &v.Tracking, &v.Load, &v.VariationID, &v.DisplayName, &shown,
 			&ss, &v.Style, &v.Sets, &reps, &tw, &tsec, &v.ToFailure, &v.SchemeKey, &v.Archived, &last); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		v.SupersetID, v.Reps, v.TargetWeight, v.TargetSeconds = nullInt(ss), nullInt(reps), nullInt(tw), nullInt(tsec)
-		v.LastDone = nullStr(last)
+		v.LastDone, v.ShownName = nullStr(last), nullStr(shown)
 		v.Steps = []domain.Step{}
 		v.UsedBy = []RoutineRef{}
 		idx[v.ID] = len(out)
@@ -192,8 +193,7 @@ func getOrCreateVariant(ctx context.Context, tx *sql.Tx, userID int64, spec Vari
 	var exerciseID int64
 	var tracking string
 	err = tx.QueryRowContext(ctx,
-		`SELECT va.exercise_id, e.tracking FROM variations va JOIN exercises e ON e.id = va.exercise_id
-		  WHERE va.id = ? AND va.user_id = ?`, spec.VariationID, userID).Scan(&exerciseID, &tracking)
+		`SELECT va.exercise_id, va.tracking FROM variations va WHERE va.id = ? AND va.user_id = ?`, spec.VariationID, userID).Scan(&exerciseID, &tracking)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, invalid("variation_id", "is not one of your variations")
 	}

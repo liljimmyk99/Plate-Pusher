@@ -1,7 +1,8 @@
 /**
  * Share files (use case 21): the readable "copy text" ending in one
- * `pp-share:v1:` line (gzip + base64url of the share JSON, no dependency),
- * and reading one back. The readable lines are for people only; the import
+ * `pp-share:v<version>:` line (gzip + base64url of the share JSON, no
+ * dependency), and reading one back: version 2 (tracking, load and notes per
+ * variation) and version 1 (those on the exercise). The readable lines are for people only; the import
  * reads the last line, never them.
  */
 import type { Schemas } from "@/api";
@@ -15,7 +16,7 @@ type ShareVariant = Schemas["ShareVariant"];
 type ShareSegment = Schemas["ShareSegment"];
 
 export const SHARE_PREFIX = "pp-share:";
-export const SHARE_VERSION = 1;
+export const SHARE_VERSION = 2;
 /** Decoding stops after this many bytes of JSON. */
 export const MAX_SHARE_BYTES = 1024 * 1024;
 
@@ -78,7 +79,7 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-/** `pp-share:v1:` + base64url(gzip(JSON)). */
+/** `pp-share:v<version>:` + base64url(gzip(JSON)). */
 export async function encodeShareLine(share: ShareFile): Promise<string> {
   const gz = await pipe(new TextEncoder().encode(JSON.stringify(share)), new CompressionStream("gzip"), Infinity);
   return `${SHARE_PREFIX}v${share.version}:${toBase64Url(gz)}`;
@@ -92,7 +93,7 @@ function asShare(json: unknown): ShareFile {
   return s as ShareFile;
 }
 
-/** Reads a share line (`pp-share:v1:…`). Throws a ShareError. */
+/** Reads a share line (`pp-share:v1:…` or `v2`). Throws a ShareError. */
 export async function decodeShareLine(line: string): Promise<ShareFile> {
   const m = /^pp-share:v(\d+):(\S*)$/.exec(line.trim());
   if (!m) throw new ShareError("cut_off");
@@ -149,17 +150,31 @@ export function slug(text: string): string {
 
 export const shareFileName = (s: ShareFile) => `plate-pusher-${s.kind}-${slug(shareTitle(s))}.json`;
 
-type Found = { ex: ShareExercise; vn: Schemas["ShareVariation"]; variation: string; v: ShareVariant };
+type Found = { ex: ShareExercise; vn: Schemas["ShareVariation"]; variation: string | null; v: ShareVariant };
 
-// shortcut: M7 shim, replaced by #232: tracking and load from the variation
-// (version 2) or the exercise (version 1); an unnamed variation reads "Standard".
+/** Tracking and load live on the variation (version 2) or the exercise (version 1). */
 const trackingOf = (f: Pick<Found, "ex" | "vn">) => f.vn.tracking ?? f.ex.tracking ?? "weight_reps";
 const loadOf = (f: Pick<Found, "ex" | "vn">) => f.vn.load ?? f.ex.load ?? "weighted";
 
 function index(s: ShareFile): Map<string, Found> {
   const map = new Map<string, Found>();
-  for (const ex of s.exercises) for (const vn of ex.variations) for (const v of vn.variants) map.set(v.ref, { ex, vn, variation: vn.name ?? "Standard", v });
+  for (const ex of s.exercises) for (const vn of ex.variations) for (const v of vn.variants) map.set(v.ref, { ex, vn, variation: shareVariationName(s, ex, vn), v });
   return map;
+}
+
+/**
+ * A file variation's name: null when unnamed, as is a version 1 file's only
+ * variation named "Standard" (the server reads it that way too).
+ */
+export function shareVariationName(s: Pick<ShareFile, "version">, ex: ShareExercise, vn: Schemas["ShareVariation"]): string | null {
+  if (vn.name === null) return null;
+  return s.version === 1 && ex.variations.length === 1 && vn.name.toLowerCase() === "standard" ? null : vn.name;
+}
+
+/** The variant with this ref, its variation's shown name and its tracking. */
+export function shareVariant(s: ShareFile, ref: string) {
+  const f = index(s).get(ref);
+  return f && { ...f, tracking: trackingOf(f) };
 }
 
 /** The scheme (and target load when weights are shared), as the routine editor writes it. */
@@ -179,7 +194,7 @@ function labelOf(f: Found, weights: boolean): string {
   return weights ? variantLabel(full) : schemeLabel(full);
 }
 
-const nameOf = (f: Found) => (f.variation.toLowerCase() === "standard" ? f.ex.name : `${f.ex.name} · ${f.variation}`);
+const nameOf = (f: Found) => (f.variation === null ? f.ex.name : `${f.ex.name} · ${f.variation}`);
 
 function segmentText(g: ShareSegment, load: LoadType, weights: boolean): string {
   const n = g.reps != null ? String(g.reps) : g.seconds != null ? formatDuration(g.seconds) : "";
@@ -221,7 +236,8 @@ export function shareLines(s: ShareFile): string[] {
     const ex = s.exercises[0];
     for (const vn of ex?.variations ?? []) {
       count += vn.variants.length;
-      for (const v of vn.variants) body.push(`- ${vn.name ?? "Standard"}: ${labelOf({ ex, vn, variation: vn.name ?? "Standard", v }, weights)}`);
+      const variation = shareVariationName(s, ex, vn);
+      for (const v of vn.variants) body.push(`- ${variation ?? ex.name}: ${labelOf({ ex, vn, variation, v }, weights)}`);
     }
   } else if (s.workout) {
     count = s.workout.entries.length;

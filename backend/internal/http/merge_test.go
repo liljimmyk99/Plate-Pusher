@@ -11,10 +11,9 @@ func TestMergeExercisesAPI(t *testing.T) {
 	var groups api.MuscleGroupList
 	a.jsonCall("GET", "/v1/muscle-groups", tokMember, nil, 200, &groups)
 	arms, back := groups.Items[4].Id, groups.Items[2].Id
-	var curl, hammer, plank api.Exercise
+	var curl, hammer api.Exercise
 	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Curl", "muscle_group_ids": []string{arms}, "first_variation": map[string]any{}}, 201, &curl)
 	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Hammer Curl", "muscle_group_ids": []string{back}, "first_variation": map[string]any{"notes": "Thumbs up"}}, 201, &hammer)
-	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Plank", "muscle_group_ids": []string{arms}, "first_variation": map[string]any{"tracking": "duration"}}, 201, &plank)
 
 	body := func(sources ...api.Exercise) map[string]any {
 		ids, vs := []string{}, []map[string]string{}
@@ -24,7 +23,6 @@ func TestMergeExercisesAPI(t *testing.T) {
 		}
 		return map[string]any{"name": "Curls", "muscle_group_ids": []string{arms}, "sources": ids, "variations": vs}
 	}
-	wantError(t, a.call("POST", "/v1/exercises/merge", tokMember, jsonOf(t, body(curl, plank))), 409, "merge_tracking_mismatch") // shortcut: M7 shim, replaced by #227 (no tracking refusal)
 	wantError(t, a.call("POST", "/v1/exercises/merge", tokAdmin, jsonOf(t, body(curl, hammer))), 404, api.ErrorErrorCodeNotFound)
 	bad := body(curl, hammer)
 	bad["variations"] = bad["variations"].([]map[string]string)[:1]

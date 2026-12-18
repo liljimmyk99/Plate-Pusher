@@ -1,10 +1,10 @@
 /**
  * M3 gate: the exercise page's trends (use case 16). Every variant listed and
  * grouped (by variation, drop, in supersets) with its own trend; the overview
- * across variants; a variant's progression with its target as a step line;
+ * across variations with est. 1RM and PRs per variation; a variant's progression with its target as a step line;
  * comparing two variants; the phone's separate variant view.
  */
-import { expect, test } from "../support/fixtures";
+import { expect, openVariationRow, test } from "../support/fixtures";
 import { drop, makeExercise, makeRoutine, makeSuperset, makeVariant, makeVariation, straight } from "../support/library";
 import { Api } from "../support/stack";
 import { addDays, browserToday, finishWorkout, logSet, loggedWorkout, reps, startWorkout } from "../support/workouts";
@@ -13,7 +13,7 @@ async function arrange(api: Api, today: string) {
   const curl = await makeExercise(api, "Curl", "Arms");
   const push = await makeExercise(api, "Pushdown", "Arms");
   const std = curl.variations[0].id;
-  const inc = (await makeVariation(api, curl.id, "Incline")).id;
+  const inc = (await makeVariation(api, curl.id, "Incline", "Standard")).id;
   const v310 = await makeVariant(api, std, straight(3, 10, 25));
   const v312 = await makeVariant(api, std, straight(3, 12, 20));
   const vDrop = await makeVariant(api, inc, drop([10, 30], [8, 20]));
@@ -46,19 +46,22 @@ test("every variant grouped with its own trend, the overview, a variant's progre
   const { curl, v310 } = await arrange(api, today);
 
   await page.goto(`/exercises/${curl.id}`);
-  // Overview across every variant: one estimated 1RM per workout (five workouts).
-  const overview = page.getByRole("region", { name: "Overview" });
-  await expect(overview.getByRole("table", { name: "Curl: best estimated 1RM per workout" }).getByRole("row")).toHaveCount(6);
-  await expect(overview.getByRole("group", { name: "Best est. 1RM" })).toContainText("46.66"); // 35 × 10: 3500 × 40 / 30
-  await expect(overview.getByRole("list", { name: "Curl PRs" })).toBeVisible();
+  // The overview covers every variation, with no est. 1RM: that is per variation, in each row.
+  const overview = page.getByRole("region", { name: "This week · all variations" });
+  await expect(overview.getByRole("group", { name: "Reps" })).toBeVisible();
+  await expect(overview).not.toContainText("1RM per workout");
 
-  // Grouped by variation, each variant with its own best and trend.
+  // Grouped by variation, each with its own est. 1RM and PRs, and each variant with its own best and trend.
+  // Standard, done most recently, starts open.
   const standard = page.getByRole("group", { name: "Variation Standard" });
+  await expect(standard.locator("button[aria-expanded]").first()).toHaveAttribute("aria-expanded", "true");
+  await expect(standard.locator("button[aria-expanded]").first()).toContainText("46.66"); // 35 × 10: 3500 × 40 / 30
+  await expect(standard.getByRole("list", { name: "Standard PRs" })).toBeVisible();
   const c310 = standard.getByRole("article", { name: "Standard 3 × 10" });
   await expect(c310).toContainText("Best 35 · est. 1RM 46.66");
   await expect(c310.getByRole("img", { name: "Working weight: 25 to 35 over the last 3 workouts" })).toBeVisible();
   await expect(standard.getByRole("article", { name: "Standard 3 × 12" })).toContainText("Best 22.5");
-  const dropCard = page.getByRole("group", { name: "Variation Incline" }).getByRole("article", { name: "Incline 10 → 8" });
+  const dropCard = (await openVariationRow(page, "Incline")).getByRole("article", { name: "Incline 10 → 8" });
   await expect(dropCard.getByRole("img", { name: "Working weight: 30 to 35 over the last 3 workouts" })).toBeVisible();
   const inSuperset = page.getByRole("article", { name: "Standard 1 × 12" }).filter({ hasText: "with Pushdown" });
   await expect(inSuperset.getByRole("img", { name: "Working weight: 20, one workout" })).toBeVisible();
@@ -86,6 +89,7 @@ test("every variant grouped with its own trend, the overview, a variant's progre
 
   // A drop variant: one line per step.
   await page.goto(`/exercises/${curl.id}`);
+  await openVariationRow(page, "Incline");
   await dropCard.getByRole("link", { name: "Progression of Incline 10 → 8" }).click();
   const dropTable = page.getByRole("table", { name: "Curl · Incline 10 → 8: progression" });
   await expect(dropTable.getByRole("columnheader")).toHaveText(["Date", "Step 1", "Step 2", "Target (step 1)", "Est. 1RM"]);
@@ -100,9 +104,9 @@ test("on a phone a variant opens as its own view with a way back @phone", async 
   await page.goto(`/exercises/${curl.id}/variants/${v310.id}`);
   const detail = page.getByRole("region", { name: "Curl · Standard 3 × 10" });
   await expect(detail.getByRole("img", { name: "Curl · Standard 3 × 10: progression" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Variants" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Variations", exact: true })).toBeHidden();
   await detail.getByRole("link", { name: "Close variant" }).click();
-  await expect(page.getByRole("heading", { name: "Variants" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Variations", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Curl · Standard 3 × 10" })).toHaveCount(0);
   await api.dispose();
 });
