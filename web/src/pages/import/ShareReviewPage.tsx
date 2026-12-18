@@ -8,6 +8,7 @@ import {
   usePreviewShare,
   useRoutineGroups,
   type ImportName,
+  type ImportResolution,
   type ShareFile,
   type ShareImportRequest,
   type ShareReview,
@@ -21,13 +22,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { parsePounds } from "@/lib/weight";
-import { shareLines } from "@/lib/share";
+import { shareLines, shareVariant, shareVariationName } from "@/lib/share";
 import { toast } from "@/lib/toast";
 import { Page } from "../Page";
 import { GroupSelect } from "../routines/GroupSelect";
 import { buildResolutions, pendingNames, type Choice, type Choices } from "./choices";
 import { NewChoice, SimilarChoice, Warnings } from "./ImportReviewPage";
-import { variationName } from "@/lib/m7shim";
 
 type Answer = { kind: "create" } | { kind: "group"; id: string };
 
@@ -85,6 +85,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const routineGroups = useRoutineGroups();
   const [choices, setChoices] = useState<Choices>({});
   const [varMap, setVarMap] = useState<Record<string, string>>({}); // "exercise|variation" -> variation id
+  const [existingNames, setExistingNames] = useState<Record<string, string>>({}); // exercise name in the file -> name for its unnamed variation
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [targets, setTargets] = useState<Record<string, string[]>>({});
   const [name, setName] = useState<string | null>(null);
@@ -107,15 +108,19 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const needTargets = !share.includes_weights;
   const targetRows = review.variants.filter((v) => {
     if (!needTargets || v.status !== "new") return false;
-    return share.exercises.find((e) => e.name === v.exercise)?.tracking === "weight_reps";
+    return shareVariant(share, v.ref)?.tracking === "weight_reps";
   });
   const targetsFor = (ref: string, count: number): number[] | null => {
     const fields = targets[ref] ?? [];
     const out = Array.from({ length: count }, (_, i) => parsePounds(fields[i] ?? ""));
     return out.every((w) => w !== null) ? (out as number[]) : null;
   };
-  const stepCount = (ref: string) => share.exercises.flatMap((e) => e.variations.flatMap((vn) => vn.variants)).find((x) => x.ref === ref)?.steps.length || 1;
+  const stepCount = (ref: string) => shareVariant(share, ref)?.v.steps.length || 1;
   const targetsPending = targetRows.filter((v) => !targetsFor(v.ref, stepCount(v.ref)));
+
+  const allExercises = useMemo(() => review.names.flatMap((n) => (n.exercise ? [n.exercise] : n.similar)), [review.names]);
+  const naming = namingNeeded(share, review.names, choices, allExercises, varMap);
+  const namesPending = naming.filter((x) => !existingNames[x.ex]?.trim());
 
   const reason = isWorkout && !saveWorkout
     ? "A shared workout is only a preview. Choose Save as routine to keep it."
@@ -123,6 +128,8 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
       ? `${pending.length} exercise name${pending.length === 1 ? "" : "s"} still to answer.`
       : groupsPending.length > 0
         ? `Choose a muscle group for ${groupsPending.map((g) => g.name).join(", ")}.`
+        : namesPending.length > 0
+          ? `Name the variation ${namesPending.map((x) => x.target).join(", ")} already has.`
         : targetsPending.length > 0
           ? `Enter a target load for ${targetsPending.length} new variant${targetsPending.length === 1 ? "" : "s"}.`
           : withRoutine && routineName === ""
@@ -139,10 +146,10 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   function submit() {
     const body: ShareImportRequest = {
       share,
-      resolutions: buildResolutions(review.names, choices),
+      resolutions: withExistingNames(buildResolutions(review.names, choices), naming, existingNames),
       variation_map: Object.entries(varMap).map(([k, id]) => {
         const [exercise, variation] = k.split("|");
-        return { exercise, variation, variation_id: id };
+        return { exercise, variation: variation || null, variation_id: id };
       }),
       groups: unmatched.map((g) => {
         const a = answers[g.name]!;
@@ -150,8 +157,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
       }),
       targets: targetRows.map((v) => {
         const ws = targetsFor(v.ref, stepCount(v.ref))!;
-        const ex = share.exercises.find((e) => e.name === v.exercise)!;
-        const isDrop = ex.variations.flatMap((vn) => vn.variants).find((x) => x.ref === v.ref)?.style === "drop";
+        const isDrop = shareVariant(share, v.ref)?.v.style === "drop";
         return isDrop ? { ref: v.ref, step_weights: ws } : { ref: v.ref, target_weight: ws[0] };
       }),
     };
@@ -179,8 +185,6 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
           : err
             ? errorMessage(err)
             : "";
-
-  const allExercises = useMemo(() => review.names.flatMap((n) => (n.exercise ? [n.exercise] : n.similar)), [review.names]);
 
   return (
     <Page title={review.name} eyebrow={isWorkout ? "Shared workout · not in your history" : `${KIND_LABEL[review.kind]} · review`}>
@@ -247,7 +251,17 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
             </SectionCard>
           )}
 
-          <VariationMapping share={share} names={review.names} choices={choices} all={allExercises} value={varMap} onChange={setVarMap} />
+          <VariationMapping
+            share={share}
+            names={review.names}
+            choices={choices}
+            all={allExercises}
+            value={varMap}
+            onChange={setVarMap}
+            naming={naming}
+            existingNames={existingNames}
+            onExistingName={(ex, v) => setExistingNames({ ...existingNames, [ex]: v })}
+          />
 
           {unmatched.length > 0 && (
             <SectionCard title="Muscle groups" description="These groups aren't in your list. Pick one of yours, or create it.">
@@ -287,7 +301,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
                   .filter((v) => v.status === "existing")
                   .map((v) => (
                     <li key={v.ref} className="text-sm">
-                      {`You have ${v.variation} ${v.label}${v.own_target ? ` ${v.own_target}` : ""}. Your target stays.`}
+                      {`You have ${variantName(v)} ${v.label}${v.own_target ? ` ${v.own_target}` : ""}. Your target stays.`}
                     </li>
                   ))}
               </ul>
@@ -300,9 +314,9 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
                 {targetRows.map((v) => {
                   const n = stepCount(v.ref);
                   return (
-                    <li key={v.ref} aria-label={`${v.exercise} ${v.variation}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
+                    <li key={v.ref} aria-label={variantName(v)} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
                       <span className="min-w-0 flex-1">
-                        <span className="font-medium">{`${v.exercise} · ${v.variation}`}</span>
+                        <span className="font-medium">{variantName(v)}</span>
                         <span className="text-meta text-muted-foreground tabular-nums">{` ${v.label}`}</span>
                       </span>
                       {Array.from({ length: n }, (_, i) => (
@@ -361,6 +375,56 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
 
 const AUTO = "__auto__";
 
+/** "Exercise · Variation", or the exercise alone for an unnamed variation. */
+const variantName = (v: { exercise: string; variation: string | null }) => (v.variation ? `${v.exercise} · ${v.variation}` : v.exercise);
+
+type Target = NonNullable<ReturnType<typeof resolved>>;
+type MapRow = { key: string; ex: string; vn: string | null; own: Target["variations"]; target: Target };
+
+/** Each file variation of an exercise that resolves to one of yours, keyed "exercise|variation" ("" when unnamed). */
+function mapRows(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2]): MapRow[] {
+  return share.exercises.flatMap((ex) => {
+    const n = names.find((x) => x.name === ex.name);
+    const target = n ? resolved(n, choices[n.name], all) : null;
+    if (!target) return [];
+    const own = target.variations.filter((v) => !v.archived);
+    return ex.variations.map((vn) => {
+      const name = shareVariationName(share, ex, vn);
+      return { key: `${ex.name}|${name ?? ""}`, ex: ex.name, vn: name, own, target };
+    });
+  });
+}
+
+/** Your variation with the file variation's name (ignoring case); an unnamed file variation lands on the matched or first one. */
+const sameAs = (r: MapRow): MapRow["own"][number] | undefined =>
+  r.vn === null ? ((("variation" in r.target ? r.target.variation : null) as MapRow["own"][number] | null) ?? r.own[0]) : r.own.find((v) => v.name?.toLowerCase() === r.vn!.toLowerCase());
+
+/**
+ * Exercises of yours whose only variation is unnamed, where the share creates
+ * a second (named) one: that one has to be named too.
+ */
+function namingNeeded(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2], map: Record<string, string>) {
+  const out: { ex: string; target: string }[] = [];
+  for (const r of mapRows(share, names, choices, all)) {
+    const creates = r.vn !== null && !map[r.key] && !sameAs(r);
+    if (creates && r.target.variations.some((v) => v.name === null) && !out.some((x) => x.ex === r.ex)) out.push({ ex: r.ex, target: r.target.name });
+  }
+  return out;
+}
+
+/** Adds `existing_variation_name` to each such exercise's `same` resolution (adding one for an exact or alias match). */
+function withExistingNames(resolutions: ImportResolution[], naming: { ex: string }[], names: Record<string, string>): ImportResolution[] {
+  const out = [...resolutions];
+  for (const { ex } of naming) {
+    const existing = names[ex]?.trim();
+    if (!existing) continue;
+    const i = out.findIndex((r) => r.name === ex);
+    if (i >= 0) out[i] = { ...out[i], existing_variation_name: existing };
+    else out.push({ name: ex, action: "same", existing_variation_name: existing });
+  }
+  return out;
+}
+
 /** A matched exercise uses the variation with the same name, else creates it; a row can pick another one. */
 function VariationMapping({
   share,
@@ -369,6 +433,9 @@ function VariationMapping({
   all,
   value,
   onChange,
+  naming,
+  existingNames,
+  onExistingName,
 }: {
   share: ShareFile;
   names: ImportName[];
@@ -376,24 +443,23 @@ function VariationMapping({
   all: Parameters<typeof resolved>[2];
   value: Record<string, string>;
   onChange: (v: Record<string, string>) => void;
+  naming: { ex: string; target: string }[];
+  existingNames: Record<string, string>;
+  onExistingName: (exercise: string, name: string) => void;
 }) {
-  const rows = share.exercises.flatMap((ex) => {
-    const n = names.find((x) => x.name === ex.name);
-    const target = n ? resolved(n, choices[n.name], all) : null;
-    if (!target) return [];
-    const own = target.variations.filter((v) => !v.archived);
-    // shortcut: M7 shim, replaced by #232 (unnamed variations read "Standard").
-    return ex.variations.map((vn) => ({ key: `${ex.name}|${vn.name ?? "Standard"}`, ex: ex.name, vn: vn.name ?? "Standard", own, target: target.name }));
-  });
+  const rows = mapRows(share, names, choices, all);
   if (rows.length === 0) return null;
+  const text = (v: Target["variations"][number]) => v.shown_variation_name ?? v.display_name;
   return (
     <SectionCard title="Variations" description="A variation with the same name is used, or created. Change a row to use one of yours instead.">
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map((r) => {
-          const same = r.own.find((v) => variationName(v).toLowerCase() === r.vn.toLowerCase());
+          const same = sameAs(r);
+          const label = r.vn === null ? r.ex : `${r.ex} · ${r.vn}`;
+          const nameIt = naming.some((x) => x.ex === r.ex) && r.vn !== null && !same && !value[r.key] && rows.find((x) => x.ex === r.ex && x.vn !== null && !sameAs(x) && !value[x.key]) === r;
           return (
-            <li key={r.key} aria-label={`${r.ex} ${r.vn}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
-              <span className="min-w-0 flex-1 font-medium">{`${r.ex} · ${r.vn}`}</span>
+            <li key={r.key} aria-label={label} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
+              <span className="min-w-0 flex-1 font-medium">{label}</span>
               <Select
                 value={value[r.key] ?? AUTO}
                 onValueChange={(v) => {
@@ -403,19 +469,29 @@ function VariationMapping({
                   onChange(next);
                 }}
               >
-                <SelectTrigger aria-label={`Variation for ${r.ex} ${r.vn}`} className="w-56">
+                <SelectTrigger aria-label={`Variation for ${label}`} className="w-56">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={AUTO}>{same ? `Your ${same.name}` : "New variation"}</SelectItem>
+                  <SelectItem value={AUTO}>{same ? `Your ${text(same)}` : "New variation"}</SelectItem>
                   {r.own.filter((v) => v !== same).map((v) => (
                     <SelectItem key={v.id} value={v.id}>
-                      {`Your ${v.name}`}
+                      {`Your ${text(v)}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {!same && !value[r.key] && <Badge variant="planned">New</Badge>}
+              {nameIt && (
+                <Input
+                  aria-label={`Name for ${r.target.name}'s current variation`}
+                  placeholder={`Your ${r.target.name} has no variation name yet`}
+                  maxLength={80}
+                  className="w-64"
+                  value={existingNames[r.ex] ?? ""}
+                  onChange={(e) => onExistingName(r.ex, e.target.value)}
+                />
+              )}
             </li>
           );
         })}
@@ -423,4 +499,3 @@ function VariationMapping({
     </SectionCard>
   );
 }
-

@@ -26,7 +26,6 @@ import { schemeLabel } from "@/lib/scheme";
 import { formatDuration, formatPounds, formatWeight } from "@/lib/weight";
 import { Page } from "../Page";
 import { SectionLabel } from "@/components/SectionLabel";
-import { exLoad, exTracking, pageE1rm, pageVariants, variationLabel } from "@/lib/m7shim";
 
 /** How many weeks the charts cover, ending with this one. */
 const WEEKS = 12;
@@ -68,11 +67,24 @@ function Tiles({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
   );
 }
 
-/** Muscle groups this week: volume by primary group, and each group's streak. */
+/**
+ * This week: the total volume (each set once) first, then volume by muscle
+ * group, where a set counts in full toward every group of its variation, so
+ * the bars overlap; then each group's weekly streak.
+ */
 function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
-  const groups = weekly.weeks.at(-1)?.muscle_groups ?? [];
+  const week = weekly.weeks.at(-1);
+  const groups = week?.muscle_groups ?? [];
   return (
-    <SectionCard title="Muscle groups" description="This week's volume by primary muscle group, and weekly streaks">
+    <SectionCard title="This week">
+      <p className="m-0 flex flex-wrap items-baseline gap-x-2.5">
+        <span className="font-heading text-2xl font-semibold tabular-nums">{formatVolume(week?.volume ?? 0)}</span>
+        <span className="text-sm text-muted-foreground">total volume, each set counted once</span>
+      </p>
+      <div className="mt-4 flex flex-col gap-0.5 border-t pt-3">
+        <h3 className="m-0 text-sm font-semibold">Volume by muscle group</h3>
+        <p className="m-0 text-meta text-muted-foreground">A set can count toward several groups, so these overlap.</p>
+      </div>
       <BarChart
         horizontal
         title="Volume by muscle group this week"
@@ -109,18 +121,22 @@ function loadChartPref(): { exerciseId?: string; mode: Mode } {
 }
 
 /**
- * Progression of one exercise: its best estimated 1RM per workout across
- * every variant, or one variant's working weight with its target as a step
- * line. The last choice is remembered on this device.
+ * Progression of one variation: its best estimated 1RM per workout across its
+ * variants (never across variations), or one variant's working weight with
+ * its target as a step line. The last exercise and measure are remembered on
+ * this device.
  */
 function Progression() {
   const exercises = useExercises();
   const [pref, setPref] = useState(loadChartPref);
+  const [variationId, setVariationId] = useState<string | undefined>();
   const [variantId, setVariantId] = useState<string | undefined>();
   const list = exercises.data ?? [];
   const exerciseId = pref.exerciseId && list.some((e) => e.id === pref.exerciseId) ? pref.exerciseId : list[0]?.id;
   const page = useExercisePage(exerciseId);
-  const done = (page.data ? pageVariants(page.data) : []).filter((v) => page.data?.variant_stats.some((s) => s.variant_id === v.id));
+  const rows = (page.data?.variations ?? []).filter((r) => !r.variation.archived || r.last_done);
+  const row = rows.find((r) => r.variation.id === variationId) ?? rows[0];
+  const done = (row?.variants ?? []).filter((v) => page.data?.variant_stats.some((s) => s.variant_id === v.id));
   const chosen = done.find((v) => v.id === variantId) ?? done[0];
   const prog = useVariantProgression(pref.mode === "working" ? chosen?.id : undefined);
   const update = (next: Partial<{ exerciseId: string; mode: Mode }>) => {
@@ -128,13 +144,13 @@ function Progression() {
     setPref(p);
     writePrefs({ [PREF]: p });
   };
-  const exercise = page.data?.exercise;
-  const assisted = !!exercise && exLoad(exercise) === "assisted";
-  const duration = !!exercise && exTracking(exercise) === "duration";
+  const variation = row?.variation;
+  const assisted = variation?.load === "assisted";
+  const duration = variation?.tracking === "duration";
   return (
     <SectionCard
       title="Progression"
-      description="Estimated 1RM compares every variant of an exercise; working weight follows one variant against its target."
+      description="Estimated 1RM compares every variant of a variation; working weight follows one variant against its target."
       action={
         exerciseId && (
           <Link to={`/exercises/${exerciseId}`} className="inline-flex items-center gap-1 text-sm text-info">
@@ -154,7 +170,7 @@ function Progression() {
               <label htmlFor="progression-exercise" className="text-sm font-semibold">
                 Exercise
               </label>
-              <Select value={exerciseId} onValueChange={(id) => { setVariantId(undefined); update({ exerciseId: id }); }}>
+              <Select value={exerciseId} onValueChange={(id) => { setVariationId(undefined); setVariantId(undefined); update({ exerciseId: id }); }}>
                 <SelectTrigger id="progression-exercise" className="w-56">
                   <SelectValue />
                 </SelectTrigger>
@@ -167,6 +183,25 @@ function Progression() {
                 </SelectContent>
               </Select>
             </div>
+            {rows.length > 1 && (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="progression-variation" className="text-sm font-semibold">
+                  Variation
+                </label>
+                <Select value={row?.variation.id} onValueChange={(id) => { setVariationId(id); setVariantId(undefined); }}>
+                  <SelectTrigger id="progression-variation" className="w-56">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rows.map((r) => (
+                      <SelectItem key={r.variation.id} value={r.variation.id}>
+                        {r.variation.shown_variation_name ?? r.variation.display_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <Segmented
               label="Measure"
               value={pref.mode}
@@ -188,7 +223,7 @@ function Progression() {
                   <SelectContent>
                     {done.map((v) => (
                       <SelectItem key={v.id} value={v.id}>
-                        {`${variationLabel(v)} · ${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`}
+                        {`${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -198,24 +233,24 @@ function Progression() {
           </div>
           {page.isError ? (
             <LoadError message={errorMessage(page.error)} onRetry={() => void page.refetch()} />
-          ) : !page.data ? (
+          ) : !page.data || !variation ? (
             <LoadingSection label="progression" />
           ) : pref.mode === "e1rm" ? (
             <LineChart
-              title={`${exercise?.name}: best estimated 1RM per workout`}
-              labels={pageE1rm(page.data).map((p) => p.date)}
-              series={[{ key: "e1rm", label: "Est. 1RM", color: 2, values: pageE1rm(page.data).map((p) => p.e1rm) }]}
+              title={`${variation.display_name}: best estimated 1RM per workout`}
+              labels={row.e1rm_series.map((p) => p.date)}
+              series={[{ key: "e1rm", label: "Est. 1RM", color: 2, values: row.e1rm_series.map((p) => p.e1rm) }]}
               formatValue={formatPounds}
               formatLabel={monthDay}
               note={assisted ? "No estimated 1RM for assisted exercises" : duration ? "No estimated 1RM for timed exercises" : undefined}
             />
           ) : !chosen ? (
-            <p className="m-0 text-muted-foreground">No workouts of this exercise yet</p>
+            <p className="m-0 text-muted-foreground">No workouts of this variation yet</p>
           ) : !prog.data ? (
             prog.isError ? <LoadError message={errorMessage(prog.error)} onRetry={() => void prog.refetch()} /> : <LoadingSection label="progression" />
           ) : (
             <LineChart
-              title={`${exercise?.name} · ${variationLabel(chosen)} ${schemeLabel(chosen)}: ${duration ? "duration" : "working weight"} per workout`}
+              title={`${variation.display_name} ${schemeLabel(chosen)}: ${duration ? "duration" : "working weight"} per workout`}
               labels={prog.data.points.map((p) => p.date)}
               series={[
                 {
@@ -232,7 +267,7 @@ function Progression() {
                   values: prog.data.points.map((p) => (duration ? p.target_seconds : (p.target_weight ?? p.target_steps?.[0])) ?? null),
                 },
               ]}
-              formatValue={(v) => (duration ? formatDuration(v) : formatWeight(v, exercise ? exLoad(exercise) : "weighted"))}
+              formatValue={(v) => (duration ? formatDuration(v) : formatWeight(v, variation.load))}
               formatLabel={monthDay}
               note={prog.data.lower_is_better ? "Lower is better" : undefined}
             />

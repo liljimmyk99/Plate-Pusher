@@ -74,3 +74,24 @@ export function withoutWeights(s: ShareFile): ShareFile {
   }
   return c;
 }
+
+/** The routine share as a version 2 file: groups on the exercise, tracking, load and notes per variation, the only variation unnamed. */
+export function routineShareV2(): ShareFile {
+  const r = routineShare();
+  return {
+    ...r,
+    version: 2,
+    exercises: r.exercises.map(({ name, variations }) => ({
+      name,
+      muscle_groups: ["Chest"],
+      variations: variations.map(({ name: vn, notes, variants }) => ({
+        name: vn === "Standard" ? null : vn,
+        tracking: "weight_reps",
+        load: "weighted",
+        notes,
+        extra_groups: [],
+        variants,
+      })),
+    })),
+  };
+}

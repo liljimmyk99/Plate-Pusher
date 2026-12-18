@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { Schemas } from "@/api";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   ApiError,
@@ -12,9 +13,11 @@ import {
   useMuscleGroups,
   useRoutineGroups,
   useRoutines,
+  type ImportExercise,
   type ImportName,
   type ImportReview,
 } from "@/api";
+import { MuscleGroupPicker } from "@/components/library/MuscleGroupPicker";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
@@ -31,6 +34,8 @@ import { ImportSteps } from "./ImportSteps";
 import { RowsSection } from "./review/RowsSection";
 import { UndoImportDialog } from "./UndoImportDialog";
 import { StackedLabel } from "@/components/FormField";
+
+type ImportVariation = Schemas["ImportVariation"];
 
 const WARNINGS: Record<ImportName["warnings"][number], string> = {
   tracking_mismatch: "These rows are timed but the exercise isn't (or the reverse), so they will be skipped.",
@@ -122,7 +127,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
           ? `${similarPending} similar name${similarPending === 1 ? "" : "s"} still to decide${pending.length > similarPending ? `, and ${pending.length - similarPending} new exercise${pending.length - similarPending === 1 ? "" : "s"} to set up` : ""}.`
           : `${pending.length} new exercise${pending.length === 1 ? "" : "s"} still to set up.`
         : unnamed.length > 0
-          ? `Name the new variation for ${unnamed.map((n) => n.name).join(", ")}.`
+          ? `Name the new variation for ${unnamed.map((n) => n.name).join(", ")}${unnamed.some((n) => choices[n.name]?.namesExisting) ? ", and the variation it already has" : ""}.`
           : "";
 
   return (
@@ -230,7 +235,7 @@ function ReviewForm({ review }: { review: ImportReview }) {
       )}
 
       {created.length > 0 && (
-        <SectionCard title="New exercises" description="Not in your library yet. Pick a muscle group to create each one, or match it to an exercise you already have.">
+        <SectionCard title="New exercises" description="Not in your library yet. Pick its muscle groups to create each one, or match it to an exercise you already have.">
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {created.map((n) => (
               <li key={n.name} aria-label={n.name} className="rounded-lg border bg-background p-3">
@@ -314,9 +319,16 @@ const workoutKey = (w: { date: string; routine: string }) => `${w.date}|${w.rout
 
 const NEW_VARIATION = "__new__";
 
+/** A variation as review lists it: its own name, or the exercise's when it has none. */
+const variationText = (v: ImportVariation) => v.shown_variation_name ?? v.display_name;
+
+/** The variation a similar candidate picks, when its exercise has several to choose from. */
+const pickedVariation = (e: ImportExercise) => (e.variations.length > 1 ? e.variation?.id : undefined);
+
 /**
  * The variation a mapped name is logged under: one of the exercise's variations,
- * or "New variation…", which names one to create with the import.
+ * or "New variation…", which names one to create with the import (and names the
+ * exercise's only variation too when it has no name yet).
  */
 function VariationSelect({
   exercise,
@@ -324,20 +336,25 @@ function VariationSelect({
   onChange,
   name,
 }: {
-  exercise: { variations: ImportName["similar"][number]["variations"] };
+  exercise: Pick<ImportExercise, "name" | "variations"> & { variation?: ImportExercise["variation"] };
   choice: Choice | undefined;
-  onChange: (v: Pick<Choice, "variationId" | "variationName">) => void;
+  onChange: (v: Pick<Choice, "variationId" | "variationName" | "namesExisting" | "existingVariationName">) => void;
   name: string;
 }) {
   const options = exercise.variations.filter((v) => !v.archived);
   const creating = choice?.variationName !== undefined;
-  const value = creating ? NEW_VARIATION : (choice?.variationId ?? options[0]?.id ?? NEW_VARIATION);
+  const value = creating ? NEW_VARIATION : (choice?.variationId ?? exercise.variation?.id ?? options[0]?.id ?? NEW_VARIATION);
+  const unnamed = exercise.variations.some((v) => v.name === null);
   return (
     <>
       <Select
         value={value}
         onValueChange={(v) =>
-          onChange(v === NEW_VARIATION ? { variationId: undefined, variationName: "" } : { variationId: v, variationName: undefined })
+          onChange(
+            v === NEW_VARIATION
+              ? { variationId: undefined, variationName: "", namesExisting: unnamed || undefined, existingVariationName: unnamed ? "" : undefined }
+              : { variationId: v, variationName: undefined, namesExisting: undefined, existingVariationName: undefined },
+          )
         }
       >
         <SelectTrigger aria-label={`Variation for ${name}`} className="w-48">
@@ -346,7 +363,7 @@ function VariationSelect({
         <SelectContent>
           {options.map((v) => (
             <SelectItem key={v.id} value={v.id}>
-              {v.name}
+              {variationText(v)}
             </SelectItem>
           ))}
           {options.length > 0 && <SelectSeparator />}
@@ -361,76 +378,76 @@ function VariationSelect({
           autoFocus
           className="w-48"
           value={choice?.variationName ?? ""}
-          onChange={(e) => onChange({ variationId: undefined, variationName: e.target.value })}
+          onChange={(e) => onChange({ ...choice, variationId: undefined, variationName: e.target.value })}
+        />
+      )}
+      {creating && choice?.namesExisting && (
+        <Input
+          aria-label={`Name for ${exercise.name}'s current variation`}
+          placeholder={`${exercise.name}'s current way, e.g. Dumbbell`}
+          maxLength={80}
+          className="w-56"
+          value={choice.existingVariationName ?? ""}
+          onChange={(e) => onChange({ ...choice, existingVariationName: e.target.value })}
         />
       )}
     </>
   );
 }
 
-function MuscleGroupSelect({ name, value, onChange }: { name: string; value: string | undefined; onChange: (id: string) => void }) {
+/** A new exercise's muscle groups: one or more, all equal. */
+function GroupsPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
   const groups = useMuscleGroups();
   return (
-    <Select value={value ?? ""} onValueChange={onChange}>
-      <SelectTrigger aria-label={`Muscle group for ${name}`} className="w-52">
-        <SelectValue placeholder="Muscle group…" />
-      </SelectTrigger>
-      <SelectContent>
-        {(groups.data ?? []).map((g) => (
-          <SelectItem key={g.id} value={g.id}>
-            {g.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <MuscleGroupPicker
+      groups={groups.data ?? []}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
 /** A similar name: "in file ≈ existing", answered Same exercise or Different. */
 export function SimilarChoice({ name, choice, onChange, hideVariation }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void; hideVariation?: boolean }) {
   const picked = name.similar.find((e) => e.id === choice?.exerciseId) ?? name.similar[0];
+  const label = (e: ImportExercise) => (e.variation && e.variations.length > 1 ? e.variation.display_name : e.name);
+  const same = (e: ImportExercise) => onChange({ action: "same", exerciseId: e.id, variationId: pickedVariation(e) });
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0">
         <span className="font-semibold">{name.name}</span>
         <span className="text-muted-foreground">{" ≈ "}</span>
-        <span className="font-semibold">{name.similar.map((e) => e.name).join(" or ")}</span>
+        <span className="font-semibold">{name.similar.map(label).join(" or ")}</span>
         <span className="text-meta text-muted-foreground">{` · ${name.rows} row${name.rows === 1 ? "" : "s"}`}</span>
       </p>
       <div role="group" aria-label={`Is ${name.name} the same exercise?`} className="flex flex-wrap items-center gap-2">
-        <Button
-          variant={choice?.action === "same" ? "default" : "outline"}
-          aria-pressed={choice?.action === "same"}
-          onClick={() => onChange({ action: "same", exerciseId: picked.id })}
-        >
+        <Button variant={choice?.action === "same" ? "default" : "outline"} aria-pressed={choice?.action === "same"} onClick={() => same(picked)}>
           Same exercise
         </Button>
         <Button
           variant={choice?.action === "new" ? "default" : "outline"}
           aria-pressed={choice?.action === "new"}
-          onClick={() => onChange({ action: "new", muscleGroupId: choice?.muscleGroupId })}
+          onClick={() => onChange({ action: "new", muscleGroupIds: choice?.muscleGroupIds })}
         >
           Different
         </Button>
         {choice?.action === "same" && name.similar.length > 1 && (
-          <Select value={picked.id} onValueChange={(exerciseId) => onChange({ action: "same", exerciseId })}>
+          <Select value={picked.id} onValueChange={(id) => same(name.similar.find((e) => e.id === id)!)}>
             <SelectTrigger aria-label={`Which exercise is ${name.name}?`} className="w-56">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {name.similar.map((e) => (
                 <SelectItem key={e.id} value={e.id}>
-                  {e.name}
+                  {label(e)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
         {choice?.action === "same" && !hideVariation && <VariationSelect exercise={picked} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />}
-        {choice?.action === "new" && (
-          <MuscleGroupSelect name={name.name} value={choice.muscleGroupId} onChange={(muscleGroupId) => onChange({ action: "new", muscleGroupId })} />
-        )}
       </div>
+      {choice?.action === "new" && <GroupsPicker value={choice.muscleGroupIds ?? []} onChange={(muscleGroupIds) => onChange({ action: "new", muscleGroupIds })} />}
       {choice?.action === "same" && <Warnings name={{ ...name, warnings: warningsFor(name, picked.id) }} />}
     </div>
   );
@@ -441,7 +458,7 @@ function warningsFor(name: ImportName, exerciseId: string): ImportName["warnings
   return name.similar[0]?.id === exerciseId ? name.warnings : [];
 }
 
-/** A name with no match: create it (muscle group) or map it to an existing exercise. */
+/** A name with no match: create it (muscle groups) or map it to an existing exercise. */
 export function NewChoice({ name, choice, onChange, hideVariation }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void; hideVariation?: boolean }) {
   const exercises = useExercises();
   const mapped = exercises.data?.find((e) => e.id === choice?.exerciseId);
@@ -451,12 +468,11 @@ export function NewChoice({ name, choice, onChange, hideVariation }: { name: Imp
         <span className="font-semibold">{name.name}</span>
         <span className="text-meta text-muted-foreground">{` · ${name.rows} row${name.rows === 1 ? "" : "s"}${name.load === "assisted" ? " · assisted" : name.load === "bodyweight" ? " · bodyweight" : ""}${name.tracking === "duration" ? " · timed" : ""}`}</span>
       </p>
+      <GroupsPicker
+        value={choice?.action === "new" ? (choice.muscleGroupIds ?? []) : []}
+        onChange={(muscleGroupIds) => onChange({ action: "new", muscleGroupIds })}
+      />
       <div className="flex flex-wrap items-center gap-2">
-        <MuscleGroupSelect
-          name={name.name}
-          value={choice?.action === "new" ? choice.muscleGroupId : undefined}
-          onChange={(muscleGroupId) => onChange({ action: "new", muscleGroupId })}
-        />
         <span className="text-meta text-muted-foreground">or</span>
         <Select
           value={choice?.action === "same" ? choice.exerciseId : ""}
@@ -474,7 +490,12 @@ export function NewChoice({ name, choice, onChange, hideVariation }: { name: Imp
           </SelectContent>
         </Select>
         {choice?.action === "same" && mapped && !hideVariation && (
-          <VariationSelect exercise={mapped} choice={choice} onChange={(v) => onChange({ ...choice, ...v })} name={name.name} />
+          <VariationSelect
+            exercise={mapped}
+            choice={choice}
+            onChange={(v) => onChange({ ...choice, ...v })}
+            name={name.name}
+          />
         )}
       </div>
     </div>

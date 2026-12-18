@@ -8,7 +8,6 @@ import { NewExerciseForm } from "./NewExerciseForm";
 import type { PickResult, PickTarget } from "./pick";
 import { VariationPicker } from "./VariationPicker";
 import { SectionLabel } from "@/components/SectionLabel";
-import { primaryGroup } from "@/lib/m7shim";
 
 function variationCount(e: Exercise): string {
   const n = e.variations.filter((v) => !v.archived).length;
@@ -33,7 +32,7 @@ export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPic
     const list = (exercises.data ?? []).filter(
       (e) => (!q || e.name.toLowerCase().includes(q)) && (!group || e.muscle_group_ids.includes(group)),
     );
-    return (groups.data ?? []).map((g) => ({ g, items: list.filter((e) => primaryGroup(e) === g.id) })).filter((s) => s.items.length);
+    return (groups.data ?? []).map((g) => ({ g, items: list.filter((e) => e.muscle_group_ids.includes(g.id)) })).filter((s) => s.items.length);
   }, [exercises.data, groups.data, query, group]);
 
   if (creating) return <NewExerciseForm initialName={query.trim()} target={target} onPicked={onPicked} onCancel={() => setCreating(false)} />;

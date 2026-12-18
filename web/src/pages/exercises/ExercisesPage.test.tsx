@@ -121,31 +121,33 @@ describe("Exercises", () => {
 });
 
 describe("Merge exercises", () => {
+  const solo = exercise({ name: "Curl", variations: [{ id: "e-curl-std", name: null }] });
   const hammer = exercise({
     name: "Hammer Curl",
-    muscle_group_ids: [gid("Back")],
+    muscle_group_ids: [gid("Arms"), gid("Back")],
     variations: [
-      { id: "h-std", exercise_id: "e-hammer-curl", name: "Standard", sort_order: 1, archived: false, notes: null },
+      { id: "h-std", exercise_id: "e-hammer-curl", name: "Dumbbell", sort_order: 1, archived: false, notes: null },
       { id: "h-cab", exercise_id: "e-hammer-curl", name: "Cable", sort_order: 2, archived: false, notes: null },
     ],
   });
-  const plank = exercise({ name: "Plank", tracking: "duration" });
+  const plank = exercise({ name: "Plank", tracking: "duration", load: "bodyweight", variations: [{ id: "p-std", name: null }] });
 
   function renderMerge() {
     return renderApp({
       path: "/exercises",
       routes: {
         "GET /v1/muscle-groups": { items: groups },
-        "GET /v1/exercises": { items: [curl, hammer, plank, squat] },
-        "POST /v1/exercises/merge": (req: { body: unknown }) => [201, { ...curl, id: "merged", name: (req.body as { name: string }).name }],
-        "GET /v1/exercises/:id/page": { exercise: curl, variants: [], supersets: [], overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] }, variant_stats: [] },
+        "GET /v1/exercises": { items: [solo, hammer, plank, squat] },
+        "POST /v1/exercises/merge": (req: { body: unknown }) => [201, { ...solo, id: "merged", name: (req.body as { name: string }).name }],
+        "GET /v1/exercises/:id/page": { exercise: solo, variants: [], supersets: [], overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] }, variant_stats: [] },
       },
     });
   }
 
   async function pick(user: Awaited<ReturnType<typeof renderMerge>>["user"], ...names: string[]) {
     await user.click(await screen.findByRole("button", { name: "Select to merge" }));
-    for (const n of names) await user.click(screen.getByRole("checkbox", { name: new RegExp(`^${n}`) }));
+    // An exercise is listed under each of its muscle groups; select its first row.
+    for (const n of names) await user.click(screen.getAllByRole("checkbox", { name: new RegExp(`^${n}`) })[0]);
   }
 
   it("names the variations after their sources, warns it can't be undone, then merges", async () => {
@@ -157,9 +159,15 @@ describe("Merge exercises", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Merge 2 exercises" });
     expect(within(dialog).getByLabelText("New exercise name")).toHaveValue("Curl");
-    expect(within(dialog).getByRole("textbox", { name: "Name for Curl · Standard" })).toHaveValue("Curl");
-    expect(within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Standard" })).toHaveValue("Hammer Curl");
+    // An unnamed variation takes its source's name; a named one "Source · Variation".
+    expect(within(dialog).getByRole("textbox", { name: "Name for Curl" })).toHaveValue("Curl");
+    expect(within(dialog).getByText("From Curl (unnamed)")).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Dumbbell" })).toHaveValue("Hammer Curl · Dumbbell");
     expect(within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Cable" })).toHaveValue("Hammer Curl · Cable");
+    const notes = within(dialog).getByRole("list", { name: "What happens" });
+    expect(notes).toHaveTextContent("Curl's only variation had no name, so it takes the exercise's name.");
+    expect(notes).toHaveTextContent("Hammer Curl also counted toward Back. That's added to its variations as an extra");
+    expect(within(dialog).queryByLabelText("How-to notes")).not.toBeInTheDocument();
 
     // Duplicate names block Continue.
     const cable = within(dialog).getByRole("textbox", { name: "Name for Hammer Curl · Cable" });
@@ -185,19 +193,27 @@ describe("Merge exercises", () => {
       variations: [
         { variation_id: "e-curl-std", name: "Curl" },
         { variation_id: "h-cab", name: "Cable hammer" },
-        { variation_id: "h-std", name: "Hammer Curl" },
+        { variation_id: "h-std", name: "Hammer Curl · Dumbbell" },
       ],
     });
   });
 
-  it("allows at most three and refuses different tracking types", async () => {
-    const { user } = renderMerge();
+  it("allows at most three, and merges different tracking and load types", async () => {
+    const { user, api } = renderMerge();
     await pick(user, "Curl", "Plank", "Squat");
-    expect(screen.getByRole("checkbox", { name: /^Hammer Curl/ })).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: /^Squat/ }));
+    for (const box of screen.getAllByRole("checkbox", { name: /^Hammer Curl/ })) expect(box).toBeDisabled();
+    await user.click(screen.getAllByRole("checkbox", { name: /^Squat/ })[0]);
     await user.click(screen.getByRole("button", { name: "Merge 2 exercises" }));
     const dialog = await screen.findByRole("dialog", { name: "Merge 2 exercises" });
-    expect(within(dialog).getByText(/track different things/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(within(dialog).queryByText(/track different things|different load types/)).not.toBeInTheDocument();
+    expect(within(dialog).getByText("Tracking, load and notes stay on each variation, so the sources don't have to match.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Merge exercises" }));
+    expect(api.called("POST", "/v1/exercises/merge")[0].body).toMatchObject({
+      variations: [
+        { variation_id: "e-curl-std", name: "Curl" },
+        { variation_id: "p-std", name: "Plank" },
+      ],
+    });
   });
 });
