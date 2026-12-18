@@ -12,7 +12,7 @@ test("an exercise, variation, variant and superset with logged sets can't be del
   const api = await Api.as(account);
   const curl = await makeExercise(api, "Bicep Curl");
   const push = await makeExercise(api, "Tricep Pushdown");
-  const incline = await makeVariation(api, curl.id, "Incline bench");
+  const incline = await makeVariation(api, curl.id, "Incline bench", "Standard");
   const v = await makeVariant(api, incline.id, straight(3, 10, 25));
   const ss = await makeSuperset(api, [
     { variationId: curl.variations[0].id, scheme: straight(3, 12, 30) },
@@ -37,7 +37,7 @@ test("an exercise, variation, variant and superset with logged sets can't be del
   expect(await code(`/v1/variations/${incline.id}`)).toBe("variation_has_history");
   expect(await code(`/v1/exercises/${curl.id}`)).toBe("exercise_has_history");
   expect(await code(`/v1/supersets/${ss.id}`)).toBe("superset_has_history");
-  await expect(api.json("PATCH", `/v1/exercises/${curl.id}`, { load: "assisted" })).rejects.toThrow(/load_locked/);
+  await expect(api.json("PATCH", `/v1/variations/${incline.id}`, { load: "assisted" })).rejects.toThrow(/load_locked/);
   for (const path of [`/v1/variants/${v.id}`, `/v1/variations/${incline.id}`, `/v1/exercises/${curl.id}`, `/v1/supersets/${ss.id}`]) {
     expect((await api.json("POST", `${path}/archive`)).archived).toBe(true);
   }

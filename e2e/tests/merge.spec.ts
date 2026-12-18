@@ -3,8 +3,8 @@
  * groups (use cases 2 and 16). Arranged through the API; the merge and the
  * variation edit go through the UI; results are checked through the API.
  */
-import { expect, test } from "../support/fixtures";
-import { groupIds, makeExercise, makeRoutine, makeVariant, straight } from "../support/library";
+import { expect, openVariationRow, test } from "../support/fixtures";
+import { groupIds, makeExercise, makeRoutine, makeVariant, makeVariation, straight } from "../support/library";
 import { Api } from "../support/stack";
 import { loggedWorkout, reps } from "../support/workouts";
 
@@ -28,13 +28,13 @@ test("merge two exercises into one: variations move with their routines and hist
   await page.getByRole("button", { name: "Merge 2 exercises" }).click();
   const dialog = page.getByRole("dialog", { name: "Merge 2 exercises" });
   await dialog.getByLabel("New exercise name").fill("Curls");
-  await expect(dialog.getByRole("textbox", { name: "Name for Hammer Curl · Standard" })).toHaveValue("Hammer Curl");
+  await expect(dialog.getByRole("textbox", { name: "Name for Hammer Curl" })).toHaveValue("Hammer Curl");
   await dialog.getByRole("button", { name: "Continue" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Merge into Curls?" });
   await expect(confirm).toContainText("This can't be undone.");
   await confirm.getByRole("button", { name: "Merge exercises" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Curls" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Variation Hammer Curl" })).toContainText("Thumbs up");
+  await expect(await openVariationRow(page, "Hammer Curl")).toContainText("Thumbs up");
 
   // The sources are gone; the new exercise holds both variations and their variants.
   const list = await api.json<any>("GET", "/v1/exercises");
@@ -44,8 +44,10 @@ test("merge two exercises into one: variations move with their routines and hist
     [curl.variations[0].id, "Curl"],
     [hammer.variations[0].id, "Hammer Curl"],
   ]);
-  expect(merged.variations[1].muscle_groups.primary_muscle_group_id).toBe(g.Back);
-  expect(merged.variations[0].muscle_groups).toBeNull();
+  // The new exercise has Curl's group; Hammer Curl's Back moves to its variation as an extra, with its notes.
+  expect(merged.muscle_group_ids).toEqual([g.Arms]);
+  expect(merged.variations[1]).toMatchObject({ extra_muscle_group_ids: [g.Back], notes: "Thumbs up" });
+  expect(merged.variations[0].extra_muscle_group_ids).toEqual([]);
   // The routine and the logged workout point at the same variants, now under Curls.
   const r = await api.json<any>("GET", `/v1/routines/${routine.id}`);
   expect(r.items.map((i: any) => [i.variant.id, i.variant.exercise_name])).toEqual([
@@ -60,27 +62,36 @@ test("merge two exercises into one: variations move with their routines and hist
   await api.dispose();
 });
 
-test("a variation's own notes and muscle groups", async ({ signedIn: page, account }) => {
+test("a variation's own notes and extra muscle groups", async ({ signedIn: page, account }) => {
   const api = await Api.as(account);
   const g = await groupIds(api);
   const curl = await makeExercise(api, "Curl");
-  const std = curl.variations[0];
+  const incline = await makeVariation(api, curl.id, "Incline", "Standing");
 
   await page.goto(`/exercises/${curl.id}`);
-  const group = page.getByRole("group", { name: "Variation Standard" });
-  await expect(group).toContainText("Muscle groups: same as the exercise");
-  await group.getByRole("button", { name: "Notes & groups for Standard" }).click();
-  const dialog = page.getByRole("dialog", { name: "Curl · Standard" });
-  await dialog.getByLabel("Variation notes").fill("Squeeze at the top");
-  await dialog.getByRole("checkbox", { name: "Same muscle groups as the exercise" }).click();
-  await dialog.getByRole("button", { name: "Arms" }).click(); // drop the exercise's group
+  const group = await openVariationRow(page, "Incline");
+  await group.getByRole("button", { name: "Edit Incline" }).click();
+  await page.getByRole("menuitem", { name: "Muscle groups" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Curl · Incline" });
+  await expect(dialog).toContainText("Always: Arms");
+  await dialog.getByLabel("How to do it (optional)").fill("Squeeze at the top");
   await dialog.getByRole("button", { name: "Shoulders" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(group).toContainText("Muscle groups: Shoulders (only Shoulders counts)");
-  await expect(group.getByRole("list", { name: "Notes for Standard" })).toContainText("Squeeze at the top");
+  await expect(group.getByRole("list", { name: "Extra muscle groups for Incline" })).toHaveText("Shoulders");
+  await expect(group.getByRole("list", { name: "Notes for Incline" })).toContainText("Squeeze at the top");
 
-  const v = (await api.json<any>("GET", `/v1/exercises/${curl.id}`)).variations.find((x: { id: string }) => x.id === std.id);
+  const v = (await api.json<any>("GET", `/v1/exercises/${curl.id}`)).variations.find((x: { id: string }) => x.id === incline.id);
   expect(v.notes).toBe("Squeeze at the top");
-  expect(v.muscle_groups).toEqual({ primary_muscle_group_id: g.Shoulders, secondary_muscle_group_ids: [] });
+  expect(v.extra_muscle_group_ids).toEqual([g.Shoulders]);
+  expect([...v.effective_muscle_group_ids].sort()).toEqual([g.Arms, g.Shoulders].sort());
+
+  // Shown under the display name while logging.
+  const variant = await makeVariant(api, incline.id, straight(1, 10, 20));
+  const routine = await makeRoutine(api, "Arms A", [{ variant_id: variant.id }]);
+  await page.goto("/");
+  await page.getByRole("button", { name: `Start ${routine.name}` }).click();
+  await expect(page.getByText("Incline", { exact: true })).toBeVisible();
+  await page.getByText("How to").click();
+  await expect(page.getByText("Squeeze at the top")).toBeVisible();
   await api.dispose();
 });

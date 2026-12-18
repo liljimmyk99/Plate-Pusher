@@ -61,7 +61,7 @@ for (const accent of ACCENTS) {
       await expect(heading(page)).toHaveText(s.title);
       await page.waitForLoadState("networkidle");
       // Search is checked with a result of every kind on screen.
-      if (s.title === "Search") await expect(page.getByText("Includes Bench Press · Standard").first()).toBeVisible();
+      if (s.title === "Search") await expect(page.getByText("Includes Bench Press", { exact: true }).first()).toBeVisible();
       expect(await axe(page), `${s.path} (${accent})`).toEqual([]);
     }
   });

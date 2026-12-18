@@ -19,7 +19,7 @@ test("share a routine and a workout; the recipient imports a copy, saves the wor
   const workout = await loggedWorkout(a, "2026-11-25", routine.id, [[reps(35, 10)]]);
 
   const routineShare = await a.json<any>("GET", `/v1/routines/${routine.id}/share`);
-  expect(routineShare).toMatchObject({ format: "plate-pusher-share", version: 1, kind: "routine", includes_weights: true });
+  expect(routineShare).toMatchObject({ format: "plate-pusher-share", version: 2, kind: "routine", includes_weights: true });
   const workoutShare = await a.json<any>("GET", `/v1/workouts/${workout.workout.id}/share`);
   expect(workoutShare.kind).toBe("workout");
   const bare = await a.json<any>("GET", `/v1/routines/${routine.id}/share?weights=false`);
@@ -37,7 +37,7 @@ test("share a routine and a workout; the recipient imports a copy, saves the wor
   const arms = groups.items.find((g: any) => g.name === "Arms").id;
   const res = await b.json<any>("POST", "/v1/shares/import", {
     share: routineShare,
-    resolutions: [{ name: "Share Curl", action: "new", muscle_group_id: arms }],
+    resolutions: [{ name: "Share Curl", action: "new", muscle_group_ids: [arms] }],
   });
   const copy = await b.json<any>("GET", `/v1/routines/${res.routine_id}`);
   expect(copy.name).toBe("Share Arms");

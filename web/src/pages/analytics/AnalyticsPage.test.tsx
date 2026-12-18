@@ -144,15 +144,15 @@ describe("Analytics", () => {
     render({
       records: [
         pr(),
-        pr({ kind: "most_reps", scope: "variant", variant_id: "vb", variant_label: "Standard · 3x10", value: 12, weight: 13500, previous: 10 }),
-        pr({ kind: "heaviest", exercise_name: "Pull-up", load: "assisted", value: 2000, previous: 3500 }),
+        pr({ kind: "most_reps", scope: "variant", variant_id: "vb", variant_label: "3x10", value: 12, weight: 13500, previous: 10 }),
+        pr({ kind: "heaviest", exercise_name: "Pull-up", display_name: "Pull-up · Band", load: "assisted", value: 2000, previous: 3500 }),
       ],
     });
     const list = await screen.findByRole("list", { name: "Recent PRs" });
     const items = within(list).getAllByRole("listitem");
     expect(items[0]).toHaveAccessibleName(expect.stringMatching(/^Heaviest: Bench, 140 \(was 135\)/));
-    expect(items[1]).toHaveAccessibleName(expect.stringMatching(/^Most reps: Bench · Standard · 3x10, 12 reps @ 135 \(was 10 reps\)/));
-    expect(items[2]).toHaveAccessibleName(expect.stringMatching(/^Least assistance: Pull-up, Assist 20 \(was Assist 35\)/));
+    expect(items[1]).toHaveAccessibleName(expect.stringMatching(/^Most reps: Bench · 3x10, 12 reps @ 135 \(was 10 reps\)/));
+    expect(items[2]).toHaveAccessibleName(expect.stringMatching(/^Least assistance: Pull-up · Band, Assist 20 \(was Assist 35\)/));
   });
 
   it("no PRs yet", async () => {

@@ -41,7 +41,7 @@ test("routine groups: add, rename, reorder and delete (routines move to No group
 test("build, reorder, move, duplicate and delete routines with the picker", async ({ signedIn: page, account }) => {
   const api = await Api.as(account);
   const curl = await makeExercise(api, "Bicep Curl");
-  await makeVariation(api, curl.id, "Incline bench");
+  await makeVariation(api, curl.id, "Incline bench", "Standard");
   await makeVariant(api, curl.variations[0].id, straight(3, 14, 25));
   const legs = await makeGroup(api, "Legs");
   const arms = await makeGroup(api, "Arms");
@@ -61,13 +61,16 @@ test("build, reorder, move, duplicate and delete routines with the picker", asyn
   };
   // An existing scheme.
   let d = await pick(/^Bicep Curl/);
-  await d.getByRole("button", { name: "Add Standard · 3 × 14" }).click();
-  // Other… names a new variation with a new scheme.
+  await d.getByRole("button", { name: "Add Bicep Curl · Standard · 3 × 14" }).click();
+  // Other… adds a new variation (the add-variation sheet), then a new scheme for it.
   d = await pick(/^Bicep Curl/);
-  await d.getByRole("radio", { name: "Other…" }).click();
-  await d.getByRole("textbox", { name: "Name the variation" }).fill("Preacher");
+  await d.getByRole("button", { name: "Other…" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add a variation" });
+  await sheet.getByLabel("New variation", { exact: true }).fill("Preacher");
+  await sheet.getByRole("button", { name: "Add Preacher" }).click();
+  await expect(sheet).toBeHidden();
   await d.getByRole("textbox", { name: "Target lb" }).fill("35");
-  await d.getByRole("button", { name: "Add Preacher · new scheme" }).click();
+  await d.getByRole("button", { name: "Add Bicep Curl · Preacher · new scheme" }).click();
   // New exercise from the picker.
   await page.getByRole("button", { name: "Add exercise" }).click();
   d = page.getByRole("dialog", { name: "Add exercise" });
@@ -87,9 +90,9 @@ test("build, reorder, move, duplicate and delete routines with the picker", asyn
   const created = (await api.json("GET", "/v1/routines")).items[0];
   const detail = await api.json("GET", `/v1/routines/${created.id}`);
   expect(detail.group_id).toBe(arms.id);
-  expect(detail.items.map((i: { variant: { exercise_name: string; variation_name: string } }) => `${i.variant.exercise_name} · ${i.variant.variation_name}`)).toEqual([
+  expect(detail.items.map((i: { variant: { display_name: string } }) => i.variant.display_name)).toEqual([
     "Bicep Curl · Standard",
-    "Cable Fly · Standard",
+    "Cable Fly",
     "Bicep Curl · Preacher",
   ]);
 
@@ -155,7 +158,7 @@ test("modified changes on add, remove and reorder, not on rename or a target edi
     const d = page.getByRole("dialog", { name: "Add exercise" });
     await d.getByRole("button", { name: /^Bicep Curl/ }).click();
     await d.getByRole("radio", { name: /3 × 10/ }).click();
-    await d.getByRole("button", { name: "Add Standard · 3 × 10" }).click();
+    await d.getByRole("button", { name: "Add Bicep Curl · 3 × 10" }).click();
   });
   // The list shows created and modified dates.
   await expect(page.getByRole("button", { name: /^Arms A · Heavy/ })).toContainText(/Created \w+ \d+ · Modified \w+ \d+/);

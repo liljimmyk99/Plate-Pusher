@@ -15,13 +15,22 @@ export async function groupIds(api: Api): Promise<Record<string, string>> {
   return Object.fromEntries(items.map((g) => [g.name, g.id]));
 }
 
-export async function makeExercise(api: Api, name: string, group = "Arms", extra: Record<string, unknown> = {}) {
+export type FirstVariation = { tracking?: "weight_reps" | "duration"; load?: "weighted" | "bodyweight" | "assisted"; notes?: string; extras?: string[] };
+
+/** An exercise in one or more muscle groups (by name), with its unnamed first variation. */
+export async function makeExercise(api: Api, name: string, groups: string | string[] = "Arms", first: FirstVariation = {}) {
   const g = await groupIds(api);
-  return api.json<any>("POST", "/v1/exercises", { name, primary_muscle_group_id: g[group], ...extra });
+  const { extras = [], ...fields } = first;
+  return api.json<any>("POST", "/v1/exercises", {
+    name,
+    muscle_group_ids: [groups].flat().map((n) => g[n]),
+    first_variation: { tracking: "weight_reps", load: "weighted", ...fields, extra_muscle_group_ids: extras.map((n) => g[n]) },
+  });
 }
 
-export async function makeVariation(api: Api, exerciseId: string, name: string) {
-  return api.json<any>("POST", `/v1/exercises/${exerciseId}/variations`, { name });
+/** Adds a variation; `existing` names the unnamed first one when there is one. */
+export async function makeVariation(api: Api, exerciseId: string, name: string, existing?: string, fields: Omit<FirstVariation, "extras"> = {}) {
+  return api.json<any>("POST", `/v1/exercises/${exerciseId}/variations`, { name, existing_variation_name: existing, ...fields });
 }
 
 export async function makeVariant(api: Api, variationId: string, scheme: Scheme) {

@@ -27,7 +27,7 @@ test("deprecate, restore and delete muscle groups", async ({ signedIn: page, acc
   await page.keyboard.press("Escape");
   await page.goto(`/exercises/${curl.id}`);
   await expect(page.getByText("ARMS", { exact: false }).first()).toBeVisible();
-  expect((await api.json("GET", `/v1/exercises/${curl.id}`)).primary_muscle_group_id).toBe((await groupIds(api)).Arms);
+  expect((await api.json("GET", `/v1/exercises/${curl.id}`)).muscle_group_ids).toEqual([(await groupIds(api)).Arms]);
 
   // The API refuses to delete a group in use.
   const res = await api.json("DELETE", `/v1/muscle-groups/${(await groupIds(api)).Arms}`, undefined, 409);

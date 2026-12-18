@@ -28,7 +28,7 @@ test("skip, swap and add mid-workout leave the routine as it was @phone", async 
   await page.getByRole("menuitem", { name: "Swap exercise" }).click();
   const swap = page.getByRole("dialog", { name: "Swap Bench Press" });
   await swap.getByRole("button", { name: /^Dip/ }).click();
-  await swap.getByRole("button", { name: /^Add Standard · 3 × 10/ }).click();
+  await swap.getByRole("button", { name: /^Add Dip · 3 × 10/ }).click();
   await expect(page.getByRole("heading", { name: "Dip" })).toBeVisible();
   await expect(page.getByText("Swapped from Bench Press")).toBeVisible();
   await page.getByRole("button", { name: "Done, set 1" }).click();
@@ -45,7 +45,7 @@ test("skip, swap and add mid-workout leave the routine as it was @phone", async 
   await page.getByRole("menuitem", { name: "Add exercise" }).click();
   const add = page.getByRole("dialog", { name: "Add exercise" });
   await add.getByRole("button", { name: /^Cable Fly/ }).click();
-  await add.getByRole("button", { name: /^Add Standard · 3 × 12/ }).click();
+  await add.getByRole("button", { name: /^Add Cable Fly · 3 × 12/ }).click();
   await expect(page.getByRole("heading", { name: "Cable Fly" })).toBeVisible();
   await expect(page.getByText(/entry 3 of 3/)).toBeVisible();
   await page.getByRole("button", { name: "Done, set 1" }).click();
@@ -82,7 +82,7 @@ test("Start Empty Workout: add exercises as you go, logged as an Empty workout @
   await page.getByRole("button", { name: "+ Add exercise" }).click();
   const add = page.getByRole("dialog", { name: "Add exercise" });
   await add.getByRole("button", { name: /^Bicep Curl/ }).click();
-  await add.getByRole("button", { name: /^Add Standard · 3 × 12/ }).click();
+  await add.getByRole("button", { name: /^Add Bicep Curl · 3 × 12/ }).click();
   await page.getByRole("button", { name: "Done, set 1" }).click();
   await expect(page.getByRole("listitem", { name: "Set 1 done: 30 × 12" })).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();

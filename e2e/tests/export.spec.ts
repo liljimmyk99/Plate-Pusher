@@ -94,10 +94,13 @@ test("the JSON backup holds every entity as exact integers, and changes nothing"
   await expect(section(page).getByTestId("last-backup")).toHaveText("Never exported");
   const text = await downloadText(page, "Download JSON");
   const backup = JSON.parse(text);
-  expect(backup.version).toBe(1);
+  expect(backup.version).toBe(2);
   expect(backup.muscle_groups).toHaveLength(6);
   expect(backup.exercises.map((e: any) => e.name).sort()).toEqual(["Barbell Row", "Bicep Curl", "Tricep Pushdown"]);
   const curl = backup.exercises.find((e: any) => e.name === "Bicep Curl");
+  // Version 2: equal muscle groups on the exercise; tracking and load on its unnamed variation.
+  expect(curl.muscle_group_ids).toHaveLength(1);
+  expect(curl.variations).toMatchObject([{ name: null, tracking: "weight_reps", load: "weighted" }]);
   expect(curl.variants.map((v: any) => v.scheme_key).sort()).toEqual(["1x12>10>8", "3x12"]);
   expect(curl.variants.find((v: any) => v.style === "drop").steps.map((s: any) => s.target_weight)).toEqual([4000, 3000, 2000]);
   expect(curl.variants[0].targets.length).toBeGreaterThan(0);
