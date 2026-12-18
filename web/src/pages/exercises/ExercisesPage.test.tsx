@@ -22,19 +22,53 @@ function render(path = "/exercises") {
 }
 
 describe("Exercises", () => {
-  it("groups by primary muscle group with counts and meta", async () => {
+  it("lists an exercise under each of its groups with counts and meta", async () => {
     render();
-    expect(await screen.findByRole("heading", { name: "Arms · 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Arms · 2" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Shoulders · 1" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Curl.*1 variation · 2 variants · never done/ })).toHaveAttribute("href", "/exercises/e-curl");
+    expect(screen.getAllByRole("link", { name: /Overhead Press/ })).toHaveLength(2);
   });
 
-  it("filters by muscle group including secondary groups, by search and archived", async () => {
+  it("lists a three-group exercise under all three, naming the others", async () => {
+    const pullover = exercise({ name: "Dumbbell Pullover", muscle_group_ids: [gid("Chest"), gid("Back"), gid("Shoulders")] });
+    renderApp({ path: "/exercises", routes: { "GET /v1/muscle-groups": { items: groups }, "GET /v1/exercises": { items: [pullover] } } });
+    for (const [g, also] of [
+      ["Chest", "also Back, Shoulders"],
+      ["Back", "also Chest, Shoulders"],
+      ["Shoulders", "also Chest, Back"],
+    ]) {
+      const section = (await screen.findByRole("heading", { name: `${g} · 1` })).closest("section")!;
+      expect(within(section).getByRole("link", { name: new RegExp(`Dumbbell Pullover.*${also} · 1 variation`) })).toBeInTheDocument();
+    }
+  });
+
+  it("lists an exercise under a variation's extra group too", async () => {
+    const dips = exercise({
+      name: "Dips",
+      muscle_group_ids: [gid("Chest")],
+      variations: [
+        { id: "d-w", name: "Weighted" },
+        { id: "d-b", name: "Bench", extra_muscle_group_ids: [gid("Arms")], effective_muscle_group_ids: [gid("Chest"), gid("Arms")] },
+      ],
+    });
+    const { user } = renderApp({ path: "/exercises", routes: { "GET /v1/muscle-groups": { items: groups }, "GET /v1/exercises": { items: [dips, curl] } } });
+    expect(await screen.findByRole("heading", { name: "Arms · 2" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Chest · 1" })).toBeInTheDocument();
+    await user.click(within(screen.getByRole("group", { name: "Filter by muscle group" })).getByRole("button", { name: "Arms" }));
+    expect(screen.getAllByRole("link", { name: /^Dips/ })).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search exercises" }), "bench");
+    expect(screen.getAllByRole("link", { name: /^Dips/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /^Curl/ })).not.toBeInTheDocument();
+  });
+
+  it("filters by any of the exercise's groups, by search and archived", async () => {
     const { user } = render();
-    await screen.findByRole("heading", { name: "Arms · 1" });
+    await screen.findByRole("heading", { name: "Arms · 2" });
     await user.click(within(screen.getByRole("group", { name: "Filter by muscle group" })).getByRole("button", { name: "Arms" }));
     expect(screen.getByRole("link", { name: /^Curl/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Overhead Press/ })).toBeInTheDocument(); // secondary match
+    expect(screen.getAllByRole("link", { name: /Overhead Press/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: /Squat/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "All" }));
     await user.type(screen.getByRole("searchbox", { name: "Search exercises" }), "squ");
@@ -44,38 +78,45 @@ describe("Exercises", () => {
     expect(await screen.findByRole("link", { name: /Old Curl.*Archived/ })).toBeInTheDocument();
   });
 
-  it("creates an exercise with a primary and a secondary group", async () => {
+  it("creates an exercise with several equal groups and its first variation", async () => {
     const { user, api } = render();
-    await screen.findByRole("heading", { name: "Arms · 1" });
+    await screen.findByRole("heading", { name: "Arms · 2" });
     await user.click(screen.getAllByRole("button", { name: "New exercise" })[0]);
     const dialog = await screen.findByRole("dialog", { name: "New exercise" });
     const create = within(dialog).getByRole("button", { name: "Create exercise" });
     expect(create).toBeDisabled();
-    await user.type(within(dialog).getByLabelText("Name"), "Hammer Curl");
-    await user.click(within(dialog).getByRole("button", { name: "Arms" }));
-    await user.click(within(dialog).getByRole("button", { name: "Back" }));
-    expect(within(dialog).getByRole("button", { name: "Arms" })).toHaveAttribute("aria-pressed", "true");
+    await user.type(within(dialog).getByLabelText("Name"), "Dumbbell Pullover");
+    expect(within(dialog).getByText("Pick at least one.")).toBeInTheDocument();
+    expect(create).toBeDisabled();
+    for (const g of ["Chest", "Back", "Shoulders"]) await user.click(within(dialog).getByRole("button", { name: g }));
+    expect(within(dialog).getByRole("button", { name: "Back" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByText(/Every set counts toward each group you pick/)).toBeInTheDocument();
+    expect(within(dialog).queryByText("Primary")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/variation name/i)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: "Bodyweight" }));
     expect(within(dialog).getByText("Weight added to you")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("How to do it (optional)"), "Slow");
     await user.click(create);
     const [post] = api.called("POST", "/v1/exercises");
-    expect(post.body).toMatchObject({
-      name: "Hammer Curl",
-      muscle_group_ids: [gid("Arms"), gid("Back")],
-      first_variation: { tracking: "weight_reps", load: "bodyweight" },
+    expect(post.body).toEqual({
+      name: "Dumbbell Pullover",
+      muscle_group_ids: [gid("Chest"), gid("Back"), gid("Shoulders")],
+      first_variation: { tracking: "weight_reps", load: "bodyweight", notes: "Slow" },
     });
   });
 
-  it("removing the primary promotes the next group", async () => {
+  it("unpicking every group blocks saving", async () => {
     const { user } = render();
-    await screen.findByRole("heading", { name: "Arms · 1" });
+    await screen.findByRole("heading", { name: "Arms · 2" });
     await user.click(screen.getAllByRole("button", { name: "New exercise" })[0]);
     const dialog = await screen.findByRole("dialog", { name: "New exercise" });
-    await user.click(within(dialog).getByRole("button", { name: "Arms" }));
+    await user.type(within(dialog).getByLabelText("Name"), "Row");
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
-    await user.click(within(dialog).getByRole("button", { name: "Arms" }));
-    expect(within(dialog).queryByLabelText("Primary")).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Back" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByRole("button", { name: "Create exercise" })).toBeEnabled();
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    expect(within(dialog).getByRole("button", { name: "Back" })).toHaveAttribute("aria-pressed", "false");
+    expect(within(dialog).getByRole("button", { name: "Create exercise" })).toBeDisabled();
+    expect(within(dialog).getByText("Pick at least one muscle group.")).toBeInTheDocument();
   });
 });
 
