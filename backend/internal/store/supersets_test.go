@@ -150,14 +150,14 @@ func TestExercisePageGroupsEverything(t *testing.T) {
 	if _, err := CreateSuperset(ctx, f.h.db, f.u, nil, []MemberInput{spec(straight(push.Variations[0].ID, 3, 10, 1)), spec(straight(push.Variations[0].ID, 4, 10, 1))}); err != nil {
 		t.Fatal(err)
 	}
-	p, err := GetExercisePage(ctx, f.h.db, f.u, f.curl.ID)
+	p, err := GetExercisePage(ctx, f.h.db, f.u, f.curl.ID, "2026-12-01")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(p.Variants) != 3 || len(p.Supersets) != 1 || p.Supersets[0].ID != ss.ID || p.Exercise.Name != "Curl" {
 		t.Fatalf("page = %d variants, %d supersets", len(p.Variants), len(p.Supersets))
 	}
-	if _, err := GetExercisePage(ctx, f.h.db, f.other, f.curl.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := GetExercisePage(ctx, f.h.db, f.other, f.curl.ID, "2026-12-01"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("tenancy = %v", err)
 	}
 }

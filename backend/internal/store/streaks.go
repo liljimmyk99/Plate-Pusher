@@ -18,7 +18,8 @@ type FrequencyWeek struct {
 	Workouts, DaysTrained int64
 }
 
-// MuscleGroupStreak is a muscle group's weekly streak (primary group only).
+// MuscleGroupStreak is a muscle group's weekly streak (any set whose
+// variation's effective groups include it).
 type MuscleGroupStreak struct {
 	ID              int64
 	Name            string
@@ -104,9 +105,9 @@ func GetFrequency(ctx context.Context, db *sql.DB, userID int64, today string, n
 		return out, err
 	}
 
-	// Muscle-group streaks: weeks with a set whose primary group it is (variation's, else exercise's).
-	trained := `SELECT DISTINCT f.group_id AS k, ` + weekStartSQL("f.date") + ` AS ws, f.date AS date
-	    FROM (` + segFactsSQL + `) f`
+	// Muscle-group streaks: weeks with a set whose variation's effective groups include it.
+	trained := `SELECT DISTINCT eg.muscle_group_id AS k, ` + weekStartSQL("f.date") + ` AS ws, f.date AS date
+	    FROM (` + segFactsSQL + `) f JOIN variation_effective_muscle_groups eg ON eg.variation_id = f.variation_id`
 	rows, err = db.QueryContext(ctx, `WITH
 	    tr AS (`+trained+`),
 	    quals AS (SELECT DISTINCT k, ws FROM tr WHERE ws <= ?),

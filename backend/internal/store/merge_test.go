@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -186,22 +187,26 @@ func TestVariationNotesAndGroups(t *testing.T) {
 		t.Fatalf("variation = %+v", v)
 	}
 
-	// Its sets count for its first extra group, in volume and streaks
-	// (single-group credit until #226).
-	f.workoutWith(t, "2026-11-25", done{f.v2, []NewSet{segs(reps(2000, 12))}})
+	// Its sets count in full for the exercise's group and both extras, in
+	// volume and streaks; the other variation's sets count for Arms only.
+	f.workoutWith(t, "2026-11-25", done{f.v2, []NewSet{segs(reps(2000, 12))}}, done{f.v1, []NewSet{segs(reps(5000, 10))}})
 	wk, err := Weekly(f.ctx, f.h.db, f.u, "2026-11-23", "2026-11-29")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mg := wk.Weeks[0].MuscleGroups; len(mg) != 1 || mg[0].ID != g["Shoulders"] || mg[0].Volume != 24000 {
-		t.Fatalf("muscle groups = %+v", mg)
+	got := ""
+	for _, m := range wk.Weeks[0].MuscleGroups {
+		got += fmt.Sprintf("%s %d %d; ", m.Name, m.Sets, m.Volume)
+	}
+	if want := "Chest 1 24000; Shoulders 1 24000; Arms 2 74000; "; got != want {
+		t.Fatalf("muscle groups\n got %s\nwant %s", got, want)
 	}
 	fr, err := GetFrequency(f.ctx, f.h.db, f.u, "2026-11-26", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range fr.MuscleGroupStreaks {
-		if (s.ID == g["Shoulders"]) != s.TrainedThisWeek {
+		if (s.ID == g["Shoulders"] || s.ID == g["Chest"] || s.ID == g["Arms"]) != s.TrainedThisWeek {
 			t.Fatalf("streak %+v", s)
 		}
 	}

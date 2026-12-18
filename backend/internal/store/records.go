@@ -9,30 +9,34 @@ import (
 // Personal records (use case 11), computed from the log on every read so
 // editing or deleting a workout recomputes them. A PR strictly beats every
 // earlier finished workout (by date, then start time) of the same variant or
-// exercise; the first time is the baseline, not a PR.
+// variation; the first time is the baseline, not a PR. Nothing combines
+// variations (root AGENTS.md §6, use case 11).
 
 // PR kinds and scopes.
 const (
-	PRHeaviest    = "heaviest"
-	PRMostReps    = "most_reps"
-	PRBestE1RM    = "best_e1rm"
-	ScopeVariant  = "variant"
-	ScopeExercise = "exercise"
+	PRHeaviest     = "heaviest"
+	PRMostReps     = "most_reps"
+	PRBestE1RM     = "best_e1rm"
+	ScopeVariant   = "variant"
+	ScopeVariation = "variation"
 )
 
 // PR is one personal record set in a workout.
 type PR struct {
-	Kind, Scope  string
-	ExerciseID   int64
-	ExerciseName string
-	Load         string
-	VariantID    *int64
-	VariantLabel *string
-	WorkoutID    int64
-	Date         string
-	Value        int64
-	Weight       *int64 // most_reps only
-	Previous     int64
+	Kind, Scope        string
+	ExerciseID         int64
+	ExerciseName       string
+	VariationID        int64
+	DisplayName        string  // displayNameSQL
+	ShownVariationName *string // shownNameSQL
+	Load               string
+	VariantID          *int64
+	VariantLabel       *string
+	WorkoutID          int64
+	Date               string
+	Value              int64
+	Weight             *int64 // most_reps only
+	Previous           int64
 }
 
 // prCandidatesSQL is each workout's best per scope, kind (and weight, for
@@ -42,29 +46,29 @@ type PR struct {
 func prCandidatesSQL() string {
 	facts := `(SELECT * FROM (` + segFactsSQL + `) WHERE tracking = 'weight_reps' AND (reps >= 1 OR (reps IS NULL AND to_failure = 1)))`
 	best := `CASE WHEN MIN(load) = 'assisted' THEN MIN(weight) ELSE MAX(weight) END`
-	cols := `MIN(exercise_id) AS exercise_id, workout_id, MIN(date) AS date, MIN(started_at) AS started_at, MIN(load) AS load`
+	cols := `MIN(exercise_id) AS exercise_id, MIN(variation_id) AS variation_id, workout_id, MIN(date) AS date, MIN(started_at) AS started_at, MIN(load) AS load`
 	return `
 	SELECT 'variant' AS scope, variant_id AS sid, variant_id, 'heaviest' AS kind, NULL AS weight_key, ` + best + ` AS value, ` + cols + `
 	  FROM ` + facts + ` GROUP BY variant_id, workout_id
 	UNION ALL
-	SELECT 'exercise', exercise_id, NULL, 'heaviest', NULL, ` + best + `, ` + cols + `
-	  FROM ` + facts + ` GROUP BY exercise_id, workout_id
+	SELECT 'variation', variation_id, NULL, 'heaviest', NULL, ` + best + `, ` + cols + `
+	  FROM ` + facts + ` GROUP BY variation_id, workout_id
 	UNION ALL
 	SELECT 'variant', variant_id, variant_id, 'best_e1rm', NULL, MAX(` + e1rmSQL + `), ` + cols + `
 	  FROM ` + facts + ` WHERE load <> 'assisted' GROUP BY variant_id, workout_id HAVING MAX(` + e1rmSQL + `) IS NOT NULL
 	UNION ALL
-	SELECT 'exercise', exercise_id, NULL, 'best_e1rm', NULL, MAX(` + e1rmSQL + `), ` + cols + `
-	  FROM ` + facts + ` WHERE load <> 'assisted' GROUP BY exercise_id, workout_id HAVING MAX(` + e1rmSQL + `) IS NOT NULL
+	SELECT 'variation', variation_id, NULL, 'best_e1rm', NULL, MAX(` + e1rmSQL + `), ` + cols + `
+	  FROM ` + facts + ` WHERE load <> 'assisted' GROUP BY variation_id, workout_id HAVING MAX(` + e1rmSQL + `) IS NOT NULL
 	UNION ALL
 	SELECT 'variant', variant_id, variant_id, 'most_reps', weight, MAX(reps), ` + cols + `
 	  FROM ` + facts + ` WHERE reps IS NOT NULL GROUP BY variant_id, workout_id, weight
 	UNION ALL
-	SELECT 'exercise', exercise_id, NULL, 'most_reps', weight, MAX(reps), ` + cols + `
-	  FROM ` + facts + ` WHERE reps IS NOT NULL GROUP BY exercise_id, workout_id, weight`
+	SELECT 'variation', variation_id, NULL, 'most_reps', weight, MAX(reps), ` + cols + `
+	  FROM ` + facts + ` WHERE reps IS NOT NULL GROUP BY variation_id, workout_id, weight`
 }
 
 // prEventsSQL selects every PR event, with names, filtered by where (on the
-// columns workout_id, exercise_id, variant_id, scope). It takes the user id
+// columns workout_id, exercise_id, variation_id, variant_id, scope). It takes the user id
 // six times, then where's arguments.
 func prEventsSQL(where string) string {
 	return `WITH cand AS (` + prCandidatesSQL() + `),
@@ -74,17 +78,19 @@ func prEventsSQL(where string) string {
 	    FROM cand c
 	  WINDOW w AS (PARTITION BY c.scope, c.sid, c.kind, c.weight_key ORDER BY c.date, c.started_at, c.workout_id
 	               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING))
-	SELECT ev.kind, ev.scope, ev.exercise_id, x.name, ev.load, ev.variant_id,
+	SELECT ev.kind, ev.scope, ev.exercise_id, x.name, ev.variation_id, ` + displayNameSQL("x", "va") + `, ` + shownNameSQL("va") + `,
+	       ev.load, ev.variant_id,
 	       CASE WHEN ev.variant_id IS NULL THEN NULL ELSE v.scheme_key END,
 	       ev.workout_id, ev.date, ev.value, ev.weight_key, ev.previous
 	  FROM ev
 	  JOIN exercises x ON x.id = ev.exercise_id
+	  JOIN variations va ON va.id = ev.variation_id
 	  LEFT JOIN variants v ON v.id = ev.variant_id
 	 WHERE ev.previous IS NOT NULL
 	   AND CASE WHEN ev.load = 'assisted' AND ev.kind = 'heaviest' THEN ev.value < ev.previous ELSE ev.value > ev.previous END
 	   AND (` + where + `)
 	 ORDER BY ev.date DESC, ev.started_at DESC, ev.workout_id DESC,
-	          CASE ev.scope WHEN 'exercise' THEN 0 ELSE 1 END, x.name, ev.variant_id,
+	          CASE ev.scope WHEN 'variation' THEN 0 ELSE 1 END, x.name, va.sort_order, va.id, ev.variant_id,
 	          CASE ev.kind WHEN 'heaviest' THEN 0 WHEN 'best_e1rm' THEN 1 ELSE 2 END, ev.weight_key DESC`
 }
 
@@ -106,12 +112,12 @@ func listPRs(ctx context.Context, q queryer, userID int64, where string, limit i
 	for rows.Next() {
 		var p PR
 		var vid, weight sql.NullInt64
-		var label sql.NullString
-		if err := rows.Scan(&p.Kind, &p.Scope, &p.ExerciseID, &p.ExerciseName, &p.Load, &vid, &label,
+		var label, shown sql.NullString
+		if err := rows.Scan(&p.Kind, &p.Scope, &p.ExerciseID, &p.ExerciseName, &p.VariationID, &p.DisplayName, &shown, &p.Load, &vid, &label,
 			&p.WorkoutID, &p.Date, &p.Value, &weight, &p.Previous); err != nil {
 			return nil, err
 		}
-		p.VariantID, p.VariantLabel, p.Weight = nullInt(vid), nullStr(label), nullInt(weight)
+		p.VariantID, p.VariantLabel, p.Weight, p.ShownVariationName = nullInt(vid), nullStr(label), nullInt(weight), nullStr(shown)
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -128,7 +134,7 @@ func RecentPRs(ctx context.Context, db *sql.DB, userID int64, limit int) ([]PR, 
 	return listPRs(ctx, db, userID, "1 = 1", limit)
 }
 
-// WorkoutPRs lists the PRs set in one workout, exercise-wide ones first.
+// WorkoutPRs lists the PRs set in one workout, variation-wide ones first.
 func WorkoutPRs(ctx context.Context, q queryer, userID, workoutID int64) ([]PR, error) {
 	return listPRs(ctx, q, userID, "ev.workout_id = ?", 0, workoutID)
 }
@@ -153,7 +159,18 @@ func prCounts(ctx context.Context, q queryer, userID int64, workoutIDs []int64) 
 	return out, nil
 }
 
-// exercisePRs lists the 10 most recent PRs of an exercise (both scopes).
-func exercisePRs(ctx context.Context, q queryer, userID, exerciseID int64) ([]PR, error) {
-	return listPRs(ctx, q, userID, "ev.exercise_id = ?", 10, exerciseID)
+// variationPRs lists the 10 most recent PRs of each variation of an
+// exercise (both scopes), newest first, in one query.
+func variationPRs(ctx context.Context, q queryer, userID, exerciseID int64) (map[int64][]PR, error) {
+	all, err := listPRs(ctx, q, userID, "ev.exercise_id = ?", 0, exerciseID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]PR{}
+	for _, p := range all {
+		if len(out[p.VariationID]) < 10 {
+			out[p.VariationID] = append(out[p.VariationID], p)
+		}
+	}
+	return out, nil
 }

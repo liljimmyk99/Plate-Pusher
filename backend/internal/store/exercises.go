@@ -427,19 +427,23 @@ func DeleteExercise(ctx context.Context, db *sql.DB, userID, id int64) error {
 	return tx.Commit()
 }
 
-// ExercisePage is what the exercise page shows (use case 16; the M3
-// overview and trends join it later).
+// ExercisePage is what the exercise page shows (use case 16).
 type ExercisePage struct {
-	Exercise     Exercise
-	Variants     []Variant
-	Supersets    []Superset
-	Overview     ExerciseOverview
-	VariantStats []VariantStats
+	Exercise       Exercise
+	Variants       []Variant
+	Supersets      []Superset
+	Overview       ExerciseOverview
+	VariationStats map[int64]*VariationStats // by variation id; missing when never done
+	VariantStats   []VariantStats
 }
 
-// GetExercisePage loads an exercise, all its variants (archived included)
-// and the supersets it is in, in a fixed number of queries.
-func GetExercisePage(ctx context.Context, db *sql.DB, userID, id int64) (ExercisePage, error) {
+// GetExercisePage loads an exercise, all its variants (archived included),
+// the supersets it is in and its stats, in a fixed number of queries.
+// today (YYYY-MM-DD) is the client's local date.
+func GetExercisePage(ctx context.Context, db *sql.DB, userID, id int64, today string) (ExercisePage, error) {
+	if err := validDate("today", today); err != nil {
+		return ExercisePage{}, err
+	}
 	e, err := GetExercise(ctx, db, userID, id)
 	if err != nil {
 		return ExercisePage{}, err
@@ -453,9 +457,9 @@ func GetExercisePage(ctx context.Context, db *sql.DB, userID, id int64) (Exercis
 	if err != nil {
 		return ExercisePage{}, err
 	}
-	ov, stats, err := exerciseOverview(ctx, db, userID, id)
+	ov, byVar, stats, err := exerciseOverview(ctx, db, userID, id, today)
 	if err != nil {
 		return ExercisePage{}, err
 	}
-	return ExercisePage{Exercise: e, Variants: vs, Supersets: ss, Overview: ov, VariantStats: stats}, nil
+	return ExercisePage{Exercise: e, Variants: vs, Supersets: ss, Overview: ov, VariationStats: byVar, VariantStats: stats}, nil
 }
