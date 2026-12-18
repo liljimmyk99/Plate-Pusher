@@ -1,12 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import { renderApp } from "../../test/renderApp";
-import { exercise, exercisePage, groups, superset, variant } from "../../test/libraryFixtures";
+import type { ExercisePageData } from "@/api";
+import { pr } from "../../test/analyticsFixtures";
+import { exercise, exercisePage, gid, groups, superset, variant } from "../../test/libraryFixtures";
 
 const curl = exercise({
   name: "Curl",
-  notes: "Elbows in\nSlow down",
   variations: [
-    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: null },
+    { id: "std", exercise_id: "e-curl", name: "Standing", sort_order: 1, archived: false, notes: "Elbows in\nSlow down" },
     { id: "inc", exercise_id: "e-curl", name: "Incline bench", sort_order: 2, archived: false, notes: null },
   ],
 });
@@ -27,9 +28,16 @@ const page = exercisePage({
   variant_stats: [],
 });
 
-function render(routes: Record<string, unknown> = {}) {
+/** The page with each variation's last done date. */
+const withDone = (p: ExercisePageData, done: Record<string, string>): ExercisePageData => ({
+  ...p,
+  overview: { ...p.overview, last_done: Object.values(done).sort().at(-1) ?? null },
+  variations: p.variations.map((r) => ({ ...r, last_done: done[r.variation.id] ?? null })),
+});
+
+function render(routes: Record<string, unknown> = {}, path = "/exercises/e-curl") {
   return renderApp({
-    path: "/exercises/e-curl",
+    path,
     routes: {
       "GET /v1/muscle-groups": { items: groups },
       "GET /v1/exercises/:id/page": page,
@@ -42,29 +50,73 @@ function render(routes: Record<string, unknown> = {}) {
   });
 }
 
+const row = (name: string) => screen.getByRole("group", { name: `Variation ${name}` });
+const toggleOf = (name: string) => within(row(name)).getAllByRole("button")[0];
+
+async function openMenu(user: ReturnType<typeof render>["user"], name: string, item: string) {
+  await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+}
+
 describe("Exercise page", () => {
-  it("shows the how-to notes as a list and edits them", async () => {
-    const { user, api } = render();
-    const howTo = await screen.findByRole("region", { name: "How to do it" });
-    expect(within(howTo).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Elbows in", "Slow down"]);
-    await user.click(within(howTo).getByRole("button", { name: "Edit notes" }));
-    const box = within(howTo).getByRole("textbox", { name: /How-to notes/ });
-    await user.clear(box);
-    await user.click(within(howTo).getByRole("button", { name: "Save notes" }));
-    expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: null });
+  it("shows the muscle groups and counts in the header", async () => {
+    render({ "GET /v1/exercises/:id/page": { ...page, exercise: { ...curl, muscle_group_ids: [gid("Arms"), gid("Back")] } } });
+    const chips = await screen.findByRole("list", { name: "Muscle groups" });
+    expect(await within(chips).findByText("Back")).toBeInTheDocument();
+    expect(within(chips).getByText("Arms")).toBeInTheDocument();
+    expect(chips).toHaveTextContent("2 variations · 5 variants");
   });
 
-  it("renames, reorders and adds variations", async () => {
+  it("opens the most recently done variation and toggles rows", async () => {
+    const { user } = render({ "GET /v1/exercises/:id/page": withDone(page, { std: "2026-11-10", inc: "2026-11-16" }) });
+    await screen.findByRole("group", { name: "Variation Standing" });
+    expect(toggleOf("Incline bench")).toHaveAttribute("aria-expanded", "true");
+    expect(toggleOf("Standing")).toHaveAttribute("aria-expanded", "false");
+    expect(within(row("Standing")).queryByRole("article")).not.toBeInTheDocument();
+    expect(within(row("Standing")).getByText(/1RM/)).toBeInTheDocument();
+
+    await user.click(toggleOf("Standing"));
+    expect(toggleOf("Standing")).toHaveAttribute("aria-expanded", "true");
+    expect(within(row("Standing")).getAllByRole("article").length).toBeGreaterThan(0);
+    await user.click(toggleOf("Incline bench"));
+    expect(toggleOf("Incline bench")).toHaveAttribute("aria-expanded", "false");
+    expect(within(row("Incline bench")).queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("opens the first row and marks rows with no history", async () => {
+    render();
+    await screen.findByRole("group", { name: "Variation Standing" });
+    expect(toggleOf("Standing")).toHaveAttribute("aria-expanded", "true");
+    expect(toggleOf("Incline bench")).toHaveAttribute("aria-expanded", "false");
+    expect(within(row("Incline bench")).getByText("No history yet")).toBeInTheDocument();
+    expect(within(row("Incline bench")).getByText("Weighted · 1 planned variant")).toBeInTheDocument();
+  });
+
+  it("edits a variation's notes in place", async () => {
     const { user, api } = render();
     await screen.findByRole("group", { name: "Variation Standing" });
-    await user.click(screen.getByRole("button", { name: "Rename Standing" }));
+    const howTo = within(row("Standing")).getByRole("region", { name: "How to do it" });
+    expect(within(howTo).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Elbows in", "Slow down"]);
+    await user.click(within(howTo).getByRole("button", { name: "Edit notes for Standing" }));
+    const box = within(howTo).getByRole("textbox", { name: /How-to notes for Standing/ });
+    await user.clear(box);
+    await user.type(box, "Squeeze");
+    await user.click(within(howTo).getByRole("button", { name: "Save notes" }));
+    expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: "Squeeze" });
+  });
+
+  it("renames and reorders from a row's Edit menu, and adds variations", async () => {
+    const { user, api } = render();
+    await screen.findByRole("group", { name: "Variation Standing" });
+    await openMenu(user, "Standing", "Rename");
     const input = screen.getByRole("textbox", { name: "New name for Standing" });
     await user.clear(input);
     await user.type(input, "Standing cable{Enter}");
     expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ name: "Standing cable" });
 
-    expect(screen.getByRole("button", { name: "Move Standing up" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Move Standing down" }));
+    await user.click(screen.getByRole("button", { name: "Edit Standing" }));
+    expect(await screen.findByRole("menuitem", { name: "Move up" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("menuitem", { name: "Move down" }));
     expect(api.called("PUT", "/v1/exercises/e-curl/variations/order")[0].body).toEqual({ ids: ["inc", "std"] });
 
     await user.click(screen.getByRole("button", { name: /Add variation/ }));
@@ -77,20 +129,20 @@ describe("Exercise page", () => {
       "PATCH /v1/variations/:id": [409, { error: { code: "variation_exists", message: "This exercise already has a variation with this name." } }],
     });
     await screen.findByRole("group", { name: "Variation Standing" });
-    await user.click(screen.getByRole("button", { name: "Rename Standing" }));
+    await openMenu(user, "Standing", "Rename");
     await user.type(screen.getByRole("textbox", { name: "New name for Standing" }), "x{Enter}");
     expect(await screen.findByText("This exercise already has a variation with this name.")).toBeInTheDocument();
   });
 
   it("groups variants by variation, with targets, routines and planned state", async () => {
-    render();
+    const { user } = render();
     const standing = await screen.findByRole("group", { name: "Variation Standing" });
     const cards = within(standing).getAllByRole("article");
     expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Standing 3 × 14", "Standing 4 × 10"]);
     expect(within(cards[1]).getByText("Target @ 30")).toBeInTheDocument();
     expect(within(cards[1]).getByText("Arms B, Pull · Planned · no history yet")).toBeInTheDocument();
-    const incline = screen.getByRole("group", { name: "Variation Incline bench" });
-    const drop = within(incline).getByRole("article", { name: "Incline bench 10 → 8 → 6" });
+    await user.click(toggleOf("Incline bench"));
+    const drop = within(row("Incline bench")).getByRole("article", { name: "Incline bench 10 → 8 → 6" });
     expect(within(drop).getByText("Drop set")).toBeInTheDocument();
     expect(within(drop).getByText("Target @ 25 → 20 → 15")).toBeInTheDocument();
     // Supersets: the other members are named.
@@ -116,6 +168,7 @@ describe("Exercise page", () => {
     await user.click(screen.getByRole("button", { name: "Save target" }));
     expect(api.called("PATCH", "/v1/variants/v410")[0].body).toEqual({ target_weight: 3250 });
 
+    await user.click(toggleOf("Incline bench"));
     await user.click(screen.getByRole("button", { name: "Edit target for Incline bench 10 → 8 → 6" }));
     const step3 = screen.getByRole("textbox", { name: "Target weight, step 3" });
     await user.clear(step3);
@@ -128,7 +181,9 @@ describe("Exercise page", () => {
     const { user, api } = render({
       "POST /v1/variants": [409, { error: { code: "variant_exists", message: "exists" }, variant: v314 }],
     });
-    await user.click(await screen.findByRole("button", { name: "Add a variant to Incline bench" }));
+    await screen.findByRole("group", { name: "Variation Standing" });
+    await user.click(toggleOf("Incline bench"));
+    await user.click(screen.getByRole("button", { name: "Add a variant to Incline bench" }));
     const form = screen.getByRole("form", { name: "New Incline bench variant" });
     await user.click(within(form).getByRole("radio", { name: "Drop set" }));
     for (const [i, w] of ["20", "25", "30"].entries()) await user.type(within(form).getByRole("textbox", { name: `Weight, step ${i + 1}` }), w);
@@ -141,23 +196,95 @@ describe("Exercise page", () => {
   });
 });
 
+describe("Single-variation exercise", () => {
+  const pullover = exercise({ name: "Pullover", variations: [{ id: "pv", name: null, notes: "Slight bend in the elbows" }] });
+  const p310 = variant(pullover, { id: "p310", sets: 3, reps: 10, target_weight: 4000 });
+  const single = exercisePage({
+    exercise: pullover,
+    variants: [p310],
+    supersets: [],
+    overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] },
+    variant_stats: [],
+  });
+
+  it("has no variation rows: notes, load and variant cards sit on the page", async () => {
+    const { user, api } = render({ "GET /v1/exercises/:id/page": single }, "/exercises/e-pullover");
+    expect(await screen.findByRole("heading", { name: "Variants" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Variation/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Muscle groups" })).toHaveTextContent("Weighted · weight × reps");
+    expect(screen.getByRole("list", { name: "Muscle groups" })).toHaveTextContent("1 variant");
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+
+    const howTo = screen.getByRole("region", { name: "How to do it" });
+    expect(howTo).toHaveTextContent("Slight bend in the elbows");
+    await user.click(within(howTo).getByRole("button", { name: "Edit notes for Pullover" }));
+    const box = within(howTo).getByRole("textbox", { name: /How-to notes for Pullover/ });
+    await user.clear(box);
+    await user.click(within(howTo).getByRole("button", { name: "Save notes" }));
+    expect(api.called("PATCH", "/v1/variations/pv")[0].body).toEqual({ notes: null });
+  });
+});
+
+describe("PRs in each variation's load type", () => {
+  const dips = exercise({
+    name: "Dips",
+    variations: [
+      { id: "dw", name: "Weighted", load: "bodyweight" },
+      { id: "da", name: "Machine Assisted", load: "assisted" },
+      { id: "db", name: "Bench Dips", load: "bodyweight" },
+    ],
+  });
+  const base = exercisePage({
+    exercise: dips,
+    variants: [
+      variant(dips, { id: "dw38", variation_id: "dw", sets: 3, reps: 8, target_weight: 3000 }),
+      variant(dips, { id: "da310", variation_id: "da", sets: 3, reps: 10, target_weight: 3000 }),
+      variant(dips, { id: "db315", variation_id: "db", sets: 3, reps: 15, target_weight: 0 }),
+    ],
+    supersets: [],
+    overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] },
+    variant_stats: [],
+  });
+  const done = withDone(base, { dw: "2026-11-16", da: "2026-11-12" });
+  const dipsPage: ExercisePageData = {
+    ...done,
+    variations: done.variations.map((r) =>
+      r.variation.id === "dw"
+        ? { ...r, best_e1rm: 4433, e1rm_series: [{ workout_id: "w1", date: "2026-11-16", e1rm: 4433 }],
+            prs: [pr({ kind: "most_reps", load: "bodyweight", value: 8, weight: 3500, previous: 6 })] }
+        : r.variation.id === "da"
+          ? { ...r, prs: [pr({ kind: "most_reps", load: "assisted", value: 10, weight: 3000, previous: 8 })] }
+          : r,
+    ),
+  };
+
+  it("reads BW + added and Assist, with no 1RM for assisted", async () => {
+    render({ "GET /v1/exercises/:id/page": dipsPage }, "/exercises/e-dips");
+    await screen.findByRole("group", { name: "Variation Weighted" });
+    expect(toggleOf("Weighted")).toHaveTextContent("PR BW + 35 × 8");
+    expect(toggleOf("Weighted")).toHaveTextContent("44.33est. 1RM");
+    expect(toggleOf("Machine Assisted")).toHaveTextContent("PR Assist 30 × 10");
+    expect(toggleOf("Machine Assisted")).toHaveTextContent("no 1RM");
+    expect(toggleOf("Machine Assisted")).toHaveTextContent("Assisted · lower is better · 1 variant");
+    expect(toggleOf("Bench Dips")).toHaveTextContent("No history yet");
+  });
+});
+
 describe("Variation notes and groups", () => {
-  it("shows a variation's extra groups and notes and edits them", async () => {
+  it("shows a variation's extra groups and edits them", async () => {
     const own = {
       ...curl,
-      variations: [curl.variations[0], { ...curl.variations[1], notes: "Squeeze at the top", extra_muscle_group_ids: [groups[1].id] }],
+      variations: [{ ...curl.variations[0], extra_muscle_group_ids: [groups[1].id] }, curl.variations[1]],
     };
-    const { user, api } = render({ "GET /v1/exercises/:id/page": { ...page, exercise: own } });
-    const inc = await screen.findByRole("group", { name: "Variation Incline bench" });
-    expect(await within(inc).findByText(`Muscle groups: also ${groups[1].name}`)).toBeInTheDocument();
-    expect(within(inc).getByRole("list", { name: "Notes for Incline bench" })).toHaveTextContent("Squeeze at the top");
-    expect(within(screen.getByRole("group", { name: "Variation Standing" })).getByText("Muscle groups: same as the exercise")).toBeInTheDocument();
+    const { user, api } = render({ "GET /v1/exercises/:id/page": { ...page, exercise: own, variations: page.variations.map((r, i) => ({ ...r, variation: own.variations[i] })) } });
+    await screen.findByRole("group", { name: "Variation Standing" });
+    expect(await within(row("Standing")).findByRole("list", { name: "Extra muscle groups for Standing" })).toHaveTextContent(groups[1].name);
 
-    await user.click(within(inc).getByRole("button", { name: "Notes & groups for Incline bench" }));
-    const dialog = await screen.findByRole("dialog", { name: "Curl · Incline bench" });
+    await openMenu(user, "Standing", "Muscle groups");
+    const dialog = await screen.findByRole("dialog", { name: "Curl · Standing" });
     await user.click(within(dialog).getByRole("checkbox", { name: "Same muscle groups as the exercise" }));
     await user.clear(within(dialog).getByLabelText("Variation notes"));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(api.called("PATCH", "/v1/variations/inc")[0].body).toEqual({ notes: null, extra_muscle_group_ids: [] });
+    expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: null, extra_muscle_group_ids: [] });
   });
 });
