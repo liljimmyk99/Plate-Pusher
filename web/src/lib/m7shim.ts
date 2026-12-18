@@ -22,5 +22,5 @@ export const pageVariants = (p: ExercisePageData) => p.variations.flatMap((r) =>
 export const pageE1rm = (p: ExercisePageData) => p.variations.flatMap((r) => r.e1rm_series);
 
 /** An exercise's name with its first variation's tracking and load, for forms
- * that still take them per exercise (#230, #231). */
+ * that still take them per exercise (#231). */
 export const exFields = (e: Pick<Exercise, "name" | "variations">) => ({ name: e.name, tracking: exTracking(e), load: exLoad(e) });

@@ -120,8 +120,21 @@ describe("Exercise page", () => {
     expect(api.called("PUT", "/v1/exercises/e-curl/variations/order")[0].body).toEqual({ ids: ["inc", "std"] });
 
     await user.click(screen.getByRole("button", { name: /Add variation/ }));
-    await user.type(screen.getByRole("textbox", { name: "New variation name" }), "Preacher{Enter}");
-    expect(api.called("POST", "/v1/exercises/e-curl/variations")[0].body).toEqual({ name: "Preacher" });
+    const sheet = await screen.findByRole("dialog", { name: "Add a variation" });
+    await user.type(within(sheet).getByRole("textbox", { name: "New variation" }), "Preacher");
+    await user.click(within(sheet).getByRole("button", { name: "Add Preacher" }));
+    expect(api.called("POST", "/v1/exercises/e-curl/variations")[0].body).toEqual({ name: "Preacher", load: "weighted", extra_muscle_group_ids: [] });
+  });
+
+  it("asks before archiving a variation", async () => {
+    const { user, api } = render({ "POST /v1/variations/:id/archive": curl.variations[1] });
+    await screen.findByRole("group", { name: "Variation Incline bench" });
+    if (toggleOf("Incline bench").getAttribute("aria-expanded") !== "true") await user.click(toggleOf("Incline bench"));
+    await openMenu(user, "Incline bench", "Archive");
+    const dialog = await screen.findByRole("alertdialog", { name: "Archive Incline bench?" });
+    expect(dialog).toHaveTextContent("Curl · Standing → Curl");
+    await user.click(within(dialog).getByRole("button", { name: "Archive Incline bench" }));
+    expect(api.called("POST", "/v1/variations/inc/archive")).toHaveLength(1);
   });
 
   it("shows a variation name clash from the server", async () => {
@@ -281,9 +294,9 @@ describe("Variation notes and groups", () => {
     expect(await within(row("Standing")).findByRole("list", { name: "Extra muscle groups for Standing" })).toHaveTextContent(groups[1].name);
 
     await openMenu(user, "Standing", "Muscle groups");
-    const dialog = await screen.findByRole("dialog", { name: "Curl · Standing" });
-    await user.click(within(dialog).getByRole("checkbox", { name: "Same muscle groups as the exercise" }));
-    await user.clear(within(dialog).getByLabelText("Variation notes"));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Curl · Standing" });
+    await user.click(within(dialog).getByRole("button", { name: groups[1].name, pressed: true }));
+    await user.clear(within(dialog).getByLabelText(/How to do it/));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: null, extra_muscle_group_ids: [] });
   });

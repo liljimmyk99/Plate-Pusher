@@ -37,7 +37,8 @@ export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPic
   }, [exercises.data, groups.data, query, group]);
 
   if (creating) return <NewExerciseForm initialName={query.trim()} target={target} onPicked={onPicked} onCancel={() => setCreating(false)} />;
-  if (chosen) return <VariationPicker exercise={chosen} target={target} onPicked={onPicked} onClose={() => setChosen(null)} />;
+  // The fresh copy, so a variation added from the picker shows up.
+  if (chosen) return <VariationPicker exercise={exercises.data?.find((e) => e.id === chosen.id) ?? chosen} target={target} onPicked={onPicked} onClose={() => setChosen(null)} />;
   return (
     <div className="flex flex-col gap-3">
       <Input type="search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />

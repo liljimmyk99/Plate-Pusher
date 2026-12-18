@@ -2,11 +2,11 @@ import { X } from "lucide-react";
 import { useId, useState } from "react";
 import { ApiError, errorMessage, unwrap, useLibMutation, useVariants, type Exercise, type Variant, type VariantScheme } from "@/api";
 import { ErrorAlert } from "@/components/LoadError";
+import { AddVariationSheet } from "@/components/library/AddVariationSheet";
 import { Chip } from "@/components/library/Chip";
 import { SchemeForm } from "@/components/library/SchemeForm";
 import { draftFromVariant, draftToScheme, newDraft, type SchemeDraft } from "@/components/library/schemeDraft";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { usedByLabel } from "@/lib/library";
 import { schemeLabel, styleLabel, variantLabel } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
@@ -41,27 +41,22 @@ export function VariationPicker({
 
   const firstVariation = variations[0]?.id ?? OTHER;
   const [variation, setVariation] = useState<string>(firstVariation);
-  const [otherName, setOtherName] = useState("");
+  const [adding, setAdding] = useState(false);
   // "" means "the variation's first variant, or New scheme when it has none".
   const [scheme, setScheme] = useState<string>("");
   const [draft, setDraft] = useState<SchemeDraft>(newDraft);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const options = variation === OTHER ? [] : isolated(variation);
+  const options = isolated(variation);
   // Until the variants load, or when the variation changes, start on its first variant.
   const chosen: Variant | undefined = options.find((v) => v.id === scheme);
   const effectiveScheme = chosen ? scheme : options.length && scheme !== NEW ? options[0].id : scheme;
   const picked = options.find((v) => v.id === effectiveScheme);
-  const variationName = variation === OTHER ? otherName.trim() : (variations.find((v) => v.id === variation)?.name ?? "");
+  const variationName = variations.find((v) => v.id === variation)?.name ?? "";
 
   const pick = useLibMutation(async (api): Promise<PickResult> => {
-    let variationId = variation;
-    if (variation === OTHER) {
-      if (!otherName.trim()) throw new Error("Name the new variation.");
-      variationId = (
-        await unwrap(api.POST("/v1/exercises/{id}/variations", { params: { path: { id: exercise.id } }, body: { name: otherName.trim() } }))
-      ).id;
-    }
+    const variationId = variation;
+    if (variation === OTHER) throw new Error("Add a variation first.");
     let body: VariantScheme;
     if (picked) {
       if (target === "routine") return { kind: "variant", variant: picked };
@@ -108,13 +103,9 @@ export function VariationPicker({
               {v.name}
             </Chip>
           ))}
-          <Chip role="radio" aria-checked={variation === OTHER} selected={variation === OTHER} onClick={() => (setVariation(OTHER), setScheme(NEW))}>
-            Other…
-          </Chip>
+          <Chip onClick={() => setAdding(true)}>Other…</Chip>
         </div>
-        {variation === OTHER && (
-          <Input aria-label="Name the variation" placeholder="e.g. Cable, Seated, Spider" value={otherName} maxLength={80} onChange={(e) => setOtherName(e.target.value)} autoFocus />
-        )}
+        <AddVariationSheet exercise={exercise} open={adding} onOpenChange={setAdding} onAdded={(v) => (setVariation(v.id), setScheme(NEW))} />
       </div>
 
       <div className="flex flex-col gap-1.5">

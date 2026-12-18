@@ -49,6 +49,8 @@ import { ExerciseDialog } from "./ExerciseDialog";
 import { ExerciseOverview } from "./ExerciseOverview";
 import { VariantDetail } from "./VariantDetail";
 import { VariationDetailsDialog } from "./VariationDetailsDialog";
+import { AddVariationSheet } from "@/components/library/AddVariationSheet";
+import { ArchiveVariationDialog } from "@/components/library/ArchiveVariationDialog";
 import { VariationVariants } from "./VariationVariants";
 
 type Row = ExercisePageData["variations"][number];
@@ -374,9 +376,8 @@ function VariationRow({
   const rename = useLibMutation((api, n: string) =>
     unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: variation.id } }, body: { name: n } })),
   );
-  const archive = useLibMutation((api, archived: boolean) =>
-    unwrap(api.POST(archived ? "/v1/variations/{id}/archive" : "/v1/variations/{id}/unarchive", { params: { path: { id: variation.id } } })),
-  );
+  const [archiving, setArchiving] = useState(false);
+  const unarchive = useLibMutation((api) => unwrap(api.POST("/v1/variations/{id}/unarchive", { params: { path: { id: variation.id } } })));
   const move = useLibMutation((api, dir: -1 | 1) => {
     const ids = exercise.variations.map((v) => v.id);
     const i = ids.indexOf(variation.id);
@@ -440,6 +441,7 @@ function VariationRow({
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
+      <ArchiveVariationDialog exercise={exercise} variation={variation} open={archiving} onOpenChange={setArchiving} />
       {open && (
         <div id={bodyId} className="flex flex-col gap-3 border-t px-4 pt-3 pb-4">
           {renaming !== null && (
@@ -482,7 +484,6 @@ function VariationRow({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setRenaming(name)}>Rename</DropdownMenuItem>
-                {/* shortcut: Load and tracking opens the notes & groups dialog until #230 adds those fields to it. */}
                 <DropdownMenuItem onSelect={() => setDetails(true)}>Load and tracking</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setDetails(true)}>Muscle groups</DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -493,7 +494,7 @@ function VariationRow({
                   Move down
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => archive.mutate(!variation.archived)}>{variation.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (variation.archived ? unarchive.mutate() : setArchiving(true))}>{variation.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -507,32 +508,13 @@ function VariationRow({
 }
 
 function AddVariation({ exercise }: { exercise: Exercise }) {
-  const [name, setName] = useState<string | null>(null);
-  const add = useLibMutation((api, n: string) =>
-    unwrap(api.POST("/v1/exercises/{id}/variations", { params: { path: { id: exercise.id } }, body: { name: n } })),
-  );
-  if (name === null)
-    return (
-      <Button variant="outline" className="self-start border-dashed" onClick={() => setName("")}>
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="outline" className="self-start border-dashed" onClick={() => setOpen(true)}>
         <Plus aria-hidden /> Add variation (e.g. Incline, Seated, Cable)
       </Button>
-    );
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) add.mutate(name.trim(), { onSuccess: () => setName(null) });
-      }}
-    >
-      <Input aria-label="New variation name" placeholder="e.g. Incline bench" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="max-w-xs" autoFocus />
-      <Button type="submit" disabled={!name.trim() || add.isPending}>
-        Add variation
-      </Button>
-      <Button type="button" variant="ghost" onClick={() => setName(null)}>
-        Cancel
-      </Button>
-      {add.isError && <ErrorAlert>{errorMessage(add.error)}</ErrorAlert>}
-    </form>
+      <AddVariationSheet exercise={exercise} open={open} onOpenChange={setOpen} />
+    </>
   );
 }
