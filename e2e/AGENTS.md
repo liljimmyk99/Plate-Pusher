@@ -23,6 +23,7 @@ npm test                 # builds + starts compose.yml, runs every spec, removes
 - **Two Playwright projects:** `desktop` (1280×800) for planning, history, analytics, import, export and settings, and `phone` (an iPhone-sized viewport with touch) for the workout screen and the phone routine flows. Logging specs run on `phone`.
 - The browser runs in a time zone whose date differs from UTC's at the moment of the run, to catch `toISOString()` date bugs.
 - One worker.
+- `fixtures/database-2.0.0.sql` is a generic database made by the real v2.0.0 API (schema at migration 0011; password hash blanked, sessions removed). `upgrade.spec.ts` builds it with Node's SQLite, restores it with `scripts/restore.sh` and sets a generated password with `api user set-password`. Never edit it to follow a schema change: it stands for databases already in use.
 - The stack answers on `https://localhost:18443` and on `https://plate-pusher.localhost:18443`; only the second gets HSTS (the site block never sends it for `localhost`).
 
 ## When it runs
@@ -89,6 +90,11 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M6 | Desktop dock: the seven screens in order, each opens and is marked current; the avatar menu shows name and @username, opens Settings and Admin (admins only, marked current) and signs out | `shell.spec.ts`, `auth.spec.ts` |
 | M6 | Phone tab bar (Today, Routines, Start, History, More); More lists the other screens (Admin only for admins), keeps More current and signs out; the Start sheet (Esc closes it) starts a routine on `/workout` with no tab bar, and the centre button then reads Resume | `shell.spec.ts` |
 | M6 | Today lists one routine per group, groups most overdue first (never done first), only the first row highlighted; "N more routines" expands a group (`aria-expanded`) and Show less collapses it | `today.spec.ts` |
+| M7 | A new exercise has one unnamed variation and no variation step or label; adding a second names both, and the display name shows in the routine and while logging | `exercise-groups.spec.ts` |
+| M7 | Weighted and Assisted variations of one exercise log and show PRs in their own terms (finish summary by display name, exercise page rows; no est. 1RM for the assisted one) | `exercise-groups.spec.ts` |
+| M7 | A three-group exercise counts in full in all three groups' volume and streaks, and once in the week total | `analytics.spec.ts` |
+| M7 | Archiving down to one variation hides its name everywhere; restoring the other brings it back | `exercise-groups.spec.ts` |
+| M7 | A 2.0.0 database (`fixtures/database-2.0.0.sql`, at migration 0011) restored into the stack upgrades on start; every past workout still shows with every segment unchanged, a lone "Standard" is unnamed, and two variations keep their names | `upgrade.spec.ts` |
 
 ### Manual checklist (each gate)
 
@@ -97,6 +103,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 - Import a real file of your own notes and check each parsed row against its raw line in review; export the CSV, open it in a spreadsheet, and import it into a fresh account (M4).
 - Compare the built screens with the design canvas (root §1) at desktop and phone width (each gate).
 - Restore a backup to a fresh stack (M5).
+- Migrate a copy of a real backup to 0012 (`api migrate`), then open an exercise page and a past workout (M7).
 - Open the app on its own tailnet hostname from the phone and a laptop, with a valid certificate (M5).
 - Settings → Backups on the Mac mini with `BACKUP_GROUP_GID` set: Back up now, run the shown `scp` line from a Mac without `sudo`, and restore that file with `scripts/restore.sh` on a test stack; record it in `docs/backups.md`'s restore log (#183).
 

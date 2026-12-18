@@ -19,7 +19,7 @@ const results = (page: Page, title: "Exercises" | "Routines" | "Workouts") =>
  */
 async function arrange(api: Api) {
   const curl = await makeExercise(api, "Curl");
-  const incline = await makeVariation(api, curl.id, "Incline bench");
+  const incline = await makeVariation(api, curl.id, "Incline bench", "Standard");
   const preacher = await makeVariation(api, curl.id, "Preacher");
   await api.json("POST", `/v1/variations/${preacher.id}/archive`);
   await makeExercise(api, "Squat", "Legs");

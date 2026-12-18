@@ -67,9 +67,9 @@ export function prPreviousLabel(pr: PersonalRecord): string {
   return `was ${formatWeight(pr.previous, pr.load)}`;
 }
 
-/** "Bench Press · Incline · 3x10", or the exercise alone for an exercise-wide PR. */
+/** "Bench Press · Incline · 3x10" (display name and scheme), or the display name alone for a variation-wide PR. */
 export function prSubject(pr: PersonalRecord): string {
-  return pr.variant_label ? `${pr.exercise_name} · ${pr.variant_label}` : pr.exercise_name;
+  return pr.variant_label ? `${pr.display_name} · ${pr.variant_label}` : pr.display_name;
 }
 
 /** The average of the values, or 0 for none. */

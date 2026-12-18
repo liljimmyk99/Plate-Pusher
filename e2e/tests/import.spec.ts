@@ -20,8 +20,7 @@ const upload = async (page: Page, name: string, buffer: Buffer, mimeType = "text
 const importButton = (page: Page) => page.getByRole("button", { name: /^Import \d+ workouts?$/ });
 
 async function chooseGroup(page: Page, name: string, group: string) {
-  await page.getByRole("combobox", { name: `Muscle group for ${name}` }).click();
-  await page.getByRole("option", { name: group, exact: true }).click();
+  await page.getByRole("listitem", { name, exact: true }).getByRole("button", { name: group, exact: true }).click();
 }
 
 const FILE = md([
@@ -253,9 +252,9 @@ test("a file without dates asks for the workout's date, and a template downloads
   await expect(heading(page)).toHaveText("Import done");
   const list = await api.json<{ items: { date: string; routine_name: string }[] }>("GET", "/v1/workouts");
   expect(list.items).toMatchObject([{ date: "2026-02-20", routine_name: "Pull day" }]);
-  const exercises = await api.json<{ items: { name: string; load: string; tracking: string }[] }>("GET", "/v1/exercises");
-  expect(exercises.items.find((e) => e.name === "Pull Up")).toMatchObject({ load: "bodyweight", tracking: "weight_reps" });
-  expect(exercises.items.find((e) => e.name === "Plank")).toMatchObject({ tracking: "duration" });
+  const exercises = await api.json<{ items: { name: string; variations: { load: string; tracking: string }[] }[] }>("GET", "/v1/exercises");
+  expect(exercises.items.find((e) => e.name === "Pull Up")!.variations[0]).toMatchObject({ load: "bodyweight", tracking: "weight_reps" });
+  expect(exercises.items.find((e) => e.name === "Plank")!.variations[0]).toMatchObject({ tracking: "duration" });
   await api.dispose();
 });
 
