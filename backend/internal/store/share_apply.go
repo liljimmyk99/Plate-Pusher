@@ -348,10 +348,14 @@ func (s *shareImporter) newVariation(exerciseID int64, va ShareVariation, record
 	if err != nil {
 		return 0, err
 	}
+	if err := nameUnnamedVariation(s.ctx, s.tx, exerciseID); err != nil {
+		return 0, err
+	}
 	res, err := s.tx.ExecContext(s.ctx,
-		`INSERT INTO variations (user_id, exercise_id, name, sort_order, notes)
-		 VALUES (?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), ?)`,
-		s.uid, exerciseID, name, exerciseID, notes)
+		`INSERT INTO variations (user_id, exercise_id, name, sort_order, notes, tracking, load)
+		 SELECT ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), ?, f.tracking, f.load
+		   FROM variations f WHERE f.exercise_id = ? ORDER BY f.sort_order, f.id LIMIT 1`,
+		s.uid, exerciseID, name, exerciseID, notes, exerciseID)
 	if isUniqueViolation(err) {
 		return 0, errVariationExists
 	}

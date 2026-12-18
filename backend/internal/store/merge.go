@@ -12,7 +12,6 @@ type MergeInput struct {
 	Name              string
 	PrimaryGroupID    int64
 	SecondaryGroupIDs []int64
-	Notes             *string
 	SourceIDs         []int64          // 2–3 distinct exercises
 	Variations        []MergeVariation // every variation of every source, in the new order
 }
@@ -97,10 +96,6 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 	if err != nil {
 		return Exercise{}, err
 	}
-	notes, err := cleanNotes(in.Notes)
-	if err != nil {
-		return Exercise{}, err
-	}
 	if err := checkGroups(ctx, tx, userID, in.PrimaryGroupID, in.SecondaryGroupIDs, keep); err != nil {
 		return Exercise{}, err
 	}
@@ -117,8 +112,7 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		}
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO exercises (user_id, name, tracking, load, notes) VALUES (?, ?, ?, ?, ?)`,
-		userID, name, sources[0].Tracking, sources[0].Load, notes)
+		`INSERT INTO exercises (user_id, name) VALUES (?, ?)`, userID, name)
 	if isUniqueViolation(err) {
 		return Exercise{}, errExerciseExists
 	}
@@ -139,10 +133,9 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 				v = sv
 			}
 		}
-		vnotes := joinNotes(src.Notes, v.Notes)
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE variations SET exercise_id = ?, name = ?, sort_order = ?, notes = ? WHERE id = ? AND user_id = ?`,
-			newID, names[i], i+1, vnotes, v.ID, userID); err != nil {
+			`UPDATE variations SET exercise_id = ?, name = ?, sort_order = ? WHERE id = ? AND user_id = ?`,
+			newID, names[i], i+1, v.ID, userID); err != nil {
 			return Exercise{}, err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE variants SET exercise_id = ? WHERE variation_id = ? AND user_id = ?`,
@@ -181,18 +174,6 @@ func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput
 		return Exercise{}, err
 	}
 	return GetExercise(ctx, db, userID, newID)
-}
-
-// joinNotes puts a source exercise's how-to notes before a variation's own.
-func joinNotes(exercise, variation *string) *string {
-	switch {
-	case exercise == nil:
-		return variation
-	case variation == nil:
-		return exercise
-	}
-	s := *exercise + "\n" + *variation
-	return &s
 }
 
 func sameGroups(a, b GroupChoice) bool {
