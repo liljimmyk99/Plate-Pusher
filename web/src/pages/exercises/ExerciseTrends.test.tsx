@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import type { Schemas, VariantProgression } from "@/api";
 import { pr } from "../../test/analyticsFixtures";
-import { exercise, groups, variant } from "../../test/libraryFixtures";
+import { exercise, exercisePage, groups, variant } from "../../test/libraryFixtures";
 import { renderApp } from "../../test/renderApp";
 
 type Page = Schemas["ExercisePage"];
@@ -18,7 +18,7 @@ const vPlanned = variant(bench, { id: "vplan", sets: 4, reps: 8, target_weight: 
 const pull = exercise({ name: "Pull-up", load: "assisted" });
 const vAssist = variant(pull, { id: "vassist", sets: 3, reps: 8, target_weight: 5000, last_done: "2026-11-16" });
 
-const benchPage: Page = {
+const benchPage: Page = exercisePage({
   exercise: bench,
   variants: [v310, v58, vDrop, vPlanned],
   supersets: [],
@@ -39,15 +39,15 @@ const benchPage: Page = {
     { variant_id: "v58", best_weight: 15500, best_seconds: null, best_e1rm: 18083, trend: [{ date: "2026-11-12", value: 15500 }] },
     { variant_id: "vdrop", best_weight: 10500, best_seconds: null, best_e1rm: 13500, trend: [{ date: "2026-11-14", value: 10500 }] },
   ],
-};
+});
 
-const pullPage: Page = {
+const pullPage: Page = exercisePage({
   exercise: pull,
   variants: [vAssist],
   supersets: [],
   overview: { e1rm_series: [], weekly: [{ week_start: "2026-11-16", sets: 3, reps: 24, volume: 0 }], last_done: "2026-11-16", prs: [] },
   variant_stats: [{ variant_id: "vassist", best_weight: 3500, best_seconds: null, best_e1rm: null, trend: [{ date: "2026-11-02", value: 5000 }, { date: "2026-11-16", value: 3500 }] }],
-};
+});
 
 const point = (date: string, over: Partial<VariantProgression["points"][number]>) => ({
   workout_id: `w-${date}`, date, working_weight: null, step_weights: null, seconds: null, e1rm: null,
@@ -103,11 +103,11 @@ describe("Exercise page trends", () => {
 
   it("gives each variant with history its best and a sparkline, and planned ones neither", async () => {
     render(`/exercises/${bench.id}`);
-    const card = await screen.findByRole("article", { name: "Standard 3 × 10" });
+    const card = await screen.findByRole("article", { name: "3 × 10" });
     expect(card).toHaveTextContent("Best 140 · est. 1RM 186.66");
     expect(within(card).getByRole("img", { name: "Working weight: 135 to 140 over the last 2 workouts" })).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Progression of Standard 3 × 10" })).toHaveAttribute("href", `/exercises/${bench.id}/variants/v310`);
-    const planned = screen.getByRole("article", { name: "Standard 4 × 8" });
+    expect(within(card).getByRole("link", { name: "Progression of 3 × 10" })).toHaveAttribute("href", `/exercises/${bench.id}/variants/v310`);
+    const planned = screen.getByRole("article", { name: "4 × 8" });
     expect(planned).toHaveTextContent("Planned · no history yet");
     expect(within(planned).queryByRole("img")).not.toBeInTheDocument();
     expect(within(planned).queryByRole("link", { name: /Progression/ })).not.toBeInTheDocument();
@@ -115,15 +115,15 @@ describe("Exercise page trends", () => {
 
   it("opens a variant: progression with the target step line and e1RM, and its history", async () => {
     render(`/exercises/${bench.id}/variants/v310`);
-    const detail = await screen.findByRole("region", { name: "Bench · Standard 3 × 10" });
-    const table = await within(detail).findByRole("table", { name: "Bench · Standard 3 × 10: progression" });
+    const detail = await screen.findByRole("region", { name: "Bench · 3 × 10" });
+    const table = await within(detail).findByRole("table", { name: "Bench · 3 × 10: progression" });
     expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "Working weight", "Target", "Est. 1RM"]);
     expect(within(table).getAllByRole("row")[2]).toHaveTextContent("140135186.66");
-    const history = await within(detail).findByRole("list", { name: "Standard 3 × 10 history" });
+    const history = await within(detail).findByRole("list", { name: "3 × 10 history" });
     expect(history).toHaveTextContent("Nov 16 · Push A");
     expect(history).toHaveTextContent("140 × 10, 140 × 8");
     expect(within(detail).getByRole("link", { name: "Close variant" })).toHaveAttribute("href", `/exercises/${bench.id}`);
-    expect(screen.getByRole("link", { name: "Progression of Standard 3 × 10" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("link", { name: "Progression of 3 × 10" })).toHaveAttribute("aria-current", "true");
   });
 
   it("plots each drop step as its own line", async () => {
@@ -135,16 +135,16 @@ describe("Exercise page trends", () => {
 
   it("compares variants on one chart", async () => {
     const { user } = render(`/exercises/${bench.id}/variants/v310`);
-    const detail = await screen.findByRole("region", { name: "Bench · Standard 3 × 10" });
-    await user.click(within(detail).getByRole("checkbox", { name: "Standard 5 × 5" }));
+    const detail = await screen.findByRole("region", { name: "Bench · 3 × 10" });
+    await user.click(within(detail).getByRole("checkbox", { name: "5 × 5" }));
     const table = await within(detail).findByRole("table", { name: "Bench: working weight of 2 variants" });
-    expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "Standard 3 × 10", "Standard 5 × 5"]);
+    expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "3 × 10", "5 × 5"]);
     expect(within(table).getAllByRole("row")).toHaveLength(4); // three dates
   });
 
   it("labels assisted exercises lower is better, without an estimated 1RM", async () => {
     render(`/exercises/${pull.id}/variants/vassist`);
-    const card = await screen.findByRole("article", { name: "Standard 3 × 8" });
+    const card = await screen.findByRole("article", { name: "3 × 8" });
     expect(within(card).getByRole("img", { name: /Assistance \(lower is better\): Assist 50 to Assist 35/ })).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: /: progression$/ });
     expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "Assistance", "Target"]);

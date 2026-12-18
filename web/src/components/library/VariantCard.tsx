@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { bestLabel } from "@/lib/analytics";
 import { formatDuration, formatWeight } from "@/lib/weight";
 import { TargetEditor } from "./TargetEditor";
+/** "Seated 3 × 10", or just the scheme when the variation name is hidden. */
+const cardName = (v: Variant, scheme: string) => (v.shown_variation_name ? `${v.shown_variation_name} ${scheme}` : scheme);
 
 /**
  * One variant: its scheme and style, its shared target load (editable in
@@ -44,7 +46,7 @@ export function VariantCard({
   const planned = !variant.last_done;
   return (
     <article
-      aria-label={`${variant.variation_name} ${scheme}`}
+      aria-label={cardName(variant, scheme)}
       className={cn(
         "flex flex-col gap-2.5 rounded-xl border bg-card p-4",
         planned && "border-dashed border-planned-border",
@@ -67,7 +69,7 @@ export function VariantCard({
           <span className="text-sm text-info tabular-nums">{target ? `Target ${target}` : "Timed sets"}</span>
           {/* A timed set to failure has no target to edit. */}
           {!(variant.to_failure && variant.tracking === "duration") && (
-          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${variant.variation_name} ${scheme}`}>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${cardName(variant, scheme)}`}>
             Edit target
           </Button>
           )}
@@ -90,7 +92,7 @@ export function VariantCard({
         {variant.archived && <Badge variant="archived">Archived</Badge>}
         {stats && detailHref && (
           <Button asChild size="sm" variant={open ? "secondary" : "ghost"}>
-            <Link to={detailHref} aria-label={`Progression of ${variant.variation_name} ${scheme}`} aria-current={open ? "true" : undefined}>
+            <Link to={detailHref} aria-label={`Progression of ${cardName(variant, scheme)}`} aria-current={open ? "true" : undefined}>
               <ChartLine aria-hidden /> Progression
             </Link>
           </Button>

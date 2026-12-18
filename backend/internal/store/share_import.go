@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,8 +25,9 @@ type ShareGroupAnswer struct {
 // ShareVariationMap maps a file variation onto a variation of the matched
 // exercise (by id) instead of the one with the same name.
 type ShareVariationMap struct {
-	Exercise, Variation string
-	VariationID         int64
+	Exercise    string
+	Variation   *string // nil for an unnamed only variation
+	VariationID int64
 }
 
 // ShareTargetAnswer is the target load for a new variant.
@@ -71,9 +73,10 @@ type ShareGroupMatch struct {
 
 // ShareVariantReview is how one variant of the file lands in the library.
 type ShareVariantReview struct {
-	Ref, Exercise, Variation, Label string
-	Existing                        bool
-	OwnTarget                       *string
+	Ref, Exercise, Label string
+	Variation            *string
+	Existing             bool
+	OwnTarget            *string
 }
 
 // SharePreview is the review of a share file. Nothing is stored.
@@ -136,15 +139,11 @@ func shareGroupNames(f *ShareFile) []string {
 		}
 	}
 	for _, e := range f.Exercises {
-		add(e.PrimaryGroup)
-		for _, g := range e.SecondaryGroups {
+		for _, g := range e.MuscleGroups {
 			add(g)
 		}
 		for _, va := range e.Variations {
-			if va.PrimaryGroup != nil {
-				add(*va.PrimaryGroup)
-			}
-			for _, g := range va.SecondaryGroups {
+			for _, g := range va.ExtraGroups {
 				add(g)
 			}
 		}
@@ -195,35 +194,59 @@ func matchShareNames(ctx context.Context, q queryer, uid int64, f *ShareFile) ([
 	out := make([]ImportName, len(f.Exercises))
 	for i, e := range f.Exercises {
 		m := matches[i]
-		n := ImportName{Name: e.Name, Kind: m.Kind, Tracking: e.Tracking, Load: e.Load, Warnings: []string{}, Similar: []ImportExercise{}}
+		first := e.Variations[0]
+		n := ImportName{Name: e.Name, Kind: m.Kind, Tracking: first.Tracking, Load: first.Load, Warnings: []string{}, Similar: []ImportExercise{}}
 		for _, va := range e.Variations {
 			n.Rows += len(va.Variants)
 		}
 		if m.Exercise != nil {
-			x := infos[m.Exercise.ID]
+			x := infos[m.Exercise.ID].pick(*m.Exercise)
 			n.Exercise = &x
 		}
 		for _, s := range m.Similar {
-			n.Similar = append(n.Similar, infos[s.ID])
+			n.Similar = append(n.Similar, infos[s.ID].pick(s))
 		}
 		target := n.Exercise
 		if target == nil && len(n.Similar) > 0 {
 			target = &n.Similar[0]
 		}
-		if target != nil {
-			if target.Tracking != e.Tracking {
+		// Each file variation against the variation it lands on.
+		for _, va := range e.Variations {
+			if target == nil {
+				break
+			}
+			v, ok := shareVariationFor(target, va)
+			if !ok {
+				continue
+			}
+			if v.Tracking != va.Tracking && !slices.Contains(n.Warnings, WarnTracking) {
 				n.Warnings = append(n.Warnings, WarnTracking)
 			}
-			if e.Load == LoadAssisted && target.Load != LoadAssisted {
+			if va.Load == LoadAssisted && v.Load != LoadAssisted && !slices.Contains(n.Warnings, WarnAssist) {
 				n.Warnings = append(n.Warnings, WarnAssist)
 			}
-			if e.Load == LoadBodyweight && target.Load != LoadBodyweight {
+			if va.Load == LoadBodyweight && v.Load != LoadBodyweight && !slices.Contains(n.Warnings, WarnBodyweight) {
 				n.Warnings = append(n.Warnings, WarnBodyweight)
 			}
 		}
 		out[i] = n
 	}
 	return out, nil
+}
+
+// shareVariationFor is the caller's variation a file variation lands on
+// without a variation_map answer: the one of the same name (ignoring case),
+// or for an unnamed file variation the one the name picked, else the first.
+func shareVariationFor(ex *ImportExercise, va ShareVariation) (Variation, bool) {
+	if va.Name == nil {
+		return ex.target(), true
+	}
+	for _, v := range ex.Variations {
+		if v.Name != nil && lc(*v.Name) == lc(*va.Name) {
+			return v, true
+		}
+	}
+	return Variation{}, false
 }
 
 func fmtLb(w int64) string {
@@ -337,23 +360,19 @@ func PreviewShare(ctx context.Context, q queryer, uid int64, f *ShareFile) (Shar
 	sigs := map[string][]string{}
 	reviews := map[string]*ShareVariantReview{}
 	for i, e := range f.Exercises {
-		var vars []Variation
-		if ex := p.Names[i].Exercise; ex != nil && ex.Tracking == e.Tracking {
-			vars = ex.Variations
-		}
 		for _, va := range e.Variations {
 			var vid int64
-			for _, ev := range vars {
-				if lc(ev.Name) == lc(va.Name) {
-					vid = ev.ID
+			if ex := p.Names[i].Exercise; ex != nil {
+				if v, ok := shareVariationFor(ex, va); ok && v.Tracking == va.Tracking {
+					vid = v.ID
 				}
 			}
 			for _, v := range va.Variants {
-				_, key, err := shareScheme("variant "+v.Ref, e.Tracking, v, f.IncludesWeights)
+				_, key, err := shareScheme("variant "+v.Ref, va.Tracking, v, f.IncludesWeights)
 				if err != nil {
 					return p, err
 				}
-				r := &ShareVariantReview{Ref: v.Ref, Exercise: e.Name, Variation: va.Name, Label: schemeLabel(e.Tracking, v, key)}
+				r := &ShareVariantReview{Ref: v.Ref, Exercise: e.Name, Variation: va.Name, Label: schemeLabel(va.Tracking, v, key)}
 				reviews[v.Ref] = r
 				if sref, ok := inSuperset[v.Ref]; ok {
 					complete[sref] = complete[sref] && vid != 0

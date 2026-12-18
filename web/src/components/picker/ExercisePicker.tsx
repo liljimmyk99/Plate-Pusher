@@ -30,13 +30,14 @@ export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPic
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = (exercises.data ?? []).filter(
-      (e) => (!q || e.name.toLowerCase().includes(q)) && (!group || e.primary_muscle_group_id === group || e.secondary_muscle_group_ids.includes(group)),
+      (e) => (!q || e.name.toLowerCase().includes(q)) && (!group || e.muscle_group_ids.includes(group)),
     );
-    return (groups.data ?? []).map((g) => ({ g, items: list.filter((e) => e.primary_muscle_group_id === g.id) })).filter((s) => s.items.length);
+    return (groups.data ?? []).map((g) => ({ g, items: list.filter((e) => e.muscle_group_ids.includes(g.id)) })).filter((s) => s.items.length);
   }, [exercises.data, groups.data, query, group]);
 
   if (creating) return <NewExerciseForm initialName={query.trim()} target={target} onPicked={onPicked} onCancel={() => setCreating(false)} />;
-  if (chosen) return <VariationPicker exercise={chosen} target={target} onPicked={onPicked} onClose={() => setChosen(null)} />;
+  // The fresh copy, so a variation added from the picker shows up.
+  if (chosen) return <VariationPicker exercise={exercises.data?.find((e) => e.id === chosen.id) ?? chosen} target={target} onPicked={onPicked} onClose={() => setChosen(null)} />;
   return (
     <div className="flex flex-col gap-3">
       <Input type="search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />

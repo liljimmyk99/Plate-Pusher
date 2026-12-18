@@ -25,7 +25,7 @@ func shareFixture(t *testing.T, a *testAPI) string {
 	}
 	bench := newExercise(t, a, tok, "Bench Press", map[string]any{"notes": "Elbows tucked"})
 	var incline api.Variation
-	a.jsonCall("POST", "/v1/exercises/"+bench.Id+"/variations", tok, map[string]string{"name": "Incline"}, 201, &incline)
+	a.jsonCall("POST", "/v1/exercises/"+bench.Id+"/variations", tok, map[string]string{"name": "Incline", "existing_variation_name": "Standard"}, 201, &incline)
 	straight := variant(bench.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "reps": 10, "target_weight": 13500})
 	failure := variant(incline.Id, map[string]any{"style": "straight", "sets": 3, "to_failure": true, "target_weight": 10000})
 	drop := variant(incline.Id, map[string]any{"style": "drop", "sets": 1, "steps": []map[string]any{
@@ -184,11 +184,14 @@ func TestShareKeepsTheRecipientsOwnTarget(t *testing.T) {
 	if !rv.RoutineNameTaken || rv.RoutineName != "Push A (shared)" {
 		t.Fatalf("name = %q taken=%v", rv.RoutineName, rv.RoutineNameTaken)
 	}
+	// The file's Standard and Incline have no match in the recipient's
+	// unnamed only variation until it is mapped, and adding Incline then
+	// needs a name for it.
 	var found bool
 	for _, v := range rv.Variants {
-		if v.Exercise == "Bench Press" && v.Variation == "Standard" {
+		if v.Exercise == "Bench Press" && v.Variation.IsSpecified() && !v.Variation.IsNull() && v.Variation.MustGet() == "Standard" {
 			found = true
-			if v.Status != "existing" || v.OwnTarget.MustGet() != "@ 155" || v.Label != "3x10" {
+			if v.Status != "new" || v.Label != "3x10" {
 				t.Fatalf("variant review = %+v", v)
 			}
 		}
@@ -196,14 +199,23 @@ func TestShareKeepsTheRecipientsOwnTarget(t *testing.T) {
 	if !found {
 		t.Fatal("no Bench Press variant in the review")
 	}
-	var answers []any
+	answers := []any{}
 	for _, n := range rv.Names {
 		if n.Kind == "new" {
 			answers = append(answers, map[string]any{"name": n.Name, "action": "new"})
 		}
 	}
+	vmap := []any{map[string]any{"exercise": "Bench Press", "variation": "Standard", "variation_id": bench.Variations[0].Id}}
+	wantError(t, a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": share, "resolutions": answers, "variation_map": vmap})),
+		400, "variation_name_required")
+	answers = append(answers, map[string]any{"name": "Bench Press", "action": "same", "existing_variation_name": "Flat"})
 	var res api.ShareImportResult
-	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers}, 201, &res)
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers, "variation_map": vmap}, 201, &res)
+	var be api.Exercise
+	a.jsonCall("GET", "/v1/exercises/"+bench.Id, tokAdmin, nil, 200, &be)
+	if len(be.Variations) != 2 || be.Variations[0].Name.MustGet() != "Flat" || be.Variations[1].Name.MustGet() != "Incline" {
+		t.Fatalf("bench = %+v", be.Variations)
+	}
 	var v api.Variant
 	a.jsonCall("GET", "/v1/variants/"+mine.Id, tokAdmin, nil, 200, &v)
 	if v.TargetWeight.MustGet() != 15500 {
@@ -296,7 +308,7 @@ func TestShareExerciseAndMuscleGroups(t *testing.T) {
 		t.Fatalf("share = %v", share)
 	}
 	// A group the recipient doesn't have is a question.
-	share["exercises"].([]any)[0].(map[string]any)["primary_group"] = "Forearms"
+	share["exercises"].([]any)[0].(map[string]any)["muscle_groups"] = []any{"Forearms"}
 	var rv api.ShareReview
 	a.jsonCall("POST", "/v1/shares/preview", tokAdmin, share, 200, &rv)
 	var unmatched int
@@ -319,7 +331,7 @@ func TestShareExerciseAndMuscleGroups(t *testing.T) {
 	}
 	var ex api.Exercise
 	a.jsonCall("GET", "/v1/exercises/"+*res.ExerciseId, tokAdmin, nil, 200, &ex)
-	if ex.Name != "Bench Press" || len(ex.Variations) != 2 || ex.Notes.MustGet() != "Elbows tucked" {
+	if ex.Name != "Bench Press" || len(ex.Variations) != 2 || ex.Variations[0].Notes.MustGet() != "Elbows tucked" {
 		t.Fatalf("exercise = %+v", ex)
 	}
 	var groups api.MuscleGroupList
@@ -428,7 +440,11 @@ func TestShareValidation(t *testing.T) {
 		field string
 	}{
 		{"wrong format", func(m map[string]any) { m["format"] = "other" }, "format"},
-		{"newer version", func(m map[string]any) { m["version"] = 2 }, "version"},
+		{"newer version", func(m map[string]any) { m["version"] = 3 }, "version"},
+		{"no muscle groups", func(m map[string]any) { exOf(m, "Dip")["muscle_groups"] = []any{} }, "exercises[2].muscle_groups"},
+		{"unnamed beside another", func(m map[string]any) {
+			exOf(m, "Bench Press")["variations"].([]any)[1].(map[string]any)["name"] = nil
+		}, "exercises[0].variations[1].name"},
 		{"bad kind", func(m map[string]any) { m["kind"] = "team" }, "kind"},
 		{"no exercises", func(m map[string]any) { m["exercises"] = []any{} }, "exercises"},
 		{"negative weight", func(m map[string]any) { variantOf(m, "straight")["target_weight"] = -5 }, "target_weight"},
@@ -446,7 +462,9 @@ func TestShareValidation(t *testing.T) {
 		{"timed with a weight", func(m map[string]any) {
 			exOf(m, "Plank")["variations"].([]any)[0].(map[string]any)["variants"].([]any)[0].(map[string]any)["target_weight"] = 100
 		}, "target_weight"},
-		{"assisted and timed", func(m map[string]any) { exOf(m, "Plank")["load"] = "assisted" }, "load"},
+		{"assisted and timed", func(m map[string]any) {
+			exOf(m, "Plank")["variations"].([]any)[0].(map[string]any)["load"] = "assisted"
+		}, "load"},
 		{"unknown routine item", func(m map[string]any) { m["routine"].(map[string]any)["items"] = []any{"nope"} }, "routine.items[0]"},
 		{"no routine items", func(m map[string]any) { m["routine"].(map[string]any)["items"] = []any{} }, "routine.items"},
 		{"superset member as an item", func(m map[string]any) {
@@ -466,8 +484,8 @@ func TestShareValidation(t *testing.T) {
 		{"too many exercises", func(m map[string]any) {
 			e := m["exercises"].([]any)
 			for i := 0; len(e) <= 200; i++ {
-				c := map[string]any{"name": "X" + strings.Repeat("a", i%5) + string(rune('A'+i%26)) + string(rune('a'+i/26)), "tracking": "weight_reps", "load": "weighted",
-					"primary_group": "Legs", "secondary_groups": []any{}, "notes": nil, "variations": []any{map[string]any{"name": "S", "notes": nil, "primary_group": nil, "secondary_groups": []any{}, "variants": []any{}}}}
+				c := map[string]any{"name": "X" + strings.Repeat("a", i%5) + string(rune('A'+i%26)) + string(rune('a'+i/26)), "muscle_groups": []any{"Legs"},
+					"variations": []any{map[string]any{"name": nil, "tracking": "weight_reps", "load": "weighted", "notes": nil, "extra_groups": []any{}, "variants": []any{}}}}
 				e = append(e, c)
 			}
 			m["exercises"] = e
@@ -522,5 +540,76 @@ func TestShareContentsNeverReachLogs(t *testing.T) {
 		if bytes.Contains(logs.Bytes(), []byte(m)) {
 			t.Fatalf("logs contain %q: %s", m, logs.String())
 		}
+	}
+}
+
+// A version 1 file still imports: the exercise's tracking, load and notes
+// move onto its variations, its groups become equal groups, a variation's own
+// groups it lacks become extras, and an only variation named Standard is
+// unnamed.
+func TestShareVersion1Imports(t *testing.T) {
+	a := newTestAPI(t)
+	v1 := `{"format":"plate-pusher-share","version":1,"kind":"routine","shared_at":"2026-12-01T00:00:00Z","includes_weights":true,
+	 "exercises":[
+	  {"name":"Dip","tracking":"weight_reps","load":"bodyweight","primary_group":"Chest","secondary_groups":["Arms"],"notes":"Lean in",
+	   "variations":[{"name":"Standard","notes":null,"primary_group":null,"secondary_groups":[],
+	     "variants":[{"ref":"v1","style":"straight","sets":3,"reps":8,"steps":[],"to_failure":false,"target_weight":2500,"target_seconds":null}]}]},
+	  {"name":"Curl","tracking":"weight_reps","load":"weighted","primary_group":"Arms","secondary_groups":[],"notes":"Elbows in",
+	   "variations":[
+	    {"name":"Standard","notes":null,"primary_group":null,"secondary_groups":[],
+	     "variants":[{"ref":"v2","style":"straight","sets":3,"reps":10,"steps":[],"to_failure":false,"target_weight":3000,"target_seconds":null}]},
+	    {"name":"Incline","notes":"Lie back","primary_group":"Arms","secondary_groups":["Shoulders"],
+	     "variants":[{"ref":"v3","style":"straight","sets":3,"reps":12,"steps":[],"to_failure":false,"target_weight":2000,"target_seconds":null}]}]}],
+	 "supersets":[],"routine":{"name":"Old","notes":null,"items":["v1","v2","v3"]},"workout":null}`
+	var share map[string]any
+	if err := json.Unmarshal([]byte(v1), &share); err != nil {
+		t.Fatal(err)
+	}
+	var rv api.ShareReview
+	a.jsonCall("POST", "/v1/shares/preview", tokMember, share, 200, &rv)
+	if len(rv.Variants) != 3 || !rv.Variants[0].Variation.IsNull() || rv.Variants[2].Variation.MustGet() != "Incline" {
+		t.Fatalf("review = %+v", rv.Variants)
+	}
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokMember, map[string]any{"share": share, "resolutions": newAnswers(t, a, tokMember, share)}, 201, &res)
+	var groups api.MuscleGroupList
+	a.jsonCall("GET", "/v1/muscle-groups", tokMember, nil, 200, &groups)
+	gid := map[string]string{}
+	for _, g := range groups.Items {
+		gid[g.Name] = g.Id
+	}
+	var list api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokMember, nil, 200, &list)
+	by := map[string]api.Exercise{}
+	for _, e := range list.Items {
+		by[e.Name] = e
+	}
+	dip, curl := by["Dip"], by["Curl"]
+	if len(dip.Variations) != 1 || !dip.Variations[0].Name.IsNull() || dip.Variations[0].Load != "bodyweight" || dip.Variations[0].Notes.MustGet() != "Lean in" ||
+		!reflect.DeepEqual(dip.MuscleGroupIds, []string{gid["Chest"], gid["Arms"]}) {
+		t.Fatalf("dip = %+v", dip)
+	}
+	if len(curl.Variations) != 2 || curl.Variations[0].Name.MustGet() != "Standard" || curl.Variations[0].Notes.MustGet() != "Elbows in" ||
+		curl.Variations[1].Notes.MustGet() != "Elbows in\n\nLie back" || !reflect.DeepEqual(curl.Variations[1].ExtraMuscleGroupIds, []string{gid["Shoulders"]}) {
+		t.Fatalf("curl = %+v", curl.Variations)
+	}
+	// What this server writes now is version 2, and it round-trips.
+	out := shareBody(t, a, tokMember, "/v1/routines/"+*res.RoutineId+"/share")
+	if out["version"] != float64(2) {
+		t.Fatalf("version = %v", out["version"])
+	}
+	ex := out["exercises"].([]any)[0].(map[string]any)
+	if _, has := ex["tracking"]; has || ex["muscle_groups"] == nil {
+		t.Fatalf("exercise = %v", ex)
+	}
+	if va := ex["variations"].([]any)[0].(map[string]any); va["name"] != nil || va["load"] != "bodyweight" || va["notes"] != "Lean in" {
+		t.Fatalf("variation = %v", va)
+	}
+	var again api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokMember, map[string]any{"share": out, "routine_name": "Again"}, 201, &again)
+	var pv api.ImportUndoPreview
+	a.jsonCall("GET", "/v1/imports/"+again.ImportId+"/undo-preview", tokMember, nil, 200, &pv)
+	if len(pv.Exercises) != 0 || len(pv.Variations) != 0 || len(pv.Variants) != 0 {
+		t.Fatalf("round trip made new rows: %+v", pv)
 	}
 }

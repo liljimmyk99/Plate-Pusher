@@ -47,7 +47,8 @@ func toSearchResults(r store.SearchResults) api.SearchResults {
 	for i, e := range r.Exercises {
 		vs := make([]api.SearchVariation, len(e.MatchedVariations))
 		for j, v := range e.MatchedVariations {
-			vs[j] = api.SearchVariation{Id: fmtID(v.ID), Name: v.Name, Archived: v.Archived}
+			vs[j] = api.SearchVariation{Id: fmtID(v.ID), Name: nullableOf(v.Name), DisplayName: v.DisplayName,
+				ExerciseName: v.ExerciseName, ShownVariationName: nullableOf(v.ShownName), Archived: v.Archived}
 		}
 		out.Exercises[i] = api.SearchExercise{Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived, MatchedVariations: vs}
 	}

@@ -1,13 +1,13 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { Schemas } from "@/api";
 import { encodeShareLine } from "@/lib/share";
-import { exercise, groups } from "@/test/libraryFixtures";
+import { exercise, groups, importRef } from "@/test/libraryFixtures";
 import { renderApp } from "@/test/renderApp";
-import { routineShare, withoutWeights, workoutShare } from "@/test/shareFixtures";
+import { routineShare, routineShareV2, withoutWeights, workoutShare } from "@/test/shareFixtures";
 
 type Review = Schemas["ShareReview"];
 const bench = exercise({ name: "Bench Press" });
-const ref = { id: bench.id, name: bench.name, archived: false, tracking: "weight_reps" as const, load: "weighted" as const, variations: [{ id: "bv1", name: "Standard", archived: false }] } satisfies NonNullable<Review["names"][number]["exercise"]>;
+const ref = importRef({ ...bench, variations: [{ ...bench.variations[0], id: "bv1" }] });
 
 const review = (over: Partial<Review> = {}): Review => ({
   kind: "routine", name: "Push A", includes_weights: true,
@@ -36,19 +36,45 @@ const routes = (r: Review) => ({
 describe("share review", () => {
   it("blocks Import until new names are answered, then imports with the answers", async () => {
     const { api, user } = renderApp({ path: { pathname: "/import/share", state: { share: routineShare() } }, routes: routes(review()) });
-    expect(await screen.findByText(/Your target stays/)).toHaveTextContent("You have Incline bench 3x10 @ 155. Your target stays.");
+    expect(await screen.findByText(/Your target stays/)).toHaveTextContent("You have Bench Press · Incline bench 3x10 @ 155. Your target stays.");
     const importBtn = screen.getByRole("button", { name: "Import" });
     expect(importBtn).toBeDisabled();
     expect(screen.getByText("1 exercise name still to answer.")).toBeInTheDocument();
     expect(screen.getByLabelText("Routine name")).toHaveValue("Push A (shared)");
-    await user.click(screen.getByRole("combobox", { name: "Muscle group for Cable Fly" }));
-    await user.click(await screen.findByRole("option", { name: "Chest" }));
+    await user.click(await within(screen.getByRole("listitem", { name: "Cable Fly" })).findByRole("button", { name: "Chest" }));
     expect(importBtn).toBeEnabled();
     await user.click(importBtn);
     await waitFor(() => expect(api.called("POST", "/v1/shares/import")).toHaveLength(1));
     const body = api.called("POST", "/v1/shares/import")[0].body as Schemas["ShareImportRequest"];
-    expect(body.resolutions).toEqual([{ name: "Cable Fly", action: "new", muscle_group_id: groups[1].id }]);
+    expect(body.resolutions).toEqual([{ name: "Cable Fly", action: "new", muscle_group_ids: [groups[1].id] }]);
     expect(body.routine_name).toBe("Push A (shared)");
+  });
+
+  it("names your unnamed variation when a shared named variation is added beside it", async () => {
+    const solo = exercise({ name: "Bench Press", variations: [{ id: "bv1", name: null }] });
+    const soloRef = importRef(solo);
+    const r = review({
+      names: [{ ...review().names[0], exercise: soloRef }, review().names[1]],
+      variants: [
+        { ref: "v1", exercise: "Bench Press", variation: "Incline bench", label: "3x10", status: "new", own_target: null },
+        { ref: "v2", exercise: "Cable Fly", variation: null, label: "10>8", status: "new", own_target: null },
+      ],
+    });
+    const { api, user } = renderApp({ path: { pathname: "/import/share", state: { share: routineShareV2() } }, routes: routes(r) });
+    const row = await screen.findByRole("listitem", { name: "Bench Press · Incline bench" });
+    await user.click(await within(screen.getByRole("listitem", { name: "Cable Fly" })).findByRole("button", { name: "Chest" }));
+    const importBtn = screen.getByRole("button", { name: "Import" });
+    expect(importBtn).toBeDisabled();
+    expect(screen.getByText("Name the variation Bench Press already has.")).toBeInTheDocument();
+    await user.type(within(row).getByLabelText("Name for Bench Press's current variation"), "Flat");
+    expect(importBtn).toBeEnabled();
+    await user.click(importBtn);
+    await waitFor(() => expect(api.called("POST", "/v1/shares/import")).toHaveLength(1));
+    const body = api.called("POST", "/v1/shares/import")[0].body as Schemas["ShareImportRequest"];
+    expect(body.resolutions).toEqual([
+      { name: "Cable Fly", action: "new", muscle_group_ids: [groups[1].id] },
+      { name: "Bench Press", action: "same", existing_variation_name: "Flat" },
+    ]);
   });
 
   it("asks for targets when the file has no weights", async () => {

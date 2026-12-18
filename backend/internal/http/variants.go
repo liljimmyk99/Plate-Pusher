@@ -42,7 +42,7 @@ func toVariant(v store.Variant) api.Variant {
 	return api.Variant{
 		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), ExerciseName: v.ExerciseName,
 		Tracking: api.Tracking(v.Tracking), Load: api.Load(v.Load),
-		VariationId: fmtID(v.VariationID), VariationName: v.VariationName,
+		VariationId: fmtID(v.VariationID), DisplayName: v.DisplayName, ShownVariationName: nullableOf(v.ShownName),
 		SupersetId: nullableOf(fmtIDp(v.SupersetID)), Style: api.Style(v.Style),
 		Sets: int(v.Sets), Reps: nullableInt(v.Reps), Steps: steps,
 		TargetWeight: nullableOf(v.TargetWeight), TargetSeconds: nullableInt(v.TargetSeconds),

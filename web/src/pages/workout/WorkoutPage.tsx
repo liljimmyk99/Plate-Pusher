@@ -218,7 +218,8 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
               {next.variant?.style === "drop" && <Badge variant="drop">Drop set</Badge>}
               {next.superset && <Badge variant="superset">Superset</Badge>}
             </div>
-            <div className="font-semibold">{entryName(next)}</div>
+            <div className="font-semibold">{next.variant ? next.variant.exercise_name : entryName(next)}</div>
+            {next.variant?.shown_variation_name && <div className="text-meta text-chart-3">{next.variant.shown_variation_name}</div>}
             {next.variant && <div className="font-mono text-meta text-muted-foreground tabular-nums">{variantLabel(next.variant)}</div>}
           </div>
         )}

@@ -39,7 +39,7 @@ func toEntry(e store.Entry) api.WorkoutEntry {
 	}
 	for i, p := range e.Prompts {
 		out.TargetPrompts[i] = api.TargetPrompt{
-			VariantId: fmtID(p.VariantID), ExerciseName: p.ExerciseName, VariationName: p.VariationName, Style: api.Style(p.Style),
+			VariantId: fmtID(p.VariantID), ExerciseName: p.ExerciseName, DisplayName: p.DisplayName, ShownVariationName: nullableOf(p.ShownName), Style: api.Style(p.Style),
 			CurrentWeight: nullableOf(p.CurrentWeight), LoggedWeight: nullableOf(p.LoggedWeight),
 			CurrentSeconds: nullableInt(p.CurrentSeconds), LoggedSeconds: nullableInt(p.LoggedSeconds),
 			CurrentSteps: nullableSlice(p.CurrentSteps), LoggedSteps: nullableSlice(p.LoggedSteps),

@@ -91,12 +91,14 @@ func TestSchemaNamesAreUniqueCaseInsensitively(t *testing.T) {
 	mustExec(t, f.db, `INSERT INTO routine_groups (user_id, name) VALUES (?, 'Legs')`, f.u2)
 }
 
-func TestSchemaOnePrimaryMuscleGroup(t *testing.T) {
+// Muscle groups are equal (migration 0012): no primary, each group once.
+func TestSchemaExerciseMuscleGroups(t *testing.T) {
 	f := newSchemaFixture(t)
-	mustExec(t, f.db, `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 1)`, f.ex1, f.g1, f.u1)
-	wantFail(t, f.db, "second primary", `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 1)`, f.ex1, f.g2, f.u1)
-	mustExec(t, f.db, `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 0)`, f.ex1, f.g2, f.u1)
-	wantFail(t, f.db, "other user's group", `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id, is_primary) VALUES (?, ?, ?, 0)`, f.ex1, f.gOther, f.u1)
+	ins := `INSERT INTO exercise_muscle_groups (exercise_id, muscle_group_id, user_id) VALUES (?, ?, ?)`
+	mustExec(t, f.db, ins, f.ex1, f.g1, f.u1)
+	mustExec(t, f.db, ins, f.ex1, f.g2, f.u1)
+	wantFail(t, f.db, "same group twice", ins, f.ex1, f.g2, f.u1)
+	wantFail(t, f.db, "other user's group", ins, f.ex1, f.gOther, f.u1)
 	wantFail(t, f.db, "delete a group in use", `DELETE FROM muscle_groups WHERE id = ?`, f.g1)
 }
 

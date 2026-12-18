@@ -6,30 +6,28 @@ import { formatCount, formatVolume, formatVolumeShort, monthDay } from "@/lib/an
 import { formatPounds } from "@/lib/weight";
 import { SectionLabel } from "@/components/SectionLabel";
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-0.5">
+    <div role="group" aria-label={label} className="flex flex-col gap-0.5 rounded-xl border bg-card px-4 py-3">
       <SectionLabel>{label}</SectionLabel>
       <span className="font-heading text-xl font-semibold tabular-nums">{value}</span>
+      {sub && <span className="text-meta text-muted-foreground">{sub}</span>}
     </div>
   );
 }
 
 /**
- * The exercise page's overview across every variant (use case 16): the best
- * estimated 1RM over time (comparable across schemes and variations), weekly
- * reps and volume, recent PRs and the last time it was done.
+ * The exercise page's overview (use case 16). With several variations it is
+ * "This week · all variations": reps, volume, last done and weekly bars, with
+ * no est. 1RM (that is per variation, in each row). With one variation it
+ * also shows that variation's est. 1RM over time and its PRs.
  */
 export function ExerciseOverview({ page }: { page: ExercisePageData }) {
   const { overview, exercise } = page;
-  const e1rm = overview.e1rm_series;
-  const best = e1rm.length ? Math.max(...e1rm.map((p) => p.e1rm)) : null;
+  const single = page.variations.length === 1 ? page.variations[0] : null;
   const weeks = overview.weekly;
-  const lastWeek = weeks.at(-1);
   // Volume when there is any; otherwise reps (assisted), otherwise sets (timed).
   const measure = weeks.some((w) => w.volume > 0) ? "volume" : weeks.some((w) => w.reps > 0) ? "reps" : "sets";
-  const assisted = exercise.load === "assisted";
-  const timed = exercise.tracking === "duration";
   if (!overview.last_done) {
     return (
       <SectionCard title="Overview">
@@ -37,14 +35,41 @@ export function ExerciseOverview({ page }: { page: ExercisePageData }) {
       </SectionCard>
     );
   }
+  const latest = page.variations.find((r) => r.last_done === overview.last_done);
+  const bars = (
+    <BarChart
+      title={`${exercise.name}: ${measure} per week`}
+      labelHeader="Week of"
+      valueHeader={measure === "volume" ? "Volume" : measure === "reps" ? "Reps" : "Sets"}
+      bars={weeks.map((w) => ({ key: w.week_start, label: w.week_start, value: w[measure] }))}
+      formatValue={measure === "volume" ? formatVolumeShort : formatCount}
+      formatLabel={monthDay}
+      height={200}
+    />
+  );
+  const stats = "grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] content-start gap-3";
+  if (!single)
+    return (
+      <SectionCard title="This week · all variations" description="Estimated 1RM and PRs are per variation, in each row below.">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className={stats}>
+            <Stat label="Reps" value={formatCount(overview.this_week.reps)} />
+            <Stat label="Volume" value={formatVolume(overview.this_week.volume)} />
+            <Stat label="Last done" value={monthDay(overview.last_done)} sub={latest?.variation.name ?? undefined} />
+          </div>
+          {bars}
+        </div>
+      </SectionCard>
+    );
+  const { variation, e1rm_series: e1rm, best_e1rm: best, prs } = single;
   return (
-    <SectionCard title="Overview" description="Across every variation and scheme of this exercise">
+    <SectionCard title="Overview" description="Across every scheme of this exercise">
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Last done" value={monthDay(overview.last_done)} />
+        <div className={stats}>
           <Stat label="Best est. 1RM" value={best === null ? "—" : formatPounds(best)} />
-          <Stat label="Reps · latest week" value={formatCount(lastWeek?.reps ?? 0)} />
-          <Stat label="Volume · latest week" value={formatVolume(lastWeek?.volume ?? 0)} />
+          <Stat label="Last done" value={monthDay(overview.last_done)} />
+          <Stat label="Reps this week" value={formatCount(overview.this_week.reps)} />
+          <Stat label="Volume this week" value={formatVolume(overview.this_week.volume)} />
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <LineChart
@@ -53,23 +78,21 @@ export function ExerciseOverview({ page }: { page: ExercisePageData }) {
             series={[{ key: "e1rm", label: "Est. 1RM", color: 2, values: e1rm.map((p) => p.e1rm) }]}
             formatValue={formatPounds}
             formatLabel={monthDay}
-            note={assisted ? "No estimated 1RM for assisted exercises" : timed ? "No estimated 1RM for timed exercises" : undefined}
+            note={
+              variation.load === "assisted"
+                ? "No estimated 1RM for assisted exercises"
+                : variation.tracking === "duration"
+                  ? "No estimated 1RM for timed exercises"
+                  : undefined
+            }
             height={200}
           />
-          <BarChart
-            title={`${exercise.name}: ${measure} per week`}
-            labelHeader="Week of"
-            valueHeader={measure === "volume" ? "Volume" : measure === "reps" ? "Reps" : "Sets"}
-            bars={weeks.map((w) => ({ key: w.week_start, label: w.week_start, value: w[measure] }))}
-            formatValue={measure === "volume" ? formatVolumeShort : formatCount}
-            formatLabel={monthDay}
-            height={200}
-          />
+          {bars}
         </div>
-        {overview.prs.length > 0 && (
+        {prs.length > 0 && (
           <div className="flex flex-col gap-2">
             <h3 className="m-0 text-sm font-semibold">Recent PRs</h3>
-            <PRList prs={overview.prs} label={`${exercise.name} PRs`} />
+            <PRList prs={prs} label={`${exercise.name} PRs`} />
           </div>
         )}
       </div>

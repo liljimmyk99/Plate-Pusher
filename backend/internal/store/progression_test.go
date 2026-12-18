@@ -1,7 +1,11 @@
 package store
 
 import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
 	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
@@ -122,17 +126,26 @@ func TestExercisePageOverviewAndVariantStats(t *testing.T) {
 		f.workoutWith(t, date, done{f.v1, []NewSet{segs(reps(int64(5000+100*i), 10))}})
 	}
 	f.workoutWith(t, "2026-12-20", done{f.v2, []NewSet{segs(reps(2000, 12)), segs(reps(2200, 10))}})
-	pg, err := GetExercisePage(f.ctx, f.h.db, f.u, f.curl.ID)
+	pg, err := GetExercisePage(f.ctx, f.h.db, f.u, f.curl.ID, "2026-12-17")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ov := pg.Overview
-	if len(ov.E1RMSeries) != 15 || ov.LastDone == nil || *ov.LastDone != "2026-12-20" {
+	if ov.LastDone == nil || *ov.LastDone != "2026-12-20" || fmt.Sprint(ov.ThisWeek) != fmt.Sprint(ExerciseWeek{Start: "2026-12-14", Sets: 2, Reps: 22, Volume: 2000*12 + 2200*10}) {
 		t.Fatalf("overview = %+v", ov)
 	}
-	// 6300 × 40/30 = 8400 for the 14th v1 workout.
-	if ov.E1RMSeries[13].E1RM != 8400 {
-		t.Fatalf("e1rm series = %+v", ov.E1RMSeries)
+	// Each variation has its own est. 1RM series; 6300 × 40/30 = 8400 for the 14th v1 workout.
+	std, inc := pg.VariationStats[f.std], pg.VariationStats[f.inc]
+	if len(std.E1RMSeries) != 14 || std.E1RMSeries[13].E1RM != 8400 || p64(std.BestE1RM) != "8400" || *std.LastDone != "2026-12-08" {
+		t.Fatalf("standard = %+v", std)
+	}
+	// 2000 × 42/30 = 2800; 2200 × 40/30 = 2933.
+	if len(inc.E1RMSeries) != 1 || p64(inc.BestE1RM) != "2933" || *inc.LastDone != "2026-12-20" {
+		t.Fatalf("incline = %+v", inc)
+	}
+	// A week with nothing done is zeros.
+	if pg, _ = GetExercisePage(f.ctx, f.h.db, f.u, f.curl.ID, "2027-01-04"); fmt.Sprint(pg.Overview.ThisWeek) != fmt.Sprint(ExerciseWeek{Start: "2027-01-04"}) {
+		t.Fatalf("empty week = %+v", pg.Overview.ThisWeek)
 	}
 	var reps int64
 	for _, w := range ov.Weekly {
@@ -183,3 +196,65 @@ func TestVariantHistoryPages(t *testing.T) {
 		t.Fatalf("other user progression = %v", err)
 	}
 }
+
+// countingDriver counts the statements a *sql.DB prepares. Its connections
+// expose only driver.Conn, so database/sql prepares every query.
+type countingDriver struct {
+	driver.Driver
+	n *atomic.Int64
+}
+
+func (d countingDriver) Open(name string) (driver.Conn, error) {
+	c, err := d.Driver.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return countingConn{c, d.n}, nil
+}
+
+type countingConn struct {
+	driver.Conn
+	n *atomic.Int64
+}
+
+func (c countingConn) Prepare(q string) (driver.Stmt, error) {
+	c.n.Add(1)
+	return c.Conn.Prepare(q)
+}
+
+func TestExercisePageQueryCountIsFlat(t *testing.T) {
+	f := newAnalyticsFixture(t)
+	var path string
+	if err := f.h.db.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	var n atomic.Int64
+	db := sql.OpenDB(driverConnector{countingDriver{f.h.db.Driver(), &n}, "file:" + path})
+	t.Cleanup(func() { db.Close() })
+	count := func() int64 {
+		t.Helper()
+		n.Store(0)
+		if _, err := GetExercisePage(f.ctx, db, f.u, f.curl.ID, "2026-11-25"); err != nil {
+			t.Fatal(err)
+		}
+		return n.Load()
+	}
+	f.workoutWith(t, "2026-11-02", done{f.v1, []NewSet{segs(reps(5000, 10))}})
+	few := count()
+	for i := int64(0); i < 6; i++ {
+		v := mustVariant(t, f.h, f.u, straight(f.inc, 3, 5+i, 2000))
+		f.workoutWith(t, fmt.Sprintf("2026-11-%02d", 10+i), done{v, []NewSet{segs(reps(2000, 5+i))}})
+	}
+	if many := count(); few == 0 || many != few {
+		t.Fatalf("queries: %d with 2 variants, %d with 8", few, many)
+	}
+}
+
+// driverConnector opens a DSN with a driver (sql.OpenDB needs a Connector).
+type driverConnector struct {
+	d   driver.Driver
+	dsn string
+}
+
+func (c driverConnector) Connect(context.Context) (driver.Conn, error) { return c.d.Open(c.dsn) }
+func (c driverConnector) Driver() driver.Driver                        { return c.d }

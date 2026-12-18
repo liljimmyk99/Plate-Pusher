@@ -104,7 +104,7 @@ func writeSegments(ctx context.Context, tx *sql.Tx, setID int64, segs []Segment)
 
 func variantTracking(ctx context.Context, q queryer, variantID int64) (string, error) {
 	var tracking string
-	err := q.QueryRowContext(ctx, `SELECT e.tracking FROM variants v JOIN exercises e ON e.id = v.exercise_id WHERE v.id = ?`, variantID).Scan(&tracking)
+	err := q.QueryRowContext(ctx, `SELECT va.tracking FROM variants v JOIN variations va ON va.id = v.variation_id WHERE v.id = ?`, variantID).Scan(&tracking)
 	return tracking, err
 }
 

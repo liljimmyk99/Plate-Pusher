@@ -9,9 +9,14 @@ import (
 
 func newExercise(t *testing.T, a *testAPI, tok, name string, extra map[string]any) api.Exercise {
 	t.Helper()
-	body := map[string]any{"name": name, "primary_muscle_group_id": firstGroup(t, a, tok)}
+	first := map[string]any{}
+	body := map[string]any{"name": name, "muscle_group_ids": []string{firstGroup(t, a, tok)}, "first_variation": first}
 	for k, v := range extra {
-		body[k] = v
+		if k == "tracking" || k == "load" || k == "notes" {
+			first[k] = v
+		} else {
+			body[k] = v
+		}
 	}
 	var e api.Exercise
 	a.jsonCall("POST", "/v1/exercises", tok, body, 201, &e)

@@ -2,7 +2,6 @@ package store
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
@@ -75,14 +74,67 @@ type shareVarInfo struct {
 	superset       string // the superset ref that holds it, if any
 }
 
+// upgradeShare moves a version 1 file into the version 2 shape, the way
+// migration 0012 moved the library: the exercise's tracking and load go to
+// every variation, its notes come before each variation's own, its primary
+// and secondary groups become its equal groups, a variation's own groups it
+// lacks become extras, and an only variation named "Standard" loses its name.
+func upgradeShare(f *ShareFile) error {
+	if f.Version != 1 {
+		return nil
+	}
+	for ei := range f.Exercises {
+		e := &f.Exercises[ei]
+		e.MuscleGroups = append([]string{e.PrimaryGroup}, e.SecondaryGroups...)
+		has := map[string]bool{}
+		for _, g := range e.MuscleGroups {
+			has[lc(g)] = true
+		}
+		for vi := range e.Variations {
+			va := &e.Variations[vi]
+			va.Tracking, va.Load = e.Tracking, e.Load
+			switch {
+			case e.Notes == nil:
+			case va.Notes == nil || *va.Notes == *e.Notes:
+				va.Notes = e.Notes
+			default:
+				n := *e.Notes + "\n\n" + *va.Notes
+				va.Notes = &n
+			}
+			va.ExtraGroups = []string{}
+			if va.PrimaryGroup == nil && len(va.SecondaryGroups) > 0 {
+				return badShare(fmt.Sprintf("exercises[%d].variations[%d].secondary_groups", ei, vi), "needs a primary_group")
+			}
+			if va.PrimaryGroup != nil {
+				for _, g := range append([]string{*va.PrimaryGroup}, va.SecondaryGroups...) {
+					if !has[lc(g)] {
+						va.ExtraGroups = append(va.ExtraGroups, g)
+					}
+				}
+			}
+			va.PrimaryGroup, va.SecondaryGroups = nil, nil
+		}
+		if len(e.Variations) == 1 && e.Variations[0].Name != nil && lc(*e.Variations[0].Name) == "standard" {
+			e.Variations[0].Name = nil
+		}
+		e.Tracking, e.Load, e.PrimaryGroup, e.SecondaryGroups, e.Notes = "", "", "", nil, nil
+	}
+	f.Version = ShareVersion
+	return nil
+}
+
 // ValidateShare checks every field of a share file (400 invalid_share with a
-// field path). It reads nothing but the file.
+// field path), after moving a version 1 file into the version 2 shape. It
+// reads nothing but the file.
 func ValidateShare(f *ShareFile) error {
 	if f.Format != ShareFormat {
 		return badShare("format", "must be %s", ShareFormat)
 	}
-	if f.Version != ShareVersion {
-		return badShare("version", "must be %d", ShareVersion)
+	if f.Version != 1 && f.Version != ShareVersion {
+		return badShare("version", "must be 1 or %d", ShareVersion)
+	}
+	if err := upgradeShare(f); err != nil {
+		return err
 	}
 	switch f.Kind {
 	case ShareRoutineKind, ShareExerciseKind, ShareWorkoutKind:
@@ -98,28 +150,18 @@ func ValidateShare(f *ShareFile) error {
 		}
 		return nil
 	}
-	groupName := func(p, n string) error {
-		if !okText(n, 80) {
-			return badShare(p, "must be 1 to 80 characters")
-		}
-		return nil
-	}
-	groupsOf := func(p string, primary string, secondary []string, hasPrimary bool) error {
-		if hasPrimary {
-			if err := groupName(p+".primary_group", primary); err != nil {
-				return err
+	// groupList checks a list of muscle group names; seen carries names that
+	// may not repeat.
+	groupList := func(p string, gs []string, seen map[string]bool) error {
+		for i, g := range gs {
+			gp := fmt.Sprintf("%s[%d]", p, i)
+			if !okText(g, 80) {
+				return badShare(gp, "must be 1 to 80 characters")
 			}
-		}
-		seen := map[string]bool{strings.ToLower(strings.TrimSpace(primary)): hasPrimary}
-		for i, g := range secondary {
-			if err := groupName(fmt.Sprintf("%s.secondary_groups[%d]", p, i), g); err != nil {
-				return err
+			if seen[lc(g)] {
+				return badShare(gp, "repeats a group")
 			}
-			k := strings.ToLower(strings.TrimSpace(g))
-			if seen[k] {
-				return badShare(fmt.Sprintf("%s.secondary_groups[%d]", p, i), "repeats a group")
-			}
-			seen[k] = true
+			seen[lc(g)] = true
 		}
 		return nil
 	}
@@ -133,24 +175,15 @@ func ValidateShare(f *ShareFile) error {
 		if !okText(e.Name, 80) {
 			return badShare(ep+".name", "must be 1 to 80 characters")
 		}
-		if k := strings.ToLower(strings.TrimSpace(e.Name)); names[k] {
+		if k := lc(e.Name); names[k] {
 			return badShare(ep+".name", "is in the file twice")
 		} else {
 			names[k] = true
 		}
-		if e.Tracking != TrackingWeightReps && e.Tracking != TrackingDuration {
-			return badShare(ep+".tracking", "must be weight_reps or duration")
+		if len(e.MuscleGroups) < 1 {
+			return badShare(ep+".muscle_groups", "needs at least one muscle group")
 		}
-		if !validLoad(e.Load) {
-			return badShare(ep+".load", "must be weighted, bodyweight or assisted")
-		}
-		if e.Tracking == TrackingDuration && e.Load == LoadAssisted {
-			return badShare(ep+".load", "can't be assisted on a duration exercise")
-		}
-		if err := groupsOf(ep, e.PrimaryGroup, e.SecondaryGroups, true); err != nil {
-			return err
-		}
-		if err := notes(ep+".notes", e.Notes); err != nil {
+		if err := groupList(ep+".muscle_groups", e.MuscleGroups, map[string]bool{}); err != nil {
 			return err
 		}
 		if len(e.Variations) < 1 {
@@ -159,23 +192,31 @@ func ValidateShare(f *ShareFile) error {
 		vnames := map[string]bool{}
 		for vi, va := range e.Variations {
 			vp := fmt.Sprintf("%s.variations[%d]", ep, vi)
-			if !okText(va.Name, 80) {
+			switch {
+			case va.Name == nil && len(e.Variations) > 1:
+				return badShare(vp+".name", "is required when the exercise has two or more variations")
+			case va.Name == nil:
+			case !okText(*va.Name, 80):
 				return badShare(vp+".name", "must be 1 to 80 characters")
-			}
-			if k := strings.ToLower(strings.TrimSpace(va.Name)); vnames[k] {
+			case vnames[lc(*va.Name)]:
 				return badShare(vp+".name", "is in the exercise twice")
-			} else {
-				vnames[k] = true
+			default:
+				vnames[lc(*va.Name)] = true
+			}
+			if va.Tracking != TrackingWeightReps && va.Tracking != TrackingDuration {
+				return badShare(vp+".tracking", "must be weight_reps or duration")
+			}
+			if !validLoad(va.Load) {
+				return badShare(vp+".load", "must be weighted, bodyweight or assisted")
+			}
+			if va.Tracking == TrackingDuration && va.Load == LoadAssisted {
+				return badShare(vp+".load", "can't be assisted on a duration exercise")
 			}
 			if err := notes(vp+".notes", va.Notes); err != nil {
 				return err
 			}
-			if va.PrimaryGroup != nil {
-				if err := groupsOf(vp, *va.PrimaryGroup, va.SecondaryGroups, true); err != nil {
-					return err
-				}
-			} else if len(va.SecondaryGroups) > 0 {
-				return badShare(vp+".secondary_groups", "needs a primary_group")
+			if err := groupList(vp+".extra_groups", va.ExtraGroups, map[string]bool{}); err != nil {
+				return err
 			}
 			for ji, v := range va.Variants {
 				p := fmt.Sprintf("%s.variants[%d]", vp, ji)
@@ -189,10 +230,10 @@ func ValidateShare(f *ShareFile) error {
 					return badShare(p+".ref", "is used twice")
 				}
 				refs[v.Ref] = true
-				if _, _, err := shareScheme(p, e.Tracking, v, f.IncludesWeights); err != nil {
+				if _, _, err := shareScheme(p, va.Tracking, v, f.IncludesWeights); err != nil {
 					return err
 				}
-				vars[v.Ref] = &shareVarInfo{tracking: e.Tracking, load: e.Load}
+				vars[v.Ref] = &shareVarInfo{tracking: va.Tracking, load: va.Load}
 			}
 		}
 	}

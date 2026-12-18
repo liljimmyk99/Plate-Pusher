@@ -17,7 +17,7 @@ export function routineDates(r: Routine): string {
 export function itemSummary(it: RoutineDetail["items"][number]): { name: string; scheme: string; kind: "straight" | "drop" | "superset" } {
   if (it.superset) return { name: supersetName(it.superset), scheme: "Superset", kind: "superset" };
   const v = it.variant!;
-  return { name: v.exercise_name, scheme: variantLabel(v), kind: v.style };
+  return { name: v.display_name, scheme: variantLabel(v), kind: v.style };
 }
 
 /** A name for a new routine in a group: "Legs A", then "Legs B", … */

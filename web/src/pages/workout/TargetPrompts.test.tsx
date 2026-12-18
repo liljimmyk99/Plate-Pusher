@@ -11,11 +11,11 @@ const vb = variant(bench, { id: "vb", sets: 1, reps: 10, target_weight: 13500 })
 const vf = variant(fly, { id: "vf", style: "drop", sets: 1, reps: null, target_weight: null, steps: [{ reps: 12, target_weight: 12000 }, { reps: 10, target_weight: 10000 }] });
 
 const straightPrompt: TargetPrompt = {
-  variant_id: "vb", exercise_name: "Bench Press", variation_name: "Standard", style: "straight",
+  variant_id: "vb", exercise_name: "Bench Press", display_name: "Bench Press", shown_variation_name: null, style: "straight",
   current_weight: 13500, logged_weight: 14000, current_seconds: null, logged_seconds: null, current_steps: null, logged_steps: null,
 };
 const dropPrompt: TargetPrompt = {
-  variant_id: "vf", exercise_name: "Cable Fly", variation_name: "Standard", style: "drop",
+  variant_id: "vf", exercise_name: "Cable Fly", display_name: "Cable Fly", shown_variation_name: null, style: "drop",
   current_weight: null, logged_weight: null, current_seconds: null, logged_seconds: null, current_steps: [12000, 10000], logged_steps: [13000, 11000],
 };
 

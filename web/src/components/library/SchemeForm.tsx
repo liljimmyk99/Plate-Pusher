@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import type { Exercise } from "@/api";
+import type { Variation } from "@/api";
 import { FailureToggle } from "@/components/FailureToggle";
 import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ export function SchemeForm({
   value,
   onChange,
 }: {
-  exercise: Pick<Exercise, "tracking" | "load" | "name">;
+  exercise: Pick<Variation, "tracking" | "load"> & { name: string };
   value: SchemeDraft;
   onChange: (d: SchemeDraft) => void;
 }) {

@@ -14,19 +14,13 @@ export function usedByLabel(v: Pick<Variant, "used_by">): string {
   return v.used_by.length ? v.used_by.map((r) => r.name).join(", ") : "Not in a routine";
 }
 
-/** A superset member's name: the exercise, plus the variation when the exercise is in the superset twice. */
-export function memberName(s: Superset, v: Variant): string {
-  const twice = s.members.filter((m) => m.variant.exercise_id === v.exercise_id).length > 1;
-  return twice ? `${v.exercise_name} · ${v.variation_name}` : v.exercise_name;
-}
-
 /** "with Tricep Pushdown" for a member of a superset: the other members named. */
 export function withOthers(s: Superset, v: Variant): string {
-  const others = s.members.filter((m) => m.variant.id !== v.id).map((m) => memberName(s, m.variant));
+  const others = s.members.filter((m) => m.variant.id !== v.id).map((m) => m.variant.display_name);
   return `with ${others.join(" + ")}`;
 }
 
 /** "Curl + Pushdown" (or the superset's own name). */
 export function supersetName(s: Superset): string {
-  return s.name ?? s.members.map((m) => memberName(s, m.variant)).join(" + ");
+  return s.name ?? s.members.map((m) => m.variant.display_name).join(" + ");
 }

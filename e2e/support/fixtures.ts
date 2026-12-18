@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { createAccount, type TestAccount } from "./stack";
 
 /** Where the web app keeps its session token (web/src/auth/api.ts). */
@@ -28,6 +28,15 @@ export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 
 /** The avatar button in the desktop dock, which opens the account menu. */
 export const profileButton = (page: Page) => page.getByRole("button", { name: /^Account menu for/ });
+
+/** A variation row on the exercise page, opened first (closed rows hide their content). */
+export async function openVariationRow(page: Page, name: string): Promise<Locator> {
+  const row = page.getByRole("group", { name: `Variation ${name}` });
+  const toggle = row.locator("button[aria-expanded]").first();
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  return row;
+}
 
 /** Every test gets its own user, made with the real CLI, so tests never see each other's data. */
 export const test = base.extend<{ account: TestAccount; signedIn: Page }>({

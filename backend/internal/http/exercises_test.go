@@ -19,21 +19,34 @@ func TestExercisesAPI(t *testing.T) {
 	g := firstGroup(t, a, tokMember)
 	var e api.Exercise
 	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{
-		"name": "Squat", "primary_muscle_group_id": g, "load": "weighted", "notes": "Brace",
+		"name": "Squat", "muscle_group_ids": []string{g}, "first_variation": map[string]any{"load": "weighted", "notes": "Brace"},
 	}, 201, &e)
-	if e.Variations[0].Name != "Standard" || e.Notes.MustGet() != "Brace" || e.LastDone.IsSpecified() && !e.LastDone.IsNull() {
+	if !e.Variations[0].ShownVariationName.IsNull() || e.Variations[0].DisplayName != "Squat" || e.Variations[0].Notes.MustGet() != "Brace" || e.LastDone.IsSpecified() && !e.LastDone.IsNull() {
 		t.Fatalf("created = %+v", e)
 	}
-	wantError(t, a.call("POST", "/v1/exercises", tokMember, jsonOf(t, map[string]any{"name": "squat", "primary_muscle_group_id": g})), 409, "exercise_exists")
-	wantError(t, a.call("POST", "/v1/exercises", tokMember, jsonOf(t, map[string]any{"name": "X", "primary_muscle_group_id": "nope"})), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", "/v1/exercises", tokMember, jsonOf(t, map[string]any{"name": "squat", "muscle_group_ids": []string{g}, "first_variation": map[string]any{}})), 409, "exercise_exists")
+	wantError(t, a.call("POST", "/v1/exercises", tokMember, jsonOf(t, map[string]any{"name": "X", "muscle_group_ids": []string{"nope"}, "first_variation": map[string]any{}})), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", "/v1/exercises", tokMember, jsonOf(t, map[string]any{"name": "X", "muscle_group_ids": []string{}, "first_variation": map[string]any{}})), 400, api.ErrorErrorCodeMuscleGroupsRequired)
 
-	// notes: null clears; an omitted field is left alone.
-	a.jsonCall("PATCH", "/v1/exercises/"+e.Id, tokMember, `{"notes":null}`, 200, &e)
-	if !e.Notes.IsNull() || e.Name != "Squat" {
+	// An omitted field is left alone.
+	a.jsonCall("PATCH", "/v1/exercises/"+e.Id, tokMember, map[string]any{"muscle_group_ids": []string{g}}, 200, &e)
+	if e.MuscleGroupIds[0] != g || e.Name != "Squat" {
 		t.Fatalf("patched = %+v", e)
 	}
 	var v api.Variation
-	a.jsonCall("POST", "/v1/exercises/"+e.Id+"/variations", tokMember, map[string]string{"name": "Front"}, 201, &v)
+	vurl := "/v1/exercises/" + e.Id + "/variations"
+	wantError(t, a.call("POST", vurl, tokMember, jsonOf(t, map[string]string{"name": "Front"})), 400, api.ErrorErrorCodeVariationNameRequired)
+	a.jsonCall("POST", vurl, tokMember, map[string]any{"name": "Front", "existing_variation_name": "Back", "load": "bodyweight",
+		"extra_muscle_group_ids": []string{g}}, 201, &v)
+	if v.DisplayName != "Squat · Front" || v.ShownVariationName.MustGet() != "Front" || v.Load != api.LoadBodyweight || len(v.ExtraMuscleGroupIds) != 0 {
+		t.Fatalf("second variation = %+v", v)
+	}
+	var first api.Variation
+	wantError(t, a.call("PATCH", "/v1/variations/"+e.Variations[0].Id, tokMember, `{"name": null}`), 400, api.ErrorErrorCodeVariationNameRequired)
+	a.jsonCall("PATCH", "/v1/variations/"+e.Variations[0].Id, tokMember, map[string]any{"tracking": "duration", "notes": nil}, 200, &first)
+	if first.DisplayName != "Squat · Back" || first.Tracking != api.TrackingDuration || !first.Notes.IsNull() {
+		t.Fatalf("first variation = %+v", first)
+	}
 	a.jsonCall("PUT", "/v1/exercises/"+e.Id+"/variations/order", tokMember, map[string]any{"ids": []string{v.Id, e.Variations[0].Id}}, 204, nil)
 	a.jsonCall("POST", "/v1/variations/"+v.Id+"/archive", tokMember, nil, 200, &v)
 	a.jsonCall("POST", "/v1/variations/"+v.Id+"/unarchive", tokMember, nil, 200, &v)
@@ -60,8 +73,8 @@ func TestExercisesAPI(t *testing.T) {
 func TestExerciseSearchTakesQuotesLiterally(t *testing.T) {
 	a := newTestAPI(t)
 	g := firstGroup(t, a, tokMember)
-	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Farmer's Walk", "primary_muscle_group_id": g}, 201, nil)
-	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Squat", "primary_muscle_group_id": g}, 201, nil)
+	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Farmer's Walk", "muscle_group_ids": []string{g}, "first_variation": map[string]any{}}, 201, nil)
+	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Squat", "muscle_group_ids": []string{g}, "first_variation": map[string]any{}}, 201, nil)
 	for q, want := range map[string]int{
 		"%27":                          1, // '
 		"Farmer%27s":                   1,

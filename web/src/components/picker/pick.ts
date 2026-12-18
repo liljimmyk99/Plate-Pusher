@@ -8,7 +8,7 @@ import type { Variant, VariantScheme } from "@/api";
  */
 export type PickResult =
   | { kind: "variant"; variant: Variant }
-  | { kind: "scheme"; scheme: VariantScheme; exerciseName: string; variationName: string; label: string };
+  | { kind: "scheme"; scheme: VariantScheme; displayName: string; label: string };
 
 /** Where the picked exercise goes: a routine (isolated variants) or a superset member. */
 export type PickTarget = "routine" | "superset";

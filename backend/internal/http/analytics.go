@@ -42,17 +42,14 @@ func (s *Server) GetWeeklyAnalytics(ctx context.Context, req api.GetWeeklyAnalyt
 
 func dateOfStr(s string) api.Date { return api.Date{Time: mustDate(s)} }
 
+func toExerciseWeek(w store.ExerciseWeek) api.ExerciseWeek {
+	return api.ExerciseWeek{WeekStart: dateOfStr(w.Start), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume}
+}
+
 func toOverview(o store.ExerciseOverview) api.ExerciseOverview {
-	out := api.ExerciseOverview{E1rmSeries: make([]api.E1rmPoint, len(o.E1RMSeries)), Weekly: make([]api.ExerciseWeek, len(o.Weekly)),
-		LastDone: nullable.NewNullNullable[api.Date](), Prs: toPRs(o.PRs)}
-	for i, p := range o.E1RMSeries {
-		out.E1rmSeries[i] = api.E1rmPoint{WorkoutId: fmtID(p.WorkoutID), Date: dateOfStr(p.Date), E1rm: p.E1RM}
-	}
+	out := api.ExerciseOverview{ThisWeek: toExerciseWeek(o.ThisWeek), Weekly: make([]api.ExerciseWeek, len(o.Weekly)), LastDone: dateOf(o.LastDone)}
 	for i, w := range o.Weekly {
-		out.Weekly[i] = api.ExerciseWeek{WeekStart: dateOfStr(w.Start), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume}
-	}
-	if o.LastDone != nil {
-		out.LastDone.Set(dateOfStr(*o.LastDone))
+		out.Weekly[i] = toExerciseWeek(w)
 	}
 	return out
 }
@@ -116,7 +113,8 @@ func toPRs(ps []store.PR) []api.PersonalRecord {
 	for i, p := range ps {
 		out[i] = api.PersonalRecord{
 			Kind: api.PersonalRecordKind(p.Kind), Scope: api.PersonalRecordScope(p.Scope),
-			ExerciseId: fmtID(p.ExerciseID), ExerciseName: p.ExerciseName, Load: api.Load(p.Load),
+			ExerciseId: fmtID(p.ExerciseID), ExerciseName: p.ExerciseName, VariationId: fmtID(p.VariationID), Load: api.Load(p.Load),
+			DisplayName: p.DisplayName, ShownVariationName: nullableOf(p.ShownVariationName),
 			VariantId: nullableOf(fmtIDp(p.VariantID)), VariantLabel: nullableOf(p.VariantLabel),
 			WorkoutId: fmtID(p.WorkoutID), Date: dateOfStr(p.Date), Value: p.Value, Weight: nullableOf(p.Weight), Previous: p.Previous,
 		}
@@ -171,4 +169,29 @@ func (s *Server) GetFrequency(ctx context.Context, req api.GetFrequencyRequestOb
 			Streak: int(m.Streak), TrainedThisWeek: m.TrainedThisWeek, LastTrained: lt}
 	}
 	return api.GetFrequency200JSONResponse(out), nil
+}
+
+// pageVariations is one row per variation, in variation order, with its
+// variants and its own est. 1RM and PRs (never combined across variations).
+func pageVariations(p store.ExercisePage) []api.ExercisePageVariation {
+	out := make([]api.ExercisePageVariation, len(p.Exercise.Variations))
+	for i, sv := range p.Exercise.Variations {
+		v := toVariation(sv)
+		row := api.ExercisePageVariation{Variation: v, LastDone: nullable.NewNullNullable[api.Date](), E1rmSeries: []api.E1rmPoint{},
+			BestE1rm: nullable.NewNullNullable[int64](), Prs: []api.PersonalRecord{}, Variants: []api.Variant{}}
+		for _, vt := range p.Variants {
+			if vt.VariationID == sv.ID {
+				row.Variants = append(row.Variants, toVariant(vt))
+			}
+		}
+		row.VariantCount = len(row.Variants)
+		if st := p.VariationStats[sv.ID]; st != nil {
+			row.LastDone, row.BestE1rm, row.Prs = dateOf(st.LastDone), nullableOf(st.BestE1RM), toPRs(st.PRs)
+			for _, e := range st.E1RMSeries {
+				row.E1rmSeries = append(row.E1rmSeries, api.E1rmPoint{WorkoutId: fmtID(e.WorkoutID), Date: dateOfStr(e.Date), E1rm: e.E1RM})
+			}
+		}
+		out[i] = row
+	}
+	return out
 }

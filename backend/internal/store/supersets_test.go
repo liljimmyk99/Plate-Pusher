@@ -23,7 +23,7 @@ func TestSupersetSameExerciseTwiceAndDropMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *ss.Name != "Curl pair" || len(ss.Members) != 3 || ss.Members[0].Position != 1 || ss.Members[1].Variant.VariationName != "Incline" {
+	if *ss.Name != "Curl pair" || len(ss.Members) != 3 || ss.Members[0].Position != 1 || *ss.Members[1].Variant.ShownName != "Incline" {
 		t.Fatalf("superset = %+v", ss)
 	}
 	a := ss.Members[0].Variant
@@ -141,7 +141,7 @@ func TestExercisePageGroupsEverything(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := groupIDs(t, f.h, f.u)
-	push := mustExercise(t, f.h, f.u, NewExercise{Name: "Pushdown", PrimaryGroupID: g["Arms"]})
+	push := mustExercise(t, f.h, f.u, NewExercise{Name: "Pushdown", GroupIDs: []int64{g["Arms"]}})
 	ss, err := CreateSuperset(ctx, f.h.db, f.u, nil, []MemberInput{spec(straight(f.std, 3, 12, 2500)), spec(straight(push.Variations[0].ID, 3, 12, 4000))})
 	if err != nil {
 		t.Fatal(err)
@@ -150,14 +150,14 @@ func TestExercisePageGroupsEverything(t *testing.T) {
 	if _, err := CreateSuperset(ctx, f.h.db, f.u, nil, []MemberInput{spec(straight(push.Variations[0].ID, 3, 10, 1)), spec(straight(push.Variations[0].ID, 4, 10, 1))}); err != nil {
 		t.Fatal(err)
 	}
-	p, err := GetExercisePage(ctx, f.h.db, f.u, f.curl.ID)
+	p, err := GetExercisePage(ctx, f.h.db, f.u, f.curl.ID, "2026-12-01")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(p.Variants) != 3 || len(p.Supersets) != 1 || p.Supersets[0].ID != ss.ID || p.Exercise.Name != "Curl" {
 		t.Fatalf("page = %d variants, %d supersets", len(p.Variants), len(p.Supersets))
 	}
-	if _, err := GetExercisePage(ctx, f.h.db, f.other, f.curl.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := GetExercisePage(ctx, f.h.db, f.other, f.curl.ID, "2026-12-01"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("tenancy = %v", err)
 	}
 }

@@ -228,14 +228,16 @@ export interface paths {
         };
         /**
          * List exercises
-         * @description Sorted by name. `muscle_group_id` matches the primary or a secondary group, of the exercise or of any of its variations. Archived exercises only with `include_archived=true`.
+         * @description Sorted by name. `muscle_group_id` matches any **effective** group of any variation (the exercise's groups plus a variation's extras). Archived exercises only with `include_archived=true`.
          */
         get: operations["listExercises"];
         put?: never;
         /**
          * Add an exercise
-         * @description Also creates its first variation, "Standard" unless `first_variation_name` is given, in the same transaction.
-         *     Names are unique per user ignoring case (`409 exercise_exists`). A deprecated muscle group can't be chosen for new data.
+         * @description Also creates its first variation, **unnamed**, from `first_variation` (tracking, load, how-to notes and extra muscle groups),
+         *     in the same transaction. While it is the only variation the exercise works like a plain exercise and no variation name is shown.
+         *     Names are unique per user ignoring case (`409 exercise_exists`). `muscle_group_ids` needs at least one group
+         *     (`400 muscle_groups_required`). A deprecated muscle group can't be chosen for new data.
          */
         post: operations["createExercise"];
         delete?: never;
@@ -257,14 +259,16 @@ export interface paths {
          * Merge two or three exercises into a new one
          * @description Creates a new exercise and moves every variation of every source onto it (ids unchanged), renamed as `variations` says,
          *     in that order. Variants, targets, routines, supersets, workouts and logged sets keep pointing at the same rows; no logged
-         *     set is written. A source whose muscle groups differ from the new exercise's keeps them as its variations' own groups
-         *     (unless a variation already has its own), and a source's how-to notes are added to its variations' notes. Source names
-         *     and aliases become aliases of the new exercise, and the sources are deleted. Can't be undone.
+         *     set is written. Tracking, load and how-to notes live on the variations and move with them, so sources may differ in any
+         *     of them. A source's muscle groups that the new exercise lacks are added to that source's variations as extra groups, so
+         *     every set still counts toward the groups it did before. Source names and aliases become aliases of the new exercise,
+         *     and the sources are deleted. Can't be undone.
          *
          *     `sources` lists 2–3 distinct exercises and `variations` lists every variation of every source exactly once
-         *     (`400 merge_sources` otherwise). The sources must share tracking (`409 merge_tracking_mismatch`) and load
-         *     (`409 merge_load_mismatch`). The name may equal a source's name; otherwise `409 exercise_exists`. Variation names must
-         *     be unique ignoring case (`409 variation_exists`).
+         *     (`400 merge_sources` otherwise). Every variation gets a name: a source's unnamed variation is suggested as the source's
+         *     name, others as "Source · Variation". `muscle_group_ids` needs at least one group (`400 muscle_groups_required`).
+         *     The name may equal a source's name; otherwise `409 exercise_exists`. Variation names must be unique ignoring case
+         *     (`409 variation_exists`).
          */
         post: operations["mergeExercises"];
         delete?: never;
@@ -295,8 +299,9 @@ export interface paths {
         head?: never;
         /**
          * Edit an exercise
-         * @description Only the fields sent change; `notes: null` clears the how-to notes. Sending muscle groups replaces them.
-         *     `tracking` can't change once the exercise has variants (`409 tracking_locked`), and `load` can't change once it has logged sets (`409 load_locked`).
+         * @description Only the fields sent change. Sending `muscle_group_ids` replaces the exercise's groups (at least one,
+         *     `400 muscle_groups_required`); a variation's extra groups that are now on the exercise are dropped as duplicates.
+         *     Tracking, load and how-to notes are per variation (`updateVariation`).
          */
         patch: operations["updateExercise"];
         trace?: never;
@@ -355,7 +360,11 @@ export interface paths {
         put?: never;
         /**
          * Add a variation
-         * @description Added at the end. Names are unique per exercise ignoring case (`409 variation_exists`).
+         * @description Added at the end. An exercise with one variation works like a plain exercise (its variation may be unnamed); adding
+         *     a second makes the exercise a group title, so every variation needs a name from then on. `name` is required
+         *     (`400 variation_name_required`), and when the existing variation is unnamed `existing_variation_name` names it in
+         *     the same transaction (`400 variation_name_required` when missing). Names are unique per exercise ignoring case
+         *     (`409 variation_exists`). A deprecated muscle group can't be chosen for new data.
          */
         post: operations["createVariation"];
         delete?: never;
@@ -408,8 +417,11 @@ export interface paths {
         head?: never;
         /**
          * Edit a variation
-         * @description Only the fields sent change. `notes: null` clears the notes; `muscle_groups: null` makes the variation inherit the
-         *     exercise's groups again. A deprecated muscle group can only be kept, not newly chosen. Never changes a logged set.
+         * @description Only the fields sent change. `notes: null` clears the how-to notes. `name: null` clears the name, allowed only while
+         *     it is the exercise's only variation (`400 variation_name_required` otherwise). Sending `extra_muscle_group_ids`
+         *     replaces the extras; a group already on the exercise is ignored. A deprecated muscle group can only be kept, not newly
+         *     chosen. `tracking` can't change once the variation has variants (`409 tracking_locked`), and `load` can't change once
+         *     it has logged sets (`409 load_locked`). Never changes a logged set.
          */
         patch: operations["updateVariation"];
         trace?: never;
@@ -853,10 +865,13 @@ export interface paths {
         };
         /**
          * Everything the exercise page needs
-         * @description The exercise (with its variations), every variant of it (isolated and in supersets, archived ones included,
-         *     each with the routines using it) and the supersets it is in, plus the `overview` across all variants and
-         *     `variant_stats` (each variant's best and trend). Numbers follow the rules of `getVariantProgression` and
-         *     `getWeeklyAnalytics`.
+         * @description The exercise (with its muscle groups and variations), the `overview` across every variation (this week's sets,
+         *     reps and volume, the weekly series and the last time it was done), one row per variation in `variations` (its
+         *     estimated 1RM series, best, PRs, last done, variant count and every variant of it, isolated and in supersets,
+         *     archived ones included, each with the routines using it), the supersets it is in, and `variant_stats` (each
+         *     variant's best and trend). Estimated 1RM and PRs are per variation and never combine variations. Numbers follow
+         *     the rules of `getVariantProgression` and `getWeeklyAnalytics`. `today` is the client's local date and decides
+         *     the current week.
          */
         get: operations["getExercisePage"];
         put?: never;
@@ -1397,8 +1412,9 @@ export interface paths {
          *     - `weeks`: the last `weeks` weeks ending with the current one, oldest first, with finished workouts and days trained.
          *     - `goal_streak`: consecutive weeks with at least the weekly goal of finished workouts. The current week counts once
          *       it reaches the goal; until then it neither counts nor breaks the streak. The current goal applies to every week.
-         *     - `muscle_group_streaks`: per muscle group, consecutive weeks with at least one logged set of an exercise whose
-         *       **primary** group it is, with the same rule for the current week. Every group that isn't deprecated is listed,
+         *     - `muscle_group_streaks`: per muscle group, consecutive weeks with at least one logged set whose variation's
+         *       **effective** groups include it (full credit: one set trains every one of its groups), with the same rule for
+         *       the current week. Every group that isn't deprecated is listed,
          *       plus deprecated ones with a streak, in muscle-group order.
          */
         get: operations["getFrequency"];
@@ -1420,13 +1436,13 @@ export interface paths {
         /**
          * Recent personal records
          * @description PRs set in finished workouts, newest first. Each is per variant (`scope: variant`) or across every variant of
-         *     the exercise (`scope: exercise`):
-         *     - `heaviest`: the heaviest weight lifted for at least one rep (the **least** assistance on an assisted exercise);
+         *     one variation (`scope: variation`); nothing combines variations of an exercise:
+         *     - `heaviest`: the heaviest weight lifted for at least one rep (the **least** assistance on an assisted variation);
          *     - `most_reps`: the most reps in one segment at a given `weight` (or assistance);
-         *     - `best_e1rm`: the best estimated 1RM (rules in `getVariantProgression`; never for assisted exercises).
+         *     - `best_e1rm`: the best estimated 1RM (rules in `getVariantProgression`; never for assisted variations).
          *
          *     A PR needs something to beat: it is called out when a workout strictly beats every earlier workout (by date,
-         *     then start time) of the same variant or exercise, and for `most_reps` at the same weight. The first time is the
+         *     then start time) of the same variant or variation, and for `most_reps` at the same weight. The first time is the
          *     baseline, not a PR. Duration exercises have no PRs. PRs are computed from the log on every read, so editing or
          *     deleting a workout recomputes them.
          */
@@ -1478,7 +1494,9 @@ export interface paths {
          *     their reps to `reps` and only their added weight to `volume`; assisted sets add their reps and no volume;
          *     duration sets add neither. The range is at most 366 weeks (`400 invalid_request` otherwise).
          *
-         *     Each week also breaks its totals down by muscle group, counting every exercise toward its **primary** group only.
+         *     Each week also breaks its totals down by muscle group with **full credit**: a set counts toward every effective
+         *     group of its variation (the exercise's groups plus the variation's extras). The per-group numbers therefore
+         *     overlap and can add up to more than the week's total, which counts each set once.
          */
         get: operations["getWeeklyAnalytics"];
         put?: never;
@@ -1499,7 +1517,7 @@ export interface paths {
         /**
          * Search exercises, routines and workouts
          * @description Case-insensitive. `q` is split on white space and every word must appear somewhere in an item's searched text.
-         *     - **Exercises** (archived ones included): name, aliases, how-to notes, variation names and variation notes.
+         *     - **Exercises** (archived ones included): name, aliases, variation names and variation how-to notes.
          *       `matched_variations` lists the variations that, together with the exercise's name and aliases, hold every word,
          *       and whose own name or notes hold at least one.
          *     - **Routines:** name, notes, group name, superset names, and the exercises and variations in their items.
@@ -2179,7 +2197,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "tracking_locked" | "load_locked" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "merge_tracking_mismatch" | "merge_load_mismatch" | "backup_running" | "backups_off" | "invalid_share" | "share_groups_pending" | "share_targets_pending";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "muscle_groups_required" | "tracking_locked" | "load_locked" | "variation_name_required" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "backup_running" | "backups_off" | "invalid_share" | "share_groups_pending" | "share_targets_pending";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -2258,35 +2276,67 @@ export interface components {
          * @enum {string}
          */
         Load: "weighted" | "bodyweight" | "assisted";
-        /** @description A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it. */
-        VariationMuscleGroups: {
-            primary_muscle_group_id: components["schemas"]["Id"];
-            /** @description No duplicates and never the primary. */
-            secondary_muscle_group_ids: components["schemas"]["Id"][];
-        };
+        /**
+         * @description "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+         *     Computed by the server; clients never build it.
+         * @example Bicep Curl · Seated
+         * @example Squat
+         */
+        DisplayName: string;
+        /**
+         * @description The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+         * @example Seated
+         */
+        ShownVariationName: string | null;
+        /**
+         * @description One way of doing an exercise, holding its tracking, load and how-to notes. While it is the exercise's only
+         *     variation its `name` may be null; with two or more every variation is named.
+         */
         Variation: {
             id: components["schemas"]["Id"];
             exercise_id: components["schemas"]["Id"];
             /** @example Incline bench */
-            name: string;
+            name: string | null;
+            display_name: components["schemas"]["DisplayName"];
+            exercise_name: string;
+            shown_variation_name: components["schemas"]["ShownVariationName"];
             sort_order: number;
             archived: boolean;
-            /** @description The variation's own how-to notes, one cue per line, shown after the exercise's. */
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
+            /** @description How-to notes (form cues), one cue per line. */
             notes: string | null;
-            /** @description Its own muscle groups, or null when it inherits the exercise's. */
-            muscle_groups: components["schemas"]["VariationMuscleGroups"] | null;
+            /** @description Muscle groups this variation adds to its exercise's (never one the exercise already has). */
+            extra_muscle_group_ids: components["schemas"]["Id"][];
+            /** @description The exercise's groups plus the extras, in muscle-group order. These decide pickers, filters, volume and streaks. */
+            effective_muscle_group_ids: components["schemas"]["Id"][];
+        };
+        /** @description How a variation is done and tracked. */
+        VariationFields: {
+            tracking?: components["schemas"]["Tracking"];
+            load?: components["schemas"]["Load"];
+            notes?: string;
+            /** @description Groups to add to the exercise's; one the exercise already has is ignored. */
+            extra_muscle_group_ids?: components["schemas"]["Id"][];
+        };
+        VariationCreate: components["schemas"]["VariationFields"] & {
+            name: string;
+            /** @description Names the exercise's existing variation when it is unnamed (required then). */
+            existing_variation_name?: string;
         };
         VariationUpdate: {
-            name?: string;
+            /** @description Null clears it, only while it is the exercise's only variation. */
+            name?: string | null;
+            tracking?: components["schemas"]["Tracking"];
+            load?: components["schemas"]["Load"];
             notes?: string | null;
-            /** @description Null to inherit the exercise's groups. */
-            muscle_groups?: components["schemas"]["VariationMuscleGroups"] | null;
+            extra_muscle_group_ids?: components["schemas"]["Id"][];
         };
+        /** @description One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty). */
+        MuscleGroupIds: components["schemas"]["Id"][];
         ExerciseMerge: {
             name: string;
-            primary_muscle_group_id: components["schemas"]["Id"];
-            secondary_muscle_group_ids?: components["schemas"]["Id"][];
-            notes?: string;
+            muscle_group_ids: components["schemas"]["MuscleGroupIds"];
             /** @description The exercises to merge. */
             sources: components["schemas"]["Id"][];
             /** @description Every variation of every source, in the new order, each with its new name. */
@@ -2296,16 +2346,13 @@ export interface components {
             variation_id: components["schemas"]["Id"];
             name: string;
         };
+        /** @description The title for a group of ways to do one movement. Tracking, load and how-to notes are on its variations. */
         Exercise: {
             id: components["schemas"]["Id"];
             name: string;
-            tracking: components["schemas"]["Tracking"];
-            load: components["schemas"]["Load"];
-            /** @description How-to notes (form cues), one cue per line. */
-            notes: string | null;
             archived: boolean;
-            primary_muscle_group_id: components["schemas"]["Id"];
-            secondary_muscle_group_ids: components["schemas"]["Id"][];
+            /** @description Its equal muscle groups (at least one), in muscle-group order. */
+            muscle_group_ids: components["schemas"]["Id"][];
             /** @description In order, archived ones included. */
             variations: components["schemas"]["Variation"][];
             /** @description Isolated and superset variants, archived ones included. */
@@ -2319,26 +2366,17 @@ export interface components {
         };
         ExerciseCreate: {
             name: string;
-            primary_muscle_group_id: components["schemas"]["Id"];
-            /** @description No duplicates and never the primary. */
-            secondary_muscle_group_ids?: components["schemas"]["Id"][];
-            tracking?: components["schemas"]["Tracking"];
-            load?: components["schemas"]["Load"];
-            notes?: string;
-            /** @description Defaults to "Standard". */
-            first_variation_name?: string;
+            muscle_group_ids: components["schemas"]["MuscleGroupIds"];
+            /** @description The exercise's first variation, created unnamed. Tracking defaults to `weight_reps` and load to `weighted`. */
+            first_variation: components["schemas"]["VariationFields"];
         };
         ExerciseUpdate: {
             name?: string;
-            primary_muscle_group_id?: components["schemas"]["Id"];
-            secondary_muscle_group_ids?: components["schemas"]["Id"][];
-            tracking?: components["schemas"]["Tracking"];
-            load?: components["schemas"]["Load"];
-            notes?: string | null;
+            muscle_group_ids?: components["schemas"]["MuscleGroupIds"];
         };
         /**
          * Format: int64
-         * @description Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+         * @description Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
          */
         Weight: number;
         /** @enum {string} */
@@ -2358,15 +2396,18 @@ export interface components {
          * @description Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
          *     Drop: `sets` of the `steps`, each with its reps and target weight.
          *     `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
+         *     The name fields (`display_name`, `exercise_name`, `shown_variation_name`) and `tracking` and `load` are its variation's.
+         *     Routine items, superset members, workout entries and history carry them through their variants.
          */
         Variant: {
             id: components["schemas"]["Id"];
             exercise_id: components["schemas"]["Id"];
             exercise_name: string;
+            display_name: components["schemas"]["DisplayName"];
+            shown_variation_name: components["schemas"]["ShownVariationName"];
             tracking: components["schemas"]["Tracking"];
             load: components["schemas"]["Load"];
             variation_id: components["schemas"]["Id"];
-            variation_name: string;
             /** @description The superset this variant belongs to, or null for an isolated variant. */
             superset_id: components["schemas"]["Id"] | null;
             style: components["schemas"]["Style"];
@@ -2515,8 +2556,8 @@ export interface components {
             /** @description One per variant with history; variants missing here are planned (no history yet). */
             variant_stats: components["schemas"]["VariantStats"][];
             exercise: components["schemas"]["Exercise"];
-            /** @description By variation order, isolated before superset variants, straight before drop. */
-            variants: components["schemas"]["Variant"][];
+            /** @description One per variation, in variation order, archived ones included. */
+            variations: components["schemas"]["ExercisePageVariation"][];
             /** @description Supersets with a member of this exercise, archived ones included. */
             supersets: components["schemas"]["Superset"][];
         };
@@ -2621,7 +2662,7 @@ export interface components {
             volume: components["schemas"]["Volume"];
         };
         WorkoutSummary: {
-            /** @description PRs this workout set (see `listRecords`), exercise-wide ones first. */
+            /** @description PRs this workout set (see `listRecords`), variation-wide ones first. */
             new_prs: components["schemas"]["PersonalRecord"][];
             workout: components["schemas"]["Workout"];
             totals: components["schemas"]["WorkoutTotals"];
@@ -2675,7 +2716,8 @@ export interface components {
         TargetPrompt: {
             variant_id: components["schemas"]["Id"];
             exercise_name: string;
-            variation_name: string;
+            display_name: components["schemas"]["DisplayName"];
+            shown_variation_name: components["schemas"]["ShownVariationName"];
             style: components["schemas"]["Style"];
             /** Format: int64 */
             current_weight: number | null;
@@ -2735,7 +2777,10 @@ export interface components {
         };
         SearchVariation: {
             id: components["schemas"]["Id"];
-            name: string;
+            name: string | null;
+            display_name: components["schemas"]["DisplayName"];
+            exercise_name: string;
+            shown_variation_name: components["schemas"]["ShownVariationName"];
             archived: boolean;
         };
         SearchRoutine: {
@@ -2743,7 +2788,7 @@ export interface components {
             name: string;
             group_name: string | null;
             /**
-             * @description The exercise · variation that matched, when the name and notes alone didn't.
+             * @description The display name that matched, when the name and notes alone didn't.
              * @example Curl · Incline bench
              */
             matched_in: string | null;
@@ -2753,6 +2798,7 @@ export interface components {
             /** @description Null for an empty workout. */
             routine_name: string | null;
             date: components["schemas"]["Date"];
+            /** @description The display name that matched, as for routines. */
             matched_in: string | null;
         };
         WorkoutPage: {
@@ -2773,8 +2819,9 @@ export interface components {
         Volume: number;
         WeekTotals: {
             /**
-             * @description Totals per muscle group trained that week, in muscle-group order. Each exercise counts toward its
-             *     **primary** group only; secondary groups never add sets, reps or volume. Deprecated groups still appear.
+             * @description Totals per muscle group trained that week, in muscle-group order, with **full credit**: each set counts toward
+             *     every effective group of its variation. These overlap, so they can add up to more than the week's totals
+             *     (which count each set once). Deprecated groups still appear.
              */
             muscle_groups: components["schemas"]["MuscleGroupWeek"][];
             week_start: components["schemas"]["Date"];
@@ -2810,14 +2857,28 @@ export interface components {
             reps: number;
             volume: components["schemas"]["Volume"];
         };
+        /** @description The whole exercise across every variation. No estimated 1RM here, since it never combines variations. */
         ExerciseOverview: {
-            /** @description The 10 most recent PRs of this exercise and its variants, newest first. */
-            prs: components["schemas"]["PersonalRecord"][];
-            /** @description The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises. */
-            e1rm_series: components["schemas"]["E1rmPoint"][];
+            /** @description This week's sets, reps and volume across every variation (zeros when none). */
+            this_week: components["schemas"]["ExerciseWeek"];
             /** @description This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks). */
             weekly: components["schemas"]["ExerciseWeek"][];
             last_done: components["schemas"]["Date"] | null;
+        };
+        /** @description One variation of the exercise page, with its own estimated 1RM and PRs (never combined across variations). */
+        ExercisePageVariation: {
+            /** @description Its name fields, tracking, load, how-to notes, and extra and effective muscle groups. */
+            variation: components["schemas"]["Variation"];
+            /** @description Isolated and superset variants, archived ones included. */
+            variant_count: number;
+            last_done: components["schemas"]["Date"] | null;
+            /** @description The best estimated 1RM per workout across this variation's variants, oldest first; empty for assisted and duration variations. */
+            e1rm_series: components["schemas"]["E1rmPoint"][];
+            best_e1rm: components["schemas"]["Weight"] | null;
+            /** @description The 10 most recent PRs of this variation and its variants, newest first. */
+            prs: components["schemas"]["PersonalRecord"][];
+            /** @description Isolated before superset variants, straight before drop, archived ones included. */
+            variants: components["schemas"]["Variant"][];
         };
         TrendPoint: {
             date: components["schemas"]["Date"];
@@ -2850,7 +2911,7 @@ export interface components {
         };
         VariantProgression: {
             variant: components["schemas"]["Variant"];
-            /** @description True for assisted exercises (less assistance is better). */
+            /** @description True for assisted variations (less assistance is better). */
             lower_is_better: boolean;
             points: components["schemas"]["ProgressionPoint"][];
         };
@@ -2868,13 +2929,16 @@ export interface components {
             /** @enum {string} */
             kind: "heaviest" | "most_reps" | "best_e1rm";
             /** @enum {string} */
-            scope: "variant" | "exercise";
+            scope: "variant" | "variation";
             exercise_id: components["schemas"]["Id"];
             exercise_name: string;
+            variation_id: components["schemas"]["Id"];
+            display_name: components["schemas"]["DisplayName"];
+            shown_variation_name: components["schemas"]["ShownVariationName"];
             load: components["schemas"]["Load"];
-            /** @description Null for an exercise-wide PR. */
+            /** @description Null for a variation-wide PR. */
             variant_id: components["schemas"]["Id"] | null;
-            /** @description The variation and scheme ("Incline · 3x12"), null for an exercise-wide PR. */
+            /** @description The scheme ("3x12"), null for a variation-wide PR. */
             variant_label: string | null;
             workout_id: components["schemas"]["Id"];
             date: components["schemas"]["Date"];
@@ -3057,28 +3121,38 @@ export interface components {
             members: components["schemas"]["ImportMember"][];
         };
         /**
-         * @description `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
-         *     and needs an answer. `new`: nothing like it exists.
+         * @description `exact`: the name of an exercise, or a display name in either word order ("Bicep Curl Seated", "Seated Bicep Curl"),
+         *     ignoring case. `alias`: a saved alias. `similar`: looks like one or more existing exercises and needs an answer.
+         *     `new`: nothing like it exists. A display-name or alias match also picks the variation.
          * @enum {string}
          */
         ImportMatchKind: "exact" | "alias" | "similar" | "new";
+        /** @description An exercise a name matched or may match, with the variation the name picks (if any). */
         ImportExercise: {
             id: components["schemas"]["Id"];
             name: string;
             archived: boolean;
-            tracking: components["schemas"]["Tracking"];
-            load: components["schemas"]["Load"];
+            /**
+             * @description The variation the name matched (a display name or an alias saved with a variation), or the only variation of a
+             *     single-variation exercise; null when the name matched the exercise alone and it has several.
+             */
+            variation: components["schemas"]["ImportVariation"] | null;
             /** @description The exercise's variations, to map the row to one. */
             variations: components["schemas"]["ImportVariation"][];
         };
         ImportVariation: {
             id: components["schemas"]["Id"];
-            name: string;
+            name: string | null;
+            display_name: components["schemas"]["DisplayName"];
+            exercise_name: string;
+            shown_variation_name: components["schemas"]["ShownVariationName"];
             archived: boolean;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
         };
         /**
-         * @description `tracking_mismatch`: the rows are weight × reps but the exercise is timed, or the reverse (the rows are skipped).
-         *     `assist_mismatch`: the rows say assist but the exercise isn't assisted. `bodyweight_mismatch`: the rows say BW but the exercise isn't bodyweight.
+         * @description `tracking_mismatch`: the rows are weight × reps but the variation is timed, or the reverse (the rows are skipped).
+         *     `assist_mismatch`: the rows say assist but the variation isn't assisted. `bodyweight_mismatch`: the rows say BW but the variation isn't bodyweight.
          * @enum {string}
          */
         ImportWarning: "tracking_mismatch" | "assist_mismatch" | "bodyweight_mismatch";
@@ -3094,7 +3168,7 @@ export interface components {
             similar: components["schemas"]["ImportExercise"][];
             tracking: components["schemas"]["Tracking"];
             load: components["schemas"]["Load"];
-            /** @description Problems with the matched exercise (`exact`, `alias`), or with the first candidate for a `similar` name. */
+            /** @description Problems with the matched variation (`exact`, `alias`), or with the first candidate's for a `similar` name. */
             warnings: components["schemas"]["ImportWarning"][];
         };
         ImportReview: {
@@ -3110,8 +3184,10 @@ export interface components {
             names: components["schemas"]["ImportName"][];
         };
         /**
-         * @description `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
-         *     `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+         * @description `same`: it is that existing exercise (`exercise_id`) and optionally one of its variations (`variation_id`), and the
+         *     file's name is saved as an alias on them, so the next import matches the name and variation automatically (not
+         *     needed for `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name
+         *     (needs `muscle_group_ids`); its first variation is unnamed, with tracking and load read from the rows.
          * @enum {string}
          */
         ImportResolutionAction: "same" | "new";
@@ -3120,10 +3196,19 @@ export interface components {
             name: string;
             action: components["schemas"]["ImportResolutionAction"];
             exercise_id?: components["schemas"]["Id"];
-            muscle_group_id?: components["schemas"]["Id"];
+            muscle_group_ids?: components["schemas"]["MuscleGroupIds"];
+            /** @description The variation of `exercise_id` the name means, saved with the alias on `same`. */
             variation_id?: components["schemas"]["Id"];
-            /** @description A variation to find or create on the exercise instead of `variation_id`. The default is the exercise's first variation. */
+            /**
+             * @description A variation to find or create on the exercise instead of `variation_id`. The default is the variation the name
+             *     matched, else the exercise's first variation.
+             */
             variation_name?: string;
+            /**
+             * @description Names the exercise's unnamed only variation when `variation_name` (or a share's named variation) creates a
+             *     second one, as when adding a variation (`400 variation_name_required` without it).
+             */
+            existing_variation_name?: string;
         };
         ImportCommit: {
             date?: components["schemas"]["Date"];
@@ -3146,14 +3231,15 @@ export interface components {
         };
         BackupVariation: {
             id: number;
-            name: string;
+            /** @description Null only for an exercise's only variation. */
+            name: string | null;
             sort_order: number;
             archived: boolean;
+            tracking: components["schemas"]["Tracking"];
+            load: components["schemas"]["Load"];
             notes: string | null;
-            /** @description The variation's own primary group, or null when it inherits the exercise's. */
-            primary_muscle_group_id: number | null;
-            /** @description Empty when it inherits. */
-            secondary_muscle_group_ids: number[];
+            /** @description Groups the variation adds to its exercise's. */
+            extra_muscle_group_ids: number[];
         };
         BackupStep: {
             reps: number | null;
@@ -3185,16 +3271,18 @@ export interface components {
         BackupExercise: {
             id: number;
             name: string;
-            tracking: components["schemas"]["Tracking"];
-            load: components["schemas"]["Load"];
-            notes: string | null;
             archived: boolean;
-            primary_muscle_group_id: number;
-            secondary_muscle_group_ids: number[];
-            aliases: string[];
+            /** @description The exercise's equal muscle groups (at least one). */
+            muscle_group_ids: number[];
+            aliases: components["schemas"]["BackupAlias"][];
             variations: components["schemas"]["BackupVariation"][];
             /** @description Every variant of the exercise, isolated and in supersets. */
             variants: components["schemas"]["BackupVariant"][];
+        };
+        BackupAlias: {
+            alias: string;
+            /** @description The variation the alias picks, or null for the exercise alone. */
+            variation_id: number | null;
         };
         BackupSuperset: {
             id: number;
@@ -3259,10 +3347,13 @@ export interface components {
             import_id: number | null;
             entries: components["schemas"]["BackupEntry"][];
         };
-        /** @description The full backup file. `version` is 1. */
+        /**
+         * @description The full backup file. `version` is 2: tracking, load and how-to notes on variations, equal muscle groups on
+         *     exercises plus each variation's extras, and aliases with their variation.
+         */
         Backup: {
             /** @constant */
-            version: 1;
+            version: 2;
             exported_at: string;
             muscle_groups: components["schemas"]["BackupMuscleGroup"][];
             exercises: components["schemas"]["BackupExercise"][];
@@ -3448,21 +3539,40 @@ export interface components {
             /** @description Timed variants only. Kept even when weights are left out; null for failure. */
             target_seconds: number | null;
         };
+        /**
+         * @description Version 2: `name` (null for an exercise's only, unnamed variation), `tracking`, `load`, `notes` and `extra_groups`.
+         *     Version 1 files instead carry `primary_group` and `secondary_groups` here (and tracking, load and notes on the
+         *     exercise); they still import, with the exercise's fields moved onto each variation.
+         */
         ShareVariation: {
-            name: string;
+            name: string | null;
+            tracking?: components["schemas"]["Tracking"];
+            load?: components["schemas"]["Load"];
             notes: string | null;
-            /** @description Null: inherits the exercise's groups. */
-            primary_group: string | null;
-            secondary_groups: string[];
+            /** @description Version 2. Muscle group names the variation adds to its exercise's. */
+            extra_groups?: string[];
+            /** @description Version 1 only. Null: inherits the exercise's groups. */
+            primary_group?: string | null;
+            /** @description Version 1 only. */
+            secondary_groups?: string[];
             variants: components["schemas"]["ShareVariant"][];
         };
+        /**
+         * @description Version 2: `name`, `muscle_groups` and `variations`. Version 1 files instead carry `tracking`, `load`, `notes`,
+         *     `primary_group` and `secondary_groups` here.
+         */
         ShareExercise: {
             name: string;
-            tracking: components["schemas"]["Tracking"];
-            load: components["schemas"]["Load"];
-            primary_group: string;
-            secondary_groups: string[];
-            notes: string | null;
+            /** @description Version 2. The exercise's equal muscle group names (at least one). */
+            muscle_groups?: string[];
+            tracking?: components["schemas"]["Tracking"];
+            load?: components["schemas"]["Load"];
+            /** @description Version 1 only. */
+            primary_group?: string;
+            /** @description Version 1 only. */
+            secondary_groups?: string[];
+            /** @description Version 1 only. */
+            notes?: string | null;
             variations: components["schemas"]["ShareVariation"][];
         };
         ShareSuperset: {
@@ -3507,14 +3617,15 @@ export interface components {
         ShareKind: "routine" | "exercise" | "workout";
         /**
          * @description A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-         *     `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+         *     `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+         *     still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
          *     except on timed variants) is null.
          */
         ShareFile: {
             /** @enum {string} */
             format: "plate-pusher-share";
             /** @enum {integer} */
-            version: 1;
+            version: 1 | 2;
             kind: components["schemas"]["ShareKind"];
             shared_at: components["schemas"]["Timestamp"];
             includes_weights: boolean;
@@ -3537,7 +3648,8 @@ export interface components {
             ref: string;
             /** @description The exercise name in the file. */
             exercise: string;
-            variation: string;
+            /** @description The variation name in the file; null for an unnamed only variation. */
+            variation: string | null;
             /** @description Scheme, e.g. `3x10` or `10>8>6`. */
             label: string;
             /**
@@ -3572,7 +3684,8 @@ export interface components {
         /** @description Map a file variation onto a variation of the matched exercise (by id) instead of the one with the same name. */
         ShareVariationMap: {
             exercise: string;
-            variation: string;
+            /** @description Null for an unnamed only variation. */
+            variation: string | null;
             variation_id: components["schemas"]["Id"];
         };
         ShareGroupAnswer: {
@@ -4264,7 +4377,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NameInput"];
+                "application/json": components["schemas"]["VariationCreate"];
             };
         };
         responses: {
@@ -5164,7 +5277,9 @@ export interface operations {
     };
     getExercisePage: {
         parameters: {
-            query?: never;
+            query: {
+                today: components["schemas"]["Date"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["IdPath"];
@@ -5182,6 +5297,7 @@ export interface operations {
                     "application/json": components["schemas"]["ExercisePage"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

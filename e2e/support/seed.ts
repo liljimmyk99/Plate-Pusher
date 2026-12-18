@@ -14,7 +14,7 @@
  *   SEED_PASSWORD   default demo-password-123 (made up, local stacks only)
  *   SEED_SIGN_IN_URL  the address printed at the end (default: the API's)
  */
-import { drop, groupIds, makeExercise, makeGroup, makeRoutine, makeSuperset, makeVariant, makeVariation, straight } from "./library.ts";
+import { drop, makeExercise, makeGroup, makeRoutine, makeSuperset, makeVariant, makeVariation, straight } from "./library.ts";
 import { addUser, Api, BASE_URL } from "./stack.ts";
 import { finishWorkout, logSet, startWorkout } from "./workouts.ts";
 
@@ -52,29 +52,27 @@ async function seed(api: Api) {
   const groups = Object.fromEntries(
     (await api.json<{ items: { name: string; id: string }[] }>("GET", "/v1/routine-groups")).items.map((g) => [g.name, g.id]),
   );
-  const mg = await groupIds(api);
 
   // Chest and shoulders
-  const bench = await makeExercise(api, "Bench Press", "Chest", {
+  const bench = await makeExercise(api, "Bench Press", ["Chest", "Shoulders", "Arms"], {
     notes: "Shoulder blades back\nBar to mid-chest",
-    secondary_muscle_group_ids: [mg.Shoulders, mg.Arms],
   });
-  const incline = await makeVariation(api, bench.id, "Incline");
+  const incline = await makeVariation(api, bench.id, "Incline", "Flat");
   const press = await makeExercise(api, "Overhead Press", "Shoulders", { notes: "Squeeze glutes\nHead through at the top" });
   const raise = await makeExercise(api, "Lateral Raise", "Shoulders");
-  const dip = await makeExercise(api, "Dip", "Chest", { load: "bodyweight", secondary_muscle_group_ids: [mg.Arms] });
+  const dip = await makeExercise(api, "Dip", ["Chest", "Arms"], { load: "bodyweight" });
   // Back
   const row = await makeExercise(api, "Cable Row", "Back");
-  const pulldown = await makeExercise(api, "Lat Pulldown", "Back", { secondary_muscle_group_ids: [mg.Arms] });
-  const wide = await makeVariation(api, pulldown.id, "Wide grip");
+  const pulldown = await makeExercise(api, "Lat Pulldown", ["Back", "Arms"]);
+  const wide = await makeVariation(api, pulldown.id, "Wide grip", "Close grip");
   const pullup = await makeExercise(api, "Pull-up", "Back", { load: "assisted", notes: "Full hang at the bottom" });
   // Arms
   const curl = await makeExercise(api, "Bicep Curl", "Arms");
-  const curlIncline = await makeVariation(api, curl.id, "Incline bench");
+  const curlIncline = await makeVariation(api, curl.id, "Incline bench", "Standing");
   const pushdown = await makeExercise(api, "Tricep Pushdown", "Arms");
   // Legs
   const squat = await makeExercise(api, "Back Squat", "Legs", { notes: "Brace before each rep\nKnees track over toes" });
-  const rdl = await makeExercise(api, "Romanian Deadlift", "Legs", { secondary_muscle_group_ids: [mg.Back] });
+  const rdl = await makeExercise(api, "Romanian Deadlift", ["Legs", "Back"]);
   const legPress = await makeExercise(api, "Leg Press", "Legs");
   // Cardio and core
   const plank = await makeExercise(api, "Plank", "Cardio", { tracking: "duration" });

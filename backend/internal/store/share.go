@@ -16,7 +16,7 @@ import (
 
 const (
 	ShareFormat  = "plate-pusher-share"
-	ShareVersion = 1
+	ShareVersion = 2 // written; version 1 is still read (upgradeShare)
 
 	ShareRoutineKind  = "routine"
 	ShareExerciseKind = "exercise"
@@ -43,22 +43,30 @@ type ShareVariant struct {
 	TargetSeconds *int64      `json:"target_seconds"`
 }
 
+// ShareVariation and ShareExercise are version 2. The fields marked v1 are
+// only read from version 1 files, which upgradeShare moves into version 2.
 type ShareVariation struct {
-	Name            string         `json:"name"`
-	Notes           *string        `json:"notes"`
-	PrimaryGroup    *string        `json:"primary_group"`
-	SecondaryGroups []string       `json:"secondary_groups"`
-	Variants        []ShareVariant `json:"variants"`
+	Name        *string        `json:"name"` // nil only for an exercise's only variation
+	Tracking    string         `json:"tracking"`
+	Load        string         `json:"load"`
+	Notes       *string        `json:"notes"`
+	ExtraGroups []string       `json:"extra_groups"`
+	Variants    []ShareVariant `json:"variants"`
+
+	PrimaryGroup    *string  `json:"primary_group,omitempty"`    // v1
+	SecondaryGroups []string `json:"secondary_groups,omitempty"` // v1
 }
 
 type ShareExercise struct {
-	Name            string           `json:"name"`
-	Tracking        string           `json:"tracking"`
-	Load            string           `json:"load"`
-	PrimaryGroup    string           `json:"primary_group"`
-	SecondaryGroups []string         `json:"secondary_groups"`
-	Notes           *string          `json:"notes"`
-	Variations      []ShareVariation `json:"variations"`
+	Name         string           `json:"name"`
+	MuscleGroups []string         `json:"muscle_groups"`
+	Variations   []ShareVariation `json:"variations"`
+
+	Tracking        string   `json:"tracking,omitempty"`         // v1
+	Load            string   `json:"load,omitempty"`             // v1
+	PrimaryGroup    string   `json:"primary_group,omitempty"`    // v1
+	SecondaryGroups []string `json:"secondary_groups,omitempty"` // v1
+	Notes           *string  `json:"notes,omitempty"`            // v1
 }
 
 type ShareSuperset struct {
@@ -149,6 +157,10 @@ func newShareBuilder(ctx context.Context, q queryer, uid int64, kind string, wei
 	return b, rows.Err()
 }
 
+func (b *shareBuilder) exercise(e Exercise) ShareExercise {
+	return ShareExercise{Name: e.Name, MuscleGroups: b.names(e.GroupIDs), Variations: []ShareVariation{}}
+}
+
 func (b *shareBuilder) names(ids []int64) []string {
 	out := []string{}
 	for _, id := range ids {
@@ -175,9 +187,7 @@ func (b *shareBuilder) variation(v Variant) (int, int, error) {
 		}
 		ei = len(b.file.Exercises)
 		b.exIdx[e.ID] = ei
-		b.file.Exercises = append(b.file.Exercises, ShareExercise{
-			Name: e.Name, Tracking: e.Tracking, Load: e.Load, PrimaryGroup: b.groups[e.PrimaryGroupID],
-			SecondaryGroups: b.names(e.SecondaryGroupIDs), Notes: e.Notes, Variations: []ShareVariation{}})
+		b.file.Exercises = append(b.file.Exercises, b.exercise(e))
 	}
 	vi, ok := b.vnIdx[v.VariationID]
 	if !ok {
@@ -185,11 +195,8 @@ func (b *shareBuilder) variation(v Variant) (int, int, error) {
 		if err != nil {
 			return 0, 0, err
 		}
-		sv := ShareVariation{Name: va.Name, Notes: va.Notes, SecondaryGroups: []string{}, Variants: []ShareVariant{}}
-		if va.Groups != nil {
-			p := b.groups[va.Groups.Primary]
-			sv.PrimaryGroup, sv.SecondaryGroups = &p, b.names(va.Groups.Secondary)
-		}
+		sv := ShareVariation{Name: va.Name, Tracking: va.Tracking, Load: va.Load, Notes: va.Notes,
+			ExtraGroups: b.names(va.ExtraGroupIDs), Variants: []ShareVariant{}}
 		ex := &b.file.Exercises[ei]
 		vi = len(ex.Variations)
 		b.vnIdx[va.ID] = vi
@@ -308,8 +315,7 @@ func BuildExerciseShare(ctx context.Context, q queryer, uid, id int64, weights b
 		}
 	}
 	if len(b.file.Exercises) == 0 {
-		b.file.Exercises = append(b.file.Exercises, ShareExercise{Name: e.Name, Tracking: e.Tracking, Load: e.Load,
-			PrimaryGroup: b.groups[e.PrimaryGroupID], SecondaryGroups: b.names(e.SecondaryGroupIDs), Notes: e.Notes, Variations: []ShareVariation{}})
+		b.file.Exercises = append(b.file.Exercises, b.exercise(e))
 	}
 	return b.file, nil
 }

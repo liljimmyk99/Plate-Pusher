@@ -21,6 +21,15 @@ func nullableOf[T any](p *T) nullable.Nullable[T] {
 	return nullable.NewNullableWithValue(*p)
 }
 
+// nullableValue reads a request field: nil when it is null or left out.
+func nullableValue[T any](n nullable.Nullable[T]) *T {
+	if !n.IsSpecified() || n.IsNull() {
+		return nil
+	}
+	v := n.MustGet()
+	return &v
+}
+
 // userID returns the authenticated user's id. The auth middleware guarantees
 // an identity on every /v1 route; ok is false only if it did not run. Every
 // handler takes the user from here, never from the request.

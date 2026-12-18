@@ -86,8 +86,8 @@ describe("Routine editor", () => {
 
     await user.click(within(form).getByRole("button", { name: "Add exercise" }));
     await user.click(await screen.findByRole("button", { name: /^Squat/ }));
-    await user.click(screen.getByRole("button", { name: "Add Standard · 4 × 6" }));
-    expect(await within(form).findByRole("article", { name: "1. Squat" })).toHaveTextContent("Standard · 4 × 6 @ 205");
+    await user.click(screen.getByRole("button", { name: "Add Squat · 4 × 6" }));
+    expect(await within(form).findByRole("article", { name: "1. Squat" })).toHaveTextContent("4 × 6 @ 205");
     expect(within(form).getByText("Shared target · also in Legs A, Legs B")).toBeInTheDocument();
     expect(save).toBeEnabled();
     await user.clear(within(form).getByLabelText("Routine name"));
@@ -135,6 +135,6 @@ describe("Routine editor", () => {
     await user.type(w, "210");
     await user.click(within(form).getByRole("button", { name: "Save target" }));
     expect(api.called("PATCH", "/v1/variants/vs")[0].body).toEqual({ target_weight: 21000 });
-    await waitFor(() => expect(within(form).getByRole("article", { name: "1. Squat" })).toHaveTextContent("Standard · 4 × 6 @ 210"));
+    await waitFor(() => expect(within(form).getByRole("article", { name: "1. Squat" })).toHaveTextContent("4 × 6 @ 210"));
   });
 });

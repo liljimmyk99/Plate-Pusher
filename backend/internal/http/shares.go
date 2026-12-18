@@ -152,12 +152,8 @@ func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObje
 	}
 	in.SaveAsRoutine = b.SaveAsRoutine != nil && *b.SaveAsRoutine
 	if b.Resolutions != nil {
-		for _, r := range *b.Resolutions {
-			res := store.ImportResolution{Name: r.Name, Action: string(r.Action)}
-			if res.ExerciseID, err = parseOptID("resolutions", r.ExerciseId); err != nil {
-				return nil, err
-			}
-			in.Resolutions = append(in.Resolutions, res)
+		if in.Resolutions, err = toResolutions(*b.Resolutions); err != nil {
+			return nil, err
 		}
 	}
 	if b.VariationMap != nil {
@@ -166,7 +162,7 @@ func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObje
 			if err != nil {
 				return nil, err
 			}
-			in.VariationMap = append(in.VariationMap, store.ShareVariationMap{Exercise: m.Exercise, Variation: m.Variation, VariationID: ids[0]})
+			in.VariationMap = append(in.VariationMap, store.ShareVariationMap{Exercise: m.Exercise, Variation: nullableValue(m.Variation), VariationID: ids[0]})
 		}
 	}
 	if b.Groups != nil {

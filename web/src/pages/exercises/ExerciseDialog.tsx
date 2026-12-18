@@ -1,7 +1,16 @@
 import { useState } from "react";
 import { errorMessage, fieldErrors, unwrap, useLibMutation, useMuscleGroups, type Exercise } from "@/api";
 import { ExerciseFields } from "@/components/library/ExerciseFields";
-import { emptyExercise, exerciseBody, exerciseProblem, valuesOf, type ExerciseValues } from "@/components/library/exerciseValues";
+import {
+  emptyExercise,
+  exerciseBody,
+  exerciseProblem,
+  exerciseUpdateBody,
+  onlyVariation,
+  valuesOf,
+  variationUpdateBody,
+  type ExerciseValues,
+} from "@/components/library/exerciseValues";
 import { ErrorAlert } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,18 +38,17 @@ export function ExerciseDialog({
 
 function ExerciseDialogBody({ exercise, onDone }: { exercise?: Exercise; onDone: (e: Exercise) => void }) {
   const groups = useMuscleGroups(true).data ?? [];
-  const [value, setValue] = useState<ExerciseValues>(() => (exercise ? valuesOf(exercise) : emptyExercise));
-  const save = useLibMutation((api, v: ExerciseValues) => {
-    const body = exerciseBody(v);
+  const [initial] = useState<ExerciseValues>(() => (exercise ? valuesOf(exercise) : emptyExercise));
+  const [value, setValue] = useState(initial);
+  // A single-variation exercise is edited as one thing: its variation's fields sit on this form.
+  const only = exercise ? onlyVariation(exercise) : null;
+  const save = useLibMutation(async (api, v: ExerciseValues) => {
     if (exercise) {
-      return unwrap(
-        api.PATCH("/v1/exercises/{id}", {
-          params: { path: { id: exercise.id } },
-          body: { ...body, tracking: exercise.variant_count > 0 ? undefined : body.tracking, notes: v.notes.trim() || null },
-        }),
-      );
+      const body = only && variationUpdateBody(initial, v);
+      if (only && body) await unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: only.id } }, body }));
+      return unwrap(api.PATCH("/v1/exercises/{id}", { params: { path: { id: exercise.id } }, body: exerciseUpdateBody(v) }));
     }
-    return unwrap(api.POST("/v1/exercises", { body: { ...body, notes: v.notes.trim() || undefined } }));
+    return unwrap(api.POST("/v1/exercises", { body: exerciseBody(v) }));
   });
   const problem = exerciseProblem(value);
   return (
@@ -54,7 +62,9 @@ function ExerciseDialogBody({ exercise, onDone }: { exercise?: Exercise; onDone:
       <DialogHeader>
         <DialogTitle>{exercise ? "Edit exercise" : "New exercise"}</DialogTitle>
         <DialogDescription>
-          {exercise ? "Changes apply to every variant. Logged sets never change." : "It starts with one variation, Standard, which you can rename."}
+          {exercise
+            ? "Changes apply to every variant. Logged sets never change."
+            : "Tracking, load and notes are saved on its only variation, which stays unnamed until you add a second."}
         </DialogDescription>
       </DialogHeader>
       {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
@@ -64,6 +74,7 @@ function ExerciseDialogBody({ exercise, onDone }: { exercise?: Exercise; onDone:
         groups={groups}
         errors={fieldErrors(save.error)}
         trackingLocked={Boolean(exercise && exercise.variant_count > 0)}
+        withVariation={!exercise || only !== null}
       />
       <DialogFooter>
         {problem && <p className="m-0 mr-auto self-center text-meta text-muted-foreground">{problem}</p>}

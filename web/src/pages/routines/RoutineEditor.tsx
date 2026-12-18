@@ -38,7 +38,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { memberName, supersetName } from "@/lib/library";
+import { supersetName } from "@/lib/library";
 import { memberLetter, styleLabel, variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
 import { Page } from "../Page";
@@ -288,7 +288,7 @@ function ItemCard({
   onRemove: () => void;
   onChange: (it: Partial<Item>) => void;
 }) {
-  const title = item.variant ? item.variant.exercise_name : supersetName(item.superset!);
+  const title = item.variant ? item.variant.display_name : supersetName(item.superset!);
   return (
     <article aria-label={`${index + 1}. ${title}`} className={`flex flex-col gap-3 rounded-2xl border bg-card p-4 ${item.superset ? "border-superset-border" : ""}`}>
       <div className="flex items-center gap-2">
@@ -318,23 +318,23 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
   const [editing, setEditing] = useState(false);
   const [changing, setChanging] = useState(false);
   const others = variant.used_by.filter((r) => r.id !== routineId).map((r) => r.name);
-  const label = `${variant.variation_name} · ${variantLabel(variant)}`;
+  const label = variantLabel(variant);
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         {letter && <span className="w-5 font-semibold text-muted-foreground">{letter}</span>}
         <span className="flex min-w-0 flex-1 flex-col">
-          {letter && <span className="text-sm font-medium">{variant.exercise_name}</span>}
+          {letter && <span className="text-sm font-medium">{variant.display_name}</span>}
           <span className={`text-sm tabular-nums ${variant.style === "drop" ? "text-drop-foreground" : "text-info"}`}>{label}</span>
         </span>
         {variant.style === "drop" && <Badge variant="drop">{styleLabel(variant)}</Badge>}
         {!editing && !(variant.to_failure && variant.tracking === "duration") && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${variant.exercise_name} ${label}`}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit target for ${variant.display_name} ${label}`}>
             Edit target
           </Button>
         )}
         {!letter && (
-          <Button type="button" size="sm" variant="outline" onClick={() => setChanging(true)} aria-label={`Change scheme for ${variant.exercise_name}`}>
+          <Button type="button" size="sm" variant="outline" onClick={() => setChanging(true)} aria-label={`Change scheme for ${variant.display_name}`}>
             Change
           </Button>
         )}
@@ -354,7 +354,7 @@ function SupersetRows({ superset, routineId, onChange }: { superset: Superset; r
         <VariantRow
           key={m.variant.id}
           letter={memberLetter(m.position)}
-          variant={{ ...m.variant, exercise_name: memberName(superset, m.variant) }}
+          variant={m.variant}
           routineId={routineId}
           onChange={(v) => onChange({ ...superset, members: superset.members.map((x) => (x.variant.id === v.id ? { ...x, variant: v } : x)) })}
         />
@@ -374,7 +374,7 @@ function ChangeSchemeDialog({ variant, onClose, onPicked }: { variant: Variant; 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{`Change ${variant.exercise_name}`}</DialogTitle>
+          <DialogTitle>{`Change ${variant.display_name}`}</DialogTitle>
         </DialogHeader>
         {exercise.data ? (
           <VariationPicker

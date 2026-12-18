@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routineShare, workoutShare } from "@/test/shareFixtures";
+import { routineShare, routineShareV2, workoutShare } from "@/test/shareFixtures";
 import { decodeShareLine, detectShare, encodeShareLine, shareFileName, shareLines, shareText, ShareError } from "./share";
 
 const kind = async (p: Promise<unknown>) => p.then(() => "ok", (e: ShareError) => e.kind);
@@ -26,9 +26,13 @@ describe("share line", () => {
     expect(new ShareError("cut_off").message).toBe("The share line is cut off. Ask the sender for the file instead.");
   });
 
-  it("refuses a newer version", async () => {
-    expect(await kind(decodeShareLine("pp-share:v2:abc"))).toBe("newer");
-    expect(await kind(detectShare(JSON.stringify({ ...routineShare(), version: 2 })))).toBe("newer");
+  it("reads version 2 and refuses a newer version", async () => {
+    const v2 = routineShareV2();
+    const line = await encodeShareLine(v2);
+    expect(line.startsWith("pp-share:v2:")).toBe(true);
+    expect(await decodeShareLine(line)).toEqual(v2);
+    expect(await kind(decodeShareLine("pp-share:v3:abc"))).toBe("newer");
+    expect(await kind(detectShare(JSON.stringify({ ...routineShare(), version: 3 })))).toBe("newer");
   });
 
   it("stops after 1 MB of JSON", async () => {
@@ -52,6 +56,11 @@ describe("readable text", () => {
       "1. Bench Press · Incline bench: 3 × 10 @ 135",
       "2. Cable Fly: 10 → 8 @ 40 → 30",
     ]);
+  });
+  it("reads version 2: an unnamed variation shows the exercise name alone", () => {
+    expect(shareLines(routineShareV2()).slice(3, 5)).toEqual(["1. Bench Press · Incline bench: 3 × 10 @ 135", "2. Cable Fly: 10 → 8 @ 40 → 30"]);
+    const ex = { ...routineShareV2(), kind: "exercise" as const, routine: null, exercises: [routineShareV2().exercises[1]] };
+    expect(shareLines(ex)[3]).toBe("- Cable Fly: 10 → 8 @ 40 → 30");
   });
   it("lists logged sets for a workout", () => {
     expect(shareLines(workoutShare())).toContain("1. Bench Press · Incline bench: 135 × 10, 10, 9");

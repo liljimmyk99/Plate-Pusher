@@ -32,12 +32,12 @@ export function NewExerciseForm({
     // Check the scheme before creating anything (the variation id comes later).
     const check = draftToScheme(draft, "_", value);
     if (!check.scheme) throw new Error(check.problem);
-    const ex = await unwrap(api.POST("/v1/exercises", { body: { ...exerciseBody(value), notes: value.notes.trim() || undefined } }));
+    const ex = await unwrap(api.POST("/v1/exercises", { body: exerciseBody(value) }));
     const variation = ex.variations[0];
     const scheme = { ...check.scheme, variation_id: variation.id };
     if (target === "superset") {
-      const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, to_failure: !!scheme.to_failure, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: ex.tracking, load: ex.load });
-      return { kind: "scheme", scheme, exerciseName: ex.name, variationName: variation.name, label };
+      const label = variantLabel({ ...scheme, reps: scheme.reps ?? null, to_failure: !!scheme.to_failure, steps: scheme.steps ?? [], target_weight: scheme.target_weight ?? null, target_seconds: scheme.target_seconds ?? null, tracking: variation.tracking, load: variation.load });
+      return { kind: "scheme", scheme, displayName: variation.display_name, label };
     }
     return { kind: "variant", variant: await unwrap(api.POST("/v1/variants", { body: scheme })) };
   });

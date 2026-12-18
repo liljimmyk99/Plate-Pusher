@@ -20,7 +20,7 @@ func importLog(t *testing.T, a *testAPI, file string, names ...string) {
 	json.Unmarshal(rec.Body.Bytes(), &rv)
 	var res []map[string]any
 	for _, n := range names {
-		res = append(res, map[string]any{"name": n, "action": "new", "muscle_group_id": g})
+		res = append(res, map[string]any{"name": n, "action": "new", "muscle_group_ids": []string{g}})
 	}
 	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": res}, 200, nil)
 }
@@ -120,7 +120,7 @@ func TestExportBackupJSON(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
 		t.Fatalf("%v\n%s", err, rec.Body)
 	}
-	if doc.Version != 1 || len(doc.Exercises) != 2 || len(doc.Workouts) != 2 || doc.Workouts[1].Entries[0].Sets[2].Segments[0].Weight != 6500 {
+	if doc.Version != 2 || len(doc.Exercises) != 2 || len(doc.Workouts) != 2 || doc.Workouts[1].Entries[0].Sets[2].Segments[0].Weight != 6500 {
 		t.Fatalf("doc = %+v", doc)
 	}
 	// Status records the backup, not the CSV; another user's backup is empty of this data.

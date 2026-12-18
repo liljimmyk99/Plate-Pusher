@@ -13,10 +13,10 @@ import { StackedLabel } from "@/components/FormField";
 /** A member being built: one the superset already has, or a new scheme. */
 type Member =
   | { kind: "existing"; variant: Variant }
-  | { kind: "new"; scheme: VariantScheme; exerciseName: string; variationName: string; label: string };
+  | { kind: "new"; scheme: VariantScheme; displayName: string; label: string };
 
 const memberTitle = (m: Member) =>
-  m.kind === "existing" ? `${m.variant.exercise_name} · ${m.variant.variation_name}` : `${m.exerciseName} · ${m.variationName}`;
+  m.kind === "existing" ? m.variant.display_name : m.displayName;
 const memberScheme = (m: Member) => (m.kind === "existing" ? variantLabel(m.variant) : m.label);
 
 /**
@@ -75,7 +75,7 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
               setMembers([
                 ...members,
                 r.kind === "scheme"
-                  ? { kind: "new", scheme: r.scheme, exerciseName: r.exerciseName, variationName: r.variationName, label: r.label }
+                  ? { kind: "new", scheme: r.scheme, displayName: r.displayName, label: r.label }
                   : { kind: "existing", variant: r.variant },
               ]);
               setAdding(false);

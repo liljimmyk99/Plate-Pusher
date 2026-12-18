@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -23,8 +25,7 @@ func newMergeFixture(t *testing.T) *mergeFixture {
 	f := &mergeFixture{analyticsFixture: newAnalyticsFixture(t)}
 	f.g = groupIDs(t, f.h, f.u)
 	notes := "Thumbs up"
-	f.hammer = mustExercise(t, f.h, f.u, NewExercise{Name: "Hammer Curl", PrimaryGroupID: f.g["Back"],
-		SecondaryGroupIDs: []int64{f.g["Arms"]}, Notes: &notes})
+	f.hammer = mustExercise(t, f.h, f.u, NewExercise{Name: "Hammer Curl", GroupIDs: []int64{f.g["Back"], f.g["Arms"]}, Notes: &notes})
 	f.hammerV = mustVariant(t, f.h, f.u, straight(f.hammer.Variations[0].ID, 3, 10, 3000))
 	f.workoutWith(t, "2026-11-25",
 		done{f.v1, []NewSet{segs(reps(9500, 10))}},
@@ -36,7 +37,7 @@ func newMergeFixture(t *testing.T) *mergeFixture {
 
 func (f *mergeFixture) input(name string) MergeInput {
 	return MergeInput{
-		Name: name, PrimaryGroupID: f.g["Arms"], SourceIDs: []int64{f.curl.ID, f.hammer.ID},
+		Name: name, GroupIDs: []int64{f.g["Arms"]}, SourceIDs: []int64{f.curl.ID, f.hammer.ID},
 		Variations: []MergeVariation{
 			{VariationID: f.std, Name: "Curl"},
 			{VariationID: f.inc, Name: "Curl · Incline"},
@@ -57,7 +58,7 @@ func TestMergeMovesVariationsAndKeepsEverythingLinked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.Name != "Curl" || e.ID == f.curl.ID || e.PrimaryGroupID != f.g["Arms"] || len(e.Variations) != 3 {
+	if e.Name != "Curl" || e.ID == f.curl.ID || !slices.Equal(e.GroupIDs, []int64{f.g["Arms"]}) || len(e.Variations) != 3 {
 		t.Fatalf("merged = %+v", e)
 	}
 	want := []struct {
@@ -65,18 +66,18 @@ func TestMergeMovesVariationsAndKeepsEverythingLinked(t *testing.T) {
 		name string
 	}{{f.std, "Curl"}, {f.inc, "Curl · Incline"}, {f.hammer.Variations[0].ID, "Hammer Curl"}}
 	for i, w := range want {
-		if v := e.Variations[i]; v.ID != w.id || v.Name != w.name || v.SortOrder != int64(i+1) {
+		if v := e.Variations[i]; v.ID != w.id || *v.Name != w.name || v.SortOrder != int64(i+1) {
 			t.Fatalf("variation %d = %+v, want %+v", i, v, w)
 		}
 	}
-	// Curl's groups match the new exercise's: they inherit. Hammer Curl's
-	// differ, so its variation keeps them, with its notes.
-	if e.Variations[0].Groups != nil || e.Variations[0].Notes != nil {
+	// Curl's groups match the new exercise's: no extras. Hammer Curl's Back
+	// is missing from it, so its variation adds it, and keeps its notes.
+	if len(e.Variations[0].ExtraGroupIDs) != 0 || e.Variations[0].Notes != nil {
 		t.Fatalf("curl variation = %+v", e.Variations[0])
 	}
 	hv := e.Variations[2]
-	if hv.Groups == nil || hv.Groups.Primary != f.g["Back"] || len(hv.Groups.Secondary) != 1 || hv.Groups.Secondary[0] != f.g["Arms"] {
-		t.Fatalf("hammer variation groups = %+v", hv.Groups)
+	if !slices.Equal(hv.ExtraGroupIDs, []int64{f.g["Back"]}) || len(hv.EffectiveGroupIDs) != 2 {
+		t.Fatalf("hammer variation groups = %+v", hv)
 	}
 	if hv.Notes == nil || *hv.Notes != "Thumbs up" {
 		t.Fatalf("hammer variation notes = %v", hv.Notes)
@@ -92,7 +93,7 @@ func TestMergeMovesVariationsAndKeepsEverythingLinked(t *testing.T) {
 		t.Fatalf("variant count %d, last done %v", e.VariantCount, e.LastDone)
 	}
 	r, err := GetRoutine(f.ctx, f.h.db, f.u, f.routine.ID)
-	if err != nil || r.Items[0].Variant.ID != f.v1.ID || r.Items[0].Variant.ExerciseID != e.ID || r.Items[0].Variant.VariationName != "Curl" {
+	if err != nil || r.Items[0].Variant.ID != f.v1.ID || r.Items[0].Variant.ExerciseID != e.ID || r.Items[0].Variant.DisplayName != "Curl · Curl" {
 		t.Fatalf("routine = %+v err=%v", r.Items, err)
 	}
 	if got := snapshotLog(t, f.h); got != f.logged {
@@ -146,14 +147,6 @@ func TestMergeRefusals(t *testing.T) {
 	taken.Name = "Bench"
 	wantRule(t, mergeErr(f, taken), "exercise_exists")
 
-	tracking := in
-	tracking.SourceIDs = []int64{f.curl.ID, f.plank.ExerciseID}
-	wantRule(t, mergeErr(f, tracking), "merge_tracking_mismatch")
-
-	load := in
-	load.SourceIDs = []int64{f.curl.ID, f.dips.ExerciseID}
-	wantRule(t, mergeErr(f, load), "merge_load_mismatch")
-
 	// Another user's exercises are not found.
 	if _, err := MergeExercises(f.ctx, f.h.db, f.other, in); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other user = %v", err)
@@ -161,6 +154,48 @@ func TestMergeRefusals(t *testing.T) {
 	// Nothing changed.
 	if _, err := GetExercise(f.ctx, f.h.db, f.u, f.hammer.ID); err != nil {
 		t.Fatal(err)
+	}
+	if got := snapshotLog(t, f.h); got != f.logged {
+		t.Fatal("logged sets changed")
+	}
+}
+
+// Sources may differ in load (and tracking): those live on the variations.
+// An unnamed source variation and a named one merge; each keeps its load, and
+// the groups the new exercise lacks stay as extras.
+func TestMergeUnnamedAndNamedWithDifferentLoads(t *testing.T) {
+	f := newMergeFixture(t)
+	dips, err := GetExercise(f.ctx, f.h.db, f.u, f.dips.ExerciseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dips.Variations[0].Name != nil || f.hammer.Variations[0].Name != nil {
+		t.Fatal("fixture variations should be unnamed")
+	}
+	// Name Hammer Curl's only variation so one source is named.
+	if _, err := CreateVariation(f.ctx, f.h.db, f.u, f.hammer.ID, NewVariation{Name: "Rope", ExistingName: "Dumbbell", Load: LoadWeighted}); err != nil {
+		t.Fatal(err)
+	}
+	f.hammer, _ = GetExercise(f.ctx, f.h.db, f.u, f.hammer.ID)
+	e, err := MergeExercises(f.ctx, f.h.db, f.u, MergeInput{
+		Name: "Push or pull", GroupIDs: []int64{f.g["Arms"]}, SourceIDs: []int64{f.dips.ExerciseID, f.hammer.ID},
+		Variations: []MergeVariation{
+			{VariationID: dips.Variations[0].ID, Name: "Dips"},
+			{VariationID: f.hammer.Variations[0].ID, Name: "Hammer Curl · Dumbbell"},
+			{VariationID: f.hammer.Variations[1].ID, Name: "Hammer Curl · Rope"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dv := e.Variations[0]
+	if *dv.Name != "Dips" || dv.Load != LoadBodyweight || !slices.Equal(dv.ExtraGroupIDs, []int64{f.g["Chest"]}) {
+		t.Fatalf("dips variation = %+v", dv)
+	}
+	for _, hv := range e.Variations[1:] {
+		if hv.Load != LoadWeighted || !slices.Equal(hv.ExtraGroupIDs, []int64{f.g["Back"]}) {
+			t.Fatalf("hammer variation = %+v", hv)
+		}
 	}
 	if got := snapshotLog(t, f.h); got != f.logged {
 		t.Fatal("logged sets changed")
@@ -177,30 +212,35 @@ func TestVariationNotesAndGroups(t *testing.T) {
 	g := groupIDs(t, f.h, f.u)
 	notes := "  Lean back  "
 	v, err := UpdateVariation(f.ctx, f.h.db, f.u, f.inc, VariationPatch{
-		NotesSet: true, Notes: &notes, GroupsSet: true, Groups: &GroupChoice{Primary: g["Shoulders"], Secondary: []int64{g["Chest"]}},
+		NotesSet: true, Notes: &notes, ExtrasSet: true, Extras: []int64{g["Shoulders"], g["Chest"]},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *v.Notes != "Lean back" || v.Groups.Primary != g["Shoulders"] || v.Groups.Secondary[0] != g["Chest"] || v.Name != "Incline" {
+	if *v.Notes != "Lean back" || len(v.ExtraGroupIDs) != 2 || *v.Name != "Incline" {
 		t.Fatalf("variation = %+v", v)
 	}
 
-	// Its sets count for its own primary group, in volume and streaks.
-	f.workoutWith(t, "2026-11-25", done{f.v2, []NewSet{segs(reps(2000, 12))}})
+	// Its sets count in full for the exercise's group and both extras, in
+	// volume and streaks; the other variation's sets count for Arms only.
+	f.workoutWith(t, "2026-11-25", done{f.v2, []NewSet{segs(reps(2000, 12))}}, done{f.v1, []NewSet{segs(reps(5000, 10))}})
 	wk, err := Weekly(f.ctx, f.h.db, f.u, "2026-11-23", "2026-11-29")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mg := wk.Weeks[0].MuscleGroups; len(mg) != 1 || mg[0].ID != g["Shoulders"] || mg[0].Volume != 24000 {
-		t.Fatalf("muscle groups = %+v", mg)
+	got := ""
+	for _, m := range wk.Weeks[0].MuscleGroups {
+		got += fmt.Sprintf("%s %d %d; ", m.Name, m.Sets, m.Volume)
+	}
+	if want := "Chest 1 24000; Shoulders 1 24000; Arms 2 74000; "; got != want {
+		t.Fatalf("muscle groups\n got %s\nwant %s", got, want)
 	}
 	fr, err := GetFrequency(f.ctx, f.h.db, f.u, "2026-11-26", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range fr.MuscleGroupStreaks {
-		if (s.ID == g["Shoulders"]) != s.TrainedThisWeek {
+		if (s.ID == g["Shoulders"] || s.ID == g["Chest"] || s.ID == g["Arms"]) != s.TrainedThisWeek {
 			t.Fatalf("streak %+v", s)
 		}
 	}
@@ -217,7 +257,7 @@ func TestVariationNotesAndGroups(t *testing.T) {
 	for _, e := range doc.Exercises {
 		for _, bv := range e.Variations {
 			own := bv.ID == f.inc
-			if own != (bv.PrimaryGroupID != nil) || (own && (*bv.PrimaryGroupID != g["Shoulders"] || *bv.Notes != "Lean back" || len(bv.SecondaryGroupIDs) != 1)) {
+			if own != (len(bv.ExtraGroupIDs) > 0) || (own && (!slices.Contains(bv.ExtraGroupIDs, g["Shoulders"]) || *bv.Notes != "Lean back" || len(bv.ExtraGroupIDs) != 2)) {
 				t.Fatalf("backup variation = %+v", bv)
 			}
 		}
@@ -230,12 +270,12 @@ func TestVariationNotesAndGroups(t *testing.T) {
 		t.Fatalf("filter = %+v err=%v", es, err)
 	}
 
-	// Null inherits again and clears notes; bad groups are refused.
-	v, err = UpdateVariation(f.ctx, f.h.db, f.u, f.inc, VariationPatch{NotesSet: true, GroupsSet: true})
-	if err != nil || v.Notes != nil || v.Groups != nil {
+	// Empty extras and null notes clear them; bad groups are refused.
+	v, err = UpdateVariation(f.ctx, f.h.db, f.u, f.inc, VariationPatch{NotesSet: true, ExtrasSet: true})
+	if err != nil || v.Notes != nil || len(v.ExtraGroupIDs) != 0 {
 		t.Fatalf("cleared = %+v err=%v", v, err)
 	}
-	_, err = UpdateVariation(f.ctx, f.h.db, f.u, f.inc, VariationPatch{GroupsSet: true, Groups: &GroupChoice{Primary: g["Arms"], Secondary: []int64{g["Arms"]}}})
+	_, err = UpdateVariation(f.ctx, f.h.db, f.u, f.inc, VariationPatch{ExtrasSet: true, Extras: []int64{g["Chest"], g["Chest"]}})
 	wantInvalid(t, err)
 	if _, err := UpdateVariation(f.ctx, f.h.db, f.other, f.inc, VariationPatch{NotesSet: true}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other user = %v", err)

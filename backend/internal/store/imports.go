@@ -176,9 +176,37 @@ func DeleteImport(ctx context.Context, db *sql.DB, userID, id int64) error {
 // needs to map a row to it.
 type ImportExercise struct {
 	ExerciseRef
-	Tracking   string
-	Load       string
+	// Variation is the one the name picked (a display name or an alias with a
+	// variation), or the only variation; nil when the name matched an
+	// exercise with several.
+	Variation  *Variation
 	Variations []Variation
+}
+
+// target is the variation rows go to unless the answer picks another: the
+// one the name picked, else the first that isn't archived.
+func (e ImportExercise) target() Variation {
+	if e.Variation != nil {
+		return *e.Variation
+	}
+	for _, v := range e.Variations {
+		if !v.Archived {
+			return v
+		}
+	}
+	return e.Variations[0]
+}
+
+// pick is the exercise as matched through ref.
+func (e ImportExercise) pick(ref ExerciseRef) ImportExercise {
+	e.ExerciseRef = ref
+	e.Variation = nil
+	for i, v := range e.Variations {
+		if (ref.VariationID != nil && v.ID == *ref.VariationID) || (ref.VariationID == nil && len(e.Variations) == 1) {
+			e.Variation = &e.Variations[i]
+		}
+	}
+	return e
 }
 
 // ImportName is one distinct exercise name in a file and how it matched.
@@ -254,7 +282,8 @@ func (u *nameUse) load() string {
 	return LoadWeighted
 }
 
-// exerciseInfos loads the exercises with their variations, by id.
+// exerciseInfos loads the exercises with their variations, by id. Use pick
+// to set the variation a name chose.
 func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (map[int64]ImportExercise, error) {
 	out := map[int64]ImportExercise{}
 	if len(ids) == 0 {
@@ -265,13 +294,13 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 		args = append(args, id)
 	}
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, name, archived, tracking, load FROM exercises WHERE user_id = ? AND id IN (`+placeholders(len(ids))+`)`, args...)
+		`SELECT e.id, e.name, e.archived FROM exercises e WHERE e.user_id = ? AND e.id IN (`+placeholders(len(ids))+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var e ImportExercise
-		if err := rows.Scan(&e.ID, &e.Name, &e.Archived, &e.Tracking, &e.Load); err != nil {
+		if err := rows.Scan(&e.ID, &e.Name, &e.Archived); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -282,7 +311,7 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	vs, err := listVariations(ctx, q, userID, `AND exercise_id IN (`+placeholders(len(ids))+`)`, args[1:])
+	vs, err := listVariations(ctx, q, userID, `AND va.exercise_id IN (`+placeholders(len(ids))+`)`, args[1:])
 	if err != nil {
 		return nil, err
 	}
@@ -294,16 +323,18 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 	return out, nil
 }
 
+// warningsFor compares the rows with the variation they would go to.
 func warningsFor(u *nameUse, e ImportExercise) []string {
 	w := []string{}
-	// Only bare "3xF" rows: they follow the exercise, so nothing to flag.
-	if u.counted && e.Tracking != u.tracking() {
+	v := e.target()
+	// Only bare "3xF" rows: they follow the variation, so nothing to flag.
+	if u.counted && v.Tracking != u.tracking() {
 		w = append(w, WarnTracking)
 	}
-	if u.assisted && e.Load != LoadAssisted {
+	if u.assisted && v.Load != LoadAssisted {
 		w = append(w, WarnAssist)
 	}
-	if u.bw && e.Load != LoadBodyweight {
+	if u.bw && v.Load != LoadBodyweight {
 		w = append(w, WarnBodyweight)
 	}
 	return w
@@ -339,12 +370,12 @@ func ImportNames(ctx context.Context, q queryer, userID int64, rows []imports.Pa
 		m := matches[i]
 		n := ImportName{Name: u.name, Kind: m.Kind, Rows: u.rows, Tracking: u.tracking(), Load: u.load(), Warnings: []string{}, Similar: []ImportExercise{}}
 		if m.Exercise != nil {
-			e := infos[m.Exercise.ID]
+			e := infos[m.Exercise.ID].pick(*m.Exercise)
 			n.Exercise = &e
 			n.Warnings = warningsFor(u, e)
 		}
 		for _, s := range m.Similar {
-			n.Similar = append(n.Similar, infos[s.ID])
+			n.Similar = append(n.Similar, infos[s.ID].pick(s))
 		}
 		if len(n.Similar) > 0 {
 			n.Warnings = warningsFor(u, n.Similar[0])
@@ -356,12 +387,15 @@ func ImportNames(ctx context.Context, q queryer, userID int64, rows []imports.Pa
 
 // ImportResolution is the answer for one name.
 type ImportResolution struct {
-	Name          string
-	Action        string
-	ExerciseID    *int64
-	MuscleGroupID *int64
-	VariationID   *int64
-	VariationName string
+	Name           string
+	Action         string
+	ExerciseID     *int64
+	MuscleGroupIDs []int64
+	VariationID    *int64
+	VariationName  string
+	// ExistingVariationName names the exercise's unnamed only variation when
+	// VariationName adds a second (the rule of CreateVariation).
+	ExistingVariationName string
 }
 
 // ImportCommit is what commit needs beyond the stored rows.
@@ -527,42 +561,29 @@ func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCom
 func resolveName(ctx context.Context, tx *sql.Tx, userID, importID int64, n ImportName, r ImportResolution, sum *ImportSummary) (importTarget, error) {
 	var t importTarget
 	matched := n.Kind == MatchExact || n.Kind == MatchAlias
+	var picked *int64 // the variation the name matched
 	switch {
 	case matched && (r.Name == "" || (r.Action == ResolveSame && (r.ExerciseID == nil || *r.ExerciseID == n.Exercise.ID))):
-		t = importTarget{exerciseID: n.Exercise.ID, tracking: n.Exercise.Tracking, load: n.Exercise.Load}
+		t.exerciseID = n.Exercise.ID
+		if n.Exercise.Variation != nil {
+			picked = &n.Exercise.Variation.ID
+		}
 	case r.Action == ResolveSame:
 		if r.ExerciseID == nil {
 			return t, invalid("resolutions", "same needs an exercise_id")
 		}
-		infos, err := exerciseInfos(ctx, tx, userID, []int64{*r.ExerciseID})
-		if err != nil {
+		if ok, err := exists(ctx, tx, `SELECT 1 FROM exercises WHERE id = ? AND user_id = ?`, *r.ExerciseID, userID); err != nil {
 			return t, err
-		}
-		e, ok := infos[*r.ExerciseID]
-		if !ok {
+		} else if !ok {
 			return t, invalid("resolutions", "exercise_id is not one of your exercises")
 		}
-		created, err := addAliasTx(ctx, tx, userID, e.ID, n.Name)
-		if err != nil {
-			return t, err
-		}
-		if created {
-			var aid int64
-			if err := tx.QueryRowContext(ctx, `SELECT id FROM exercise_aliases WHERE user_id = ? AND exercise_id = ? AND alias = ?`, userID, e.ID, n.Name).Scan(&aid); err != nil {
-				return t, err
-			}
-			if err := recordCreated(ctx, tx, importID, userID, "alias", aid); err != nil {
-				return t, err
-			}
-			sum.AliasesCreated++
-		}
-		t = importTarget{exerciseID: e.ID, tracking: e.Tracking, load: e.Load}
+		t.exerciseID = *r.ExerciseID
 	case r.Action == ResolveNew && !matched:
-		if r.MuscleGroupID == nil {
-			return t, invalid("resolutions", "new needs a muscle_group_id")
+		if len(r.MuscleGroupIDs) == 0 {
+			return t, invalid("resolutions", "new needs muscle_group_ids")
 		}
 		eid, err := createExerciseTx(ctx, tx, userID, NewExercise{
-			Name: n.Name, PrimaryGroupID: *r.MuscleGroupID, Tracking: n.Tracking, Load: n.Load, FirstVariationName: r.VariationName,
+			Name: n.Name, GroupIDs: r.MuscleGroupIDs, Tracking: n.Tracking, Load: n.Load, FirstVariationName: r.VariationName,
 		})
 		if err != nil {
 			return t, err
@@ -571,21 +592,45 @@ func resolveName(ctx context.Context, tx *sql.Tx, userID, importID int64, n Impo
 			return t, err
 		}
 		sum.ExercisesCreated++
-		t = importTarget{exerciseID: eid, tracking: n.Tracking, load: n.Load}
+		t.exerciseID = eid
+		r.VariationName = "" // the first variation already has it
 	default:
 		return t, invalid("resolutions", "the answer for "+n.Name+" doesn't fit it")
 	}
-	vid, err := pickVariation(ctx, tx, userID, importID, t.exerciseID, r)
+	vid, err := pickVariation(ctx, tx, userID, importID, t.exerciseID, picked, n, r)
 	if err != nil {
 		return t, err
 	}
+	if r.Action == ResolveSame && !(matched && t.exerciseID == n.Exercise.ID) {
+		// The alias carries the variation only when the answer chose one.
+		var aliasVar *int64
+		if r.VariationID != nil || strings.TrimSpace(r.VariationName) != "" {
+			aliasVar = &vid
+		}
+		created, err := addAliasTx(ctx, tx, userID, t.exerciseID, aliasVar, n.Name)
+		if err != nil {
+			return t, err
+		}
+		if created {
+			var aid int64
+			if err := tx.QueryRowContext(ctx, `SELECT id FROM exercise_aliases WHERE user_id = ? AND exercise_id = ? AND alias = ?`, userID, t.exerciseID, strings.TrimSpace(n.Name)).Scan(&aid); err != nil {
+				return t, err
+			}
+			if err := recordCreated(ctx, tx, importID, userID, "alias", aid); err != nil {
+				return t, err
+			}
+			sum.AliasesCreated++
+		}
+	}
 	t.variationID = vid
-	return t, nil
+	err = tx.QueryRowContext(ctx, `SELECT tracking, load FROM variations WHERE id = ?`, vid).Scan(&t.tracking, &t.load)
+	return t, err
 }
 
 // pickVariation chooses the variation: the one asked for by id or name
-// (created if new), otherwise the exercise's first.
-func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID int64, r ImportResolution) (int64, error) {
+// (created if new, naming an unnamed only variation as CreateVariation
+// does), else the one the name matched, else the exercise's first.
+func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID int64, picked *int64, n ImportName, r ImportResolution) (int64, error) {
 	switch {
 	case r.VariationID != nil:
 		ok, err := exists(ctx, tx, `SELECT 1 FROM variations WHERE id = ? AND exercise_id = ? AND user_id = ?`, *r.VariationID, exerciseID, userID)
@@ -609,15 +654,14 @@ func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID
 		if !errors.Is(err, sql.ErrNoRows) {
 			return 0, err
 		}
-		res, err := tx.ExecContext(ctx,
-			`INSERT INTO variations (user_id, exercise_id, name, sort_order)
-			 VALUES (?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?))`,
-			userID, exerciseID, name, exerciseID)
+		// A new variation is done the way the rows say.
+		id, err = createVariationTx(ctx, tx, userID, exerciseID, NewVariation{Name: name, ExistingName: r.ExistingVariationName, Tracking: n.Tracking, Load: n.Load})
 		if err != nil {
 			return 0, err
 		}
-		id, _ = res.LastInsertId()
 		return id, recordCreated(ctx, tx, importID, userID, "variation", id)
+	case picked != nil:
+		return *picked, nil
 	}
 	var id int64
 	err := tx.QueryRowContext(ctx, `SELECT id FROM variations WHERE exercise_id = ? AND user_id = ? ORDER BY archived, sort_order, id LIMIT 1`,
@@ -1012,13 +1056,13 @@ var undoSteps = []undoStep{
 		`NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.superset_id = supersets.id)
 		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.superset_id = supersets.id)`},
 	{"variant", "variants",
-		`(SELECT e.name FROM exercises e WHERE e.id = variants.exercise_id) || ' · ' ||
-		 (SELECT va.name FROM variations va WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
+		`(SELECT ` + displayNameSQL("e", "va") + ` FROM variations va JOIN exercises e ON e.id = va.exercise_id
+		   WHERE va.id = variants.variation_id) || ' · ' || variants.scheme_key`,
 		`NOT EXISTS (SELECT 1 FROM logged_sets s WHERE s.variant_id = variants.id)
 		 AND NOT EXISTS (SELECT 1 FROM workout_entries e WHERE e.variant_id = variants.id OR e.swapped_from_variant_id = variants.id)
 		 AND NOT EXISTS (SELECT 1 FROM routine_items i WHERE i.variant_id = variants.id)`},
 	{"variation", "variations",
-		`(SELECT e.name FROM exercises e WHERE e.id = variations.exercise_id) || ' · ' || variations.name`,
+		`(SELECT ` + displayNameSQL("e", "variations") + ` FROM exercises e WHERE e.id = variations.exercise_id)`,
 		`NOT EXISTS (SELECT 1 FROM variants v WHERE v.variation_id = variations.id)`},
 	{"alias", "exercise_aliases", `exercise_aliases.alias`, `1 = 1`},
 	{"exercise", "exercises", `exercises.name`, `NOT EXISTS (SELECT 1 FROM variants v WHERE v.exercise_id = exercises.id)`},

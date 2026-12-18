@@ -122,12 +122,12 @@ func Search(ctx context.Context, db *sql.DB, userID int64, query string, workout
 	names := map[int64]itemExercise{}
 	for _, e := range exercises {
 		called := append([]string{e.Name}, aliases[e.ID]...)
-		text := append(slices.Clone(called), deref(e.Notes))
+		text := slices.Clone(called)
 		matched := []Variation{}
 		for _, v := range e.Variations {
-			names[v.ID] = itemExercise{label: e.Name + " · " + v.Name, text: foldAll(e.Name, v.Name)}
-			text = append(text, v.Name, deref(v.Notes))
-			own := foldAll(v.Name, deref(v.Notes))
+			names[v.ID] = itemExercise{label: v.DisplayName, text: foldAll(e.Name, deref(v.Name))}
+			text = append(text, deref(v.Name), deref(v.Notes))
+			own := foldAll(deref(v.Name), deref(v.Notes))
 			if len(missing(own, words)) < len(words) && len(missing(own+"\n"+foldAll(called...), words)) == 0 {
 				matched = append(matched, v)
 			}

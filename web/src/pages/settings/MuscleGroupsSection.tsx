@@ -60,7 +60,7 @@ export function MuscleGroupsSection() {
   return (
     <SectionCard
       title="Muscle groups"
-      description="Only an exercise’s primary group counts toward volume and streaks. A group in use can be deprecated, not deleted: it leaves the pickers but stays in history and analytics."
+      description="A set counts toward every group of its exercise and variation. A group in use can be deprecated, not deleted: it leaves the pickers but stays in history and analytics."
     >
       <div className="flex flex-col gap-4">
         <form

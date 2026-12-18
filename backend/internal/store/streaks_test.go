@@ -86,10 +86,10 @@ func TestGoalStreakAcrossAYearBoundary(t *testing.T) {
 	}
 }
 
-func TestMuscleGroupStreaksPrimaryOnly(t *testing.T) {
+func TestMuscleGroupStreaksFullCredit(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	g := groupIDs(t, f.h, f.u)
-	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", PrimaryGroupID: g["Back"], SecondaryGroupIDs: []int64{g["Shoulders"]}})
+	row := mustExercise(t, f.h, f.u, NewExercise{Name: "Row", GroupIDs: []int64{g["Back"], g["Shoulders"]}})
 	rv := mustVariant(t, f.h, f.u, straight(row.Variations[0].ID, 3, 10, 10000))
 	f.times(t, "2026-11-10", "2026-11-17") // Curl: Arms, the last two weeks
 	f.workoutWith(t, "2026-11-24", done{f.bench, []NewSet{segs(reps(13500, 5))}}, done{rv, []NewSet{segs(reps(10000, 10))}})
@@ -107,7 +107,8 @@ func TestMuscleGroupStreaksPrimaryOnly(t *testing.T) {
 		}
 		got += fmt.Sprintf("%s %d %v %s; ", m.Name, m.Streak, m.TrainedThisWeek, last)
 	}
-	want := "Legs 0 false -; Chest 1 true 2026-11-24; Back 1 true 2026-11-24; Shoulders 0 false -; Arms 2 false 2026-11-17; "
+	// Row trains Back and Shoulders alike (full credit).
+	want := "Legs 0 false -; Chest 1 true 2026-11-24; Back 1 true 2026-11-24; Shoulders 1 true 2026-11-24; Arms 2 false 2026-11-17; "
 	if got != want {
 		t.Fatalf("muscle-group streaks\n got %s\nwant %s", got, want)
 	}

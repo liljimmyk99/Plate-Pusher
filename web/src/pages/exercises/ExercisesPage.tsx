@@ -18,10 +18,15 @@ import { SectionLabel } from "@/components/SectionLabel";
 
 const MAX_MERGE = 3;
 
+/** The exercise's groups plus every unarchived variation's extras. */
+const effectiveGroups = (e: Exercise) =>
+  new Set([...e.muscle_group_ids, ...e.variations.filter((v) => !v.archived).flatMap((v) => v.effective_muscle_group_ids)]);
+
 /**
- * The exercise library (use case 2): grouped by primary muscle group, with
- * search, a muscle-group filter that also matches secondary groups, and an
- * archived filter. Select mode picks 2–3 exercises to merge (use case 19).
+ * The exercise library (use case 2): an exercise is listed under each of its
+ * effective muscle groups (its own plus its variations' extras, "also …" naming
+ * the others), with a search over exercise and variation names, a
+ * muscle-group filter on effective groups, and an archived filter. Select mode picks 2–3 exercises to merge (use case 19).
  */
 export function ExercisesPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -39,13 +44,21 @@ export function ExercisesPage() {
 
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = (exercises.data ?? []).filter(
-      (e) =>
-        (!q || e.name.toLowerCase().includes(q)) &&
-        (!groupFilter || e.primary_muscle_group_id === groupFilter || e.secondary_muscle_group_ids.includes(groupFilter)),
-    );
-    return (groups.data ?? [])
-      .map((g) => ({ group: g, items: list.filter((e) => e.primary_muscle_group_id === g.id) }))
+    const list = (exercises.data ?? [])
+      .filter((e) => !q || e.name.toLowerCase().includes(q) || e.variations.some((v) => v.name?.toLowerCase().includes(q)))
+      .map((e) => ({ e, in: effectiveGroups(e) }))
+      .filter((x) => !groupFilter || x.in.has(groupFilter));
+    const all = groups.data ?? [];
+    return all
+      .map((g) => ({
+        group: g,
+        items: list
+          .filter((x) => x.in.has(g.id))
+          .map(({ e, in: ids }) => {
+            const also = all.filter((o) => o.id !== g.id && ids.has(o.id)).map((o) => o.name);
+            return { e, meta: also.length ? `also ${also.join(", ")} · ${exerciseMeta(e)}` : exerciseMeta(e) };
+          }),
+      }))
       .filter((s) => s.items.length > 0);
   }, [exercises.data, groups.data, query, groupFilter]);
 
@@ -88,7 +101,7 @@ export function ExercisesPage() {
           <Input
             type="search"
             aria-label="Search exercises"
-            placeholder="Search exercises"
+            placeholder="Search exercises and variations"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="max-w-sm"
@@ -134,7 +147,7 @@ export function ExercisesPage() {
                 {`${group.name} · ${items.length}`}
               </SectionLabel>
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {items.map((e) => (
+                {items.map(({ e, meta }) => (
                   <li key={e.id}>
                     {selecting ? (
                       <label className="flex min-h-15 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 has-[[data-state=checked]]:border-primary">
@@ -149,7 +162,7 @@ export function ExercisesPage() {
                             {e.name}
                             {e.archived && <Badge variant="archived">Archived</Badge>}
                           </span>
-                          <span className="text-meta text-muted-foreground">{exerciseMeta(e)}</span>
+                          <span className="text-meta text-muted-foreground">{meta}</span>
                         </span>
                       </label>
                     ) : (
@@ -162,7 +175,7 @@ export function ExercisesPage() {
                             {e.name}
                             {e.archived && <Badge variant="archived">Archived</Badge>}
                           </span>
-                          <span className="text-meta text-muted-foreground">{exerciseMeta(e)}</span>
+                          <span className="text-meta text-muted-foreground">{meta}</span>
                         </span>
                         <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
                       </Link>
