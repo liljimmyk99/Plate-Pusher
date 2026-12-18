@@ -16,14 +16,14 @@ func TestSupersetsAPI(t *testing.T) {
 	}
 	var ss api.Superset
 	a.jsonCall("POST", "/v1/supersets", tokMember, map[string]any{"name": "Curls", "members": []any{member(e.Variations[0].Id, 12), member(inc.Id, 12)}}, 201, &ss)
-	if len(ss.Members) != 2 || ss.Members[1].Variant.VariationName != "Incline" || ss.Members[0].Variant.SupersetId.MustGet() != ss.Id {
+	if len(ss.Members) != 2 || ss.Members[1].Variant.ShownVariationName.MustGet() != "Incline" || ss.Members[0].Variant.SupersetId.MustGet() != ss.Id {
 		t.Fatalf("superset = %+v", ss)
 	}
 	wantError(t, a.call("POST", "/v1/supersets", tokMember, jsonOf(t, map[string]any{"members": []any{member(inc.Id, 12)}})), 400, "superset_too_small")
 	wantError(t, a.call("POST", "/v1/supersets", tokMember, jsonOf(t, map[string]any{"members": []any{member(inc.Id, 12), member(inc.Id, 12)}})), 400, "superset_duplicate_member")
 	keep := func(id string) map[string]any { return map[string]any{"variant_id": id} }
 	a.jsonCall("PUT", "/v1/supersets/"+ss.Id+"/members", tokMember, map[string]any{"members": []any{keep(ss.Members[1].Variant.Id), keep(ss.Members[0].Variant.Id)}}, 200, &ss)
-	if ss.Members[0].Variant.VariationName != "Incline" {
+	if ss.Members[0].Variant.ShownVariationName.MustGet() != "Incline" {
 		t.Fatalf("reorder = %+v", ss.Members)
 	}
 	a.jsonCall("PATCH", "/v1/supersets/"+ss.Id, tokMember, `{"name":null}`, 200, &ss)

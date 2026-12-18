@@ -9,6 +9,7 @@ import { supersetName } from "@/lib/library";
 import { memberLetter, variantLabel } from "@/lib/scheme";
 import { SectionLabel } from "@/components/SectionLabel";
 import { StackedLabel } from "@/components/FormField";
+import { variationLabel } from "@/lib/m7shim";
 
 /** A member being built: one the superset already has, or a new scheme. */
 type Member =
@@ -16,7 +17,7 @@ type Member =
   | { kind: "new"; scheme: VariantScheme; exerciseName: string; variationName: string; label: string };
 
 const memberTitle = (m: Member) =>
-  m.kind === "existing" ? `${m.variant.exercise_name} · ${m.variant.variation_name}` : `${m.exerciseName} · ${m.variationName}`;
+  m.kind === "existing" ? `${m.variant.exercise_name} · ${variationLabel(m.variant)}` : `${m.exerciseName} · ${m.variationName}`;
 const memberScheme = (m: Member) => (m.kind === "existing" ? variantLabel(m.variant) : m.label);
 
 /**

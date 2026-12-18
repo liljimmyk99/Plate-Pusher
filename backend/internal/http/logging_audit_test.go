@@ -48,7 +48,7 @@ func TestImportAndExportContentsNeverReachLogs(t *testing.T) {
 	a.jsonCall("POST", "/v1/imports/"+id+"/edits/undo", tokMember, nil, 200, nil)
 	a.jsonCall("POST", "/v1/imports/"+id+"/edits/redo", tokMember, nil, 200, nil)
 	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
-		{"name": "Qzmarker Press", "action": "new", "muscle_group_id": group},
+		{"name": "Qzmarker Press", "action": "new", "muscle_group_ids": []string{group}},
 	}}, 200, nil)
 
 	for _, p := range []string{"/v1/exports/workouts.csv", "/v1/exports/backup.json"} {

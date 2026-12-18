@@ -86,7 +86,7 @@ func TestImportFlowOverHTTP(t *testing.T) {
 	var sum api.ImportSummary
 	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
 		{"name": "Bench-Press", "action": "same", "exercise_id": bench.Id},
-		{"name": "Cable Fly", "action": "new", "muscle_group_id": group},
+		{"name": "Cable Fly", "action": "new", "muscle_group_ids": []string{group}},
 	}}, 200, &sum)
 	if sum.Status != "imported" || sum.Workouts != 1 || sum.Entries != 3 || sum.ProblemRows != 1 || sum.ExercisesCreated != 1 || sum.AliasesCreated != 1 {
 		t.Fatalf("summary = %+v", sum)
@@ -166,10 +166,10 @@ func TestImportCSVAndTemplate(t *testing.T) {
 	if up.Code != 201 || !rv.NeedsDate {
 		t.Fatalf("needs date: %d %+v", up.Code, rv)
 	}
-	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, `{"resolutions":[{"name":"Pull Up","action":"new","muscle_group_id":"`+firstGroup(t, a, tokMember)+`"}]}`), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, `{"resolutions":[{"name":"Pull Up","action":"new","muscle_group_ids":["`+firstGroup(t, a, tokMember)+`"]}]}`), 400, api.ErrorErrorCodeInvalidRequest)
 	var sum api.ImportSummary
 	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"date": "2025-05-01", "routine": "Pull day",
-		"resolutions": []map[string]any{{"name": "Pull Up", "action": "new", "muscle_group_id": firstGroup(t, a, tokMember)}}}, 200, &sum)
+		"resolutions": []map[string]any{{"name": "Pull Up", "action": "new", "muscle_group_ids": []string{firstGroup(t, a, tokMember)}}}}, 200, &sum)
 	if sum.Workouts != 1 || sum.Sets != 3 {
 		t.Fatalf("%+v", sum)
 	}
@@ -182,7 +182,7 @@ func TestUndoPreviewAndKeepExercisesOverHTTP(t *testing.T) {
 		rec := a.upload(tokMember, "log.md", []byte("| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Cable Fly | 3x12 | 30 |\n"))
 		var rv api.ImportReview
 		json.Unmarshal(rec.Body.Bytes(), &rv)
-		a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_id": g}}}, 200, nil)
+		a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_ids": []string{g}}}}, 200, nil)
 		return rv.Import.Id
 	}
 	id := commit()
@@ -223,7 +223,7 @@ func TestImportSavesARoutineOverHTTP(t *testing.T) {
 		json.Unmarshal(rec.Body.Bytes(), &rv)
 		return rv
 	}
-	res := []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_id": g}}
+	res := []map[string]any{{"name": "Cable Fly", "action": "new", "muscle_group_ids": []string{g}}}
 	rv := up()
 	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, jsonOf(t, map[string]any{"resolutions": res, "save_routine": map[string]any{"name": "  "}})), 400, api.ErrorErrorCodeInvalidRequest)
 	wantError(t, a.call("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember, jsonOf(t, map[string]any{"resolutions": res, "save_routine": map[string]any{"name": "x", "group_id": "99999"}})), 400, api.ErrorErrorCodeInvalidRequest)
@@ -312,7 +312,7 @@ func TestImportPastedTextOverHTTP(t *testing.T) {
 
 	var res []map[string]any
 	for _, n := range rv.Names {
-		res = append(res, map[string]any{"name": n.Name, "action": "new", "muscle_group_id": group})
+		res = append(res, map[string]any{"name": n.Name, "action": "new", "muscle_group_ids": []string{group}})
 	}
 	var sum api.ImportSummary
 	a.jsonCall("POST", "/v1/imports/"+rv.Import.Id+"/commit", tokMember,
@@ -382,8 +382,8 @@ func TestImportRowEditOverHTTP(t *testing.T) {
 
 	var sum api.ImportSummary
 	a.jsonCall("POST", "/v1/imports/"+id+"/commit", tokMember, map[string]any{"resolutions": []map[string]any{
-		{"name": "Incline Press", "action": "new", "muscle_group_id": group},
-		{"name": "Cable Fly", "action": "new", "muscle_group_id": group},
+		{"name": "Incline Press", "action": "new", "muscle_group_ids": []string{group}},
+		{"name": "Cable Fly", "action": "new", "muscle_group_ids": []string{group}},
 	}}, 200, &sum)
 	if sum.ProblemRows != 0 || sum.Entries != 4 || sum.Sets != 4+3+6+3 { // the superset row is 3 rounds of 2
 		t.Fatalf("summary = %+v", sum)

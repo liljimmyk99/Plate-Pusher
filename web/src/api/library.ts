@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { useApi } from "./context";
 import type { Schemas } from "./types";
+import { localToday } from "@/lib/dates";
 
 export const libKey = ["lib"] as const;
 
@@ -58,7 +59,7 @@ export function useExercisePage(id: string | undefined) {
   return useQuery({
     queryKey: [...libKey, "exercise-page", id],
     enabled: Boolean(id),
-    queryFn: ({ signal }) => unwrap(api.GET("/v1/exercises/{id}/page", { params: { path: { id: id! } }, signal })),
+    queryFn: ({ signal }) => unwrap(api.GET("/v1/exercises/{id}/page", { params: { path: { id: id! }, query: { today: localToday() } }, signal })),
   });
 }
 

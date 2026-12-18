@@ -26,6 +26,7 @@ import { schemeLabel } from "@/lib/scheme";
 import { formatDuration, formatPounds, formatWeight } from "@/lib/weight";
 import { Page } from "../Page";
 import { SectionLabel } from "@/components/SectionLabel";
+import { exLoad, exTracking, pageE1rm, pageVariants, variationLabel } from "@/lib/m7shim";
 
 /** How many weeks the charts cover, ending with this one. */
 const WEEKS = 12;
@@ -119,7 +120,7 @@ function Progression() {
   const list = exercises.data ?? [];
   const exerciseId = pref.exerciseId && list.some((e) => e.id === pref.exerciseId) ? pref.exerciseId : list[0]?.id;
   const page = useExercisePage(exerciseId);
-  const done = (page.data?.variants ?? []).filter((v) => page.data?.variant_stats.some((s) => s.variant_id === v.id));
+  const done = (page.data ? pageVariants(page.data) : []).filter((v) => page.data?.variant_stats.some((s) => s.variant_id === v.id));
   const chosen = done.find((v) => v.id === variantId) ?? done[0];
   const prog = useVariantProgression(pref.mode === "working" ? chosen?.id : undefined);
   const update = (next: Partial<{ exerciseId: string; mode: Mode }>) => {
@@ -128,8 +129,8 @@ function Progression() {
     writePrefs({ [PREF]: p });
   };
   const exercise = page.data?.exercise;
-  const assisted = exercise?.load === "assisted";
-  const duration = exercise?.tracking === "duration";
+  const assisted = !!exercise && exLoad(exercise) === "assisted";
+  const duration = !!exercise && exTracking(exercise) === "duration";
   return (
     <SectionCard
       title="Progression"
@@ -187,7 +188,7 @@ function Progression() {
                   <SelectContent>
                     {done.map((v) => (
                       <SelectItem key={v.id} value={v.id}>
-                        {`${v.variation_name} · ${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`}
+                        {`${variationLabel(v)} · ${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -202,8 +203,8 @@ function Progression() {
           ) : pref.mode === "e1rm" ? (
             <LineChart
               title={`${exercise?.name}: best estimated 1RM per workout`}
-              labels={page.data.overview.e1rm_series.map((p) => p.date)}
-              series={[{ key: "e1rm", label: "Est. 1RM", color: 2, values: page.data.overview.e1rm_series.map((p) => p.e1rm) }]}
+              labels={pageE1rm(page.data).map((p) => p.date)}
+              series={[{ key: "e1rm", label: "Est. 1RM", color: 2, values: pageE1rm(page.data).map((p) => p.e1rm) }]}
               formatValue={formatPounds}
               formatLabel={monthDay}
               note={assisted ? "No estimated 1RM for assisted exercises" : duration ? "No estimated 1RM for timed exercises" : undefined}
@@ -214,7 +215,7 @@ function Progression() {
             prog.isError ? <LoadError message={errorMessage(prog.error)} onRetry={() => void prog.refetch()} /> : <LoadingSection label="progression" />
           ) : (
             <LineChart
-              title={`${exercise?.name} · ${chosen.variation_name} ${schemeLabel(chosen)}: ${duration ? "duration" : "working weight"} per workout`}
+              title={`${exercise?.name} · ${variationLabel(chosen)} ${schemeLabel(chosen)}: ${duration ? "duration" : "working weight"} per workout`}
               labels={prog.data.points.map((p) => p.date)}
               series={[
                 {
@@ -231,7 +232,7 @@ function Progression() {
                   values: prog.data.points.map((p) => (duration ? p.target_seconds : (p.target_weight ?? p.target_steps?.[0])) ?? null),
                 },
               ]}
-              formatValue={(v) => (duration ? formatDuration(v) : formatWeight(v, exercise?.load ?? "weighted"))}
+              formatValue={(v) => (duration ? formatDuration(v) : formatWeight(v, exercise ? exLoad(exercise) : "weighted"))}
               formatLabel={monthDay}
               note={prog.data.lower_is_better ? "Lower is better" : undefined}
             />

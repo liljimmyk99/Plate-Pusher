@@ -19,7 +19,7 @@ Read the root `AGENTS.md` first. This folder holds the OpenAPI spec (`openapi.ya
 
 ## Conventions
 
-- **Weights:** integers in hundredths of a pound (`integer`, int64). Never negative (`400 negative_weight`). What a weight means comes from the exercise's `load`: the weight lifted (`weighted`), added weight (`bodyweight`, `0` = BW) or assistance (`assisted`, lower is better). Never decimals or strings, including in the JSON export.
+- **Weights:** integers in hundredths of a pound (`integer`, int64). Never negative (`400 negative_weight`). What a weight means comes from the variation's `load`: the weight lifted (`weighted`), added weight (`bodyweight`, `0` = BW) or assistance (`assisted`, lower is better). Never decimals or strings, including in the JSON export.
 - **Durations:** integer seconds.
 - **Dates:** calendar dates as `YYYY-MM-DD`, no time zone. Timestamps (`started_at`, `finished_at`, `created_at`, `updated_at`, `last_used_at`) are RFC 3339 in UTC.
 - **IDs:** opaque strings.

@@ -59,13 +59,13 @@ func (e AdminUserCreateRole) Valid() bool {
 
 // Defines values for BackupVersion.
 const (
-	BackupVersionN1 BackupVersion = 1
+	BackupVersionN2 BackupVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the BackupVersion enum.
 func (e BackupVersion) Valid() bool {
 	switch e {
-	case BackupVersionN1:
+	case BackupVersionN2:
 		return true
 	default:
 		return false
@@ -177,11 +177,10 @@ const (
 	ErrorErrorCodeInvalidShorthand        ErrorErrorCode = "invalid_shorthand"
 	ErrorErrorCodeLastVariation           ErrorErrorCode = "last_variation"
 	ErrorErrorCodeLoadLocked              ErrorErrorCode = "load_locked"
-	ErrorErrorCodeMergeLoadMismatch       ErrorErrorCode = "merge_load_mismatch"
 	ErrorErrorCodeMergeSources            ErrorErrorCode = "merge_sources"
-	ErrorErrorCodeMergeTrackingMismatch   ErrorErrorCode = "merge_tracking_mismatch"
 	ErrorErrorCodeMuscleGroupExists       ErrorErrorCode = "muscle_group_exists"
 	ErrorErrorCodeMuscleGroupInUse        ErrorErrorCode = "muscle_group_in_use"
+	ErrorErrorCodeMuscleGroupsRequired    ErrorErrorCode = "muscle_groups_required"
 	ErrorErrorCodeNegativeWeight          ErrorErrorCode = "negative_weight"
 	ErrorErrorCodeNoTargetPrompt          ErrorErrorCode = "no_target_prompt"
 	ErrorErrorCodeNotFound                ErrorErrorCode = "not_found"
@@ -208,6 +207,7 @@ const (
 	ErrorErrorCodeVariationExists         ErrorErrorCode = "variation_exists"
 	ErrorErrorCodeVariationHasHistory     ErrorErrorCode = "variation_has_history"
 	ErrorErrorCodeVariationInUse          ErrorErrorCode = "variation_in_use"
+	ErrorErrorCodeVariationNameRequired   ErrorErrorCode = "variation_name_required"
 	ErrorErrorCodeWeakPassword            ErrorErrorCode = "weak_password"
 	ErrorErrorCodeWorkoutFinished         ErrorErrorCode = "workout_finished"
 	ErrorErrorCodeWorkoutInProgress       ErrorErrorCode = "workout_in_progress"
@@ -267,15 +267,13 @@ func (e ErrorErrorCode) Valid() bool {
 		return true
 	case ErrorErrorCodeLoadLocked:
 		return true
-	case ErrorErrorCodeMergeLoadMismatch:
-		return true
 	case ErrorErrorCodeMergeSources:
-		return true
-	case ErrorErrorCodeMergeTrackingMismatch:
 		return true
 	case ErrorErrorCodeMuscleGroupExists:
 		return true
 	case ErrorErrorCodeMuscleGroupInUse:
+		return true
+	case ErrorErrorCodeMuscleGroupsRequired:
 		return true
 	case ErrorErrorCodeNegativeWeight:
 		return true
@@ -328,6 +326,8 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeVariationHasHistory:
 		return true
 	case ErrorErrorCodeVariationInUse:
+		return true
+	case ErrorErrorCodeVariationNameRequired:
 		return true
 	case ErrorErrorCodeWeakPassword:
 		return true
@@ -605,16 +605,16 @@ func (e PersonalRecordKind) Valid() bool {
 
 // Defines values for PersonalRecordScope.
 const (
-	PersonalRecordScopeExercise PersonalRecordScope = "exercise"
-	PersonalRecordScopeVariant  PersonalRecordScope = "variant"
+	PersonalRecordScopeVariant   PersonalRecordScope = "variant"
+	PersonalRecordScopeVariation PersonalRecordScope = "variation"
 )
 
 // Valid indicates whether the value is a known member of the PersonalRecordScope enum.
 func (e PersonalRecordScope) Valid() bool {
 	switch e {
-	case PersonalRecordScopeExercise:
-		return true
 	case PersonalRecordScopeVariant:
+		return true
+	case PersonalRecordScopeVariation:
 		return true
 	default:
 		return false
@@ -639,12 +639,15 @@ func (e ShareFileFormat) Valid() bool {
 // Defines values for ShareFileVersion.
 const (
 	ShareFileVersionN1 ShareFileVersion = 1
+	ShareFileVersionN2 ShareFileVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the ShareFileVersion enum.
 func (e ShareFileVersion) Valid() bool {
 	switch e {
 	case ShareFileVersionN1:
+		return true
+	case ShareFileVersionN2:
 		return true
 	default:
 		return false
@@ -780,11 +783,10 @@ const (
 	VariantConflictErrorCodeInvalidShorthand        VariantConflictErrorCode = "invalid_shorthand"
 	VariantConflictErrorCodeLastVariation           VariantConflictErrorCode = "last_variation"
 	VariantConflictErrorCodeLoadLocked              VariantConflictErrorCode = "load_locked"
-	VariantConflictErrorCodeMergeLoadMismatch       VariantConflictErrorCode = "merge_load_mismatch"
 	VariantConflictErrorCodeMergeSources            VariantConflictErrorCode = "merge_sources"
-	VariantConflictErrorCodeMergeTrackingMismatch   VariantConflictErrorCode = "merge_tracking_mismatch"
 	VariantConflictErrorCodeMuscleGroupExists       VariantConflictErrorCode = "muscle_group_exists"
 	VariantConflictErrorCodeMuscleGroupInUse        VariantConflictErrorCode = "muscle_group_in_use"
+	VariantConflictErrorCodeMuscleGroupsRequired    VariantConflictErrorCode = "muscle_groups_required"
 	VariantConflictErrorCodeNegativeWeight          VariantConflictErrorCode = "negative_weight"
 	VariantConflictErrorCodeNoTargetPrompt          VariantConflictErrorCode = "no_target_prompt"
 	VariantConflictErrorCodeNotFound                VariantConflictErrorCode = "not_found"
@@ -811,6 +813,7 @@ const (
 	VariantConflictErrorCodeVariationExists         VariantConflictErrorCode = "variation_exists"
 	VariantConflictErrorCodeVariationHasHistory     VariantConflictErrorCode = "variation_has_history"
 	VariantConflictErrorCodeVariationInUse          VariantConflictErrorCode = "variation_in_use"
+	VariantConflictErrorCodeVariationNameRequired   VariantConflictErrorCode = "variation_name_required"
 	VariantConflictErrorCodeWeakPassword            VariantConflictErrorCode = "weak_password"
 	VariantConflictErrorCodeWorkoutFinished         VariantConflictErrorCode = "workout_finished"
 	VariantConflictErrorCodeWorkoutInProgress       VariantConflictErrorCode = "workout_in_progress"
@@ -870,15 +873,13 @@ func (e VariantConflictErrorCode) Valid() bool {
 		return true
 	case VariantConflictErrorCodeLoadLocked:
 		return true
-	case VariantConflictErrorCodeMergeLoadMismatch:
-		return true
 	case VariantConflictErrorCodeMergeSources:
-		return true
-	case VariantConflictErrorCodeMergeTrackingMismatch:
 		return true
 	case VariantConflictErrorCodeMuscleGroupExists:
 		return true
 	case VariantConflictErrorCodeMuscleGroupInUse:
+		return true
+	case VariantConflictErrorCodeMuscleGroupsRequired:
 		return true
 	case VariantConflictErrorCodeNegativeWeight:
 		return true
@@ -931,6 +932,8 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeVariationHasHistory:
 		return true
 	case VariantConflictErrorCodeVariationInUse:
+		return true
+	case VariantConflictErrorCodeVariationNameRequired:
 		return true
 	case VariantConflictErrorCodeWeakPassword:
 		return true
@@ -1036,7 +1039,8 @@ type AdminUserList struct {
 	Items []AdminUser `json:"items"`
 }
 
-// Backup The full backup file. `version` is 1.
+// Backup The full backup file. `version` is 2: tracking, load and how-to notes on variations, equal muscle groups on
+// exercises plus each variation's extras, and aliases with their variation.
 type Backup struct {
 	Exercises     []BackupExercise     `json:"exercises"`
 	ExportedAt    string               `json:"exported_at"`
@@ -1050,6 +1054,14 @@ type Backup struct {
 
 // BackupVersion defines model for Backup.Version.
 type BackupVersion int
+
+// BackupAlias defines model for BackupAlias.
+type BackupAlias struct {
+	Alias string `json:"alias"`
+
+	// VariationId The variation the alias picks, or null for the exercise alone.
+	VariationId nullable.Nullable[int] `json:"variation_id"`
+}
 
 // BackupEntry defines model for BackupEntry.
 type BackupEntry struct {
@@ -1067,20 +1079,13 @@ type BackupEntry struct {
 
 // BackupExercise defines model for BackupExercise.
 type BackupExercise struct {
-	Aliases  []string `json:"aliases"`
-	Archived bool     `json:"archived"`
-	Id       int      `json:"id"`
+	Aliases  []BackupAlias `json:"aliases"`
+	Archived bool          `json:"archived"`
+	Id       int           `json:"id"`
 
-	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
-	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
-	Load                    Load                      `json:"load"`
-	Name                    string                    `json:"name"`
-	Notes                   nullable.Nullable[string] `json:"notes"`
-	PrimaryMuscleGroupId    int                       `json:"primary_muscle_group_id"`
-	SecondaryMuscleGroupIds []int                     `json:"secondary_muscle_group_ids"`
-
-	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
-	Tracking Tracking `json:"tracking"`
+	// MuscleGroupIds The exercise's equal muscle groups (at least one).
+	MuscleGroupIds []int  `json:"muscle_group_ids"`
+	Name           string `json:"name"`
 
 	// Variants Every variant of the exercise, isolated and in supersets.
 	Variants   []BackupVariant   `json:"variants"`
@@ -1205,7 +1210,7 @@ type BackupSegment struct {
 	Seconds   nullable.Nullable[int] `json:"seconds"`
 	ToFailure bool                   `json:"to_failure"`
 
-	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	Weight Weight `json:"weight"`
 }
 
@@ -1222,7 +1227,7 @@ type BackupSet struct {
 type BackupStep struct {
 	Reps nullable.Nullable[int] `json:"reps"`
 
-	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	TargetWeight Weight `json:"target_weight"`
 	ToFailure    bool   `json:"to_failure"`
 }
@@ -1264,17 +1269,23 @@ type BackupVariant struct {
 
 // BackupVariation defines model for BackupVariation.
 type BackupVariation struct {
-	Archived bool                      `json:"archived"`
-	Id       int                       `json:"id"`
-	Name     string                    `json:"name"`
-	Notes    nullable.Nullable[string] `json:"notes"`
+	Archived bool `json:"archived"`
 
-	// PrimaryMuscleGroupId The variation's own primary group, or null when it inherits the exercise's.
-	PrimaryMuscleGroupId nullable.Nullable[int] `json:"primary_muscle_group_id"`
+	// ExtraMuscleGroupIds Groups the variation adds to its exercise's.
+	ExtraMuscleGroupIds []int `json:"extra_muscle_group_ids"`
+	Id                  int   `json:"id"`
 
-	// SecondaryMuscleGroupIds Empty when it inherits.
-	SecondaryMuscleGroupIds []int `json:"secondary_muscle_group_ids"`
-	SortOrder               int   `json:"sort_order"`
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load `json:"load"`
+
+	// Name Null only for an exercise's only variation.
+	Name      nullable.Nullable[string] `json:"name"`
+	Notes     nullable.Nullable[string] `json:"notes"`
+	SortOrder int                       `json:"sort_order"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
 }
 
 // BackupWorkout defines model for BackupWorkout.
@@ -1312,6 +1323,12 @@ type Date = openapi_types.Date
 // Decision defines model for Decision.
 type Decision string
 
+// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+// Computed by the server; clients never build it.
+//
+// Examples: Bicep Curl · Seated, Squat
+type DisplayName = string
+
 // E1rmPoint defines model for E1rmPoint.
 type E1rmPoint struct {
 	// Date A calendar date, `YYYY-MM-DD`, no time zone.
@@ -1319,7 +1336,7 @@ type E1rmPoint struct {
 	// Examples: 2026-11-28
 	Date Date `json:"date"`
 
-	// E1rm Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// E1rm Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	E1rm Weight `json:"e1rm"`
 
 	// WorkoutId Opaque identifier.
@@ -1383,7 +1400,7 @@ type Error struct {
 // ErrorErrorCode Stable, machine-readable. Clients branch on this, never on `message`.
 type ErrorErrorCode string
 
-// Exercise defines model for Exercise.
+// Exercise The title for a group of ways to do one movement. Tracking, load and how-to notes are on its variations.
 type Exercise struct {
 	Archived  bool       `json:"archived"`
 	CreatedAt *Timestamp `json:"created_at,omitempty"`
@@ -1396,22 +1413,9 @@ type Exercise struct {
 	// LastDone The date of the last workout it was done in, or null.
 	LastDone nullable.Nullable[Date] `json:"last_done"`
 
-	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
-	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
-	Load Load   `json:"load"`
-	Name string `json:"name"`
-
-	// Notes How-to notes (form cues), one cue per line.
-	Notes nullable.Nullable[string] `json:"notes"`
-
-	// PrimaryMuscleGroupId Opaque identifier.
-	//
-	// Examples: 42
-	PrimaryMuscleGroupId    Id   `json:"primary_muscle_group_id"`
-	SecondaryMuscleGroupIds []Id `json:"secondary_muscle_group_ids"`
-
-	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
-	Tracking Tracking `json:"tracking"`
+	// MuscleGroupIds Its equal muscle groups (at least one), in muscle-group order.
+	MuscleGroupIds []Id   `json:"muscle_group_ids"`
+	Name           string `json:"name"`
 
 	// VariantCount Isolated and superset variants, archived ones included.
 	VariantCount int `json:"variant_count"`
@@ -1422,25 +1426,12 @@ type Exercise struct {
 
 // ExerciseCreate defines model for ExerciseCreate.
 type ExerciseCreate struct {
-	// FirstVariationName Defaults to "Standard".
-	FirstVariationName *string `json:"first_variation_name,omitempty"`
+	// FirstVariation The exercise's first variation, created unnamed. Tracking defaults to `weight_reps` and load to `weighted`.
+	FirstVariation VariationFields `json:"first_variation"`
 
-	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
-	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
-	Load  *Load   `json:"load,omitempty"`
-	Name  string  `json:"name"`
-	Notes *string `json:"notes,omitempty"`
-
-	// PrimaryMuscleGroupId Opaque identifier.
-	//
-	// Examples: 42
-	PrimaryMuscleGroupId Id `json:"primary_muscle_group_id"`
-
-	// SecondaryMuscleGroupIds No duplicates and never the primary.
-	SecondaryMuscleGroupIds *[]Id `json:"secondary_muscle_group_ids,omitempty"`
-
-	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
-	Tracking *Tracking `json:"tracking,omitempty"`
+	// MuscleGroupIds One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty).
+	MuscleGroupIds MuscleGroupIds `json:"muscle_group_ids"`
+	Name           string         `json:"name"`
 }
 
 // ExerciseList defines model for ExerciseList.
@@ -1450,14 +1441,9 @@ type ExerciseList struct {
 
 // ExerciseMerge defines model for ExerciseMerge.
 type ExerciseMerge struct {
-	Name  string  `json:"name"`
-	Notes *string `json:"notes,omitempty"`
-
-	// PrimaryMuscleGroupId Opaque identifier.
-	//
-	// Examples: 42
-	PrimaryMuscleGroupId    Id    `json:"primary_muscle_group_id"`
-	SecondaryMuscleGroupIds *[]Id `json:"secondary_muscle_group_ids,omitempty"`
+	// MuscleGroupIds One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty).
+	MuscleGroupIds MuscleGroupIds `json:"muscle_group_ids"`
+	Name           string         `json:"name"`
 
 	// Sources The exercises to merge.
 	Sources []Id `json:"sources"`
@@ -1466,14 +1452,12 @@ type ExerciseMerge struct {
 	Variations []MergeVariation `json:"variations"`
 }
 
-// ExerciseOverview defines model for ExerciseOverview.
+// ExerciseOverview The whole exercise across every variation. No estimated 1RM here, since it never combines variations.
 type ExerciseOverview struct {
-	// E1rmSeries The best estimated 1RM per workout across every variant, oldest first; empty for assisted and duration exercises.
-	E1rmSeries []E1rmPoint             `json:"e1rm_series"`
-	LastDone   nullable.Nullable[Date] `json:"last_done"`
+	LastDone nullable.Nullable[Date] `json:"last_done"`
 
-	// Prs The 10 most recent PRs of this exercise and its variants, newest first.
-	Prs []PersonalRecord `json:"prs"`
+	// ThisWeek This week's sets, reps and volume across every variation (zeros when none).
+	ThisWeek ExerciseWeek `json:"this_week"`
 
 	// Weekly This exercise's sets, reps and volume per week with any, oldest first (the last 52 such weeks).
 	Weekly []ExerciseWeek `json:"weekly"`
@@ -1481,7 +1465,10 @@ type ExerciseOverview struct {
 
 // ExercisePage defines model for ExercisePage.
 type ExercisePage struct {
-	Exercise Exercise         `json:"exercise"`
+	// Exercise The title for a group of ways to do one movement. Tracking, load and how-to notes are on its variations.
+	Exercise Exercise `json:"exercise"`
+
+	// Overview The whole exercise across every variation. No estimated 1RM here, since it never combines variations.
 	Overview ExerciseOverview `json:"overview"`
 
 	// Supersets Supersets with a member of this exercise, archived ones included.
@@ -1490,26 +1477,36 @@ type ExercisePage struct {
 	// VariantStats One per variant with history; variants missing here are planned (no history yet).
 	VariantStats []VariantStats `json:"variant_stats"`
 
-	// Variants By variation order, isolated before superset variants, straight before drop.
+	// Variations One per variation, in variation order, archived ones included.
+	Variations []ExercisePageVariation `json:"variations"`
+}
+
+// ExercisePageVariation One variation of the exercise page, with its own estimated 1RM and PRs (never combined across variations).
+type ExercisePageVariation struct {
+	BestE1rm nullable.Nullable[Weight] `json:"best_e1rm"`
+
+	// E1rmSeries The best estimated 1RM per workout across this variation's variants, oldest first; empty for assisted and duration variations.
+	E1rmSeries []E1rmPoint             `json:"e1rm_series"`
+	LastDone   nullable.Nullable[Date] `json:"last_done"`
+
+	// Prs The 10 most recent PRs of this variation and its variants, newest first.
+	Prs []PersonalRecord `json:"prs"`
+
+	// VariantCount Isolated and superset variants, archived ones included.
+	VariantCount int `json:"variant_count"`
+
+	// Variants Isolated before superset variants, straight before drop, archived ones included.
 	Variants []Variant `json:"variants"`
+
+	// Variation Its name fields, tracking, load, how-to notes, and extra and effective muscle groups.
+	Variation Variation `json:"variation"`
 }
 
 // ExerciseUpdate defines model for ExerciseUpdate.
 type ExerciseUpdate struct {
-	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
-	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
-	Load  *Load                     `json:"load,omitempty"`
-	Name  *string                   `json:"name,omitempty"`
-	Notes nullable.Nullable[string] `json:"notes,omitempty"`
-
-	// PrimaryMuscleGroupId Opaque identifier.
-	//
-	// Examples: 42
-	PrimaryMuscleGroupId    *Id   `json:"primary_muscle_group_id,omitempty"`
-	SecondaryMuscleGroupIds *[]Id `json:"secondary_muscle_group_ids,omitempty"`
-
-	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
-	Tracking *Tracking `json:"tracking,omitempty"`
+	// MuscleGroupIds One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty).
+	MuscleGroupIds *MuscleGroupIds `json:"muscle_group_ids,omitempty"`
+	Name           *string         `json:"name,omitempty"`
 }
 
 // ExerciseWeek defines model for ExerciseWeek.
@@ -1635,22 +1632,19 @@ type ImportEditStep struct {
 // ImportEditStepFields defines model for ImportEditStep.Fields.
 type ImportEditStepFields string
 
-// ImportExercise defines model for ImportExercise.
+// ImportExercise An exercise a name matched or may match, with the variation the name picks (if any).
 type ImportExercise struct {
 	Archived bool `json:"archived"`
 
 	// Id Opaque identifier.
 	//
 	// Examples: 42
-	Id Id `json:"id"`
-
-	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
-	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
-	Load Load   `json:"load"`
+	Id   Id     `json:"id"`
 	Name string `json:"name"`
 
-	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
-	Tracking Tracking `json:"tracking"`
+	// Variation The variation the name matched (a display name or an alias saved with a variation), or the only variation of a
+	// single-variation exercise; null when the name matched the exercise alone and it has several.
+	Variation nullable.Nullable[ImportVariation] `json:"variation"`
 
 	// Variations The exercise's variations, to map the row to one.
 	Variations []ImportVariation `json:"variations"`
@@ -1670,8 +1664,9 @@ type ImportList struct {
 	Items []ImportSummary `json:"items"`
 }
 
-// ImportMatchKind `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
-// and needs an answer. `new`: nothing like it exists.
+// ImportMatchKind `exact`: the name of an exercise, or a display name in either word order ("Bicep Curl Seated", "Seated Bicep Curl"),
+// ignoring case. `alias`: a saved alias. `similar`: looks like one or more existing exercises and needs an answer.
+// `new`: nothing like it exists. A display-name or alias match also picks the variation.
 type ImportMatchKind string
 
 // ImportMember One exercise of a row (a superset row has several).
@@ -1700,8 +1695,9 @@ type ImportName struct {
 	// Exercise The exercise for `exact` and `alias`; null otherwise.
 	Exercise nullable.Nullable[ImportExercise] `json:"exercise"`
 
-	// Kind `exact`: the name of an exercise (ignoring case). `alias`: a saved alias. `similar`: looks like one or more existing exercises
-	// and needs an answer. `new`: nothing like it exists.
+	// Kind `exact`: the name of an exercise, or a display name in either word order ("Bicep Curl Seated", "Seated Bicep Curl"),
+	// ignoring case. `alias`: a saved alias. `similar`: looks like one or more existing exercises and needs an answer.
+	// `new`: nothing like it exists. A display-name or alias match also picks the variation.
 	Kind ImportMatchKind `json:"kind"`
 
 	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
@@ -1718,14 +1714,16 @@ type ImportName struct {
 	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
 	Tracking Tracking `json:"tracking"`
 
-	// Warnings Problems with the matched exercise (`exact`, `alias`), or with the first candidate for a `similar` name.
+	// Warnings Problems with the matched variation (`exact`, `alias`), or with the first candidate's for a `similar` name.
 	Warnings []ImportWarning `json:"warnings"`
 }
 
 // ImportResolution defines model for ImportResolution.
 type ImportResolution struct {
-	// Action `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
-	// `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+	// Action `same`: it is that existing exercise (`exercise_id`) and optionally one of its variations (`variation_id`), and the
+	// file's name is saved as an alias on them, so the next import matches the name and variation automatically (not
+	// needed for `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name
+	// (needs `muscle_group_ids`); its first variation is unnamed, with tracking and load read from the rows.
 	Action ImportResolutionAction `json:"action"`
 
 	// ExerciseId Opaque identifier.
@@ -1733,25 +1731,26 @@ type ImportResolution struct {
 	// Examples: 42
 	ExerciseId *Id `json:"exercise_id,omitempty"`
 
-	// MuscleGroupId Opaque identifier.
-	//
-	// Examples: 42
-	MuscleGroupId *Id `json:"muscle_group_id,omitempty"`
+	// MuscleGroupIds One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty).
+	MuscleGroupIds *MuscleGroupIds `json:"muscle_group_ids,omitempty"`
 
 	// Name The name as listed in `names`.
 	Name string `json:"name"`
 
-	// VariationId Opaque identifier.
+	// VariationId The variation of `exercise_id` the name means, saved with the alias on `same`.
 	//
 	// Examples: 42
 	VariationId *Id `json:"variation_id,omitempty"`
 
-	// VariationName A variation to find or create on the exercise instead of `variation_id`. The default is the exercise's first variation.
+	// VariationName A variation to find or create on the exercise instead of `variation_id`. The default is the variation the name
+	// matched, else the exercise's first variation.
 	VariationName *string `json:"variation_name,omitempty"`
 }
 
-// ImportResolutionAction `same`: it is that existing exercise (`exercise_id`), and the file's name is saved as an alias on it (not needed for
-// `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name (needs `muscle_group_id`).
+// ImportResolutionAction `same`: it is that existing exercise (`exercise_id`) and optionally one of its variations (`variation_id`), and the
+// file's name is saved as an alias on them, so the next import matches the name and variation automatically (not
+// needed for `exact` and `alias` names, which only pick a variation). `new`: create an exercise with this name
+// (needs `muscle_group_ids`); its first variation is unnamed, with tracking and load read from the rows.
 type ImportResolutionAction string
 
 // ImportReview defines model for ImportReview.
@@ -1867,7 +1866,7 @@ type ImportSegment struct {
 	Seconds   nullable.Nullable[int] `json:"seconds"`
 	ToFailure bool                   `json:"to_failure"`
 
-	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	Weight Weight `json:"weight"`
 }
 
@@ -1939,15 +1938,35 @@ type ImportUndoPreview struct {
 type ImportVariation struct {
 	Archived bool `json:"archived"`
 
+	// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+	// Computed by the server; clients never build it.
+	//
+	//
+	// Examples: Bicep Curl · Seated, Squat
+	DisplayName  DisplayName `json:"display_name"`
+	ExerciseName string      `json:"exercise_name"`
+
 	// Id Opaque identifier.
 	//
 	// Examples: 42
-	Id   Id     `json:"id"`
-	Name string `json:"name"`
+	Id Id `json:"id"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load                      `json:"load"`
+	Name nullable.Nullable[string] `json:"name"`
+
+	// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+	//
+	// Examples: Seated
+	ShownVariationName nullable.Nullable[ShownVariationName] `json:"shown_variation_name"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
 }
 
-// ImportWarning `tracking_mismatch`: the rows are weight × reps but the exercise is timed, or the reverse (the rows are skipped).
-// `assist_mismatch`: the rows say assist but the exercise isn't assisted. `bodyweight_mismatch`: the rows say BW but the exercise isn't bodyweight.
+// ImportWarning `tracking_mismatch`: the rows are weight × reps but the variation is timed, or the reverse (the rows are skipped).
+// `assist_mismatch`: the rows say assist but the variation isn't assisted. `bodyweight_mismatch`: the rows say BW but the variation isn't bodyweight.
 type ImportWarning string
 
 // Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
@@ -2035,6 +2054,9 @@ type MuscleGroup struct {
 	SortOrder int    `json:"sort_order"`
 }
 
+// MuscleGroupIds One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty).
+type MuscleGroupIds = []Id
+
 // MuscleGroupList defines model for MuscleGroupList.
 type MuscleGroupList struct {
 	Items []MuscleGroup `json:"items"`
@@ -2090,6 +2112,13 @@ type PersonalRecord struct {
 	// Examples: 2026-11-28
 	Date Date `json:"date"`
 
+	// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+	// Computed by the server; clients never build it.
+	//
+	//
+	// Examples: Bicep Curl · Seated, Squat
+	DisplayName DisplayName `json:"display_name"`
+
 	// ExerciseId Opaque identifier.
 	//
 	// Examples: 42
@@ -2105,14 +2134,24 @@ type PersonalRecord struct {
 	Previous int64               `json:"previous"`
 	Scope    PersonalRecordScope `json:"scope"`
 
+	// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+	//
+	// Examples: Seated
+	ShownVariationName nullable.Nullable[ShownVariationName] `json:"shown_variation_name"`
+
 	// Value A weight (hundredths of a pound) for `heaviest` and `best_e1rm`; reps for `most_reps`.
 	Value int64 `json:"value"`
 
-	// VariantId Null for an exercise-wide PR.
+	// VariantId Null for a variation-wide PR.
 	VariantId nullable.Nullable[Id] `json:"variant_id"`
 
-	// VariantLabel The variation and scheme ("Incline · 3x12"), null for an exercise-wide PR.
+	// VariantLabel The scheme ("3x12"), null for a variation-wide PR.
 	VariantLabel nullable.Nullable[string] `json:"variant_label"`
+
+	// VariationId Opaque identifier.
+	//
+	// Examples: 42
+	VariationId Id `json:"variation_id"`
 
 	// Weight The weight the reps were done at, for `most_reps`; null otherwise.
 	Weight nullable.Nullable[Weight] `json:"weight"`
@@ -2323,7 +2362,7 @@ type SearchRoutine struct {
 	// Examples: 42
 	Id Id `json:"id"`
 
-	// MatchedIn The exercise · variation that matched, when the name and notes alone didn't.
+	// MatchedIn The display name that matched, when the name and notes alone didn't.
 	//
 	// Examples: Curl · Incline bench
 	MatchedIn nullable.Nullable[string] `json:"matched_in"`
@@ -2334,11 +2373,24 @@ type SearchRoutine struct {
 type SearchVariation struct {
 	Archived bool `json:"archived"`
 
+	// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+	// Computed by the server; clients never build it.
+	//
+	//
+	// Examples: Bicep Curl · Seated, Squat
+	DisplayName  DisplayName `json:"display_name"`
+	ExerciseName string      `json:"exercise_name"`
+
 	// Id Opaque identifier.
 	//
 	// Examples: 42
-	Id   Id     `json:"id"`
-	Name string `json:"name"`
+	Id   Id                        `json:"id"`
+	Name nullable.Nullable[string] `json:"name"`
+
+	// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+	//
+	// Examples: Seated
+	ShownVariationName nullable.Nullable[ShownVariationName] `json:"shown_variation_name"`
 }
 
 // SearchWorkout defines model for SearchWorkout.
@@ -2351,7 +2403,9 @@ type SearchWorkout struct {
 	// Id Opaque identifier.
 	//
 	// Examples: 42
-	Id        Id                        `json:"id"`
+	Id Id `json:"id"`
+
+	// MatchedIn The display name that matched, as for routines.
 	MatchedIn nullable.Nullable[string] `json:"matched_in"`
 
 	// RoutineName Null for an empty workout.
@@ -2411,7 +2465,7 @@ type SetSegment struct {
 	Seconds   nullable.Nullable[int] `json:"seconds"`
 	ToFailure bool                   `json:"to_failure"`
 
-	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	Weight Weight `json:"weight"`
 }
 
@@ -2438,23 +2492,34 @@ type ShareEntry struct {
 	Variant  nullable.Nullable[string] `json:"variant"`
 }
 
-// ShareExercise defines model for ShareExercise.
+// ShareExercise Version 2: `name`, `muscle_groups` and `variations`. Version 1 files instead carry `tracking`, `load`, `notes`,
+// `primary_group` and `secondary_groups` here.
 type ShareExercise struct {
 	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
 	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
-	Load            Load                      `json:"load"`
-	Name            string                    `json:"name"`
-	Notes           nullable.Nullable[string] `json:"notes"`
-	PrimaryGroup    string                    `json:"primary_group"`
-	SecondaryGroups []string                  `json:"secondary_groups"`
+	Load *Load `json:"load,omitempty"`
+
+	// MuscleGroups Version 2. The exercise's equal muscle group names (at least one).
+	MuscleGroups *[]string `json:"muscle_groups,omitempty"`
+	Name         string    `json:"name"`
+
+	// Notes Version 1 only.
+	Notes nullable.Nullable[string] `json:"notes,omitempty"`
+
+	// PrimaryGroup Version 1 only.
+	PrimaryGroup *string `json:"primary_group,omitempty"`
+
+	// SecondaryGroups Version 1 only.
+	SecondaryGroups *[]string `json:"secondary_groups,omitempty"`
 
 	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
-	Tracking   Tracking         `json:"tracking"`
+	Tracking   *Tracking        `json:"tracking,omitempty"`
 	Variations []ShareVariation `json:"variations"`
 }
 
 // ShareFile A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-// `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+// `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+// still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
 // except on timed variants) is null.
 type ShareFile struct {
 	Exercises       []ShareExercise                 `json:"exercises"`
@@ -2518,7 +2583,8 @@ type ShareImportRequest struct {
 	SaveAsRoutine *bool `json:"save_as_routine,omitempty"`
 
 	// Share A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-	// `workout` is set (neither for `exercise`). When `includes_weights` is false every weight (and every target duration
+	// `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+	// still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
 	// except on timed variants) is null.
 	Share        ShareFile            `json:"share"`
 	Targets      *[]ShareTarget       `json:"targets,omitempty"`
@@ -2621,7 +2687,7 @@ type ShareTarget struct {
 	StepWeights   *[]Weight `json:"step_weights,omitempty"`
 	TargetSeconds *int      `json:"target_seconds,omitempty"`
 
-	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	TargetWeight *Weight `json:"target_weight,omitempty"`
 }
 
@@ -2661,8 +2727,10 @@ type ShareVariantReview struct {
 	// Status `existing`: the caller already has this variant (same variation, context, style and scheme) and keeps their own target.
 	// `new`: will be created. Which of the two can change when a name or variation answer changes, so the client sends
 	// the answers back to `shares/preview` or reads `own_target` only as a hint.
-	Status    ShareVariantReviewStatus `json:"status"`
-	Variation string                   `json:"variation"`
+	Status ShareVariantReviewStatus `json:"status"`
+
+	// Variation The variation name in the file; null for an unnamed only variation.
+	Variation nullable.Nullable[string] `json:"variation"`
 }
 
 // ShareVariantReviewStatus `existing`: the caller already has this variant (same variation, context, style and scheme) and keeps their own target.
@@ -2670,21 +2738,36 @@ type ShareVariantReview struct {
 // the answers back to `shares/preview` or reads `own_target` only as a hint.
 type ShareVariantReviewStatus string
 
-// ShareVariation defines model for ShareVariation.
+// ShareVariation Version 2: `name` (null for an exercise's only, unnamed variation), `tracking`, `load`, `notes` and `extra_groups`.
+// Version 1 files instead carry `primary_group` and `secondary_groups` here (and tracking, load and notes on the
+// exercise); they still import, with the exercise's fields moved onto each variation.
 type ShareVariation struct {
-	Name  string                    `json:"name"`
+	// ExtraGroups Version 2. Muscle group names the variation adds to its exercise's.
+	ExtraGroups *[]string `json:"extra_groups,omitempty"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load  *Load                     `json:"load,omitempty"`
+	Name  nullable.Nullable[string] `json:"name"`
 	Notes nullable.Nullable[string] `json:"notes"`
 
-	// PrimaryGroup Null: inherits the exercise's groups.
-	PrimaryGroup    nullable.Nullable[string] `json:"primary_group"`
-	SecondaryGroups []string                  `json:"secondary_groups"`
-	Variants        []ShareVariant            `json:"variants"`
+	// PrimaryGroup Version 1 only. Null: inherits the exercise's groups.
+	PrimaryGroup nullable.Nullable[string] `json:"primary_group,omitempty"`
+
+	// SecondaryGroups Version 1 only.
+	SecondaryGroups *[]string `json:"secondary_groups,omitempty"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking *Tracking      `json:"tracking,omitempty"`
+	Variants []ShareVariant `json:"variants"`
 }
 
 // ShareVariationMap Map a file variation onto a variation of the matched exercise (by id) instead of the one with the same name.
 type ShareVariationMap struct {
-	Exercise  string `json:"exercise"`
-	Variation string `json:"variation"`
+	Exercise string `json:"exercise"`
+
+	// Variation Null for an unnamed only variation.
+	Variation nullable.Nullable[string] `json:"variation"`
 
 	// VariationId Opaque identifier.
 	//
@@ -2710,6 +2793,11 @@ type ShorthandInput struct {
 	// Shorthand Examples: 3x10 @135, 10@135 > 8@115 > 6@95
 	Shorthand string `json:"shorthand"`
 }
+
+// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+//
+// Examples: Seated
+type ShownVariationName = string
 
 // Split defines model for Split.
 type Split string
@@ -2750,6 +2838,8 @@ type SupersetMember struct {
 	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 	// Drop: `sets` of the `steps`, each with its reps and target weight.
 	// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
+	// The name fields (`display_name`, `exercise_name`, `shown_variation_name`) and `tracking` and `load` are its variation's.
+	// Routine items, superset members, workout entries and history carry them through their variants.
 	Variant Variant `json:"variant"`
 }
 
@@ -2788,17 +2878,28 @@ type TargetPrompt struct {
 	CurrentSeconds nullable.Nullable[int]     `json:"current_seconds"`
 	CurrentSteps   nullable.Nullable[[]int64] `json:"current_steps"`
 	CurrentWeight  nullable.Nullable[int64]   `json:"current_weight"`
-	ExerciseName   string                     `json:"exercise_name"`
-	LoggedSeconds  nullable.Nullable[int]     `json:"logged_seconds"`
-	LoggedSteps    nullable.Nullable[[]int64] `json:"logged_steps"`
-	LoggedWeight   nullable.Nullable[int64]   `json:"logged_weight"`
-	Style          Style                      `json:"style"`
+
+	// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+	// Computed by the server; clients never build it.
+	//
+	//
+	// Examples: Bicep Curl · Seated, Squat
+	DisplayName   DisplayName                `json:"display_name"`
+	ExerciseName  string                     `json:"exercise_name"`
+	LoggedSeconds nullable.Nullable[int]     `json:"logged_seconds"`
+	LoggedSteps   nullable.Nullable[[]int64] `json:"logged_steps"`
+	LoggedWeight  nullable.Nullable[int64]   `json:"logged_weight"`
+
+	// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+	//
+	// Examples: Seated
+	ShownVariationName nullable.Nullable[ShownVariationName] `json:"shown_variation_name"`
+	Style              Style                                 `json:"style"`
 
 	// VariantId Opaque identifier.
 	//
 	// Examples: 42
-	VariantId     Id     `json:"variant_id"`
-	VariationName string `json:"variation_name"`
+	VariantId Id `json:"variant_id"`
 }
 
 // Timestamp defines model for Timestamp.
@@ -2821,8 +2922,17 @@ type TrendPoint struct {
 // Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 // Drop: `sets` of the `steps`, each with its reps and target weight.
 // `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
+// The name fields (`display_name`, `exercise_name`, `shown_variation_name`) and `tracking` and `load` are its variation's.
+// Routine items, superset members, workout entries and history carry them through their variants.
 type Variant struct {
 	Archived bool `json:"archived"`
+
+	// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+	// Computed by the server; clients never build it.
+	//
+	//
+	// Examples: Bicep Curl · Seated, Squat
+	DisplayName DisplayName `json:"display_name"`
 
 	// ExerciseId Opaque identifier.
 	//
@@ -2845,6 +2955,11 @@ type Variant struct {
 	SchemeKey string `json:"scheme_key"`
 	Sets      int    `json:"sets"`
 
+	// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+	//
+	// Examples: Seated
+	ShownVariationName nullable.Nullable[ShownVariationName] `json:"shown_variation_name"`
+
 	// Steps Drop sets only; empty otherwise.
 	Steps []VariantStep `json:"steps"`
 	Style Style         `json:"style"`
@@ -2866,8 +2981,7 @@ type Variant struct {
 	// VariationId Opaque identifier.
 	//
 	// Examples: 42
-	VariationId   Id     `json:"variation_id"`
-	VariationName string `json:"variation_name"`
+	VariationId Id `json:"variation_id"`
 }
 
 // VariantConflict The shared error body plus the existing variant.
@@ -2888,6 +3002,8 @@ type VariantConflict struct {
 	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 	// Drop: `sets` of the `steps`, each with its reps and target weight.
 	// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
+	// The name fields (`display_name`, `exercise_name`, `shown_variation_name`) and `tracking` and `load` are its variation's.
+	// Routine items, superset members, workout entries and history carry them through their variants.
 	Variant Variant `json:"variant"`
 }
 
@@ -2912,13 +3028,15 @@ type VariantList struct {
 
 // VariantProgression defines model for VariantProgression.
 type VariantProgression struct {
-	// LowerIsBetter True for assisted exercises (less assistance is better).
+	// LowerIsBetter True for assisted variations (less assistance is better).
 	LowerIsBetter bool               `json:"lower_is_better"`
 	Points        []ProgressionPoint `json:"points"`
 
 	// Variant Straight weight × reps: `sets` × `reps` @ `target_weight`. Straight duration: `sets` of `target_seconds`.
 	// Drop: `sets` of the `steps`, each with its reps and target weight.
 	// `to_failure` (straight only): no rep count or target seconds; drop steps carry their own flag.
+	// The name fields (`display_name`, `exercise_name`, `shown_variation_name`) and `tracking` and `load` are its variation's.
+	// Routine items, superset members, workout entries and history carry them through their variants.
 	Variant Variant `json:"variant"`
 }
 
@@ -2964,7 +3082,7 @@ type VariantStep struct {
 	// Reps Null only for a step to failure.
 	Reps nullable.Nullable[int] `json:"reps"`
 
-	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+	// TargetWeight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 	TargetWeight Weight `json:"target_weight"`
 
 	// ToFailure Done until no more reps are possible; absent means false.
@@ -2993,48 +3111,101 @@ type VariantWorkout struct {
 	WorkoutId Id `json:"workout_id"`
 }
 
-// Variation defines model for Variation.
+// Variation One way of doing an exercise, holding its tracking, load and how-to notes. While it is the exercise's only
+// variation its `name` may be null; with two or more every variation is named.
 type Variation struct {
 	Archived bool `json:"archived"`
+
+	// DisplayName "Exercise · Variation" when the exercise has two or more unarchived variations, otherwise the exercise name.
+	// Computed by the server; clients never build it.
+	//
+	//
+	// Examples: Bicep Curl · Seated, Squat
+	DisplayName DisplayName `json:"display_name"`
+
+	// EffectiveMuscleGroupIds The exercise's groups plus the extras, in muscle-group order. These decide pickers, filters, volume and streaks.
+	EffectiveMuscleGroupIds []Id `json:"effective_muscle_group_ids"`
 
 	// ExerciseId Opaque identifier.
 	//
 	// Examples: 42
-	ExerciseId Id `json:"exercise_id"`
+	ExerciseId   Id     `json:"exercise_id"`
+	ExerciseName string `json:"exercise_name"`
+
+	// ExtraMuscleGroupIds Muscle groups this variation adds to its exercise's (never one the exercise already has).
+	ExtraMuscleGroupIds []Id `json:"extra_muscle_group_ids"`
 
 	// Id Opaque identifier.
 	//
 	// Examples: 42
 	Id Id `json:"id"`
 
-	// MuscleGroups Its own muscle groups, or null when it inherits the exercise's.
-	MuscleGroups nullable.Nullable[VariationMuscleGroups] `json:"muscle_groups"`
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load Load `json:"load"`
 
 	// Name Examples: Incline bench
-	Name string `json:"name"`
+	Name nullable.Nullable[string] `json:"name"`
 
-	// Notes The variation's own how-to notes, one cue per line, shown after the exercise's.
-	Notes     nullable.Nullable[string] `json:"notes"`
-	SortOrder int                       `json:"sort_order"`
+	// Notes How-to notes (form cues), one cue per line.
+	Notes nullable.Nullable[string] `json:"notes"`
+
+	// ShownVariationName The variation's name when the display name shows it (two or more unarchived variations), otherwise null.
+	//
+	// Examples: Seated
+	ShownVariationName nullable.Nullable[ShownVariationName] `json:"shown_variation_name"`
+	SortOrder          int                                   `json:"sort_order"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking Tracking `json:"tracking"`
 }
 
-// VariationMuscleGroups A variation's own muscle groups. Its primary is what counts for volume and streaks of sets done as it.
-type VariationMuscleGroups struct {
-	// PrimaryMuscleGroupId Opaque identifier.
-	//
-	// Examples: 42
-	PrimaryMuscleGroupId Id `json:"primary_muscle_group_id"`
+// VariationCreate defines model for VariationCreate.
+type VariationCreate struct {
+	// ExistingVariationName Names the exercise's existing variation when it is unnamed (required then).
+	ExistingVariationName *string `json:"existing_variation_name,omitempty"`
 
-	// SecondaryMuscleGroupIds No duplicates and never the primary.
-	SecondaryMuscleGroupIds []Id `json:"secondary_muscle_group_ids"`
+	// ExtraMuscleGroupIds Groups to add to the exercise's; one the exercise already has is ignored.
+	ExtraMuscleGroupIds *[]Id `json:"extra_muscle_group_ids,omitempty"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load  *Load   `json:"load,omitempty"`
+	Name  string  `json:"name"`
+	Notes *string `json:"notes,omitempty"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking *Tracking `json:"tracking,omitempty"`
+}
+
+// VariationFields How a variation is done and tracked.
+type VariationFields struct {
+	// ExtraMuscleGroupIds Groups to add to the exercise's; one the exercise already has is ignored.
+	ExtraMuscleGroupIds *[]Id `json:"extra_muscle_group_ids,omitempty"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load  *Load   `json:"load,omitempty"`
+	Notes *string `json:"notes,omitempty"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking *Tracking `json:"tracking,omitempty"`
 }
 
 // VariationUpdate defines model for VariationUpdate.
 type VariationUpdate struct {
-	// MuscleGroups Null to inherit the exercise's groups.
-	MuscleGroups nullable.Nullable[VariationMuscleGroups] `json:"muscle_groups,omitempty"`
-	Name         *string                                  `json:"name,omitempty"`
-	Notes        nullable.Nullable[string]                `json:"notes,omitempty"`
+	ExtraMuscleGroupIds *[]Id `json:"extra_muscle_group_ids,omitempty"`
+
+	// Load What a weight means: the weight lifted (`weighted`), weight added to the body (`bodyweight`, 0 is "BW"),
+	// or assistance (`assisted`, lower is better, 0 is "Unassisted").
+	Load *Load `json:"load,omitempty"`
+
+	// Name Null clears it, only while it is the exercise's only variation.
+	Name  nullable.Nullable[string] `json:"name,omitempty"`
+	Notes nullable.Nullable[string] `json:"notes,omitempty"`
+
+	// Tracking `weight_reps`: sets of reps at a weight. `duration`: sets of a time in seconds.
+	Tracking *Tracking `json:"tracking,omitempty"`
 }
 
 // Volume Weight × reps summed over segments, in hundredths of a pound × reps (see `getWeeklyAnalytics`).
@@ -3060,8 +3231,9 @@ type WeekProgress struct {
 
 // WeekTotals defines model for WeekTotals.
 type WeekTotals struct {
-	// MuscleGroups Totals per muscle group trained that week, in muscle-group order. Each exercise counts toward its
-	// **primary** group only; secondary groups never add sets, reps or volume. Deprecated groups still appear.
+	// MuscleGroups Totals per muscle group trained that week, in muscle-group order, with **full credit**: each set counts toward
+	// every effective group of its variation. These overlap, so they can add up to more than the week's totals
+	// (which count each set once). Deprecated groups still appear.
 	MuscleGroups []MuscleGroupWeek `json:"muscle_groups"`
 	Reps         int               `json:"reps"`
 	Sets         int               `json:"sets"`
@@ -3090,7 +3262,7 @@ type WeeklyAnalytics struct {
 	Workouts []WorkoutVolume `json:"workouts"`
 }
 
-// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the exercise's `load`.
+// Weight Hundredths of a pound (135 lb is 13500). Its meaning depends on the variation's `load`.
 type Weight = int64
 
 // Workout defines model for Workout.
@@ -3208,7 +3380,7 @@ type WorkoutStart struct {
 
 // WorkoutSummary defines model for WorkoutSummary.
 type WorkoutSummary struct {
-	// NewPrs PRs this workout set (see `listRecords`), exercise-wide ones first.
+	// NewPrs PRs this workout set (see `listRecords`), variation-wide ones first.
 	NewPrs []PersonalRecord `json:"new_prs"`
 	Totals WorkoutTotals    `json:"totals"`
 
@@ -3320,6 +3492,11 @@ type ListExercisesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// GetExercisePageParams defines parameters for GetExercisePage.
+type GetExercisePageParams struct {
+	Today Date `form:"today" json:"today"`
+}
+
 // GetExerciseShareParams defines parameters for GetExerciseShare.
 type GetExerciseShareParams struct {
 	// Weights false leaves every weight out of the share.
@@ -3417,7 +3594,7 @@ type MergeExercisesJSONRequestBody = ExerciseMerge
 type UpdateExerciseJSONRequestBody = ExerciseUpdate
 
 // CreateVariationJSONRequestBody defines body for CreateVariation for application/json ContentType.
-type CreateVariationJSONRequestBody = NameInput
+type CreateVariationJSONRequestBody = VariationCreate
 
 // ReorderVariationsJSONRequestBody defines body for ReorderVariations for application/json ContentType.
 type ReorderVariationsJSONRequestBody = IdList
@@ -3603,7 +3780,7 @@ type ServerInterface interface {
 	ArchiveExercise(w http.ResponseWriter, r *http.Request, id IdPath)
 	// GetExercisePage Everything the exercise page needs
 	// (GET /v1/exercises/{id}/page)
-	GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath)
+	GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath, params GetExercisePageParams)
 	// GetExerciseShare Build a share file for an exercise
 	// (GET /v1/exercises/{id}/share)
 	GetExerciseShare(w http.ResponseWriter, r *http.Request, id IdPath, params GetExerciseShareParams)
@@ -4409,8 +4586,24 @@ func (siw *ServerInterfaceWrapper) GetExercisePage(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetExercisePageParams
+
+	// ------------- Required query parameter "today" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "today", r.URL.Query(), &params.Today, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "today"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "today", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetExercisePage(w, r, id)
+		siw.Handler.GetExercisePage(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8590,7 +8783,8 @@ func (response ArchiveExercise404JSONResponse) VisitArchiveExerciseResponse(w ht
 }
 
 type GetExercisePageRequestObject struct {
-	Id IdPath `json:"id"`
+	Id     IdPath `json:"id"`
+	Params GetExercisePageParams
 }
 
 type GetExercisePageResponseObject interface {
@@ -8607,6 +8801,20 @@ func (response GetExercisePage200JSONResponse) VisitGetExercisePageResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExercisePage400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetExercisePage400JSONResponse) VisitGetExercisePageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -16600,10 +16808,11 @@ func (sh *strictHandler) ArchiveExercise(w http.ResponseWriter, r *http.Request,
 }
 
 // GetExercisePage operation middleware
-func (sh *strictHandler) GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath) {
+func (sh *strictHandler) GetExercisePage(w http.ResponseWriter, r *http.Request, id IdPath, params GetExercisePageParams) {
 	var request GetExercisePageRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetExercisePage(ctx, request.(GetExercisePageRequestObject))

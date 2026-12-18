@@ -164,8 +164,8 @@ export function entryName(e: WorkoutEntry): string {
 }
 
 /** The variation, when it says something ("Incline bench"); empty for "Standard". */
-export function variationNote(v: Pick<Variant, "variation_name">): string {
-  return v.variation_name.toLowerCase() === "standard" ? "" : v.variation_name;
+export function variationNote(v: Pick<Variant, "shown_variation_name">): string {
+  return v.shown_variation_name ?? "";
 }
 
 /** Minutes and seconds since a timestamp: "18:24". */

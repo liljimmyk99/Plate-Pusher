@@ -99,7 +99,7 @@ export function buildResolutions(names: ImportName[], choices: Choices): ImportR
       resolutions.push(
         c!.action === "same"
           ? { name: n.name, action: "same", exercise_id: c!.exerciseId, ...variationOf(c!) }
-          : { name: n.name, action: "new", muscle_group_id: c!.muscleGroupId },
+          : { name: n.name, action: "new", muscle_group_ids: c!.muscleGroupId ? [c!.muscleGroupId] : [] },
       );
     } else if (c) {
       // An exact or alias match only picks (or names) a variation.

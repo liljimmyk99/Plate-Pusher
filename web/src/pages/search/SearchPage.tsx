@@ -260,7 +260,7 @@ function ExerciseResult({ exercise }: { exercise: SearchExercise }) {
             <li key={v.id}>
               <ResultLink
                 to={`/exercises/${exercise.id}?variation=${encodeURIComponent(v.id)}`}
-                title={v.name}
+                title={v.name ?? v.display_name}
                 archived={v.archived}
                 className="pl-10 text-sm"
               />

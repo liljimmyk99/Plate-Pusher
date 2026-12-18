@@ -27,6 +27,7 @@ import { Page } from "../Page";
 import { GroupSelect } from "../routines/GroupSelect";
 import { buildResolutions, pendingNames, type Choice, type Choices } from "./choices";
 import { NewChoice, SimilarChoice, Warnings } from "./ImportReviewPage";
+import { variationName } from "@/lib/m7shim";
 
 type Answer = { kind: "create" } | { kind: "group"; id: string };
 
@@ -381,14 +382,15 @@ function VariationMapping({
     const target = n ? resolved(n, choices[n.name], all) : null;
     if (!target) return [];
     const own = target.variations.filter((v) => !v.archived);
-    return ex.variations.map((vn) => ({ key: `${ex.name}|${vn.name}`, ex: ex.name, vn: vn.name, own, target: target.name }));
+    // shortcut: M7 shim, replaced by #232 (unnamed variations read "Standard").
+    return ex.variations.map((vn) => ({ key: `${ex.name}|${vn.name ?? "Standard"}`, ex: ex.name, vn: vn.name ?? "Standard", own, target: target.name }));
   });
   if (rows.length === 0) return null;
   return (
     <SectionCard title="Variations" description="A variation with the same name is used, or created. Change a row to use one of yours instead.">
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map((r) => {
-          const same = r.own.find((v) => v.name.toLowerCase() === r.vn.toLowerCase());
+          const same = r.own.find((v) => variationName(v).toLowerCase() === r.vn.toLowerCase());
           return (
             <li key={r.key} aria-label={`${r.ex} ${r.vn}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-2">
               <span className="min-w-0 flex-1 font-medium">{`${r.ex} · ${r.vn}`}</span>

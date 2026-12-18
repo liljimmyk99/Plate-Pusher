@@ -1,11 +1,12 @@
 import type { Exercise } from "@/api";
 import type { LoadType } from "@/lib/weight";
 import type { GroupChoice } from "./MuscleGroupPicker";
+import { exLoad, exNotes, exTracking, primaryGroup, secondaryGroups } from "@/lib/m7shim";
 
 export interface ExerciseValues {
   name: string;
   groups: GroupChoice;
-  tracking: Exercise["tracking"];
+  tracking: Exercise["variations"][number]["tracking"];
   load: LoadType;
   notes: string;
 }
@@ -21,10 +22,10 @@ export const emptyExercise: ExerciseValues = {
 export function valuesOf(e: Exercise): ExerciseValues {
   return {
     name: e.name,
-    groups: { primary: e.primary_muscle_group_id, secondary: e.secondary_muscle_group_ids },
-    tracking: e.tracking,
-    load: e.load,
-    notes: e.notes ?? "",
+    groups: { primary: primaryGroup(e), secondary: secondaryGroups(e) },
+    tracking: exTracking(e),
+    load: exLoad(e),
+    notes: exNotes(e) ?? "",
   };
 }
 
@@ -35,13 +36,19 @@ export function exerciseProblem(v: ExerciseValues): string | null {
   return null;
 }
 
-/** The request body fields shared by create and update. */
+const groupIds = (v: ExerciseValues) => [...(v.groups.primary ? [v.groups.primary] : []), ...v.groups.secondary];
+
+/** The create body: the fields go to the first variation. */
 export function exerciseBody(v: ExerciseValues) {
   return {
     name: v.name.trim(),
-    primary_muscle_group_id: v.groups.primary ?? "",
-    secondary_muscle_group_ids: v.groups.secondary,
-    tracking: v.tracking,
-    load: v.load,
+    muscle_group_ids: groupIds(v),
+    first_variation: { tracking: v.tracking, load: v.load, notes: v.notes.trim() || undefined },
   };
+}
+
+/** The update body. shortcut: M7 shim, replaced by #228 (tracking, load and
+ * notes are saved to the only variation; until then only notes are). */
+export function exerciseUpdateBody(v: ExerciseValues) {
+  return { name: v.name.trim(), muscle_group_ids: groupIds(v) };
 }

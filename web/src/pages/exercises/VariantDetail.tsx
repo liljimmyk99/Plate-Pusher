@@ -23,10 +23,11 @@ import { monthDay } from "@/lib/analytics";
 import { setLabel } from "@/lib/logging";
 import { schemeLabel, targetLabel } from "@/lib/scheme";
 import { formatDuration, formatPounds, formatWeight } from "@/lib/weight";
+import { pageVariants, variationLabel } from "@/lib/m7shim";
 
 const COMPARE_COLORS = [4, 5, 3] as const;
 
-const nameOf = (v: Variant) => `${v.variation_name} ${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`;
+const nameOf = (v: Variant) => `${variationLabel(v)} ${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`;
 
 /** The plotted value of a point: working weight, or duration for timed exercises. */
 const valueOf = (v: Variant, p: VariantProgression["points"][number]) => (v.tracking === "duration" ? p.seconds : p.working_weight) ?? null;
@@ -129,7 +130,7 @@ export function VariantDetail({ page, variant, closeHref }: { page: ExercisePage
   const api = useApi();
   const prog = useVariantProgression(variant.id);
   const [compare, setCompare] = useState<string[]>([]);
-  const candidates = page.variants.filter((v) => v.id !== variant.id && v.tracking === variant.tracking && page.variant_stats.some((s) => s.variant_id === v.id));
+  const candidates = pageVariants(page).filter((v) => v.id !== variant.id && v.tracking === variant.tracking && page.variant_stats.some((s) => s.variant_id === v.id));
   const others = useQueries({
     queries: compare.map((id) => ({
       queryKey: [...analyticsKey, "progression", id],

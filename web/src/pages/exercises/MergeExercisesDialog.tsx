@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { mergeMismatch, mergeRows } from "@/lib/merge";
 import { toast } from "@/lib/toast";
+import { primaryGroup, secondaryGroups } from "@/lib/m7shim";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -46,8 +47,8 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
   const [step, setStep] = useState<"form" | "confirm">("form");
   const [name, setName] = useState(sources[0].name);
   const [choice, setChoice] = useState<GroupChoice>({
-    primary: sources[0].primary_muscle_group_id,
-    secondary: sources[0].secondary_muscle_group_ids,
+    primary: primaryGroup(sources[0]),
+    secondary: secondaryGroups(sources[0]),
   });
   const [notes, setNotes] = useState("");
   const [rows, setRows] = useState(() => mergeRows(sources));
@@ -56,9 +57,8 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
       api.POST("/v1/exercises/merge", {
         body: {
           name: name.trim(),
-          primary_muscle_group_id: choice.primary ?? "",
-          secondary_muscle_group_ids: choice.secondary,
-          notes: notes.trim() || undefined,
+          // shortcut: M7 shim, replaced by #232 (the notes field goes; notes live on variations).
+          muscle_group_ids: [...(choice.primary ? [choice.primary] : []), ...choice.secondary],
           sources: sources.map((e) => e.id),
           variations: rows.map((r) => ({
             variation_id: r.variationId,

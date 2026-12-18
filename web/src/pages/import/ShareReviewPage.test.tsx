@@ -1,13 +1,13 @@
 import { screen, waitFor } from "@testing-library/react";
 import type { Schemas } from "@/api";
 import { encodeShareLine } from "@/lib/share";
-import { exercise, groups } from "@/test/libraryFixtures";
+import { exercise, groups, importRef } from "@/test/libraryFixtures";
 import { renderApp } from "@/test/renderApp";
 import { routineShare, withoutWeights, workoutShare } from "@/test/shareFixtures";
 
 type Review = Schemas["ShareReview"];
 const bench = exercise({ name: "Bench Press" });
-const ref = { id: bench.id, name: bench.name, archived: false, tracking: "weight_reps" as const, load: "weighted" as const, variations: [{ id: "bv1", name: "Standard", archived: false }] } satisfies NonNullable<Review["names"][number]["exercise"]>;
+const ref = importRef({ ...bench, variations: [{ ...bench.variations[0], id: "bv1" }] });
 
 const review = (over: Partial<Review> = {}): Review => ({
   kind: "routine", name: "Push A", includes_weights: true,
@@ -47,7 +47,7 @@ describe("share review", () => {
     await user.click(importBtn);
     await waitFor(() => expect(api.called("POST", "/v1/shares/import")).toHaveLength(1));
     const body = api.called("POST", "/v1/shares/import")[0].body as Schemas["ShareImportRequest"];
-    expect(body.resolutions).toEqual([{ name: "Cable Fly", action: "new", muscle_group_id: groups[1].id }]);
+    expect(body.resolutions).toEqual([{ name: "Cable Fly", action: "new", muscle_group_ids: [groups[1].id] }]);
     expect(body.routine_name).toBe("Push A (shared)");
   });
 

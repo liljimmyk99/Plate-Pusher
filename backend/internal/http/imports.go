@@ -99,13 +99,19 @@ func toImportRow(p imports.Parsed) api.ImportRow {
 }
 
 func toImportExercise(e store.ImportExercise) api.ImportExercise {
+	// shortcut: M7 shim, replaced by #227 (tracking and load per variation, and
+	// the matched variation from display names and aliases).
 	vs := make([]api.ImportVariation, len(e.Variations))
 	for i, v := range e.Variations {
-		vs[i] = api.ImportVariation{Id: fmtID(v.ID), Name: v.Name, Archived: v.Archived}
+		display, shown := nameFields(e.Name, v.Name)
+		vs[i] = api.ImportVariation{Id: fmtID(v.ID), Name: nullable.NewNullableWithValue(v.Name), DisplayName: display, ExerciseName: e.Name,
+			ShownVariationName: shown, Archived: v.Archived, Tracking: api.Tracking(e.Tracking), Load: api.Load(e.Load)}
 	}
-	return api.ImportExercise{
-		Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived, Tracking: api.Tracking(e.Tracking), Load: api.Load(e.Load), Variations: vs,
+	out := api.ImportExercise{Id: fmtID(e.ID), Name: e.Name, Archived: e.Archived, Variations: vs, Variation: nullable.NewNullNullable[api.ImportVariation]()}
+	if len(vs) == 1 {
+		out.Variation.Set(vs[0])
 	}
+	return out
 }
 
 func toImportName(n store.ImportName) api.ImportName {
@@ -329,8 +335,11 @@ func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestOb
 		if res.ExerciseID, err = parseOptID("resolutions", r.ExerciseId); err != nil {
 			return nil, err
 		}
-		if res.MuscleGroupID, err = parseOptID("resolutions", r.MuscleGroupId); err != nil {
-			return nil, err
+		if r.MuscleGroupIds != nil && len(*r.MuscleGroupIds) > 0 {
+			// shortcut: M7 shim, replaced by #227 (only the first group is kept).
+			if res.MuscleGroupID, err = parseOptID("resolutions", &(*r.MuscleGroupIds)[0]); err != nil {
+				return nil, err
+			}
 		}
 		if res.VariationID, err = parseOptID("resolutions", r.VariationId); err != nil {
 			return nil, err
