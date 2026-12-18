@@ -8,7 +8,6 @@ import { VariantCard } from "@/components/library/VariantCard";
 import { Button } from "@/components/ui/button";
 import { withOthers } from "@/lib/library";
 import { SectionLabel } from "@/components/SectionLabel";
-import { pageVariants } from "@/lib/m7shim";
 
 const grid = "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]";
 
@@ -34,8 +33,8 @@ export function VariationVariants({
   /** The variant whose detail is open. */
   openId?: string;
 }) {
-  const variants = pageVariants(page).filter(
-    (v) => v.variation_id === variation.id && v.superset_id === null && (showArchived || !v.archived),
+  const variants = (page.variations.find((r) => r.variation.id === variation.id)?.variants ?? []).filter(
+    (v) => v.superset_id === null && (showArchived || !v.archived),
   );
   return (
     <div className={grid}>
@@ -49,6 +48,7 @@ export function VariationVariants({
 
 /** The Add variant tile, which opens a New scheme form for the variation. */
 function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Variation }) {
+  const name = variation.name ?? exercise.name;
   const [draft, setDraft] = useState<ReturnType<typeof newDraft> | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const add = useLibMutation((api, body: NonNullable<ReturnType<typeof draftToScheme>["scheme"]>) =>
@@ -58,7 +58,7 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
     return (
       <button
         type="button"
-        aria-label={`Add a variant to ${variation.name}`}
+        aria-label={`Add a variant to ${name}`}
         onClick={() => setDraft(newDraft())}
         className="flex min-h-30 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-planned-border text-sm font-semibold text-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
       >
@@ -70,7 +70,7 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
   const exists = add.error instanceof ApiError && add.error.code === "variant_exists";
   return (
     <form
-      aria-label={`New ${variation.name} variant`}
+      aria-label={`New ${name} variant`}
       className="flex flex-col gap-3 rounded-xl border border-primary bg-card p-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -79,10 +79,10 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
         if (r.scheme) add.mutate(r.scheme, { onSuccess: () => setDraft(null) });
       }}
     >
-      <span className="text-sm font-semibold">{`New ${variation.name} variant`}</span>
+      <span className="text-sm font-semibold">{`New ${name} variant`}</span>
       <SchemeForm exercise={{ name: exercise.name, tracking: variation.tracking, load: variation.load }} value={draft} onChange={setDraft} />
       {(problem || add.isError) && (
-        <ErrorAlert>{problem ?? (exists ? `${variation.name} already has this scheme.` : errorMessage(add.error))}</ErrorAlert>
+        <ErrorAlert>{problem ?? (exists ? `${name} already has this scheme.` : errorMessage(add.error))}</ErrorAlert>
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={add.isPending}>
