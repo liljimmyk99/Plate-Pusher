@@ -7,18 +7,6 @@ import (
 	"strings"
 )
 
-// DefaultVariation is the name a share file (version 1) gives an unnamed
-// variation. shortcut: M7 shim, replaced by #227 (share version 2 keeps names nullable).
-const DefaultVariation = "Standard"
-
-// nameUnnamedVariation names an exercise's unnamed only variation "Standard"
-// before an import or share adds another (a NULL name is refused once there
-// are two). shortcut: M7 shim, replaced by #227 (review names both).
-func nameUnnamedVariation(ctx context.Context, q queryer, exerciseID int64) error {
-	_, err := q.ExecContext(ctx, `UPDATE variations SET name = ? WHERE exercise_id = ? AND name IS NULL`, DefaultVariation, exerciseID)
-	return err
-}
-
 // Variation is one way of doing an exercise. It is unnamed only while it is
 // its exercise's only variation.
 type Variation struct {
@@ -181,16 +169,29 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 		return Variation{}, err
 	}
 	defer tx.Rollback()
-	ex, err := GetExercise(ctx, tx, userID, exerciseID)
+	id, err := createVariationTx(ctx, tx, userID, exerciseID, n)
 	if err != nil {
 		return Variation{}, err
 	}
+	if err := tx.Commit(); err != nil {
+		return Variation{}, err
+	}
+	return GetVariation(ctx, db, userID, id)
+}
+
+// createVariationTx is CreateVariation inside a transaction (also used by
+// import and share import).
+func createVariationTx(ctx context.Context, tx *sql.Tx, userID, exerciseID int64, n NewVariation) (int64, error) {
+	ex, err := GetExercise(ctx, tx, userID, exerciseID)
+	if err != nil {
+		return 0, err
+	}
 	if strings.TrimSpace(n.Name) == "" {
-		return Variation{}, errVariationNameRequired
+		return 0, errVariationNameRequired
 	}
 	name, err := cleanName("name", n.Name)
 	if err != nil {
-		return Variation{}, err
+		return 0, err
 	}
 	first := ex.Variations[0]
 	if n.Tracking == "" {
@@ -201,18 +202,18 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 	}
 	tracking, load, err := variationFields(n.Tracking, n.Load)
 	if err != nil {
-		return Variation{}, err
+		return 0, err
 	}
 	notes, err := cleanNotes(n.Notes)
 	if err != nil {
-		return Variation{}, err
+		return 0, err
 	}
 	keep, err := extrasKeep(ctx, tx, userID, exerciseID, nil)
 	if err != nil {
-		return Variation{}, err
+		return 0, err
 	}
 	if err := checkGroups(ctx, tx, userID, "extra_muscle_group_ids", n.ExtraGroupIDs, keep); err != nil {
-		return Variation{}, err
+		return 0, err
 	}
 	for _, v := range ex.Variations {
 		if v.Name != nil {
@@ -220,17 +221,17 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 		}
 		// Only an only variation can be unnamed.
 		if strings.TrimSpace(n.ExistingName) == "" {
-			return Variation{}, errVariationNameRequired
+			return 0, errVariationNameRequired
 		}
 		existing, err := cleanName("existing_variation_name", n.ExistingName)
 		if err != nil {
-			return Variation{}, err
+			return 0, err
 		}
 		if strings.EqualFold(existing, name) {
-			return Variation{}, errVariationExists
+			return 0, errVariationExists
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE variations SET name = ? WHERE id = ? AND user_id = ?`, existing, v.ID, userID); err != nil {
-			return Variation{}, err
+			return 0, err
 		}
 	}
 	res, err := tx.ExecContext(ctx,
@@ -238,19 +239,13 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 		 VALUES (?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM variations WHERE exercise_id = ?), ?, ?, ?)`,
 		userID, exerciseID, name, exerciseID, tracking, load, notes)
 	if isUniqueViolation(err) {
-		return Variation{}, errVariationExists
+		return 0, errVariationExists
 	}
 	if err != nil {
-		return Variation{}, err
+		return 0, err
 	}
 	id, _ := res.LastInsertId()
-	if err := writeExtras(ctx, tx, userID, id, n.ExtraGroupIDs); err != nil {
-		return Variation{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Variation{}, err
-	}
-	return GetVariation(ctx, db, userID, id)
+	return id, writeExtras(ctx, tx, userID, id, n.ExtraGroupIDs)
 }
 
 // RenameVariation renames a variation. Logged sets are never touched.

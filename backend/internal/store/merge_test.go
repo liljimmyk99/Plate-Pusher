@@ -147,14 +147,6 @@ func TestMergeRefusals(t *testing.T) {
 	taken.Name = "Bench"
 	wantRule(t, mergeErr(f, taken), "exercise_exists")
 
-	tracking := in
-	tracking.SourceIDs = []int64{f.curl.ID, f.plank.ExerciseID}
-	wantRule(t, mergeErr(f, tracking), "merge_tracking_mismatch")
-
-	load := in
-	load.SourceIDs = []int64{f.curl.ID, f.dips.ExerciseID}
-	wantRule(t, mergeErr(f, load), "merge_load_mismatch")
-
 	// Another user's exercises are not found.
 	if _, err := MergeExercises(f.ctx, f.h.db, f.other, in); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other user = %v", err)
@@ -162,6 +154,48 @@ func TestMergeRefusals(t *testing.T) {
 	// Nothing changed.
 	if _, err := GetExercise(f.ctx, f.h.db, f.u, f.hammer.ID); err != nil {
 		t.Fatal(err)
+	}
+	if got := snapshotLog(t, f.h); got != f.logged {
+		t.Fatal("logged sets changed")
+	}
+}
+
+// Sources may differ in load (and tracking): those live on the variations.
+// An unnamed source variation and a named one merge; each keeps its load, and
+// the groups the new exercise lacks stay as extras.
+func TestMergeUnnamedAndNamedWithDifferentLoads(t *testing.T) {
+	f := newMergeFixture(t)
+	dips, err := GetExercise(f.ctx, f.h.db, f.u, f.dips.ExerciseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dips.Variations[0].Name != nil || f.hammer.Variations[0].Name != nil {
+		t.Fatal("fixture variations should be unnamed")
+	}
+	// Name Hammer Curl's only variation so one source is named.
+	if _, err := CreateVariation(f.ctx, f.h.db, f.u, f.hammer.ID, NewVariation{Name: "Rope", ExistingName: "Dumbbell", Load: LoadWeighted}); err != nil {
+		t.Fatal(err)
+	}
+	f.hammer, _ = GetExercise(f.ctx, f.h.db, f.u, f.hammer.ID)
+	e, err := MergeExercises(f.ctx, f.h.db, f.u, MergeInput{
+		Name: "Push or pull", GroupIDs: []int64{f.g["Arms"]}, SourceIDs: []int64{f.dips.ExerciseID, f.hammer.ID},
+		Variations: []MergeVariation{
+			{VariationID: dips.Variations[0].ID, Name: "Dips"},
+			{VariationID: f.hammer.Variations[0].ID, Name: "Hammer Curl · Dumbbell"},
+			{VariationID: f.hammer.Variations[1].ID, Name: "Hammer Curl · Rope"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dv := e.Variations[0]
+	if *dv.Name != "Dips" || dv.Load != LoadBodyweight || !slices.Equal(dv.ExtraGroupIDs, []int64{f.g["Chest"]}) {
+		t.Fatalf("dips variation = %+v", dv)
+	}
+	for _, hv := range e.Variations[1:] {
+		if hv.Load != LoadWeighted || !slices.Equal(hv.ExtraGroupIDs, []int64{f.g["Back"]}) {
+			t.Fatalf("hammer variation = %+v", hv)
+		}
 	}
 	if got := snapshotLog(t, f.h); got != f.logged {
 		t.Fatal("logged sets changed")
@@ -223,7 +257,7 @@ func TestVariationNotesAndGroups(t *testing.T) {
 	for _, e := range doc.Exercises {
 		for _, bv := range e.Variations {
 			own := bv.ID == f.inc
-			if own != (bv.PrimaryGroupID != nil) || (own && (*bv.PrimaryGroupID != g["Shoulders"] || *bv.Notes != "Lean back" || len(bv.SecondaryGroupIDs) != 1)) {
+			if own != (len(bv.ExtraGroupIDs) > 0) || (own && (!slices.Contains(bv.ExtraGroupIDs, g["Shoulders"]) || *bv.Notes != "Lean back" || len(bv.ExtraGroupIDs) != 2)) {
 				t.Fatalf("backup variation = %+v", bv)
 			}
 		}

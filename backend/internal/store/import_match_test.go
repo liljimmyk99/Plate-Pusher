@@ -16,7 +16,7 @@ func TestMatchNames(t *testing.T) {
 	mustExercise(t, h, other, NewExercise{Name: "Leg Extension", GroupIDs: []int64{groupIDs(t, h, other)["Legs"]}})
 
 	tx, _ := h.db.BeginTx(ctx, nil)
-	if made, err := addAliasTx(ctx, tx, u, bench.ID, "Flat Bar Press"); err != nil || !made {
+	if made, err := addAliasTx(ctx, tx, u, bench.ID, nil, "Flat Bar Press"); err != nil || !made {
 		t.Fatalf("alias: %v %v", made, err)
 	}
 	tx.Commit()
@@ -58,7 +58,7 @@ func TestAliasMakesLaterImportsMatchAutomatically(t *testing.T) {
 		t.Fatalf("first = %+v", first[0])
 	}
 	tx, _ := h.db.BeginTx(ctx, nil)
-	if _, err := addAliasTx(ctx, tx, u, row.ID, "Bent Over Rows"); err != nil {
+	if _, err := addAliasTx(ctx, tx, u, row.ID, nil, "Bent Over Rows"); err != nil {
 		t.Fatal(err)
 	}
 	tx.Commit()
@@ -77,25 +77,25 @@ func TestAddAliasRules(t *testing.T) {
 	b := mustExercise(t, h, u, NewExercise{Name: "Leg Press", GroupIDs: []int64{g["Legs"]}})
 	tx, _ := h.db.BeginTx(ctx, nil)
 	defer tx.Rollback()
-	if made, err := addAliasTx(ctx, tx, u, a.ID, "squat"); err != nil || made {
+	if made, err := addAliasTx(ctx, tx, u, a.ID, nil, "squat"); err != nil || made {
 		t.Fatalf("own name: %v %v", made, err)
 	}
-	if _, err := addAliasTx(ctx, tx, u, a.ID, "Leg Press"); err == nil {
+	if _, err := addAliasTx(ctx, tx, u, a.ID, nil, "Leg Press"); err == nil {
 		t.Fatal("another exercise's name accepted")
 	}
-	if made, err := addAliasTx(ctx, tx, u, b.ID, "Sled"); err != nil || !made {
+	if made, err := addAliasTx(ctx, tx, u, b.ID, nil, "Sled"); err != nil || !made {
 		t.Fatal(err)
 	}
-	if made, err := addAliasTx(ctx, tx, u, b.ID, "sled"); err != nil || made {
+	if made, err := addAliasTx(ctx, tx, u, b.ID, nil, "sled"); err != nil || made {
 		t.Fatalf("repeat: %v %v", made, err)
 	}
-	if _, err := addAliasTx(ctx, tx, u, a.ID, "Sled"); err == nil {
+	if _, err := addAliasTx(ctx, tx, u, a.ID, nil, "Sled"); err == nil {
 		t.Fatal("another exercise's alias accepted")
 	}
-	if _, err := addAliasTx(ctx, tx, u, 9999, "Nope"); err == nil {
+	if _, err := addAliasTx(ctx, tx, u, 9999, nil, "Nope"); err == nil {
 		t.Fatal("unknown exercise accepted")
 	}
-	if _, err := addAliasTx(ctx, tx, u, a.ID, "  "); err == nil {
+	if _, err := addAliasTx(ctx, tx, u, a.ID, nil, "  "); err == nil {
 		t.Fatal("blank accepted")
 	}
 }

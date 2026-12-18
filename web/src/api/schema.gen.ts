@@ -3204,6 +3204,11 @@ export interface components {
              *     matched, else the exercise's first variation.
              */
             variation_name?: string;
+            /**
+             * @description Names the exercise's unnamed only variation when `variation_name` (or a share's named variation) creates a
+             *     second one, as when adding a variation (`400 variation_name_required` without it).
+             */
+            existing_variation_name?: string;
         };
         ImportCommit: {
             date?: components["schemas"]["Date"];

@@ -120,7 +120,7 @@ func TestExportBackupJSON(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
 		t.Fatalf("%v\n%s", err, rec.Body)
 	}
-	if doc.Version != 1 || len(doc.Exercises) != 2 || len(doc.Workouts) != 2 || doc.Workouts[1].Entries[0].Sets[2].Segments[0].Weight != 6500 {
+	if doc.Version != 2 || len(doc.Exercises) != 2 || len(doc.Workouts) != 2 || doc.Workouts[1].Entries[0].Sets[2].Segments[0].Weight != 6500 {
 		t.Fatalf("doc = %+v", doc)
 	}
 	// Status records the backup, not the CSV; another user's backup is empty of this data.
