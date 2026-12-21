@@ -19,6 +19,7 @@ import { LoadingSection } from "@/components/LoadingSection";
 import { SectionCard } from "@/components/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { parsePounds } from "@/lib/weight";
@@ -69,7 +70,10 @@ function ShareLoader({ share }: { share: ShareFile }) {
   return <ShareForm share={share} review={preview.data} />;
 }
 
-const KIND_LABEL = { routine: "Shared routine", exercise: "Shared exercise", workout: "Shared workout" } as const;
+const KIND_LABEL = { routine: "Shared routine", exercise: "Shared exercise", workout: "Shared workout", library: "Shared exercises" } as const;
+
+/** "exercise|variation" (lower case, "" when unnamed): how a file variation is skipped. */
+const skipKey = (ex: string, vn: string | null) => `${ex.toLowerCase()}|${(vn ?? "").toLowerCase()}`;
 
 /** The exercise a name resolves to, once answered: its variations are what the file's variations map onto. */
 function resolved(n: ImportName, c: Choice | undefined, all: { id: string; name: string; variations: NonNullable<ImportName["exercise"]>["variations"] }[]) {
@@ -91,22 +95,37 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const [name, setName] = useState<string | null>(null);
   const [routineGroup, setRoutineGroup] = useState<string | null>(null);
   const [saveWorkout, setSaveWorkout] = useState(false);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
 
   const isWorkout = share.kind === "workout";
   const withRoutine = share.kind === "routine" || (isWorkout && saveWorkout);
   const routineName = (name ?? review.routine_name).trim();
   const set = (n: string, c: Choice) => setChoices((all) => ({ ...all, [n]: c }));
 
-  const pending = pendingNames(review.names, choices);
-  const similar = review.names.filter((n) => n.kind === "similar");
-  const created = review.names.filter((n) => n.kind === "new");
-  const matched = review.names.filter((n) => n.kind === "exact" || n.kind === "alias");
+  // Skipped variations, and exercises left with none, drop out of every question below.
+  const canSkip = share.kind === "exercise" || share.kind === "library";
+  const keptVariations = (ex: ShareFile["exercises"][number]) => ex.variations.filter((vn) => !skipped.has(skipKey(ex.name, shareVariationName(share, ex, vn))));
+  const keptExercises = new Set(share.exercises.filter((ex) => keptVariations(ex).length > 0).map((ex) => ex.name.toLowerCase()));
+  const keptGroups = new Set(
+    share.exercises.flatMap((ex) => {
+      const vs = keptVariations(ex);
+      return vs.length === 0 ? [] : [...(ex.muscle_groups ?? []), ...vs.flatMap((vn) => vn.extra_groups ?? [])].map((g) => g.toLowerCase());
+    }),
+  );
+  const names = review.names.filter((n) => keptExercises.has(n.name.toLowerCase()));
+  const variants = review.variants.filter((v) => !skipped.has(skipKey(v.exercise, v.variation ?? null)));
 
-  const unmatched = review.groups.filter((g) => !g.match);
+  const pending = pendingNames(names, choices);
+  const similar = names.filter((n) => n.kind === "similar");
+  const created = names.filter((n) => n.kind === "new");
+  const matched = names.filter((n) => n.kind === "exact" || n.kind === "alias");
+
+  // A version 1 file names its groups elsewhere; it's never filtered.
+  const unmatched = review.groups.filter((g) => !g.match && (share.version === 1 || keptGroups.has(g.name.toLowerCase())));
   const groupsPending = unmatched.filter((g) => !answers[g.name]);
 
   const needTargets = !share.includes_weights;
-  const targetRows = review.variants.filter((v) => {
+  const targetRows = variants.filter((v) => {
     if (!needTargets || v.status !== "new") return false;
     return shareVariant(share, v.ref)?.tracking === "weight_reps";
   });
@@ -119,7 +138,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const targetsPending = targetRows.filter((v) => !targetsFor(v.ref, stepCount(v.ref)));
 
   const allExercises = useMemo(() => review.names.flatMap((n) => (n.exercise ? [n.exercise] : n.similar)), [review.names]);
-  const naming = namingNeeded(share, review.names, choices, allExercises, varMap);
+  const naming = namingNeeded(share, names, choices, allExercises, varMap, skipped);
   const namesPending = naming.filter((x) => !existingNames[x.ex]?.trim());
 
   const reason = isWorkout && !saveWorkout
@@ -136,18 +155,20 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
             ? "Name the routine."
             : "";
 
-  const used = review.names.filter((n) => {
+  const used = names.filter((n) => {
     const c = choices[n.name];
     return n.kind === "exact" || n.kind === "alias" || (n.kind === "similar" && c?.action === "same") || (n.kind === "new" && c?.action === "same");
   }).length;
-  const newVariants = review.variants.filter((v) => v.status === "new").length;
-  const summary = `Creates ${withRoutine ? "1 routine, " : ""}${review.names.length - used} exercise${review.names.length - used === 1 ? "" : "s"} and ${newVariants} variant${newVariants === 1 ? "" : "s"}; uses ${used} of your exercises`;
+  const newVariants = variants.filter((v) => v.status === "new").length;
+  const summary = `Creates ${withRoutine ? "1 routine, " : ""}${names.length - used} exercise${names.length - used === 1 ? "" : "s"} and ${newVariants} variant${newVariants === 1 ? "" : "s"}; uses ${used} of your exercises`;
 
   function submit() {
     const body: ShareImportRequest = {
       share,
-      resolutions: withExistingNames(buildResolutions(review.names, choices), naming, existingNames),
-      variation_map: Object.entries(varMap).map(([k, id]) => {
+      resolutions: withExistingNames(buildResolutions(names, choices), naming, existingNames),
+      variation_map: Object.entries(varMap)
+        .filter(([k]) => !skipped.has(k.toLowerCase()))
+        .map(([k, id]) => {
         const [exercise, variation] = k.split("|");
         return { exercise, variation: variation || null, variation_id: id };
       }),
@@ -161,6 +182,14 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
         return isDrop ? { ref: v.ref, step_weights: ws } : { ref: v.ref, target_weight: ws[0] };
       }),
     };
+    if (skipped.size > 0) {
+      body.skip_variations = share.exercises.flatMap((ex) =>
+        ex.variations.flatMap((vn) => {
+          const variation = shareVariationName(share, ex, vn);
+          return skipped.has(skipKey(ex.name, variation)) ? [{ exercise: ex.name, variation }] : [];
+        }),
+      );
+    }
     if (withRoutine) {
       body.routine_name = routineName;
       if (routineGroup) body.routine_group_id = routineGroup;
@@ -169,7 +198,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
     importShare.mutate(body, {
       onSuccess: (r) => {
         toast("Imported a copy.");
-        navigate(r.routine_id ? `/routines/${r.routine_id}` : r.exercise_id ? `/exercises/${r.exercise_id}` : "/import");
+        navigate(r.routine_id ? `/routines/${r.routine_id}` : r.exercise_id ? `/exercises/${r.exercise_id}` : share.kind === "library" ? "/exercises" : "/import");
       },
     });
   }
@@ -215,6 +244,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
 
       {(!isWorkout || saveWorkout) && (
         <>
+          {canSkip && <ChooseVariations share={share} skipped={skipped} onChange={setSkipped} />}
           {similar.length > 0 && (
             <SectionCard title="Similar names · same exercise?" description={`${similar.filter((n) => pending.includes(n)).length} still to decide.`}>
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -253,9 +283,10 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
 
           <VariationMapping
             share={share}
-            names={review.names}
+            names={names}
             choices={choices}
             all={allExercises}
+            skipped={skipped}
             value={varMap}
             onChange={setVarMap}
             naming={naming}
@@ -294,10 +325,10 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
             </SectionCard>
           )}
 
-          {review.variants.some((v) => v.status === "existing") && (
+          {variants.some((v) => v.status === "existing") && (
             <SectionCard title="Variants you already have">
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                {review.variants
+                {variants
                   .filter((v) => v.status === "existing")
                   .map((v) => (
                     <li key={v.ref} className="text-sm">
@@ -382,15 +413,15 @@ type Target = NonNullable<ReturnType<typeof resolved>>;
 type MapRow = { key: string; ex: string; vn: string | null; own: Target["variations"]; target: Target };
 
 /** Each file variation of an exercise that resolves to one of yours, keyed "exercise|variation" ("" when unnamed). */
-function mapRows(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2]): MapRow[] {
+function mapRows(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2], skipped: Set<string>): MapRow[] {
   return share.exercises.flatMap((ex) => {
     const n = names.find((x) => x.name === ex.name);
     const target = n ? resolved(n, choices[n.name], all) : null;
     if (!target) return [];
     const own = target.variations.filter((v) => !v.archived);
-    return ex.variations.map((vn) => {
+    return ex.variations.flatMap((vn) => {
       const name = shareVariationName(share, ex, vn);
-      return { key: `${ex.name}|${name ?? ""}`, ex: ex.name, vn: name, own, target };
+      return skipped.has(skipKey(ex.name, name)) ? [] : [{ key: `${ex.name}|${name ?? ""}`, ex: ex.name, vn: name, own, target }];
     });
   });
 }
@@ -403,9 +434,9 @@ const sameAs = (r: MapRow): MapRow["own"][number] | undefined =>
  * Exercises of yours whose only variation is unnamed, where the share creates
  * a second (named) one: that one has to be named too.
  */
-function namingNeeded(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2], map: Record<string, string>) {
+function namingNeeded(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2], map: Record<string, string>, skipped: Set<string>) {
   const out: { ex: string; target: string }[] = [];
-  for (const r of mapRows(share, names, choices, all)) {
+  for (const r of mapRows(share, names, choices, all, skipped)) {
     const creates = r.vn !== null && !map[r.key] && !sameAs(r);
     if (creates && r.target.variations.some((v) => v.name === null) && !out.some((x) => x.ex === r.ex)) out.push({ ex: r.ex, target: r.target.name });
   }
@@ -431,6 +462,7 @@ function VariationMapping({
   names,
   choices,
   all,
+  skipped,
   value,
   onChange,
   naming,
@@ -441,13 +473,14 @@ function VariationMapping({
   names: ImportName[];
   choices: Choices;
   all: Parameters<typeof resolved>[2];
+  skipped: Set<string>;
   value: Record<string, string>;
   onChange: (v: Record<string, string>) => void;
   naming: { ex: string; target: string }[];
   existingNames: Record<string, string>;
   onExistingName: (exercise: string, name: string) => void;
 }) {
-  const rows = mapRows(share, names, choices, all);
+  const rows = mapRows(share, names, choices, all, skipped);
   if (rows.length === 0) return null;
   const text = (v: Target["variations"][number]) => v.shown_variation_name ?? v.display_name;
   return (
@@ -491,6 +524,76 @@ function VariationMapping({
                   value={existingNames[r.ex] ?? ""}
                   onChange={(e) => onExistingName(r.ex, e.target.value)}
                 />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </SectionCard>
+  );
+}
+
+/**
+ * Which exercises and variations to import (exercise and library shares).
+ * Everything starts checked; an exercise with every variation unchecked is left out.
+ */
+function ChooseVariations({ share, skipped, onChange }: { share: ShareFile; skipped: Set<string>; onChange: (s: Set<string>) => void }) {
+  const keysOf = (ex: ShareFile["exercises"][number]) => ex.variations.map((vn) => skipKey(ex.name, shareVariationName(share, ex, vn)));
+  const all = share.exercises.flatMap(keysOf);
+  const toggle = (keys: string[], on: boolean) => {
+    const next = new Set(skipped);
+    for (const k of keys) {
+      if (on) next.delete(k);
+      else next.add(k);
+    }
+    onChange(next);
+  };
+  const kept = all.length - skipped.size;
+  return (
+    <SectionCard
+      title="Choose what to import"
+      description={`${kept} of ${all.length} variation${all.length === 1 ? "" : "s"} selected. Uncheck what you don't want; an exercise with nothing checked is left out.`}
+      action={
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" onClick={() => onChange(new Set())} disabled={skipped.size === 0}>
+            Select all
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => onChange(new Set(all))} disabled={kept === 0}>
+            Select none
+          </Button>
+        </div>
+      }
+    >
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {share.exercises.map((ex) => {
+          const keys = keysOf(ex);
+          const on = keys.filter((k) => !skipped.has(k)).length;
+          const named = ex.variations.length > 1 || shareVariationName(share, ex, ex.variations[0]!) !== null;
+          return (
+            <li key={ex.name} className="rounded-lg border bg-background px-3 py-2">
+              <label className="flex min-h-11 items-center gap-3 font-medium">
+                <Checkbox
+                  aria-label={`Import ${ex.name}`}
+                  checked={on === keys.length ? true : on === 0 ? false : "indeterminate"}
+                  onCheckedChange={(v) => toggle(keys, v === true)}
+                />
+                {ex.name}
+              </label>
+              {named && (
+                <ul className="m-0 flex list-none flex-col p-0 pl-8">
+                  {ex.variations.map((vn, i) => {
+                    const label = shareVariationName(share, ex, vn) ?? ex.name;
+                    return (
+                      <li key={keys[i]}>
+                        <label className="flex min-h-11 items-center gap-3">
+                          <Checkbox aria-label={`Import ${ex.name} · ${label}`} checked={!skipped.has(keys[i]!)} onCheckedChange={(v) => toggle([keys[i]!], v === true)} />
+                          {label}
+                          <span className="text-meta text-muted-foreground">{`${vn.variants.length} variant${vn.variants.length === 1 ? "" : "s"}`}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </li>
           );

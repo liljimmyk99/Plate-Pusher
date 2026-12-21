@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Plate Pusher API
-  version: 2.1.0
+  version: 2.2.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -2599,6 +2599,27 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/shares/library:
+    parameters:
+      - $ref: '#/components/parameters/ShareWeights'
+    get:
+      tags: [shares]
+      operationId: getLibraryShare
+      summary: Build a share file of every exercise
+      description: |
+        Read-only. Every exercise that isn't archived, each with its non-archived variations (how-to notes, load, extra muscle groups)
+        and isolated variants with their current targets. Superset variants and aliases are left out. A library over 1000 exercises or
+        5000 variants is refused (`400 invalid_share`), since it couldn't be imported.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareFile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/shares/preview:
     post:
       tags: [shares]
@@ -2608,7 +2629,7 @@ paths:
         Stateless and read-only: matches the file's exercise names against the caller's exercises and aliases (the same matching as
         file imports), maps muscle groups and variations, and reports which variants the caller already has. Nothing is stored.
         Every field is checked (`400 invalid_share` with a field path in `details`): the 1 MB body cap, at most 200 exercises and
-        500 variants, every `ref` resolving, at least two drop steps, the drop style only on `weight_reps` exercises, no negative weights.
+        500 variants (1000 and 5000 for a `library` share), every `ref` resolving, at least two drop steps, the drop style only on `weight_reps` exercises, no negative weights.
         Share contents are never logged.
       requestBody:
         required: true
@@ -2635,7 +2656,9 @@ paths:
         Creates everything in one transaction and records it as an import with format `share`, so it can be undone from Settings → Data.
         Needs an answer for every `similar` or `new` name (`409 import_decisions_pending`, names in `details`, `field` `resolutions`),
         every unmatched muscle group (`409 share_groups_pending`) and a target load for each new variant when the file has no weights
-        (`409 share_targets_pending`). A variant the caller already has keeps their own target. A `workout` share is never written
+        (`409 share_targets_pending`). A variant the caller already has keeps their own target. `skip_variations` (exercise and
+        `library` shares only) leaves variations out; an exercise with every variation skipped is left out entirely and needs no
+        answers. A `workout` share is never written
         to the history: without `save_as_routine` it is rejected (`400 invalid_request`); with it the routine is created from the logged
         working weights.
       requestBody:
@@ -4964,12 +4987,12 @@ components:
           items: { $ref: '#/components/schemas/ShareEntry' }
     ShareKind:
       type: string
-      enum: [routine, exercise, workout]
+      enum: [routine, exercise, workout, library]
     ShareFile:
       type: object
       description: |
         A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-        `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+        `workout` is set (neither for `exercise` or `library`; `library` holds every exercise and no supersets). Servers write `version: 2` (tracking, load and notes per variation) and
         still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
         except on timed variants) is null.
       required: [format, version, kind, shared_at, includes_weights, exercises, supersets, routine, workout]
@@ -4981,7 +5004,7 @@ components:
         includes_weights: { type: boolean }
         exercises:
           type: array
-          maxItems: 200
+          maxItems: 1000
           items: { $ref: '#/components/schemas/ShareExercise' }
         supersets:
           type: array
@@ -5062,6 +5085,13 @@ components:
         exercise: { type: string }
         variation: { type: [string, 'null'], description: 'Null for an unnamed only variation.' }
         variation_id: { $ref: '#/components/schemas/Id' }
+    ShareVariationRef:
+      type: object
+      description: A file variation, by its exercise's name and its own name.
+      required: [exercise, variation]
+      properties:
+        exercise: { type: string }
+        variation: { type: [string, 'null'], description: 'Null for an unnamed only variation.' }
     ShareGroupAnswer:
       type: object
       required: [name]
@@ -5091,6 +5121,9 @@ components:
         variation_map:
           type: array
           items: { $ref: '#/components/schemas/ShareVariationMap' }
+        skip_variations:
+          type: array
+          items: { $ref: '#/components/schemas/ShareVariationRef' }
         groups:
           type: array
           items: { $ref: '#/components/schemas/ShareGroupAnswer' }

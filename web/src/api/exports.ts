@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { useApi } from "./context";
 import { saveBlob } from "./imports";
+import { shareFileName } from "@/lib/share";
 
 export const exportStatusKey = ["exports", "status"] as const;
 
@@ -43,5 +44,16 @@ export function useExportBackupJson() {
       saveBlob(blob as Blob, "plate-pusher-backup.json");
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: exportStatusKey }),
+  });
+}
+
+/** Downloads every exercise as a share file, which imports on the Import tab. */
+export function useExportLibraryShare() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async () => {
+      const share = await unwrap(api.GET("/v1/shares/library", { params: { query: { weights: true } } }));
+      saveBlob(new Blob([JSON.stringify(share, null, 2)], { type: "application/json" }), shareFileName(share));
+    },
   });
 }

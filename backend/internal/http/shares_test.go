@@ -446,6 +446,7 @@ func TestShareValidation(t *testing.T) {
 			exOf(m, "Bench Press")["variations"].([]any)[1].(map[string]any)["name"] = nil
 		}, "exercises[0].variations[1].name"},
 		{"bad kind", func(m map[string]any) { m["kind"] = "team" }, "kind"},
+		{"library with supersets", func(m map[string]any) { m["kind"] = "library"; m["routine"] = nil }, "supersets"},
 		{"no exercises", func(m map[string]any) { m["exercises"] = []any{} }, "exercises"},
 		{"negative weight", func(m map[string]any) { variantOf(m, "straight")["target_weight"] = -5 }, "target_weight"},
 		{"one drop step", func(m map[string]any) {
@@ -612,4 +613,94 @@ func TestShareVersion1Imports(t *testing.T) {
 	if len(pv.Exercises) != 0 || len(pv.Variations) != 0 || len(pv.Variants) != 0 {
 		t.Fatalf("round trip made new rows: %+v", pv)
 	}
+}
+
+func TestLibraryShareRoundTrip(t *testing.T) {
+	a := newTestAPI(t)
+	shareFixture(t, a)
+	old := newExercise(t, a, tokMember, "Old Lift", nil)
+	a.jsonCall("POST", "/v1/exercises/"+old.Id+"/archive", tokMember, nil, 200, nil)
+	newExercise(t, a, tokAdmin, "Admin Only", nil) // another user's library never leaks
+
+	share := shareBody(t, a, tokMember, "/v1/shares/library")
+	if share["kind"] != "library" || share["includes_weights"] != true || len(share["supersets"].([]any)) != 0 {
+		t.Fatalf("share = %v", share)
+	}
+	var names []string
+	for _, e := range share["exercises"].([]any) {
+		names = append(names, e.(map[string]any)["name"].(string))
+	}
+	if got := strings.Join(names, ","); got != "Bench Press,Curl,Dip,Plank,Pull-up,Pushdown" {
+		t.Fatalf("exercises = %s", got)
+	}
+
+	var rv api.ShareReview
+	a.jsonCall("POST", "/v1/shares/preview", tokAdmin, share, 200, &rv)
+	if rv.Kind != "library" || rv.Name != "All exercises" || rv.Counts.Exercises != 6 {
+		t.Fatalf("review = %+v", rv)
+	}
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": newAnswers(t, a, tokAdmin, share)}, 201, &res)
+	if res.RoutineId != nil || res.ExerciseId != nil {
+		t.Fatalf("result = %+v", res)
+	}
+	// The recipient's library, shared back out, equals the sender's
+	// (Admin Only is theirs and sorts first).
+	back := shareBody(t, a, tokAdmin, "/v1/shares/library")
+	back["exercises"] = back["exercises"].([]any)[1:]
+	delete(share, "shared_at")
+	delete(back, "shared_at")
+	sj, _ := json.Marshal(share)
+	bj, _ := json.Marshal(back)
+	if string(sj) != string(bj) {
+		t.Fatalf("libraries differ\nsent %s\ngot  %s", sj, bj)
+	}
+}
+
+func TestShareSkipVariations(t *testing.T) {
+	a := newTestAPI(t)
+	rid := shareFixture(t, a)
+	share := shareBody(t, a, tokMember, "/v1/shares/library")
+	// The recipient has Bench Press 3 x 10 on its unnamed only variation.
+	bench := newExercise(t, a, tokAdmin, "Bench Press", nil)
+	var mine api.Variant
+	a.jsonCall("POST", "/v1/variants", tokAdmin, map[string]any{"variation_id": bench.Variations[0].Id, "style": "straight", "sets": 3, "reps": 10, "target_weight": 15500}, 201, &mine)
+
+	skip := []any{
+		map[string]any{"exercise": "bench press", "variation": "Standard"}, // only Incline joins their Bench Press
+		map[string]any{"exercise": "Plank", "variation": nil},              // the whole exercise
+	}
+	answers := []any{map[string]any{"name": "Bench Press", "action": "same", "existing_variation_name": "Flat"}}
+	for _, n := range []string{"Curl", "Dip", "Pull-up", "Pushdown"} {
+		answers = append(answers, map[string]any{"name": n, "action": "new"})
+	}
+	var res api.ShareImportResult
+	a.jsonCall("POST", "/v1/shares/import", tokAdmin, map[string]any{"share": share, "resolutions": answers, "skip_variations": skip}, 201, &res)
+
+	var be api.Exercise
+	a.jsonCall("GET", "/v1/exercises/"+bench.Id, tokAdmin, nil, 200, &be)
+	if len(be.Variations) != 2 || be.Variations[0].Name.MustGet() != "Flat" || be.Variations[1].Name.MustGet() != "Incline" {
+		t.Fatalf("bench = %+v", be.Variations)
+	}
+	var v api.Variant
+	a.jsonCall("GET", "/v1/variants/"+mine.Id, tokAdmin, nil, 200, &v)
+	if v.TargetWeight.MustGet() != 15500 {
+		t.Fatalf("recipient target = %v", v.TargetWeight)
+	}
+	var list api.ExerciseList
+	a.jsonCall("GET", "/v1/exercises", tokAdmin, nil, 200, &list)
+	for _, e := range list.Items {
+		if e.Name == "Plank" {
+			t.Fatal("skipped Plank was imported")
+		}
+	}
+	if len(list.Items) != 5 {
+		t.Fatalf("exercises = %d", len(list.Items))
+	}
+
+	// Skipping is only for exercise and library shares, and only what's in the file.
+	routine := shareBody(t, a, tokMember, "/v1/routines/"+rid+"/share")
+	wantError(t, a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": routine, "skip_variations": skip})), 400, "invalid_request")
+	wantError(t, a.call("POST", "/v1/shares/import", tokAdmin, jsonOf(t, map[string]any{"share": share,
+		"skip_variations": []any{map[string]any{"exercise": "Plank", "variation": "Nope"}}})), 400, "invalid_request")
 }

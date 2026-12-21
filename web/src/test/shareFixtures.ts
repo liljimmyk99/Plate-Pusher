@@ -95,3 +95,18 @@ export function routineShareV2(): ShareFile {
     })),
   };
 }
+
+/** A library share: Bench Press with two variations, Cable Fly with its only, unnamed one. */
+export function libraryShare(): ShareFile {
+  const r = routineShareV2();
+  const [bench, fly] = r.exercises;
+  return {
+    ...r,
+    kind: "library",
+    routine: null,
+    exercises: [
+      { ...bench, variations: [{ ...bench.variations[0], name: "Flat" }, { ...bench.variations[0], name: "Incline bench", variants: [v("v3", { reps: 12 })] }] },
+      fly,
+    ],
+  };
+}

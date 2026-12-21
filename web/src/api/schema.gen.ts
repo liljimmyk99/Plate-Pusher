@@ -2131,6 +2131,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shares/library": {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Build a share file of every exercise
+         * @description Read-only. Every exercise that isn't archived, each with its non-archived variations (how-to notes, load, extra muscle groups)
+         *     and isolated variants with their current targets. Superset variants and aliases are left out. A library over 1000 exercises or
+         *     5000 variants is refused (`400 invalid_share`), since it couldn't be imported.
+         */
+        get: operations["getLibraryShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shares/preview": {
         parameters: {
             query?: never;
@@ -2145,7 +2170,7 @@ export interface paths {
          * @description Stateless and read-only: matches the file's exercise names against the caller's exercises and aliases (the same matching as
          *     file imports), maps muscle groups and variations, and reports which variants the caller already has. Nothing is stored.
          *     Every field is checked (`400 invalid_share` with a field path in `details`): the 1 MB body cap, at most 200 exercises and
-         *     500 variants, every `ref` resolving, at least two drop steps, the drop style only on `weight_reps` exercises, no negative weights.
+         *     500 variants (1000 and 5000 for a `library` share), every `ref` resolving, at least two drop steps, the drop style only on `weight_reps` exercises, no negative weights.
          *     Share contents are never logged.
          */
         post: operations["previewShare"];
@@ -2169,7 +2194,9 @@ export interface paths {
          * @description Creates everything in one transaction and records it as an import with format `share`, so it can be undone from Settings → Data.
          *     Needs an answer for every `similar` or `new` name (`409 import_decisions_pending`, names in `details`, `field` `resolutions`),
          *     every unmatched muscle group (`409 share_groups_pending`) and a target load for each new variant when the file has no weights
-         *     (`409 share_targets_pending`). A variant the caller already has keeps their own target. A `workout` share is never written
+         *     (`409 share_targets_pending`). A variant the caller already has keeps their own target. `skip_variations` (exercise and
+         *     `library` shares only) leaves variations out; an exercise with every variation skipped is left out entirely and needs no
+         *     answers. A `workout` share is never written
          *     to the history: without `save_as_routine` it is rejected (`400 invalid_request`); with it the routine is created from the logged
          *     working weights.
          */
@@ -3614,10 +3641,10 @@ export interface components {
             entries: components["schemas"]["ShareEntry"][];
         };
         /** @enum {string} */
-        ShareKind: "routine" | "exercise" | "workout";
+        ShareKind: "routine" | "exercise" | "workout" | "library";
         /**
          * @description A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-         *     `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+         *     `workout` is set (neither for `exercise` or `library`; `library` holds every exercise and no supersets). Servers write `version: 2` (tracking, load and notes per variation) and
          *     still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
          *     except on timed variants) is null.
          */
@@ -3688,6 +3715,12 @@ export interface components {
             variation: string | null;
             variation_id: components["schemas"]["Id"];
         };
+        /** @description A file variation, by its exercise's name and its own name. */
+        ShareVariationRef: {
+            exercise: string;
+            /** @description Null for an unnamed only variation. */
+            variation: string | null;
+        };
         ShareGroupAnswer: {
             name: string;
             muscle_group_id?: components["schemas"]["Id"];
@@ -3705,6 +3738,7 @@ export interface components {
             share: components["schemas"]["ShareFile"];
             resolutions?: components["schemas"]["ImportResolution"][];
             variation_map?: components["schemas"]["ShareVariationMap"][];
+            skip_variations?: components["schemas"]["ShareVariationRef"][];
             groups?: components["schemas"]["ShareGroupAnswer"][];
             targets?: components["schemas"]["ShareTarget"][];
             routine_name?: string;
@@ -6949,6 +6983,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getLibraryShare: {
+        parameters: {
+            query?: {
+                /** @description false leaves every weight out of the share. */
+                weights?: components["parameters"]["ShareWeights"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareFile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     previewShare: {

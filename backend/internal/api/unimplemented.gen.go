@@ -312,6 +312,10 @@ func (Unimplemented) ImportShare(context.Context, ImportShareRequestObject) (Imp
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) GetLibraryShare(context.Context, GetLibraryShareRequestObject) (GetLibraryShareResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) PreviewShare(context.Context, PreviewShareRequestObject) (PreviewShareResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -657,6 +657,7 @@ func (e ShareFileVersion) Valid() bool {
 // Defines values for ShareKind.
 const (
 	ShareKindExercise ShareKind = "exercise"
+	ShareKindLibrary  ShareKind = "library"
 	ShareKindRoutine  ShareKind = "routine"
 	ShareKindWorkout  ShareKind = "workout"
 )
@@ -665,6 +666,8 @@ const (
 func (e ShareKind) Valid() bool {
 	switch e {
 	case ShareKindExercise:
+		return true
+	case ShareKindLibrary:
 		return true
 	case ShareKindRoutine:
 		return true
@@ -2522,7 +2525,7 @@ type ShareExercise struct {
 }
 
 // ShareFile A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-// `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+// `workout` is set (neither for `exercise` or `library`; `library` holds every exercise and no supersets). Servers write `version: 2` (tracking, load and notes per variation) and
 // still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
 // except on timed variants) is null.
 type ShareFile struct {
@@ -2587,12 +2590,13 @@ type ShareImportRequest struct {
 	SaveAsRoutine *bool `json:"save_as_routine,omitempty"`
 
 	// Share A portable share: names instead of ids, no history, no aliases, no archived rows. `kind` says which of `routine` and
-	// `workout` is set (neither for `exercise`). Servers write `version: 2` (tracking, load and notes per variation) and
+	// `workout` is set (neither for `exercise` or `library`; `library` holds every exercise and no supersets). Servers write `version: 2` (tracking, load and notes per variation) and
 	// still read `version: 1` (those fields on the exercise). When `includes_weights` is false every weight (and every target duration
 	// except on timed variants) is null.
-	Share        ShareFile            `json:"share"`
-	Targets      *[]ShareTarget       `json:"targets,omitempty"`
-	VariationMap *[]ShareVariationMap `json:"variation_map,omitempty"`
+	Share          ShareFile            `json:"share"`
+	SkipVariations *[]ShareVariationRef `json:"skip_variations,omitempty"`
+	Targets        *[]ShareTarget       `json:"targets,omitempty"`
+	VariationMap   *[]ShareVariationMap `json:"variation_map,omitempty"`
 }
 
 // ShareImportResult defines model for ShareImportResult.
@@ -2777,6 +2781,14 @@ type ShareVariationMap struct {
 	//
 	// Examples: 42
 	VariationId Id `json:"variation_id"`
+}
+
+// ShareVariationRef A file variation, by its exercise's name and its own name.
+type ShareVariationRef struct {
+	Exercise string `json:"exercise"`
+
+	// Variation Null for an unnamed only variation.
+	Variation nullable.Nullable[string] `json:"variation"`
 }
 
 // ShareWeight Hundredths of a pound; null when the sender left weights out.
@@ -3539,6 +3551,12 @@ type SearchParams struct {
 	WorkoutsOffset *int   `form:"workouts_offset,omitempty" json:"workouts_offset,omitempty"`
 }
 
+// GetLibraryShareParams defines parameters for GetLibraryShare.
+type GetLibraryShareParams struct {
+	// Weights false leaves every weight out of the share.
+	Weights *ShareWeights `form:"weights,omitempty" json:"weights,omitempty"`
+}
+
 // ListSupersetsParams defines parameters for ListSupersets.
 type ListSupersetsParams struct {
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
@@ -3941,6 +3959,9 @@ type ServerInterface interface {
 	// ImportShare Import a share file as a copy
 	// (POST /v1/shares/import)
 	ImportShare(w http.ResponseWriter, r *http.Request)
+	// GetLibraryShare Build a share file of every exercise
+	// (GET /v1/shares/library)
+	GetLibraryShare(w http.ResponseWriter, r *http.Request, params GetLibraryShareParams)
 	// PreviewShare Review a share file before importing it
 	// (POST /v1/shares/preview)
 	PreviewShare(w http.ResponseWriter, r *http.Request)
@@ -5808,6 +5829,39 @@ func (siw *ServerInterfaceWrapper) ImportShare(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetLibraryShare operation middleware
+func (siw *ServerInterfaceWrapper) GetLibraryShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLibraryShareParams
+
+	// ------------- Optional query parameter "weights" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weights", r.URL.Query(), &params.Weights, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weights"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weights", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLibraryShare(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewShare operation middleware
 func (siw *ServerInterfaceWrapper) PreviewShare(w http.ResponseWriter, r *http.Request) {
 
@@ -7340,6 +7394,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/routines/{id}/share", wrapper.GetRoutineShare)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exercises/{id}/share", wrapper.GetExerciseShare)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workouts/{id}/share", wrapper.GetWorkoutShare)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/shares/library", wrapper.GetLibraryShare)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/shares/preview", wrapper.PreviewShare)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/shares/import", wrapper.ImportShare)
 
@@ -12611,6 +12666,70 @@ func (response ImportShare429JSONResponse) VisitImportShareResponse(w http.Respo
 	return err
 }
 
+type GetLibraryShareRequestObject struct {
+	Params GetLibraryShareParams
+}
+
+type GetLibraryShareResponseObject interface {
+	VisitGetLibraryShareResponse(w http.ResponseWriter) error
+}
+
+type GetLibraryShare200JSONResponse ShareFile
+
+func (response GetLibraryShare200JSONResponse) VisitGetLibraryShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLibraryShare400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetLibraryShare400JSONResponse) VisitGetLibraryShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLibraryShare401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetLibraryShare401JSONResponse) VisitGetLibraryShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLibraryShare403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetLibraryShare403JSONResponse) VisitGetLibraryShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewShareRequestObject struct {
 	Body *PreviewShareJSONRequestBody
 }
@@ -16068,6 +16187,9 @@ type StrictServerInterface interface {
 	// ImportShare Import a share file as a copy
 	// (POST /v1/shares/import)
 	ImportShare(ctx context.Context, request ImportShareRequestObject) (ImportShareResponseObject, error)
+	// GetLibraryShare Build a share file of every exercise
+	// (GET /v1/shares/library)
+	GetLibraryShare(ctx context.Context, request GetLibraryShareRequestObject) (GetLibraryShareResponseObject, error)
 	// PreviewShare Review a share file before importing it
 	// (POST /v1/shares/preview)
 	PreviewShare(ctx context.Context, request PreviewShareRequestObject) (PreviewShareResponseObject, error)
@@ -18309,6 +18431,32 @@ func (sh *strictHandler) ImportShare(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ImportShareResponseObject); ok {
 		if err := validResponse.VisitImportShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLibraryShare operation middleware
+func (sh *strictHandler) GetLibraryShare(w http.ResponseWriter, r *http.Request, params GetLibraryShareParams) {
+	var request GetLibraryShareRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetLibraryShare(ctx, request.(GetLibraryShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLibraryShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLibraryShareResponseObject); ok {
+		if err := validResponse.VisitGetLibraryShareResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
