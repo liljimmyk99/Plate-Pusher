@@ -57,6 +57,9 @@ func ImportShare(ctx context.Context, db *sql.DB, uid int64, in ShareImportInput
 	if f.Kind == ShareWorkoutKind && !in.SaveAsRoutine {
 		return ShareImportResult{}, invalid("save_as_routine", "is required to import a workout share")
 	}
+	if err := skipShareVariations(&in); err != nil {
+		return ShareImportResult{}, err
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return ShareImportResult{}, err
@@ -84,6 +87,62 @@ func ImportShare(ctx context.Context, db *sql.DB, uid int64, in ShareImportInput
 	}
 	out.ImportID = id
 	return out, nil
+}
+
+// skipShareVariations drops the skipped variations from the file before the
+// import reads it, and any exercise left with none, so nothing later asks
+// about them. Answers aimed at dropped variants are dropped with them.
+func skipShareVariations(in *ShareImportInput) error {
+	if len(in.SkipVariations) == 0 {
+		return nil
+	}
+	f := &in.Share
+	if f.Kind != ShareExerciseKind && f.Kind != ShareLibraryKind {
+		return invalid("skip_variations", "is only for exercise and library shares")
+	}
+	key := func(ex string, vn *string) string { return lc(ex) + "|" + lc(deref(vn)) }
+	skip := map[string]bool{}
+	for _, r := range in.SkipVariations {
+		skip[key(r.Exercise, r.Variation)] = true
+	}
+	found := map[string]bool{}
+	dropped := map[string]bool{}
+	var exs []ShareExercise
+	for _, e := range f.Exercises {
+		var vs []ShareVariation
+		for _, va := range e.Variations {
+			k := key(e.Name, va.Name)
+			if skip[k] {
+				found[k] = true
+				for _, v := range va.Variants {
+					dropped[v.Ref] = true
+				}
+				continue
+			}
+			vs = append(vs, va)
+		}
+		if len(vs) > 0 {
+			e.Variations = vs
+			exs = append(exs, e)
+		}
+	}
+	for _, r := range in.SkipVariations {
+		if !found[key(r.Exercise, r.Variation)] {
+			return invalid("skip_variations", r.Exercise+" has no such variation in the file")
+		}
+	}
+	if len(exs) == 0 {
+		return invalid("skip_variations", "leaves nothing to import")
+	}
+	f.Exercises = exs
+	var ts []ShareTargetAnswer
+	for _, t := range in.Targets {
+		if !dropped[t.Ref] {
+			ts = append(ts, t)
+		}
+	}
+	in.Targets = ts
+	return nil
 }
 
 func (s *shareImporter) run() (ShareImportResult, error) {
@@ -177,6 +236,7 @@ func (s *shareImporter) run() (ShareImportResult, error) {
 	switch f.Kind {
 	case ShareExerciseKind:
 		out.ExerciseID = &exs[0].id
+	case ShareLibraryKind:
 	default:
 		rid, err := s.routine()
 		if err != nil {

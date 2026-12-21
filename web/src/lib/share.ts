@@ -134,12 +134,13 @@ export async function detectShare(text: string): Promise<ShareFile | null> {
 
 // ---- readable text ----
 
-const KIND_WORD = { routine: "routine", exercise: "exercise", workout: "workout" } as const;
+const KIND_WORD = { routine: "routine", exercise: "exercise", workout: "workout", library: "exercise library" } as const;
 
 /** The share's own title: the routine, exercise or workout name. */
 export function shareTitle(s: ShareFile): string {
   if (s.kind === "routine") return s.routine?.name ?? "Routine";
   if (s.kind === "workout") return s.workout?.routine_name ?? "Empty workout";
+  if (s.kind === "library") return "All exercises";
   return s.exercises[0]?.name ?? "Exercise";
 }
 

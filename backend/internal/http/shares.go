@@ -66,6 +66,18 @@ func (s *Server) GetExerciseShare(ctx context.Context, req api.GetExerciseShareR
 	return api.GetExerciseShare200JSONResponse(f), nil
 }
 
+func (s *Server) GetLibraryShare(ctx context.Context, req api.GetLibraryShareRequestObject) (api.GetLibraryShareResponseObject, error) {
+	uid, err := mustUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.shareOut(store.BuildLibraryShare(ctx, s.data, uid, weightsOn(req.Params.Weights)))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetLibraryShare200JSONResponse(f), nil
+}
+
 func (s *Server) GetWorkoutShare(ctx context.Context, req api.GetWorkoutShareRequestObject) (api.GetWorkoutShareResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -163,6 +175,11 @@ func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObje
 				return nil, err
 			}
 			in.VariationMap = append(in.VariationMap, store.ShareVariationMap{Exercise: m.Exercise, Variation: nullableValue(m.Variation), VariationID: ids[0]})
+		}
+	}
+	if b.SkipVariations != nil {
+		for _, r := range *b.SkipVariations {
+			in.SkipVariations = append(in.SkipVariations, store.ShareVariationRef{Exercise: r.Exercise, Variation: nullableValue(r.Variation)})
 		}
 	}
 	if b.Groups != nil {

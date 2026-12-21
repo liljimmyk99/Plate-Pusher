@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { errorMessage, useExportBackupJson, useExportStatus, useExportWorkoutsCsv } from "@/api";
+import { errorMessage, useExportBackupJson, useExportLibraryShare, useExportStatus, useExportWorkoutsCsv } from "@/api";
 import { ErrorAlert } from "@/components/LoadError";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,12 @@ function lastLine(at: string | null | undefined): string {
 
 const box = "flex flex-col gap-3 rounded-xl border bg-muted p-4";
 
-/** Export data (use case 17): the workout log as CSV for a date range, and the full JSON backup. */
+/** Export data (use case 17): the workout log as CSV for a date range, every exercise as a share file, and the full JSON backup. */
 export function ExportSection() {
   const status = useExportStatus();
   const csv = useExportWorkoutsCsv();
   const backup = useExportBackupJson();
+  const library = useExportLibraryShare();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const badRange = from !== "" && to !== "" && from > to;
@@ -58,6 +59,22 @@ export function ExportSection() {
             </span>
           </div>
           {csv.isError && <ErrorAlert>{errorMessage(csv.error)}</ErrorAlert>}
+        </div>
+
+        <div className={box}>
+          <div>
+            <h3 className="m-0 text-base font-semibold">Exercises · Share file</h3>
+            <p className="m-0 text-meta text-muted-foreground">
+              Every exercise with its variations, how-to notes and target weights. Import it on the Import tab, in this account or another, and pick which variations to bring in.
+            </p>
+          </div>
+          <div className="mt-auto flex flex-wrap items-center gap-3">
+            <Button variant="outline" onClick={() => library.mutate()} disabled={library.isPending}>
+              <Download aria-hidden="true" />
+              Download file
+            </Button>
+          </div>
+          {library.isError && <ErrorAlert>{errorMessage(library.error)}</ErrorAlert>}
         </div>
 
         <div className={box}>

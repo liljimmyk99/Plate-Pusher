@@ -21,9 +21,13 @@ const (
 	ShareRoutineKind  = "routine"
 	ShareExerciseKind = "exercise"
 	ShareWorkoutKind  = "workout"
+	ShareLibraryKind  = "library" // every exercise
 
 	maxShareExercises = 200
 	maxShareVariants  = 500
+	// A library share holds the whole exercise library; the 1 MB cap still applies.
+	maxLibraryExercises = 1000
+	maxLibraryVariants  = 5000
 )
 
 type ShareStep struct {
@@ -294,6 +298,19 @@ func BuildExerciseShare(ctx context.Context, q queryer, uid, id int64, weights b
 	if err != nil {
 		return ShareFile{}, err
 	}
+	if err := b.addExercise(e, vs); err != nil {
+		return ShareFile{}, err
+	}
+	return b.file, nil
+}
+
+// addExercise adds an exercise with its non-archived variations and the given
+// isolated variants of it.
+func (b *shareBuilder) addExercise(e Exercise, vs []Variant) error {
+	if _, ok := b.exIdx[e.ID]; !ok {
+		b.exIdx[e.ID] = len(b.file.Exercises)
+		b.file.Exercises = append(b.file.Exercises, b.exercise(e))
+	}
 	byVar := map[int64][]Variant{}
 	for _, v := range vs {
 		byVar[v.VariationID] = append(byVar[v.VariationID], v)
@@ -305,17 +322,57 @@ func BuildExerciseShare(ctx context.Context, q queryer, uid, id int64, weights b
 		// An empty variation still travels: seed it through a stand-in variant.
 		if len(byVar[va.ID]) == 0 {
 			if _, _, err := b.variation(Variant{ExerciseID: e.ID, VariationID: va.ID}); err != nil {
-				return ShareFile{}, err
+				return err
 			}
 		}
 		for _, v := range byVar[va.ID] {
 			if _, err := b.variant(v); err != nil {
-				return ShareFile{}, err
+				return err
 			}
 		}
 	}
-	if len(b.file.Exercises) == 0 {
-		b.file.Exercises = append(b.file.Exercises, b.exercise(e))
+	return nil
+}
+
+// BuildLibraryShare builds the share of every exercise that isn't archived,
+// each with its non-archived variations and isolated variants.
+func BuildLibraryShare(ctx context.Context, q queryer, uid int64, weights bool) (ShareFile, error) {
+	es, err := loadExercises(ctx, q, uid, `AND e.archived = 0`)
+	if err != nil {
+		return ShareFile{}, err
+	}
+	b, err := newShareBuilder(ctx, q, uid, ShareLibraryKind, weights)
+	if err != nil {
+		return ShareFile{}, err
+	}
+	vs, err := loadVariants(ctx, q, uid, `AND v.archived = 0 AND v.superset_id IS NULL`)
+	if err != nil {
+		return ShareFile{}, err
+	}
+	byEx := map[int64][]Variant{}
+	for _, v := range vs {
+		byEx[v.ExerciseID] = append(byEx[v.ExerciseID], v)
+	}
+	for _, e := range es {
+		if err := b.addExercise(e, byEx[e.ID]); err != nil {
+			return ShareFile{}, err
+		}
+	}
+	// Drop exercises whose variations are all archived: a share exercise needs one.
+	kept := b.file.Exercises[:0]
+	for _, e := range b.file.Exercises {
+		if len(e.Variations) > 0 {
+			kept = append(kept, e)
+		}
+	}
+	b.file.Exercises = kept
+	switch {
+	case len(kept) == 0:
+		return ShareFile{}, badShare("exercises", "you have no exercises to export")
+	case len(kept) > maxLibraryExercises:
+		return ShareFile{}, badShare("exercises", "more than %d exercises can't be exported in one file", maxLibraryExercises)
+	case b.nVar > maxLibraryVariants:
+		return ShareFile{}, badShare("exercises", "more than %d variants can't be exported in one file", maxLibraryVariants)
 	}
 	return b.file, nil
 }

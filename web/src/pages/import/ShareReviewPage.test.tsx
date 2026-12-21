@@ -3,7 +3,7 @@ import type { Schemas } from "@/api";
 import { encodeShareLine } from "@/lib/share";
 import { exercise, groups, importRef } from "@/test/libraryFixtures";
 import { renderApp } from "@/test/renderApp";
-import { routineShare, routineShareV2, withoutWeights, workoutShare } from "@/test/shareFixtures";
+import { libraryShare, routineShare, routineShareV2, withoutWeights, workoutShare } from "@/test/shareFixtures";
 
 type Review = Schemas["ShareReview"];
 const bench = exercise({ name: "Bench Press" });
@@ -75,6 +75,40 @@ describe("share review", () => {
       { name: "Cable Fly", action: "new", muscle_group_ids: [groups[1].id] },
       { name: "Bench Press", action: "same", existing_variation_name: "Flat" },
     ]);
+  });
+
+  it("leaves out unchecked variations and exercises of a library share", async () => {
+    const mine = importRef(exercise({ name: "Bench Press", variations: [{ id: "bv1", name: "Flat" }] }));
+    const r = review({
+      kind: "library", name: "All exercises",
+      names: [{ ...review().names[0], exercise: mine }, review().names[1]],
+      variants: [
+        { ref: "v1", exercise: "Bench Press", variation: "Flat", label: "3x10", status: "existing", own_target: "@ 155" },
+        { ref: "v3", exercise: "Bench Press", variation: "Incline bench", label: "3x12", status: "new", own_target: null },
+        { ref: "v2", exercise: "Cable Fly", variation: null, label: "10>8", status: "new", own_target: null },
+      ],
+      routine_name: "", routine_name_taken: false,
+    });
+    const { api, user } = renderApp({ path: { pathname: "/import/share", state: { share: libraryShare() } }, routes: { ...routes(r), "POST /v1/shares/import": { import_id: "i1" } } });
+    const choose = await screen.findByRole("region", { name: "Choose what to import" });
+    expect(screen.getByText("1 exercise name still to answer.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Routine name")).not.toBeInTheDocument();
+    // Leaving out Cable Fly drops its name question; leaving out Incline keeps only Flat.
+    await user.click(within(choose).getByRole("checkbox", { name: "Import Cable Fly" }));
+    await user.click(within(choose).getByRole("checkbox", { name: "Import Bench Press · Incline bench" }));
+    expect(within(choose).getByRole("checkbox", { name: "Import Bench Press" })).toHaveAttribute("data-state", "indeterminate");
+    expect(screen.queryByRole("listitem", { name: "Cable Fly" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Creates 0 exercises and 0 variants; uses 1 of your exercises/)).toBeInTheDocument();
+    const importBtn = screen.getByRole("button", { name: "Import" });
+    expect(importBtn).toBeEnabled();
+    await user.click(importBtn);
+    await waitFor(() => expect(api.called("POST", "/v1/shares/import")).toHaveLength(1));
+    const body = api.called("POST", "/v1/shares/import")[0].body as Schemas["ShareImportRequest"];
+    expect(body.skip_variations).toEqual([
+      { exercise: "Bench Press", variation: "Incline bench" },
+      { exercise: "Cable Fly", variation: null },
+    ]);
+    expect(body.resolutions).toEqual([]);
   });
 
   it("asks for targets when the file has no weights", async () => {

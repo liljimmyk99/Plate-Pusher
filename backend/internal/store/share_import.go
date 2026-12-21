@@ -30,6 +30,12 @@ type ShareVariationMap struct {
 	VariationID int64
 }
 
+// ShareVariationRef names a file variation to leave out of an import.
+type ShareVariationRef struct {
+	Exercise  string
+	Variation *string // nil for an unnamed only variation
+}
+
 // ShareTargetAnswer is the target load for a new variant.
 type ShareTargetAnswer struct {
 	Ref         string
@@ -43,6 +49,7 @@ type ShareImportInput struct {
 	Share          ShareFile
 	Resolutions    []ImportResolution
 	VariationMap   []ShareVariationMap
+	SkipVariations []ShareVariationRef // exercise and library shares only
 	Groups         []ShareGroupAnswer
 	Targets        []ShareTargetAnswer
 	RoutineName    string
@@ -117,6 +124,9 @@ func shareTitle(f *ShareFile) string {
 			return strings.TrimSpace(*f.Workout.RoutineName)
 		}
 		return "Workout"
+	}
+	if f.Kind == ShareLibraryKind {
+		return "All exercises"
 	}
 	return strings.TrimSpace(f.Exercises[0].Name)
 }
@@ -307,7 +317,7 @@ func schemeLabel(tracking string, v ShareVariant, key string) string {
 // shareRoutineName is the prefilled routine name: the file's, with " (shared)"
 // added when the caller has a routine by that name.
 func shareRoutineName(ctx context.Context, q queryer, uid int64, f *ShareFile) (name string, taken bool, err error) {
-	if f.Kind == ShareExerciseKind {
+	if f.Kind == ShareExerciseKind || f.Kind == ShareLibraryKind {
 		return "", false, nil
 	}
 	name = shareTitle(f)

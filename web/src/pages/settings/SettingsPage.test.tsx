@@ -3,6 +3,7 @@ import { PREFS_KEY } from "../../lib/prefs";
 import { renderApp } from "../../test/renderApp";
 import { groups } from "../../test/libraryFixtures";
 import { testMe } from "../../test/fakeAuth";
+import { libraryShare } from "@/test/shareFixtures";
 import type { Schemas } from "../../api";
 
 const sessions = [
@@ -263,6 +264,19 @@ describe("Settings", () => {
     await user.type(within(section).getByLabelText("To"), "2026-04-01");
     expect(within(section).getByRole("button", { name: "Download CSV" })).toBeDisabled();
     expect(within(section).getByText("The start date is after the end date.")).toBeInTheDocument();
+  });
+
+  it("downloads every exercise as a share file", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:share");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const { user, api } = render("/settings/data", { "GET /v1/shares/library": libraryShare() });
+    const section = await screen.findByRole("region", { name: "Export" });
+    await user.click(within(section).getByRole("button", { name: "Download file" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(api.called("GET", "/v1/shares/library")[0].query.get("weights")).toBe("true");
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("plate-pusher-library-all-exercises.json");
+    click.mockRestore();
   });
 
   it("downloads the full JSON backup and shows when it was last made", async () => {

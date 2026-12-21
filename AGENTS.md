@@ -189,6 +189,7 @@ Rules:
     - The target load of any variant can be edited here.
 17. **Export data** from Settings:
     - **Workout log · CSV:** one row per workout entry in the import columns (**Date · Routine · Name · Amount · Weight · Notes**), for a chosen date range, so it opens in a spreadsheet and imports back in. The JSON backup is the lossless copy; the CSV writes each set's reps and weights in the Amount/Weight grammar.
+    - **Exercises · Share file:** every exercise that isn't archived, with its variations, how-to notes and target weights, as a share file of kind `library` (use case 21). It imports on the Import tab, in the same account or another.
     - **Full backup · JSON:** muscle groups, exercises (with variations, variants, targets and aliases), supersets, routines and every workout in one file.
     - Exports never change data. Settings shows when the last export was made.
 18. **Today (landing):** the workout in progress (Resume), this week (goal progress, a Monday–Sunday strip of days trained with today outlined until a workout is finished, streak, volume and reps), Start from a routine, Start Empty Workout, and the last workout.
@@ -211,7 +212,9 @@ Rules:
     - **Share review** reuses import review: exercise names (exact / alias / similar, answered before import), variations (same name ignoring case, else created, changeable), muscle groups (matched by name or answered), variants (a variant the recipient already has **keeps their own target**; with no weights each new variant asks for one), and the routine's name and group.
     - A shared **workout** is read-only ("Shared workout · not in your history") and is never written to the history, PRs, streaks or goals. **Save as routine** uses the logged working weights as targets.
     - Import is one transaction, stored as an import with format `share`, listed in Settings → Data and undoable (the created routine is deleted even if edited).
-    - Limits: 1 MB share (also after decompressing), 200 exercises, 500 variants. Sharing a single superset is not in v1.
+    - **All exercises** (kind `library`, from Settings → Export, use case 17): every non-archived exercise with its non-archived variations and isolated variants, no supersets.
+    - **Choose what to import** (exercise and library shares): review lists every exercise and variation with a checkbox, all checked. Unchecked variations are left out (`skip_variations`); an exercise with none checked is left out entirely and asks nothing. A kept variation of a matched exercise is added to it on its own, without the file's other variations.
+    - Limits: 1 MB share (also after decompressing), 200 exercises, 500 variants (1000 and 5000 for a library share). Sharing a single superset is not in v1.
 
 22. **Navigation** (2.0.0): there is no sidebar.
     - **Desktop and tablet (768px and up):** a floating dock at the bottom with **Today, Routines, Exercises, History, Search, Analytics, Import** and an avatar button whose menu holds the name and @username, **Settings**, **Admin** (admins only) and **Sign out**. The dock has no Start or Resume button.
@@ -358,6 +361,7 @@ Rules:
 - **Rate-limit overrides are test-only** (decided 2026-12-03, M5): the API applies `RATE_LIMIT_*` only when `APP_TEST_MODE=1` (the e2e stack and the local demo script), so production always runs the default limits. The root Compose file and `.env.example` don't offer them.
 
 - **Sharing** (decided 2026-12-15, #202): portable copies only. A share is a JSON file or a `pp-share:v2:` text line (version 2 since M7; version 1 still imports) (gzip + base64url, built and read in the browser); no account-to-account sending and no server-side share links. Matching reuses `store.MatchNames`. Shared workouts are read-only previews and never enter the recipient's history. Weights are included unless the sender leaves them out.
+- **Exporting all exercises** (decided 2026-12-21): Settings → Export downloads a share file of kind `library` (every exercise, its variations, notes and targets). Importing it reuses share review, where variations and whole exercises can be unchecked; variants the recipient already has keep their own target.
 
 ### Open (deferred to the design phase)
 

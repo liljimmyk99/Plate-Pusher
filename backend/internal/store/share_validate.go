@@ -137,12 +137,16 @@ func ValidateShare(f *ShareFile) error {
 		return err
 	}
 	switch f.Kind {
-	case ShareRoutineKind, ShareExerciseKind, ShareWorkoutKind:
+	case ShareRoutineKind, ShareExerciseKind, ShareWorkoutKind, ShareLibraryKind:
 	default:
-		return badShare("kind", "must be routine, exercise or workout")
+		return badShare("kind", "must be routine, exercise, workout or library")
 	}
-	if len(f.Exercises) < 1 || len(f.Exercises) > maxShareExercises {
-		return badShare("exercises", "needs 1 to %d exercises", maxShareExercises)
+	maxEx, maxVar := maxShareExercises, maxShareVariants
+	if f.Kind == ShareLibraryKind {
+		maxEx, maxVar = maxLibraryExercises, maxLibraryVariants
+	}
+	if len(f.Exercises) < 1 || len(f.Exercises) > maxEx {
+		return badShare("exercises", "needs 1 to %d exercises", maxEx)
 	}
 	notes := func(p string, s *string) error {
 		if s != nil && len(*s) > 4000 {
@@ -220,8 +224,8 @@ func ValidateShare(f *ShareFile) error {
 			}
 			for ji, v := range va.Variants {
 				p := fmt.Sprintf("%s.variants[%d]", vp, ji)
-				if nVariants++; nVariants > maxShareVariants {
-					return badShare("exercises", "has more than %d variants", maxShareVariants)
+				if nVariants++; nVariants > maxVar {
+					return badShare("exercises", "has more than %d variants", maxVar)
 				}
 				if v.Ref == "" || len(v.Ref) > 40 {
 					return badShare(p+".ref", "must be 1 to 40 characters")
@@ -287,6 +291,10 @@ func ValidateShare(f *ShareFile) error {
 		}
 		if len(f.Supersets) > 0 {
 			return badShare("supersets", "an exercise share has no supersets")
+		}
+	case ShareLibraryKind:
+		if len(f.Supersets) > 0 {
+			return badShare("supersets", "a library share has no supersets")
 		}
 	case ShareRoutineKind:
 		r := f.Routine
