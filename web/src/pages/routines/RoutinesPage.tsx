@@ -249,7 +249,7 @@ function GroupSection({
           to={addHref}
           className="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-planned-border text-sm font-semibold text-muted-foreground no-underline hover:bg-accent"
         >
-          {group ? `Create a ${group.name} Routine` : "Create a routine"}
+          {group ? `Create a routine in ${group.name}` : "Create a routine"}
         </Link>
       )}
       {sharing && <ShareDialog kind="routine" id={sharing} open onOpenChange={(o) => !o && setSharing(null)} />}

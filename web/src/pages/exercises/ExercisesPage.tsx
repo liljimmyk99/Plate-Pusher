@@ -162,7 +162,7 @@ export function ExercisesPage() {
                             {e.name}
                             {e.archived && <Badge variant="archived">Archived</Badge>}
                           </span>
-                          <span className="text-meta text-muted-foreground">{meta}</span>
+                          <span className="text-meta text-muted-foreground first-letter:uppercase">{meta}</span>
                         </span>
                       </label>
                     ) : (
@@ -175,7 +175,7 @@ export function ExercisesPage() {
                             {e.name}
                             {e.archived && <Badge variant="archived">Archived</Badge>}
                           </span>
-                          <span className="text-meta text-muted-foreground">{meta}</span>
+                          <span className="text-meta text-muted-foreground first-letter:uppercase">{meta}</span>
                         </span>
                         <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
                       </Link>

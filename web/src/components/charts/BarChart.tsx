@@ -7,13 +7,12 @@ export interface Bar {
   key: string;
   label: string;
   value: number;
-  /** Drawn lighter, e.g. the week in progress. */
-  muted?: boolean;
 }
 
 /**
  * Bars on the design tokens (#45). Vertical bars over a time axis (workouts
- * per week, with a dashed goal line), or horizontal bars by category (volume
+ * per week, with a dashed goal line), where the latest one with a value is in
+ * the accent colour and the earlier ones are neutral; or horizontal bars by category (volume
  * by muscle group). Each bar has a tooltip title; a hidden table is the
  * text alternative.
  */
@@ -88,7 +87,7 @@ export function BarChart({
                   {formatLabel(b.label)}
                 </text>
                 <rect x={labelW} y={6} width={Math.max(b.value > 0 ? 2 : 0, x(b.value))} height={row - 12} rx={3}
-                  className={cn(FILL[color], b.muted && "opacity-50")} />
+                  className={FILL[color]} />
                 <text x={labelW + x(b.value) + 6} y={row / 2} dy="0.32em" className="fill-muted-foreground text-[11px] tabular-nums">
                   {formatValue(b.value)}
                 </text>
@@ -103,6 +102,7 @@ export function BarChart({
 
   const M = { top: 8, right: 8, bottom: 22, left: axisLabelWidth(axis.ticks.map(formatValue)) };
   const n = bars.length;
+  const latest = bars.findLastIndex((b) => b.value > 0);
   const slot = (width - M.left - M.right) / n;
   const bw = Math.max(2, Math.min(36, slot * 0.6));
   const y = scaleLinear(axis.min, axis.max, height - M.bottom, M.top);
@@ -122,10 +122,10 @@ export function BarChart({
           {bars.map((b, i) => {
             const cx = M.left + slot * i + slot / 2;
             return (
-              <g key={b.key} data-muted={b.muted ? "true" : undefined}>
+              <g key={b.key} data-latest={i === latest ? "true" : undefined}>
                 <title>{`${formatLabel(b.label)}: ${formatValue(b.value)}`}</title>
                 <rect x={cx - bw / 2} y={y(b.value)} width={bw} height={Math.max(0, y(0) - y(b.value))} rx={3}
-                  className={cn(FILL[color], b.muted && "opacity-45")} />
+                  className={i === latest ? FILL[color] : "fill-chart-5 opacity-60"} />
                 {i % labelEvery === 0 && (
                   <text x={cx} y={height - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]">
                     {formatLabel(b.label)}

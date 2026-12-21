@@ -35,6 +35,7 @@ export function LineChart({
   note,
   height = 220,
   zero = false,
+  partialLast,
   className,
 }: {
   /** Names the chart for assistive tech and captions its table. */
@@ -50,6 +51,8 @@ export function LineChart({
   height?: number;
   /** Start the y axis at zero. */
   zero?: boolean;
+  /** The last label is still in progress: its point is hollow, reached by a dashed line, and this text says so in the legend. */
+  partialLast?: string;
   className?: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -63,11 +66,13 @@ export function LineChart({
   const x = n <= 1 ? () => (M.left + width - M.right) / 2 : scaleLinear(0, n - 1, M.left, width - M.right);
   const y = scaleLinear(axis.min, axis.max, height - M.bottom, M.top);
 
+  // The unfinished last point, when there is one to draw.
+  const partial = (s: LineSeries) => partialLast !== undefined && s.values[n - 1] != null;
   const pathFor = (s: LineSeries) => {
     let d = "";
     let open = false;
     s.values.forEach((v, i) => {
-      if (v === null) {
+      if (v === null || (i === n - 1 && partial(s))) {
         open = s.step || s.connect ? open : false;
         return;
       }
@@ -161,9 +166,27 @@ export function LineChart({
                   strokeDasharray={s.dashed || s.step ? "4 3" : undefined}
                   strokeLinejoin="round"
                 />
+                {partial(s) && n > 1 && s.values[n - 2] != null && (
+                  <path
+                    d={`M${x(n - 2)},${y(s.values[n - 2] as number)}L${x(n - 1)},${y(s.values[n - 1] as number)}`}
+                    className={cn(STROKE[s.color], "opacity-60")}
+                    strokeWidth={2}
+                    strokeDasharray="4 4"
+                    data-testid="partial-segment"
+                  />
+                )}
                 {!s.step &&
                   s.values.map((v, i) =>
-                    v === null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={active === i ? 4.5 : 3} className={FILL[s.color]} />,
+                    v === null ? null : (
+                      <circle
+                        key={i}
+                        cx={x(i)}
+                        cy={y(v)}
+                        r={active === i ? 4.5 : 3}
+                        className={i === n - 1 && partial(s) ? cn("fill-card", STROKE[s.color]) : FILL[s.color]}
+                        strokeWidth={i === n - 1 && partial(s) ? 1.5 : undefined}
+                      />
+                    ),
                   )}
               </g>
             ))}
@@ -195,6 +218,7 @@ export function LineChart({
             {reference.label}
           </span>
         )}
+        {series.some(partial) && <span>{partialLast}</span>}
         {note && <span className="font-medium text-foreground">{note}</span>}
       </figcaption>
       <ChartTable

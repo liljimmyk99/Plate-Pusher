@@ -330,7 +330,7 @@ function HowTo({ exercise, variation }: { exercise: Exercise; variation: Variati
           </div>
         </form>
       ) : lines.length > 0 ? (
-        <ul aria-label={`Notes for ${name}`} className="m-0 flex flex-col gap-1.5 pl-5 text-base leading-normal">
+        <ul aria-label={`Notes for ${name}`} className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-base marker:text-muted-foreground leading-normal">
           {lines.map((l, i) => (
             <li key={i}>{l}</li>
           ))}
@@ -415,7 +415,7 @@ function VariationRow({
         onClick={onToggle}
         className="flex min-h-17 w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-left hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
       >
-        <span className="flex min-w-48 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-2rem)] sm:min-w-48">
           <span className="flex items-center gap-2 font-heading text-lg font-semibold">
             {name}
             {variation.archived && <Badge variant="archived">Archived</Badge>}
@@ -423,20 +423,21 @@ function VariationRow({
           <span className="text-xs text-muted-foreground">{sub}</span>
         </span>
         {!done ? (
-          <Badge variant="planned">No history yet</Badge>
+          <Badge variant="planned" className="max-sm:order-1">No history yet</Badge>
         ) : (
-          <>
+          // On a phone the numbers are a second line, under the name and arrow.
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:order-1 max-sm:w-full">
             {row.e1rm_series.length > 0 && (
               <Sparkline values={row.e1rm_series.map((p) => p.e1rm)} label="Est. 1RM" formatValue={formatPounds} width={120} />
             )}
-            <span className="flex w-28 flex-col items-end">
+            <span className="flex flex-col sm:w-28 sm:items-end">
               <span className="font-heading text-lg font-semibold text-primary tabular-nums">
                 {noE1rm || row.best_e1rm === null ? "—" : formatPounds(row.best_e1rm)}
               </span>
               <span className="text-xs text-muted-foreground">{noE1rm ? "no 1RM" : "est. 1RM"}</span>
             </span>
-            <span className="w-32 text-meta tabular-nums">{pr ? `PR ${prShort(pr)}` : ""}</span>
-          </>
+            <span className="text-meta tabular-nums max-sm:ml-auto sm:w-32">{pr ? `PR ${prShort(pr)}` : ""}</span>
+          </span>
         )}
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
@@ -500,7 +501,7 @@ function VariationRow({
           </div>
           <HowTo exercise={exercise} variation={variation} />
           <VariationVariants page={page} variation={variation} showArchived={showArchived} openId={openId} />
-          {row.prs.length > 0 && <PRList prs={row.prs} label={`${name} PRs`} />}
+          {row.prs.length > 0 && <PRList prs={row.prs} label={`${name} PRs`} withinExercise />}
         </div>
       )}
     </div>

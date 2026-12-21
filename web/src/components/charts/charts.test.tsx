@@ -82,6 +82,19 @@ describe("LineChart", () => {
     expect(screen.getByRole("figure")).toHaveTextContent("Working weight");
   });
 
+  test("an unfinished last point is dashed and named in the legend, and left out when there is none", () => {
+    const line = (values: (number | null)[]) => (
+      <LineChart title="Volume" labels={["a", "b", "c"]} series={[{ key: "v", label: "Volume", color: 1, values }]} formatValue={String} partialLast="This week so far" />
+    );
+    const { container, rerender } = render(line([3, 4, 1]));
+    expect(screen.getByTestId("partial-segment")).toBeInTheDocument();
+    expect(container.querySelector("[data-series] path")!.getAttribute("d")!.match(/[ML]/g)).toHaveLength(2);
+    expect(screen.getByText("This week so far")).toBeInTheDocument();
+    rerender(line([3, 4, null]));
+    expect(screen.queryByTestId("partial-segment")).not.toBeInTheDocument();
+    expect(screen.queryByText("This week so far")).not.toBeInTheDocument();
+  });
+
   test("empty data says so", () => {
     render(<LineChart title="Volume" labels={[]} series={[]} formatValue={String} />);
     expect(screen.getByRole("img", { name: "Volume: no data yet" })).toHaveTextContent("No data yet");
@@ -92,10 +105,10 @@ describe("BarChart", () => {
   const bars = [
     { key: "a", label: "Nov 9", value: 3 },
     { key: "b", label: "Nov 16", value: 2 },
-    { key: "c", label: "Nov 23", value: 1, muted: true },
+    { key: "c", label: "Nov 23", value: 0 },
   ];
 
-  test("vertical bars with a goal line, the current one lighter, and a table", () => {
+  test("vertical bars with a goal line, the latest one with a value highlighted, and a table", () => {
     const { container } = render(
       <BarChart title="Workouts per week" bars={bars} formatValue={String} reference={{ value: 3, label: "Goal 3" }} valueHeader="Workouts" />,
     );
@@ -103,9 +116,10 @@ describe("BarChart", () => {
     expect(screen.getByTestId("reference-line")).toBeInTheDocument();
     expect(screen.getByText("Goal 3")).toBeInTheDocument();
     expect(container.querySelectorAll("rect")).toHaveLength(3);
-    expect(container.querySelector('[data-muted="true"] rect')).toHaveClass("opacity-45");
+    expect(container.querySelector('[data-latest="true"] title')).toHaveTextContent("Nov 16: 2");
+    expect(container.querySelectorAll("rect.fill-chart-1")).toHaveLength(1);
     const rows = within(screen.getByRole("table", { name: "Workouts per week" })).getAllByRole("row");
-    expect(within(rows[3]).getByRole("cell")).toHaveTextContent("1");
+    expect(within(rows[3]).getByRole("cell")).toHaveTextContent("0");
     expect(container.querySelector("title")).toHaveTextContent("Nov 9: 3");
   });
 

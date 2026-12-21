@@ -51,7 +51,7 @@ export function SearchPage() {
   const first = search.data?.pages[0];
 
   let body: ReactNode;
-  if (!q) body = <StatusLine live={false}>Search your exercises, routines and workouts</StatusLine>;
+  if (!q) body = null;
   else if (first) {
     const workouts = search.data!.pages.flatMap((p) => p.workouts);
     // The newest page's total: it may have moved since the first was fetched.
@@ -113,7 +113,7 @@ function SearchHint() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 text-meta text-muted-foreground">
       <p className="m-0 py-2">
-        Every word must match, in any case: “incline curl” finds Curl · Incline bench
+        Every word must match, in any case: “incline curl” finds Curl · Incline bench.
         {/* No keyboard to speak of on a phone. */}
         <span className="max-md:hidden">
           {" "}

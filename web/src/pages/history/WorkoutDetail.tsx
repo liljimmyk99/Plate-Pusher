@@ -226,7 +226,8 @@ export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => 
   return (
     <article aria-labelledby={`w-${w.id}`} className="flex min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        {/* The basis makes the buttons wrap below the title when space is short. */}
+        <div className="min-w-0 flex-[1_1_16rem]">
           <h2 id={`w-${w.id}`} className="m-0 font-heading text-2xl font-semibold">
             {name}
           </h2>

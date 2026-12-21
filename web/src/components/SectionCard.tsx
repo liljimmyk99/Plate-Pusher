@@ -39,7 +39,9 @@ export function SectionCard({
   const id = givenId ?? generatedId;
   return (
     <Card role="region" aria-labelledby={id} className={cn("min-w-0 gap-4 py-5", className)}>
-      <CardHeader className="gap-1 px-5">
+      {/* A wide action wraps below the text instead of squeezing it (phones). */}
+      <CardHeader className="flex flex-wrap gap-x-4 gap-y-3 px-5">
+        <div className="flex min-w-0 flex-[1_1_13rem] flex-col gap-1">
         <CardTitle>
           {eyebrow && (
             <SectionLabel as="p" className="m-0 mb-1">{eyebrow}</SectionLabel>
@@ -49,6 +51,7 @@ export function SectionCard({
           </h2>
         </CardTitle>
         {description && <CardDescription className="text-meta">{description}</CardDescription>}
+        </div>
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent className={cn("min-w-0 px-5", flush && "flex flex-col gap-4 px-0", contentClassName)}>{children}</CardContent>

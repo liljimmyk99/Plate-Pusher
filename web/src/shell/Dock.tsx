@@ -17,7 +17,7 @@ export function Dock() {
   return (
     // The full-width strip lets clicks through; only the dock itself takes them.
     <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-2">
-      <div className="pointer-events-auto flex items-center gap-1 rounded-[22px] border border-input bg-card p-2 shadow-[var(--shadow-menu)]">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-[22px] border border-input bg-card p-2 shadow-[var(--shadow-raised)]">
         <nav aria-label="Main" className="flex gap-1">
           {DOCK_ITEMS.map(({ path, label, Icon }) => (
             // NavLink sets aria-current; Today is "/", which must match exactly.

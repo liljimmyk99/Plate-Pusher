@@ -31,7 +31,7 @@ export function ExportSection() {
   return (
     <SectionCard title="Export" description="Your data as files you keep. Exporting never changes anything.">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
-        <div className={box}>
+        <div className={`${box} col-span-full`}>
           <div>
             <h3 className="m-0 text-base font-semibold">Workout log · CSV</h3>
             <p className="m-0 text-meta text-muted-foreground">One row per entry, in the import columns. Opens in a spreadsheet and imports back in.</p>

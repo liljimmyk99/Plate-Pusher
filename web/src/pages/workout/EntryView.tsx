@@ -16,7 +16,7 @@ export function HowTo({ exerciseId, variationId }: { exerciseId: string; variati
   return (
     <details className="rounded-lg text-sm text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-link">How to do it</summary>
-      <ul className="m-0 flex flex-col gap-1 pl-5">
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
         {lines.map((l, i) => (
           <li key={i}>{l}</li>
         ))}

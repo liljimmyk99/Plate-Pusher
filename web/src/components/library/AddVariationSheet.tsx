@@ -168,7 +168,7 @@ function AddBody({ exercise, onDone, onCancel }: { exercise: Exercise; onDone: (
       }}
     >
       <div role="group" aria-label="You'll see" className="flex flex-col gap-0.5 rounded-lg border bg-background px-3 py-2 text-sm">
-        <span className="text-xs font-bold text-muted-foreground uppercase">You'll see</span>
+        <span className="text-xs font-semibold text-muted-foreground">You'll see</span>
         {unnamed && <span>{shown(existing, "…")}</span>}
         <span>{shown(name, "…")}</span>
         {unnamed && <span className="text-xs text-muted-foreground">You can rename either later.</span>}
@@ -176,7 +176,7 @@ function AddBody({ exercise, onDone, onCancel }: { exercise: Exercise; onDone: (
       {other && <ErrorAlert>{other}</ErrorAlert>}
       {unnamed && (
         <div className="flex flex-col gap-2 rounded-xl border border-info-alert-border bg-info-alert p-3">
-          <span className="text-xs font-bold text-info-alert-foreground uppercase">First, name the one you have</span>
+          <span className="text-xs font-semibold text-info-alert-foreground">First, name the one you have</span>
           <FormField
             label={`Existing variation · ${exercise.variant_count} ${exercise.variant_count === 1 ? "variant" : "variants"}`}
             description="Suggested from the exercise. History stays with it."

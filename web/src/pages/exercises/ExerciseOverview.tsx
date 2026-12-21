@@ -92,7 +92,7 @@ export function ExerciseOverview({ page }: { page: ExercisePageData }) {
         {prs.length > 0 && (
           <div className="flex flex-col gap-2">
             <h3 className="m-0 text-sm font-semibold">Recent PRs</h3>
-            <PRList prs={prs} label={`${exercise.name} PRs`} />
+            <PRList prs={prs} label={`${exercise.name} PRs`} withinExercise />
           </div>
         )}
       </div>

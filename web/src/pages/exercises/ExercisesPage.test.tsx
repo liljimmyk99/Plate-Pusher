@@ -26,7 +26,7 @@ describe("Exercises", () => {
     render();
     expect(await screen.findByRole("heading", { name: "Arms · 2" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Shoulders · 1" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Curl.*1 variation · 2 variants · never done/ })).toHaveAttribute("href", "/exercises/e-curl");
+    expect(screen.getByRole("link", { name: /^Curl\s*2 variants · never done/ })).toHaveAttribute("href", "/exercises/e-curl");
     expect(screen.getAllByRole("link", { name: /Overhead Press/ })).toHaveLength(2);
   });
 
@@ -39,7 +39,7 @@ describe("Exercises", () => {
       ["Shoulders", "also Chest, Back"],
     ]) {
       const section = (await screen.findByRole("heading", { name: `${g} · 1` })).closest("section")!;
-      expect(within(section).getByRole("link", { name: new RegExp(`Dumbbell Pullover.*${also} · 1 variation`) })).toBeInTheDocument();
+      expect(within(section).getByRole("link", { name: new RegExp(`Dumbbell Pullover.*${also} · `) })).toBeInTheDocument();
     }
   });
 
@@ -72,7 +72,7 @@ describe("Exercises", () => {
     expect(screen.queryByRole("link", { name: /Squat/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "All" }));
     await user.type(screen.getByRole("searchbox", { name: "Search exercises" }), "squ");
-    expect(screen.getAllByRole("link", { name: /variation/ })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: /done/ })).toHaveLength(1);
     await user.clear(screen.getByRole("searchbox", { name: "Search exercises" }));
     await user.click(screen.getByRole("checkbox", { name: "Show archived" }));
     expect(await screen.findByRole("link", { name: /Old Curl.*Archived/ })).toBeInTheDocument();

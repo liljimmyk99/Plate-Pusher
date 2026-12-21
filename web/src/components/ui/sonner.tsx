@@ -32,7 +32,7 @@ function Toaster(props: ToasterProps) {
         closeButtonAriaLabel: "Dismiss",
         classNames: {
           toast:
-            "flex items-center gap-3 rounded-xl bg-toast py-2.5 pr-2.5 pl-4 font-sans text-sm font-semibold text-toast-foreground shadow-[var(--shadow-menu)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "flex items-center gap-3 rounded-xl bg-toast py-2.5 pr-2.5 pl-4 font-sans text-sm font-semibold text-toast-foreground shadow-[var(--shadow-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           icon: "flex flex-none items-center",
           content: "min-w-0 flex-1",
           actionButton:

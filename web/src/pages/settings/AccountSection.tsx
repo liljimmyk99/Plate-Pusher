@@ -40,7 +40,7 @@ export function AccountSection() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Change password" description="At least 12 characters. Changing it signs you out on your other devices.">
+      <SectionCard title="Change password">
         <div className="max-w-[420px]">
           <ChangePasswordForm
             key={formKey}

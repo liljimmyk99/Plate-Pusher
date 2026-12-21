@@ -1843,7 +1843,8 @@ paths:
       summary: Recent personal records
       description: |
         PRs set in finished workouts, newest first. Each is per variant (`scope: variant`) or across every variant of
-        one variation (`scope: variation`); nothing combines variations of an exercise:
+        one variation (`scope: variation`); nothing combines variations of an exercise. A lift that sets both is listed
+        once, as the variation's:
         - `heaviest`: the heaviest weight lifted for at least one rep (the **least** assistance on an assisted variation);
         - `most_reps`: the most reps in one segment at a given `weight` (or assistance);
         - `best_e1rm`: the best estimated 1RM (rules in `getVariantProgression`; never for assisted variations).
