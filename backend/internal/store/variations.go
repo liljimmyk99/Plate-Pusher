@@ -215,24 +215,8 @@ func createVariationTx(ctx context.Context, tx *sql.Tx, userID, exerciseID int64
 	if err := checkGroups(ctx, tx, userID, "extra_muscle_group_ids", n.ExtraGroupIDs, keep); err != nil {
 		return 0, err
 	}
-	for _, v := range ex.Variations {
-		if v.Name != nil {
-			continue
-		}
-		// Only an only variation can be unnamed.
-		if strings.TrimSpace(n.ExistingName) == "" {
-			return 0, errVariationNameRequired
-		}
-		existing, err := cleanName("existing_variation_name", n.ExistingName)
-		if err != nil {
-			return 0, err
-		}
-		if strings.EqualFold(existing, name) {
-			return 0, errVariationExists
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE variations SET name = ? WHERE id = ? AND user_id = ?`, existing, v.ID, userID); err != nil {
-			return 0, err
-		}
+	if err := nameExistingTx(ctx, tx, userID, ex, name, n.ExistingName); err != nil {
+		return 0, err
 	}
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO variations (user_id, exercise_id, name, sort_order, tracking, load, notes)

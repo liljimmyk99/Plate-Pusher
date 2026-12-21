@@ -426,6 +426,43 @@ export interface paths {
         patch: operations["updateVariation"];
         trace?: never;
     };
+    "/v1/variations/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a variation to another exercise, or merge it into another variation
+         * @description Send exactly one of `into_id` and `exercise_id` (`400 invalid_request` otherwise). Can't be undone.
+         *
+         *     **`exercise_id`** moves the variation to the end of another exercise, as `name` (`409 variation_exists` when taken).
+         *     Its id, variants, targets, routines, supersets and logged sets stay as they are. While the other exercise's only
+         *     variation is unnamed, `existing_variation_name` names it (`400 variation_name_required` otherwise).
+         *
+         *     **`into_id`** merges it into another variation, of the same or another exercise, which keeps its name, tracking, load
+         *     and targets. Where both have an isolated variant with the same scheme, the two become one: its history is both
+         *     histories and its target is the kept variation's. Those logged sets change only the variant they point at, never a
+         *     weight, count or date. Every other variant moves with its id. How-to notes are joined and extra muscle groups added.
+         *     Refused when tracking or load differ (`409 variation_merge_mismatch`), or when a superset uses both variations with
+         *     the same scheme (`409 variation_merge_superset`).
+         *
+         *     Across exercises the variation takes the other exercise's muscle groups; `keep_muscle_groups` keeps the old
+         *     exercise's as extras. An exercise left without variations is deleted. Old names become aliases, so imports still
+         *     match them. Returns the exercise the variation is now on.
+         */
+        post: operations["moveVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/variations/{id}/archive": {
         parameters: {
             query?: never;
@@ -2225,7 +2262,7 @@ export interface components {
                  * @description Stable, machine-readable. Clients branch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "muscle_groups_required" | "tracking_locked" | "load_locked" | "variation_name_required" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "backup_running" | "backups_off" | "invalid_share" | "share_groups_pending" | "share_targets_pending";
+                code: "invalid_request" | "weak_password" | "unauthenticated" | "invalid_credentials" | "session_expired" | "password_change_required" | "admin_required" | "not_found" | "request_too_large" | "rate_limited" | "not_implemented" | "internal" | "muscle_group_exists" | "muscle_group_in_use" | "exercise_exists" | "exercise_has_history" | "exercise_in_use" | "muscle_groups_required" | "tracking_locked" | "load_locked" | "variation_name_required" | "variation_exists" | "variation_has_history" | "variation_in_use" | "last_variation" | "variation_merge_mismatch" | "variation_merge_superset" | "variant_exists" | "variant_has_history" | "variant_in_use" | "drop_too_short" | "drop_needs_weight_reps" | "negative_weight" | "superset_too_small" | "superset_duplicate_member" | "superset_has_history" | "superset_in_use" | "routine_group_exists" | "already_onboarded" | "workout_in_progress" | "workout_finished" | "workout_not_finished" | "entry_skipped" | "set_exists" | "entry_has_sets" | "entry_planned" | "no_target_prompt" | "invalid_shorthand" | "alias_taken" | "username_taken" | "unsupported_format" | "invalid_import_file" | "import_decisions_pending" | "import_not_in_review" | "import_not_undoable" | "import_committed" | "merge_sources" | "backup_running" | "backups_off" | "invalid_share" | "share_groups_pending" | "share_targets_pending";
                 /** @description Human-readable; safe to show. Never contains internals. */
                 message: string;
                 details?: {
@@ -2359,6 +2396,22 @@ export interface components {
             load?: components["schemas"]["Load"];
             notes?: string | null;
             extra_muscle_group_ids?: components["schemas"]["Id"][];
+        };
+        /** @description Exactly one of `into_id` and `exercise_id`. */
+        VariationMove: {
+            /** @description The variation to merge into. */
+            into_id?: components["schemas"]["Id"];
+            /** @description The other exercise to move to, as its own variation. */
+            exercise_id?: components["schemas"]["Id"];
+            /** @description The variation's name there. Required with `exercise_id`. */
+            name?: string;
+            /** @description Names the other exercise's existing variation when it is unnamed (required then). */
+            existing_variation_name?: string;
+            /**
+             * @description Keep counting toward the old exercise's muscle groups, as extras.
+             * @default false
+             */
+            keep_muscle_groups: boolean;
         };
         /** @description One or more equal muscle groups, no duplicates (`400 muscle_groups_required` when empty). */
         MuscleGroupIds: components["schemas"]["Id"][];
@@ -4506,6 +4559,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Variation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    moveVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariationMove"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
                 };
             };
             400: components["responses"]["BadRequest"];

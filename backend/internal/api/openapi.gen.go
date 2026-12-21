@@ -207,6 +207,8 @@ const (
 	ErrorErrorCodeVariationExists         ErrorErrorCode = "variation_exists"
 	ErrorErrorCodeVariationHasHistory     ErrorErrorCode = "variation_has_history"
 	ErrorErrorCodeVariationInUse          ErrorErrorCode = "variation_in_use"
+	ErrorErrorCodeVariationMergeMismatch  ErrorErrorCode = "variation_merge_mismatch"
+	ErrorErrorCodeVariationMergeSuperset  ErrorErrorCode = "variation_merge_superset"
 	ErrorErrorCodeVariationNameRequired   ErrorErrorCode = "variation_name_required"
 	ErrorErrorCodeWeakPassword            ErrorErrorCode = "weak_password"
 	ErrorErrorCodeWorkoutFinished         ErrorErrorCode = "workout_finished"
@@ -326,6 +328,10 @@ func (e ErrorErrorCode) Valid() bool {
 	case ErrorErrorCodeVariationHasHistory:
 		return true
 	case ErrorErrorCodeVariationInUse:
+		return true
+	case ErrorErrorCodeVariationMergeMismatch:
+		return true
+	case ErrorErrorCodeVariationMergeSuperset:
 		return true
 	case ErrorErrorCodeVariationNameRequired:
 		return true
@@ -816,6 +822,8 @@ const (
 	VariantConflictErrorCodeVariationExists         VariantConflictErrorCode = "variation_exists"
 	VariantConflictErrorCodeVariationHasHistory     VariantConflictErrorCode = "variation_has_history"
 	VariantConflictErrorCodeVariationInUse          VariantConflictErrorCode = "variation_in_use"
+	VariantConflictErrorCodeVariationMergeMismatch  VariantConflictErrorCode = "variation_merge_mismatch"
+	VariantConflictErrorCodeVariationMergeSuperset  VariantConflictErrorCode = "variation_merge_superset"
 	VariantConflictErrorCodeVariationNameRequired   VariantConflictErrorCode = "variation_name_required"
 	VariantConflictErrorCodeWeakPassword            VariantConflictErrorCode = "weak_password"
 	VariantConflictErrorCodeWorkoutFinished         VariantConflictErrorCode = "workout_finished"
@@ -935,6 +943,10 @@ func (e VariantConflictErrorCode) Valid() bool {
 	case VariantConflictErrorCodeVariationHasHistory:
 		return true
 	case VariantConflictErrorCodeVariationInUse:
+		return true
+	case VariantConflictErrorCodeVariationMergeMismatch:
+		return true
+	case VariantConflictErrorCodeVariationMergeSuperset:
 		return true
 	case VariantConflictErrorCodeVariationNameRequired:
 		return true
@@ -3208,6 +3220,24 @@ type VariationFields struct {
 	Tracking *Tracking `json:"tracking,omitempty"`
 }
 
+// VariationMove Exactly one of `into_id` and `exercise_id`.
+type VariationMove struct {
+	// ExerciseId The other exercise to move to, as its own variation.
+	ExerciseId *Id `json:"exercise_id,omitempty"`
+
+	// ExistingVariationName Names the other exercise's existing variation when it is unnamed (required then).
+	ExistingVariationName *string `json:"existing_variation_name,omitempty"`
+
+	// IntoId The variation to merge into.
+	IntoId *Id `json:"into_id,omitempty"`
+
+	// KeepMuscleGroups Keep counting toward the old exercise's muscle groups, as extras.
+	KeepMuscleGroups *bool `json:"keep_muscle_groups,omitempty"`
+
+	// Name The variation's name there. Required with `exercise_id`.
+	Name *string `json:"name,omitempty"`
+}
+
 // VariationUpdate defines model for VariationUpdate.
 type VariationUpdate struct {
 	ExtraMuscleGroupIds *[]Id `json:"extra_muscle_group_ids,omitempty"`
@@ -3705,6 +3735,9 @@ type UpdateVariantTargetJSONRequestBody = VariantTargetUpdate
 // UpdateVariationJSONRequestBody defines body for UpdateVariation for application/json ContentType.
 type UpdateVariationJSONRequestBody = VariationUpdate
 
+// MoveVariationJSONRequestBody defines body for MoveVariation for application/json ContentType.
+type MoveVariationJSONRequestBody = VariationMove
+
 // StartWorkoutJSONRequestBody defines body for StartWorkout for application/json ContentType.
 type StartWorkoutJSONRequestBody = WorkoutStart
 
@@ -4025,6 +4058,9 @@ type ServerInterface interface {
 	// ArchiveVariation Archive a variation
 	// (POST /v1/variations/{id}/archive)
 	ArchiveVariation(w http.ResponseWriter, r *http.Request, id IdPath)
+	// MoveVariation Move a variation to another exercise, or merge it into another variation
+	// (POST /v1/variations/{id}/move)
+	MoveVariation(w http.ResponseWriter, r *http.Request, id IdPath)
 	// UnarchiveVariation Unarchive a variation
 	// (POST /v1/variations/{id}/unarchive)
 	UnarchiveVariation(w http.ResponseWriter, r *http.Request, id IdPath)
@@ -6428,6 +6464,32 @@ func (siw *ServerInterfaceWrapper) ArchiveVariation(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// MoveVariation operation middleware
+func (siw *ServerInterfaceWrapper) MoveVariation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveVariation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnarchiveVariation operation middleware
 func (siw *ServerInterfaceWrapper) UnarchiveVariation(w http.ResponseWriter, r *http.Request) {
 
@@ -7303,6 +7365,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/exercises/{id}/variations/order", wrapper.ReorderVariations)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/variations/{id}", wrapper.DeleteVariation)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/variations/{id}", wrapper.UpdateVariation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/move", wrapper.MoveVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/archive", wrapper.ArchiveVariation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/variations/{id}/unarchive", wrapper.UnarchiveVariation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/variants", wrapper.ListVariants)
@@ -14218,6 +14281,99 @@ func (response ArchiveVariation404JSONResponse) VisitArchiveVariationResponse(w 
 	return err
 }
 
+type MoveVariationRequestObject struct {
+	Id   IdPath `json:"id"`
+	Body *MoveVariationJSONRequestBody
+}
+
+type MoveVariationResponseObject interface {
+	VisitMoveVariationResponse(w http.ResponseWriter) error
+}
+
+type MoveVariation200JSONResponse Exercise
+
+func (response MoveVariation200JSONResponse) VisitMoveVariationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveVariation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MoveVariation400JSONResponse) VisitMoveVariationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveVariation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MoveVariation401JSONResponse) VisitMoveVariationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveVariation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response MoveVariation403JSONResponse) VisitMoveVariationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveVariation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MoveVariation404JSONResponse) VisitMoveVariationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveVariation409JSONResponse struct{ ConflictJSONResponse }
+
+func (response MoveVariation409JSONResponse) VisitMoveVariationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UnarchiveVariationRequestObject struct {
 	Id IdPath `json:"id"`
 }
@@ -16253,6 +16409,9 @@ type StrictServerInterface interface {
 	// ArchiveVariation Archive a variation
 	// (POST /v1/variations/{id}/archive)
 	ArchiveVariation(ctx context.Context, request ArchiveVariationRequestObject) (ArchiveVariationResponseObject, error)
+	// MoveVariation Move a variation to another exercise, or merge it into another variation
+	// (POST /v1/variations/{id}/move)
+	MoveVariation(ctx context.Context, request MoveVariationRequestObject) (MoveVariationResponseObject, error)
 	// UnarchiveVariation Unarchive a variation
 	// (POST /v1/variations/{id}/unarchive)
 	UnarchiveVariation(ctx context.Context, request UnarchiveVariationRequestObject) (UnarchiveVariationResponseObject, error)
@@ -19047,6 +19206,39 @@ func (sh *strictHandler) ArchiveVariation(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ArchiveVariationResponseObject); ok {
 		if err := validResponse.VisitArchiveVariationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveVariation operation middleware
+func (sh *strictHandler) MoveVariation(w http.ResponseWriter, r *http.Request, id IdPath) {
+	var request MoveVariationRequestObject
+
+	request.Id = id
+
+	var body MoveVariationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MoveVariation(ctx, request.(MoveVariationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveVariation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveVariationResponseObject); ok {
+		if err := validResponse.VisitMoveVariationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

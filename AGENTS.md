@@ -99,7 +99,7 @@ The schema is defined in `backend/migrations/`. Those files are the reference fo
 - **Import**: user, file name, format (`markdown` | `xlsx`), status, counts, timestamps. Workouts it creates point at it so it can be undone.
 
 Rules:
-- **Logged sets are history.** Changing a target load, renaming an exercise or variation, or editing a routine never changes a logged set. Editing a past workout is allowed (to fix mistakes) and never changes a target load.
+- **Logged sets are history.** Changing a target load, renaming an exercise or variation, or editing a routine never changes a logged set. The one exception is merging two variations (use case 19), which may change which variant a set points at, never its weights, counts or dates. Editing a past workout is allowed (to fix mistakes) and never changes a target load.
 - **Every variant is separate.** Bumping 3 × 14 curls doesn't change 4 × 10 curls, incline curls, curls done as a drop set, or the curls inside a curl/pushdown superset, and the reverse.
 - **Target prompts:** when a variant is completed in a workout and what was lifted differs from its target load, the app asks whether to update the target load. The answer only decides the target; **the logged weights are always kept**. Prompts not answered during the workout are listed on the finish summary. A prompt never changes a variant's scheme.
   - **Straight:** compares the working weight (the heaviest weight across the entry's sets, the least assistance for an assisted exercise, or the longest duration) with the target load; Update sets the target to it.
@@ -199,6 +199,11 @@ Rules:
     - A source's muscle groups that the new exercise lacks are added to its variations as extra groups, so every set still counts toward the groups it did before. Tracking, load type and how-to notes already live on the variations and move with them.
     - Source names and their aliases become aliases of the new exercise, so imports still match them. The source exercises are removed.
     - The dialog warns that **a merge can't be undone** before it runs.
+    - **Move or merge one variation**, from its Edit menu on the exercise page (or the exercise's Edit menu while it has one variation). Pick an exercise, then keep it as **its own variation** there (named, naming that exercise's unnamed variation too) or **merge it into** one of that exercise's variations, or of its own.
+      - Moving keeps every id. Merging moves the variants; where both variations have the same isolated scheme, the two variants become one with both histories and the **kept variation's target**. How-to notes are joined and extra muscle groups added.
+      - Merging needs the same tracking and load type, and is refused when one superset uses both variations with the same scheme.
+      - The variation takes the new exercise's muscle groups. When it would lose some, the dialog offers **Keep counting toward …** (off by default), which adds them as extras.
+      - An exercise's last variation takes the exercise with it: the exercise is removed. Old names become aliases, and it can't be undone either.
 20. **Search** everything from one box, on its own page, opened from the dock or More ("/" jumps to it). Results are exercises, routines and workouts. Matching ignores case, and every word typed must be found somewhere in the item ("incline curl" finds Curl · Incline bench).
     - **Exercises:** name, aliases, and variation names and how-to notes. Matching variations are listed under their exercise. Archived ones are included and marked.
     - **Routines:** name, notes, group name, and the exercises and variations in them, including superset names and members.
@@ -257,7 +262,7 @@ Rules:
 - Do not add features outside section 6. Propose scope changes instead of implementing them.
 - Keep the OpenAPI spec, backend and web consistent; update the spec first.
 - Weights are integer hundredths of a pound and durations integer seconds everywhere, including in clients, imports and exports. Never floats.
-- Never write to logged sets from variant, variation, routine, exercise or muscle-group changes.
+- Never write to logged sets from variant, variation, routine, exercise or muscle-group changes. The one exception is `logged_sets.variant_id` when two variations merge (§6, use case 19).
 - Every schema change is a new migration. Never edit an applied migration.
 - Do not hard-code personal data (names, real weights, real workout history) in code, seeds or tests; use generic fixtures.
 - When requirements are ambiguous, ask rather than guess, then record the answer here.
@@ -356,6 +361,7 @@ Rules:
 - **Analytics and the current week** (decided 2026-11-28, M3): the server has no local date, so endpoints about "this week" take the client's local `today`.
 - **Milestone delivery** (decided 2026-11-28): each milestone is built on its own branch (`m1-library`, …) from `master`, with one sub-PR per issue merged into it, then one PR into `master` once the milestone's gate passes.
 - **Merging exercises** (decided 2026-12-02, added to M4): select 2–3 exercises and merge them into a new one; each source's variations move over (ids unchanged) with names prefixed by the source's name, editable before confirming; source names become aliases; the sources are deleted; it can't be undone. An import that created a merged-away exercise can still be undone: the exercise is already gone, and its moved variations and variants keep their usual history checks (§6, use case 19).
+- **Moving and merging variations** (decided 2026-12-21): one variation at a time, within an exercise or into another (§6, use case 19). Same-scheme variants combine and keep the destination's target; the merged variant's target history is dropped. Muscle groups follow the new exercise unless the person keeps the old ones.
 - **Editing parsed rows in review** (decided 2026-12-14, #172): Penny Pincher's review tools, for one or many rows (§6, use case 12): an edit dialog, filters and selection, skip and restore, revert to file, and one-step-per-action undo and redo. Rows stay in the import's stored payload and are named by line number; there is no server-side paging or filtering (a file has at most 5,000 rows).
 - **Per-variation notes and muscle groups** (decided 2026-12-02, replaced 2026-12-17 by **Exercises are group titles** and **Muscle groups** above): notes now live only on variations, and a variation's groups are additive extras with no primary.
 - **Rate-limit overrides are test-only** (decided 2026-12-03, M5): the API applies `RATE_LIMIT_*` only when `APP_TEST_MODE=1` (the e2e stack and the local demo script), so production always runs the default limits. The root Compose file and `.env.example` don't offer them.

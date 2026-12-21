@@ -270,6 +270,32 @@ func (s *Server) MergeExercises(ctx context.Context, req api.MergeExercisesReque
 	return api.MergeExercises201JSONResponse(toExercise(e)), nil
 }
 
+func (s *Server) MoveVariation(ctx context.Context, req api.MoveVariationRequestObject) (api.MoveVariationResponseObject, error) {
+	uid, id, err := userAndID(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	b := req.Body
+	in := store.MoveInput{KeepGroups: b.KeepMuscleGroups != nil && *b.KeepMuscleGroups}
+	if in.IntoID, err = parseOptID("into_id", b.IntoId); err != nil {
+		return nil, err
+	}
+	if in.ExerciseID, err = parseOptID("exercise_id", b.ExerciseId); err != nil {
+		return nil, err
+	}
+	if b.Name != nil {
+		in.Name = *b.Name
+	}
+	if b.ExistingVariationName != nil {
+		in.ExistingName = *b.ExistingVariationName
+	}
+	e, err := store.MoveVariation(ctx, s.data, uid, id, in)
+	if err != nil {
+		return nil, err
+	}
+	return api.MoveVariation200JSONResponse(toExercise(e)), nil
+}
+
 func (s *Server) DeleteVariation(ctx context.Context, req api.DeleteVariationRequestObject) (api.DeleteVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {

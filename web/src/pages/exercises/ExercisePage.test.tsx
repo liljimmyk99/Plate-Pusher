@@ -301,3 +301,88 @@ describe("Variation notes and groups", () => {
     expect(api.called("PATCH", "/v1/variations/std")[0].body).toEqual({ notes: null, extra_muscle_group_ids: [] });
   });
 });
+
+describe("Move or merge a variation", () => {
+  const row = exercise({ name: "Row", muscle_group_ids: [gid("Back")], variations: [{ id: "row", name: null }] });
+  const dips = exercise({ name: "Dips", variations: [{ id: "dips", name: null, load: "bodyweight" }] });
+  const both = variant(curl, { id: "inc314", variation_id: "inc", sets: 3, reps: 14, target_weight: 1500 });
+  const routes = {
+    "GET /v1/exercises": { items: [curl, row, dips] },
+    "GET /v1/variants": { items: [v314, both] },
+    "POST /v1/variations/:id/move": curl,
+  };
+
+  async function start(over: Record<string, unknown> = {}) {
+    const r = render({ ...routes, ...over });
+    await screen.findByRole("group", { name: "Variation Standing" });
+    await openMenu(r.user, "Standing", "Move or merge…");
+    return { ...r, dialog: await screen.findByRole("dialog", { name: "Move or merge Standing" }) };
+  }
+
+  it("merges into another variation after saying what combines", async () => {
+    const { user, api, dialog } = await start();
+    expect(within(dialog).queryByRole("radio", { name: /own variation/ })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Merge into Incline bench" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Merge Standing into Incline bench?" });
+    expect(confirm).toHaveTextContent("Both have 3 × 14. They become one, with both histories, and keep Incline bench's target");
+    expect(confirm).toHaveTextContent("This can't be undone.");
+    expect(api.called("POST", "/v1/variations/std/move")).toHaveLength(0);
+    await user.click(within(confirm).getByRole("button", { name: "Merge variation" }));
+    expect(api.called("POST", "/v1/variations/std/move")[0].body).toEqual({ into_id: "inc", keep_muscle_groups: false });
+  });
+
+  it("moves to another exercise, naming both and keeping its muscle groups", async () => {
+    const { user, api, dialog } = await start();
+    await user.click(within(dialog).getByRole("button", { name: "Other exercise" }));
+    await user.type(within(dialog).getByRole("searchbox"), "ro");
+    await user.click(await within(dialog).findByRole("button", { name: "Row" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Keep it as its own variation" }));
+    const existing = within(dialog).getByRole("textbox", { name: "Name the variation Row already has" });
+    await user.clear(existing);
+    await user.type(existing, "standing");
+    expect(within(dialog).getByText("Row already has a variation with this name.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Continue" })).toBeDisabled();
+    await user.clear(existing);
+    await user.type(existing, "Barbell");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Keep counting toward Arms" }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: "Move variation" }));
+    expect(api.called("POST", "/v1/variations/std/move")[0].body).toEqual({
+      exercise_id: "e-row", name: "Standing", existing_variation_name: "Barbell", keep_muscle_groups: true,
+    });
+  });
+
+  it("won't merge different loads, and shows a refusal from the server", async () => {
+    const { user, dialog } = await start({
+      "POST /v1/variations/:id/move": [409, { error: { code: "variation_merge_superset", message: "A superset uses both variations." } }],
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Other exercise" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Dips" }));
+    const merge = within(dialog).getByRole("radio", { name: /Merge into Dips/ });
+    expect(merge).toBeDisabled();
+    expect(merge).toHaveTextContent("Can't combine: it's bodyweight, weight × reps, this is weighted, weight × reps");
+    await user.click(within(dialog).getByRole("button", { name: "Other exercise" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Curl/ }));
+    await user.click(within(dialog).getByRole("radio", { name: "Merge into Incline bench" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: "Merge variation" }));
+    expect(await screen.findByText("A superset uses both variations.")).toBeInTheDocument();
+  });
+
+  it("folds a single-variation exercise into another from the exercise's Edit menu", async () => {
+    const single = exercisePage({ exercise: row, variants: [], supersets: [], overview: { e1rm_series: [], weekly: [], last_done: null, prs: [] }, variant_stats: [] });
+    const { user, api } = render({ ...routes, "GET /v1/exercises/:id/page": single }, "/exercises/e-row");
+    await screen.findByRole("heading", { name: "Variants" });
+    await openMenu(user, "Row", "Move or merge…");
+    const dialog = await screen.findByRole("dialog", { name: "Move or merge Row" });
+    await user.click(await within(dialog).findByRole("button", { name: "Curl" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Merge into Standing" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Merge Row into Curl · Standing?" });
+    expect(confirm).toHaveTextContent("Row is removed from your library.");
+    expect(confirm).toHaveTextContent("Its past sets stop counting toward Back.");
+    await user.click(within(confirm).getByRole("button", { name: "Merge variation" }));
+    expect(api.called("POST", "/v1/variations/row/move")[0].body).toEqual({ into_id: "std", keep_muscle_groups: false });
+  });
+});

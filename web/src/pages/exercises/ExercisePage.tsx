@@ -47,6 +47,7 @@ import { ShareDialog } from "@/components/share/ShareDialog";
 import { Page } from "../Page";
 import { ExerciseDialog } from "./ExerciseDialog";
 import { ExerciseOverview } from "./ExerciseOverview";
+import { MoveVariationDialog } from "./MoveVariationDialog";
 import { VariantDetail } from "./VariantDetail";
 import { VariationDetailsDialog } from "./VariationDetailsDialog";
 import { AddVariationSheet } from "@/components/library/AddVariationSheet";
@@ -89,6 +90,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const open = openId ? page.variations.flatMap((r) => r.variants).find((v) => v.id === openId) : undefined;
   // `?variation=` (a search result) moves to that variation, archived or not, and opens its row.
   const [params] = useSearchParams();
@@ -165,6 +167,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setEditing(true)}>Edit exercise</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setSharing(true)}>Share…</DropdownMenuItem>
+            {single && <DropdownMenuItem onSelect={() => setMoving(true)}>Move or merge…</DropdownMenuItem>}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => archive.mutate(!exercise.archived)}>{exercise.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDeleting(true)}>Delete</DropdownMenuItem>
@@ -194,6 +197,7 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
         </ul>
       </div>
       <ShareDialog kind="exercise" id={exercise.id} open={sharing} onOpenChange={setSharing} />
+      {single && <MoveVariationDialog exercise={exercise} variation={single.variation} open={moving} onOpenChange={setMoving} />}
       <ExerciseDialog open={editing} onOpenChange={setEditing} exercise={exercise} />
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
@@ -346,7 +350,8 @@ function HowTo({ exercise, variation }: { exercise: Exercise; variation: Variati
  * One variation as a collapsible row: name, variant count, last done, est.
  * 1RM sparkline, best est. 1RM and a PR. Open, it shows load and tracking,
  * extra muscle groups, How to do it, its variant cards and its PRs, with an
- * Edit menu (rename, load and tracking, muscle groups, move, archive).
+ * Edit menu (rename, load and tracking, muscle groups, reorder, move or
+ * merge, archive).
  */
 function VariationRow({
   page,
@@ -377,6 +382,7 @@ function VariationRow({
     unwrap(api.PATCH("/v1/variations/{id}", { params: { path: { id: variation.id } }, body: { name: n } })),
   );
   const [archiving, setArchiving] = useState(false);
+  const [moving, setMoving] = useState(false);
   const unarchive = useLibMutation((api) => unwrap(api.POST("/v1/variations/{id}/unarchive", { params: { path: { id: variation.id } } })));
   const move = useLibMutation((api, dir: -1 | 1) => {
     const ids = exercise.variations.map((v) => v.id);
@@ -442,6 +448,7 @@ function VariationRow({
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
+      <MoveVariationDialog exercise={exercise} variation={variation} open={moving} onOpenChange={setMoving} />
       <ArchiveVariationDialog exercise={exercise} variation={variation} open={archiving} onOpenChange={setArchiving} />
       {open && (
         <div id={bodyId} className="flex flex-col gap-3 border-t px-4 pt-3 pb-4">
@@ -495,6 +502,7 @@ function VariationRow({
                   Move down
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setMoving(true)}>Move or merge…</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => (variation.archived ? unarchive.mutate() : setArchiving(true))}>{variation.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
