@@ -10,7 +10,8 @@ import (
 // editing or deleting a workout recomputes them. A PR strictly beats every
 // earlier finished workout (by date, then start time) of the same variant or
 // variation; the first time is the baseline, not a PR. Nothing combines
-// variations (root AGENTS.md §6, use case 11).
+// variations (root AGENTS.md §6, use case 11). A lift that beats both its
+// variant's and its variation's best is one PR, the variation-wide one.
 
 // PR kinds and scopes.
 const (
@@ -77,17 +78,22 @@ func prEventsSQL(where string) string {
 	         CASE WHEN c.load = 'assisted' AND c.kind = 'heaviest' THEN MIN(c.value) OVER w ELSE MAX(c.value) OVER w END AS previous
 	    FROM cand c
 	  WINDOW w AS (PARTITION BY c.scope, c.sid, c.kind, c.weight_key ORDER BY c.date, c.started_at, c.workout_id
-	               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING))
+	               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)),
+	hit AS (
+	  SELECT ev.*,
+	         MAX(ev.scope = 'variation') OVER (PARTITION BY ev.variation_id, ev.workout_id, ev.kind, ev.weight_key, ev.value) AS in_variation
+	    FROM ev
+	   WHERE ev.previous IS NOT NULL
+	     AND CASE WHEN ev.load = 'assisted' AND ev.kind = 'heaviest' THEN ev.value < ev.previous ELSE ev.value > ev.previous END)
 	SELECT ev.kind, ev.scope, ev.exercise_id, x.name, ev.variation_id, ` + displayNameSQL("x", "va") + `, ` + shownNameSQL("va") + `,
 	       ev.load, ev.variant_id,
 	       CASE WHEN ev.variant_id IS NULL THEN NULL ELSE v.scheme_key END,
 	       ev.workout_id, ev.date, ev.value, ev.weight_key, ev.previous
-	  FROM ev
+	  FROM hit ev
 	  JOIN exercises x ON x.id = ev.exercise_id
 	  JOIN variations va ON va.id = ev.variation_id
 	  LEFT JOIN variants v ON v.id = ev.variant_id
-	 WHERE ev.previous IS NOT NULL
-	   AND CASE WHEN ev.load = 'assisted' AND ev.kind = 'heaviest' THEN ev.value < ev.previous ELSE ev.value > ev.previous END
+	 WHERE NOT (ev.scope = 'variant' AND ev.in_variation)
 	   AND (` + where + `)
 	 ORDER BY ev.date DESC, ev.started_at DESC, ev.workout_id DESC,
 	          CASE ev.scope WHEN 'variation' THEN 0 ELSE 1 END, x.name, va.sort_order, va.id, ev.variant_id,

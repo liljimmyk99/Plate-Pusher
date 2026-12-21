@@ -5,6 +5,7 @@ import { errorMessage, unwrap, useLibMutation, type Variant, type VariantStats }
 import { Sparkline } from "@/components/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { dayLabel } from "@/lib/dates";
 import { usedByLabel } from "@/lib/library";
 import { schemeLabel, styleLabel, targetLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
@@ -76,7 +77,7 @@ export function VariantCard({
         </div>
       )}
       <p className="m-0 text-meta leading-normal text-muted-foreground">
-        {[usedByLabel(variant), planned ? "Planned · no history yet" : `last done ${variant.last_done}`].join(" · ")}
+        {[usedByLabel(variant), planned ? "Planned · no history yet" : `last done ${dayLabel(variant.last_done!)}`].join(" · ")}
       </p>
       {stats && (
         <div className="flex items-center justify-between gap-3">

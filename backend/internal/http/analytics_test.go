@@ -71,7 +71,7 @@ func TestVariantProgressionHistoryAndPageAPI(t *testing.T) {
 	a.jsonCall("GET", "/v1/exercises/"+v.ExerciseId+"/page?today=2026-11-18", tokMember, nil, 200, &pg)
 	if len(pg.Variations) != 1 || len(pg.Variations[0].E1rmSeries) != 2 || pg.Overview.ThisWeek.Sets != 1 || pg.Overview.LastDone.MustGet().Format("2006-01-02") != "2026-11-17" ||
 		len(pg.VariantStats) != 1 || pg.VariantStats[0].BestWeight.MustGet() != 10000 || len(pg.VariantStats[0].Trend) != 2 ||
-		pg.Variations[0].BestE1rm.MustGet() != 13333 || len(pg.Variations[0].Prs) != 4 || pg.Variations[0].VariantCount != 1 {
+		pg.Variations[0].BestE1rm.MustGet() != 13333 || len(pg.Variations[0].Prs) != 2 || pg.Variations[0].VariantCount != 1 {
 		t.Fatalf("page = %+v", pg)
 	}
 }
@@ -85,13 +85,13 @@ func TestRecordsAndSummaryAPI(t *testing.T) {
 	if p := sum.NewPrs[0]; p.VariationId != v.VariationId || p.DisplayName != v.DisplayName || p.ExerciseId != v.ExerciseId {
 		t.Fatalf("pr names = %+v, variant %+v", p, v)
 	}
-	if len(sum.NewPrs) != 4 || sum.NewPrs[0].Scope != api.PersonalRecordScopeVariation || sum.NewPrs[0].Kind != api.PersonalRecordKindHeaviest ||
-		sum.NewPrs[0].Value != 9500 || sum.NewPrs[0].Previous != 9000 || !sum.NewPrs[0].VariantId.IsNull() || sum.NewPrs[2].VariantLabel.MustGet() != "3x10" {
+	if len(sum.NewPrs) != 2 || sum.NewPrs[0].Scope != api.PersonalRecordScopeVariation || sum.NewPrs[0].Kind != api.PersonalRecordKindHeaviest ||
+		sum.NewPrs[0].Value != 9500 || sum.NewPrs[0].Previous != 9000 || !sum.NewPrs[0].VariantId.IsNull() {
 		t.Fatalf("new prs = %+v", sum.NewPrs)
 	}
 	var again api.WorkoutSummary
 	a.jsonCall("GET", "/v1/workouts/"+sum.Workout.Id+"/summary", tokMember, nil, 200, &again)
-	if len(again.NewPrs) != 4 || again.Totals.Volume != 95000 {
+	if len(again.NewPrs) != 2 || again.Totals.Volume != 95000 {
 		t.Fatalf("summary again = %+v", again)
 	}
 	var recs api.RecordList
@@ -101,7 +101,7 @@ func TestRecordsAndSummaryAPI(t *testing.T) {
 	}
 	var page api.WorkoutPage
 	a.jsonCall("GET", "/v1/workouts", tokMember, nil, 200, &page)
-	if page.Items[0].PrCount != 4 || page.Items[1].PrCount != 0 {
+	if page.Items[0].PrCount != 2 || page.Items[1].PrCount != 0 {
 		t.Fatalf("pr counts = %+v", page.Items)
 	}
 	a.jsonCall("GET", "/v1/analytics/records", tokAdmin, nil, 200, &recs)

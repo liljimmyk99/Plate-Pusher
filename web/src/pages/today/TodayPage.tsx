@@ -142,7 +142,7 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
 function LastWorkout() {
   const last = useWorkoutsInRange(undefined, undefined, 1).data?.items?.[0];
   if (!last) return null;
-  const day = `${dowLabel(last.date).slice(0, 1)}${dowLabel(last.date).slice(1).toLowerCase()}`;
+  const day = dowLabel(last.date);
   const prs = last.pr_count > 0 ? ` · ${last.pr_count} ${last.pr_count === 1 ? "PR" : "PRs"}` : "";
   const text = `${last.routine_name ?? "Empty workout"} · ${day} · ${last.set_count} sets${prs}`;
   return (

@@ -41,7 +41,7 @@ describe("Routines list", () => {
     ]);
     expect(within(legsSection).getByRole("link", { name: "Add a Legs routine" })).toHaveAttribute("href", "/routines/new?group=rg1");
     const backSection = screen.getByRole("region", { name: "Back" });
-    expect(within(backSection).getByRole("link", { name: "Create a Back Routine" })).toHaveAttribute("href", "/routines/new?group=rg2");
+    expect(within(backSection).getByRole("link", { name: "Create a routine in Back" })).toHaveAttribute("href", "/routines/new?group=rg2");
     expect(screen.getByRole("region", { name: "No group" })).toHaveTextContent("Loose");
   });
 

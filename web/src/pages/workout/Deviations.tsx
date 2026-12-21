@@ -199,7 +199,7 @@ function ReorderSheet({ workout, onClose }: { workout: Workout; onClose: () => v
     });
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
+      <SheetContent side="bottom" className="mx-auto max-h-[85dvh] max-w-xl overflow-y-auto sm:rounded-t-xl sm:border-x">
         <SheetHeader>
           <SheetTitle>Reorder</SheetTitle>
           <SheetDescription>Changes this workout only; the routine keeps its order</SheetDescription>

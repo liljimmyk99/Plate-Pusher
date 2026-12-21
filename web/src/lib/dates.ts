@@ -49,6 +49,12 @@ export function lastDoneLabel(date: string | null | undefined, today = localToda
   return `done ${short.format(parseDate(date))}`;
 }
 
+/** "Nov 2", with the year when it isn't this one: "Nov 2, 2025". */
+export function dayLabel(date: string, today = localToday()): string {
+  const day = short.format(parseDate(date));
+  return date.slice(0, 4) === today.slice(0, 4) ? day : `${day}, ${date.slice(0, 4)}`;
+}
+
 /** The Monday on or before a calendar date, as YYYY-MM-DD. */
 export function weekStartOf(date: string): string {
   const d = parseDate(date);
@@ -78,9 +84,9 @@ export function weekLabel(start: string, end: string, today = localToday()): str
   return s.getMonth() === e.getMonth() ? `${monthDay.format(s)}–${e.getDate()}` : `${monthDay.format(s)}–${monthDay.format(e)}`;
 }
 
-/** "WED" for a calendar date. */
+/** "Wed" for a calendar date. */
 export function dowLabel(date: string): string {
-  return dow.format(parseDate(date)).toUpperCase();
+  return dow.format(parseDate(date));
 }
 
 /** The day of the month of a calendar date. */

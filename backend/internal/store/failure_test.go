@@ -42,7 +42,7 @@ func TestSetsToFailure(t *testing.T) {
 	}
 	// It still counts for the heaviest weight, but not for most reps.
 	ps := f.prsOf(t, wk)
-	if !strings.Contains(ps, "variant heaviest 14000(13500)") || strings.Contains(ps, "most_reps 0") {
+	if !strings.Contains(ps, "variation heaviest 14000(13500)") || strings.Contains(ps, "most_reps 0") {
 		t.Fatalf("prs = %s", ps)
 	}
 }

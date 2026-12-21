@@ -82,7 +82,7 @@ test("a new PR is called out on the finish summary and survives a reload", async
   await expect(page.getByRole("list", { name: "New PRs" }).getByRole("listitem", { name: "Heaviest: Back Squat, 185 (was 180)" })).toBeVisible();
   // And on Today's last workout.
   await page.getByRole("link", { name: "Done" }).click();
-  await expect(page.getByRole("link", { name: /^Last workout: Legs A · .* · 1 sets · 4 PRs$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Last workout: Legs A · .* · 1 sets · 2 PRs$/ })).toBeVisible();
   await api.dispose();
 });
 

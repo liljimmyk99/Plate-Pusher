@@ -81,7 +81,7 @@ function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalyti
         <span className="font-heading text-2xl font-semibold tabular-nums">{formatVolume(week?.volume ?? 0)}</span>
         <span className="text-sm text-muted-foreground">total volume, each set counted once</span>
       </p>
-      <div className="mt-4 flex flex-col gap-0.5 border-t pt-3">
+      <div className="mt-4 mb-3 flex flex-col gap-0.5 border-t pt-3">
         <h3 className="m-0 text-sm font-semibold">Volume by muscle group</h3>
         <p className="m-0 text-meta text-muted-foreground">A set can count toward several groups, so these overlap.</p>
       </div>
@@ -149,6 +149,7 @@ function Progression() {
   const duration = variation?.tracking === "duration";
   return (
     <SectionCard
+      className="lg:col-span-2"
       title="Progression"
       description="Estimated 1RM compares every variant of a variation; working weight follows one variant against its target."
       action={
@@ -279,19 +280,22 @@ function Progression() {
 }
 
 /**
- * Analytics (use case 11), desktop-first and stacking on a phone: tiles,
- * workouts per week against the goal, weekly volume and reps, muscle groups
- * this week with their streaks, recent PRs and a progression chart.
+ * Analytics (use case 11), desktop-first and stacking on a phone: tiles, then
+ * weekly volume and reps beside workouts per week and this week's muscle
+ * groups, then the progression chart beside recent PRs.
  */
 export function AnalyticsPage() {
   const today = localToday();
   const monday = weekStartOf(today);
   const weekly = useWeekly(addDays(monday, -7 * (WEEKS - 1)), addDays(monday, 6));
   const freq = useFrequency(today, WEEKS);
-  const records = useRecords(10);
+  const records = useRecords(6);
   const failed = weekly.isError ? weekly : freq.isError ? freq : null;
   // With nothing logged in the range, the weekly lines say "No data yet" instead of sitting on zero.
   const trained = (weekly.data?.weeks ?? []).some((w) => w.sets > 0);
+  // A week with nothing logged yet isn't a drop to zero, so its point is left out.
+  const soFar = (measure: (w: WeeklyAnalytics["weeks"][number]) => number) =>
+    (weekly.data?.weeks ?? []).map((w, i, all) => (i === all.length - 1 && w.sets === 0 ? null : measure(w)));
   return (
     <Page title="Analytics">
       {failed ? (
@@ -301,45 +305,46 @@ export function AnalyticsPage() {
       ) : (
         <>
           <Tiles freq={freq.data} weekly={weekly.data} />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SectionCard title="Workouts per week" description={`The last ${WEEKS} weeks against your goal; this week is lighter`}>
-              <BarChart
-                title="Workouts per week"
-                valueHeader="Workouts"
-                bars={freq.data.weeks.map((w, i, all) => ({
-                  key: w.week_start,
-                  label: w.week_start,
-                  value: w.workouts,
-                  muted: i === all.length - 1,
-                }))}
-                formatValue={String}
-                formatLabel={monthDay}
-                reference={{ value: freq.data.goal, label: `Goal: ${freq.data.goal} a week` }}
-              />
-            </SectionCard>
-            <SectionCard title="Weekly volume and reps" description="Bodyweight counts added weight only; assisted and timed sets add no volume">
+          {/* One lead chart per row, with the smaller cards beside it. */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <SectionCard className="lg:col-span-2" title="Weekly volume and reps" description="Bodyweight counts added weight only; assisted and timed sets add no volume">
               <div className="flex flex-col gap-6">
                 <LineChart
                   title="Volume per week"
                   labels={trained ? weekly.data.weeks.map((w) => w.week_start) : []}
-                  series={[{ key: "volume", label: "Volume (lb)", color: 1, values: weekly.data.weeks.map((w) => w.volume) }]}
+                  series={[{ key: "volume", label: "Volume (lb)", color: 1, values: soFar((w) => w.volume) }]}
                   formatValue={formatVolumeShort}
                   formatLabel={monthDay}
                   zero
-                  height={180}
+                  partialLast="Dashed: this week so far"
+                  height={330}
                 />
                 <LineChart
                   title="Reps per week"
                   labels={trained ? weekly.data.weeks.map((w) => w.week_start) : []}
-                  series={[{ key: "reps", label: "Reps", color: 2, values: weekly.data.weeks.map((w) => w.reps) }]}
+                  series={[{ key: "reps", label: "Reps", color: 2, values: soFar((w) => w.reps) }]}
                   formatValue={formatCount}
                   formatLabel={monthDay}
                   zero
-                  height={180}
+                  partialLast="Dashed: this week so far"
+                  height={160}
                 />
               </div>
             </SectionCard>
-            <MuscleGroups freq={freq.data} weekly={weekly.data} />
+            <div className="flex min-w-0 flex-col gap-6">
+              <SectionCard title="Workouts per week" description={`The last ${WEEKS} weeks against your goal`}>
+                <BarChart
+                  title="Workouts per week"
+                  valueHeader="Workouts"
+                  bars={freq.data.weeks.map((w) => ({ key: w.week_start, label: w.week_start, value: w.workouts }))}
+                  formatValue={String}
+                  formatLabel={monthDay}
+                  reference={{ value: freq.data.goal, label: `Goal: ${freq.data.goal} a week` }}
+                />
+              </SectionCard>
+              <MuscleGroups freq={freq.data} weekly={weekly.data} />
+            </div>
+            <Progression />
             <SectionCard title="Recent PRs">
               {records.isError ? (
                 <LoadError message={errorMessage(records.error)} onRetry={() => void records.refetch()} />
@@ -352,7 +357,6 @@ export function AnalyticsPage() {
               )}
             </SectionCard>
           </div>
-          <Progression />
         </>
       )}
     </Page>

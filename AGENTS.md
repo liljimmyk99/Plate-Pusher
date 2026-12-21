@@ -136,7 +136,7 @@ Rules:
 11. **Analytics** (desktop-first, still readable on a phone):
     - Total reps and volume per workout and per week. Volume is weight × reps summed over every segment; bodyweight sets add their reps to total reps and only added weight to volume; assisted sets add their reps to total reps and nothing to volume.
     - Strength progression per variant and per variation over time (use case 16): working weight and estimated 1RM (Epley, `weight × (1 + reps / 30)`, only for sets of 1–12 reps with weight above 0). Estimated 1RM is never combined across variations of an exercise (a rope curl and a barbell curl aren't the same lift).
-    - Personal records per variant and per variation: heaviest weight (least assistance for assisted variations), most reps at a given weight, best estimated 1RM (not for assisted variations). A new PR is called out on the workout's finish summary.
+    - Personal records per variant and per variation: heaviest weight (least assistance for assisted variations), most reps at a given weight, best estimated 1RM (not for assisted variations). A lift that beats both its variant's and its variation's best is **one** PR, the variation's. A new PR is called out on the workout's finish summary.
     - Weekly volume per muscle group, with **full credit** to every effective muscle group of each set's variation (§5).
     - Workout frequency and streaks. Both are counted in weeks, because most people don't train daily (three days a week is common):
       - **Weekly goal streak:** consecutive weeks (Monday to Sunday) with at least the user's weekly workout goal (default 3, set at first sign-in and in Settings). The current week counts once it reaches the goal; until then it doesn't break the streak.

@@ -1,11 +1,16 @@
 import type { Exercise, Superset, Variant } from "@/api";
+import { dayLabel } from "./dates";
 
-/** "2 variations · 3 variants · never done" */
+/** "2 variations · 3 variants · never done"; a count of one says nothing, so it is left out. */
 export function exerciseMeta(e: Exercise): string {
   const vs = e.variations.filter((v) => !v.archived).length;
-  const parts = [`${vs} ${vs === 1 ? "variation" : "variations"}`, `${e.variant_count} ${e.variant_count === 1 ? "variant" : "variants"}`];
-  parts.push(e.last_done ? `last done ${e.last_done}` : "never done");
-  return parts.join(" · ");
+  return [
+    vs !== 1 && `${vs} variations`,
+    e.variant_count !== 1 && `${e.variant_count} variants`,
+    e.last_done ? `last done ${dayLabel(e.last_done)}` : "never done",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 

@@ -282,7 +282,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
       />
 
       <Sheet open={listOpen} onOpenChange={setListOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
+        <SheetContent side="bottom" className="mx-auto max-h-[85dvh] max-w-xl overflow-y-auto sm:rounded-t-xl sm:border-x">
           <SheetHeader>
             <SheetTitle>All entries</SheetTitle>
             <SheetDescription>{`${doneCount} of ${entries.length} done`}</SheetDescription>
