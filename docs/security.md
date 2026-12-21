@@ -63,7 +63,7 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | Measure | Where |
 |---|---|
 | Every container: `no-new-privileges`, all capabilities dropped, read-only root filesystem, memory and pid limits, rotated logs. The API runs as distroless `nonroot`; the web Caddy as uid 10001. | `docker-compose.yml`, `*/Dockerfile` |
-| Base images are pinned by digest. | `*/Dockerfile` |
+| Base images are pinned by digest. The web image also takes Alpine's current security fixes when it is built, and runs a Caddy 2.11.9 we compile with a patched Go, because the official image's binary fails the scan. Go back to the official binary once a newer image passes. | `*/Dockerfile` |
 
 ### Backups
 
