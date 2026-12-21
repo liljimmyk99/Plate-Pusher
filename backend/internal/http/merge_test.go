@@ -49,3 +49,33 @@ func TestMergeExercisesAPI(t *testing.T) {
 		t.Fatalf("patched = %+v", v)
 	}
 }
+
+func TestMoveVariationAPI(t *testing.T) {
+	a := newTestAPI(t)
+	var groups api.MuscleGroupList
+	a.jsonCall("GET", "/v1/muscle-groups", tokMember, nil, 200, &groups)
+	arms, back := groups.Items[4].Id, groups.Items[2].Id
+	mk := func(name, group, load string) (e api.Exercise) {
+		a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": name, "muscle_group_ids": []string{group}, "first_variation": map[string]any{"load": load}}, 201, &e)
+		return e
+	}
+	curl, row, dips := mk("Curl", arms, "weighted"), mk("Row", back, "weighted"), mk("Dips", arms, "bodyweight")
+	path := "/v1/variations/" + row.Variations[0].Id + "/move"
+
+	wantError(t, a.call("POST", path, tokMember, `{}`), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", path, tokMember, jsonOf(t, map[string]any{"into_id": curl.Variations[0].Id, "exercise_id": curl.Id})), 400, api.ErrorErrorCodeInvalidRequest)
+	wantError(t, a.call("POST", path, tokAdmin, jsonOf(t, map[string]any{"into_id": curl.Variations[0].Id})), 404, api.ErrorErrorCodeNotFound)
+	wantError(t, a.call("POST", path, tokMember, jsonOf(t, map[string]any{"into_id": dips.Variations[0].Id})), 409, api.ErrorErrorCodeVariationMergeMismatch)
+
+	var e api.Exercise
+	a.jsonCall("POST", path, tokMember, map[string]any{"exercise_id": curl.Id, "name": "Row", "existing_variation_name": "Standing", "keep_muscle_groups": true}, 200, &e)
+	if e.Id != curl.Id || len(e.Variations) != 2 || e.Variations[1].Id != row.Variations[0].Id || e.Variations[1].ExtraMuscleGroupIds[0] != back {
+		t.Fatalf("moved = %+v", e)
+	}
+	wantError(t, a.call("GET", "/v1/exercises/"+row.Id, tokMember, ""), 404, api.ErrorErrorCodeNotFound)
+
+	a.jsonCall("POST", path, tokMember, map[string]any{"into_id": curl.Variations[0].Id}, 200, &e)
+	if len(e.Variations) != 1 || e.Variations[0].Id != curl.Variations[0].Id {
+		t.Fatalf("merged = %+v", e)
+	}
+}

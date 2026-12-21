@@ -400,6 +400,10 @@ func (Unimplemented) ArchiveVariation(context.Context, ArchiveVariationRequestOb
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) MoveVariation(context.Context, MoveVariationRequestObject) (MoveVariationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) UnarchiveVariation(context.Context, UnarchiveVariationRequestObject) (UnarchiveVariationResponseObject, error) {
 	return nil, ErrNotImplemented
 }

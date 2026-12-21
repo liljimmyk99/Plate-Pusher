@@ -45,7 +45,7 @@ migrations/         numbered SQL migrations, embedded
   - **Variants** are one row per `(exercise, variation, context, style, scheme)`: context is isolated (`superset_id IS NULL`) or a superset; style is `straight` or `drop`. Store the scheme as columns (`sets`, `reps` for straight) plus a canonical `scheme_key` text (e.g. `3x14`, `1x10>8>6`) so uniqueness is one partial unique index per context, on `(variation_id, style, scheme_key)`. The scheme and variation are immutable; only the target load changes (`target_weight` / `target_seconds`, or the step weights).
   - Drop variants keep their steps in `variant_steps`; replacing the step weights is one transaction. Validate **at least two steps**. There is **no direction rule**: weights and reps may rise, fall or stay the same between steps. Logged drop sets are not validated either: log what happened.
   - Every logged set stores its `variant_id`, which is how history and trends are grouped per variant (and per variation through the variant).
-  - No code path that changes a variant's target load, a variation, an exercise, a muscle group, a superset or a routine writes to `logged_sets` or `set_segments`. Test this.
+  - No code path that changes a variant's target load, a variation, an exercise, a muscle group, a superset or a routine writes to `logged_sets` or `set_segments`. Test this. The one exception is `MoveVariation` (`store/move.go`) merging two variations: it repoints `logged_sets.variant_id` where both have the same isolated scheme, and nothing else on the set.
   - `target-decision: update` changes only the target load of that entry's own variant: the isolated variant for an exercise entry, each member's superset variant for a superset entry, and the substitute's variant for a swapped entry.
   - **Straight prompts** compare the working weight (the heaviest first-segment weight across the entry's sets, or the longest duration) with the target load. **Drop prompts** compare the first logged set's step weights with the target step weights. A prompt exists only when they differ.
 - **Supersets:** at least two members. Members may share an exercise when their variants differ; the same variant twice is `400 superset_duplicate_member`.
@@ -92,6 +92,7 @@ migrations/         numbered SQL migrations, embedded
   - estimated 1RM and PRs never combine variations
   - the M7 migration: tracking, load and notes copied to variations, a sole "Standard" variation unnamed, primaries dropped, variation groups kept only as extras, every logged set unchanged
   - import matching by display name in both word orders, and aliases with a variation
+  - moving and merging variations: ids kept, same schemes combined with only `variant_id` changed on logged sets, the emptied exercise removed, refusals change nothing
   - a superset with the same exercise twice in different variations; the same variant twice rejected
   - changing a target load, renaming or archiving an exercise or variation, deprecating a muscle group, and editing or deleting a routine leave every logged set unchanged
   - routine `updated_at` changes on add, remove and reorder, and not on rename, target edits or workouts; duplicate copies items

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Plate Pusher API
-  version: 2.3.1
+  version: 2.4.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -583,6 +583,47 @@ paths:
       responses:
         '204':
           description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/variations/{id}/move:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [exercises]
+      operationId: moveVariation
+      summary: Move a variation to another exercise, or merge it into another variation
+      description: |
+        Send exactly one of `into_id` and `exercise_id` (`400 invalid_request` otherwise). Can't be undone.
+
+        **`exercise_id`** moves the variation to the end of another exercise, as `name` (`409 variation_exists` when taken).
+        Its id, variants, targets, routines, supersets and logged sets stay as they are. While the other exercise's only
+        variation is unnamed, `existing_variation_name` names it (`400 variation_name_required` otherwise).
+
+        **`into_id`** merges it into another variation, of the same or another exercise, which keeps its name, tracking, load
+        and targets. Where both have an isolated variant with the same scheme, the two become one: its history is both
+        histories and its target is the kept variation's. Those logged sets change only the variant they point at, never a
+        weight, count or date. Every other variant moves with its id. How-to notes are joined and extra muscle groups added.
+        Refused when tracking or load differ (`409 variation_merge_mismatch`), or when a superset uses both variations with
+        the same scheme (`409 variation_merge_superset`).
+
+        Across exercises the variation takes the other exercise's muscle groups; `keep_muscle_groups` keeps the old
+        exercise's as extras. An exercise left without variations is deleted. Old names become aliases, so imports still
+        match them. Returns the exercise the variation is now on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VariationMove' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Exercise' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2814,6 +2855,8 @@ components:
                 - variation_has_history
                 - variation_in_use
                 - last_variation
+                - variation_merge_mismatch
+                - variation_merge_superset
                 - variant_exists
                 - variant_has_history
                 - variant_in_use
@@ -3042,6 +3085,26 @@ components:
           type: array
           maxItems: 20
           items: { $ref: '#/components/schemas/Id' }
+    VariationMove:
+      type: object
+      description: Exactly one of `into_id` and `exercise_id`.
+      properties:
+        into_id:
+          allOf: [{ $ref: '#/components/schemas/Id' }]
+          description: The variation to merge into.
+        exercise_id:
+          allOf: [{ $ref: '#/components/schemas/Id' }]
+          description: The other exercise to move to, as its own variation.
+        name: { type: string, minLength: 1, maxLength: 80, description: The variation's name there. Required with `exercise_id`. }
+        existing_variation_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Names the other exercise's existing variation when it is unnamed (required then).
+        keep_muscle_groups:
+          type: boolean
+          default: false
+          description: Keep counting toward the old exercise's muscle groups, as extras.
     MuscleGroupIds:
       type: array
       minItems: 1
