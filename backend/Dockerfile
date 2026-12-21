@@ -4,7 +4,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-ARG VERSION=2.2.0
+ARG VERSION=2.3.0
 RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags "-s -w -X github.com/liljimmyk99/plate-pusher/backend/internal/config.Version=${VERSION}" \
     -o /out/api ./cmd/api
