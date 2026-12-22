@@ -117,6 +117,34 @@ describe("Routine editor", () => {
     }
   });
 
+  it("in the library panel, an exercise with several variations opens to pick one, which isn't asked again", async () => {
+    const press = exercise({ name: "Press", variations: [{ id: "p1", name: "Barbell" }, { id: "p2", name: "Seated" }] });
+    const narrow = window.matchMedia;
+    window.matchMedia = (query: string) => ({ ...narrow(query), matches: query === "(min-width: 1024px)" });
+    try {
+      const { user } = render("/routines/ra", {
+        "GET /v1/exercises": { items: [press] },
+        "GET /v1/exercises/:id": press,
+        "GET /v1/variants": { items: [variant(press, { id: "v1", variation_id: "p1", sets: 5, reps: 5 }), variant(press, { id: "v2", variation_id: "p2", display_name: "Press · Seated", sets: 3, reps: 8 })] },
+      });
+      const panel = await screen.findByRole("complementary", { name: "Exercise library" });
+      const row = await within(panel).findByRole("button", { name: /^Press/ });
+      expect(row).toHaveAttribute("aria-expanded", "false");
+      await user.click(row);
+      expect(row).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      await user.click(within(panel).getByRole("button", { name: "Seated" }));
+      const dialog = await screen.findByRole("dialog", { name: "Add to routine" });
+      expect(await within(dialog).findByText("Press · Seated")).toBeInTheDocument();
+      expect(within(dialog).queryByText(/Which variation/)).not.toBeInTheDocument();
+      await user.click(await within(dialog).findByRole("button", { name: "Add Press · Seated · 3 × 8" }));
+      expect(await screen.findByRole("article", { name: "3. Press · Seated" })).toBeInTheDocument();
+    } finally {
+      window.matchMedia = narrow;
+    }
+  });
+
   it("edits an existing routine: rename and reorder", async () => {
     const { user, api } = render("/routines/ra", {
       "PATCH /v1/routines/:id": legsADetail,

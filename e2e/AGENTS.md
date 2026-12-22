@@ -96,7 +96,7 @@ Each milestone adds its acceptance tests here. Keep a test per gate item, named 
 | M7 | Archiving down to one variation hides its name everywhere; restoring the other brings it back | `exercise-groups.spec.ts` |
 | M7 | A 2.0.0 database (`fixtures/database-2.0.0.sql`, at migration 0011) restored into the stack upgrades on start; every past workout still shows with every segment unchanged, a lone "Standard" is unnamed, and two variations keep their names | `upgrade.spec.ts` |
 | Post-M7 | Move or merge a variation: one added to the wrong exercise moves to the right one with its id, routine and logged workout; a single-variation exercise merges into another's variation with the same scheme, the two become one variant with both histories and the kept target, and the exercise is gone | `merge.spec.ts` |
-| Post-M7 | Drag and drop: routines within a group, to another, to an empty one and to No group, and groups; an exercise from the library panel to its place; cards by pointer and keyboard; Esc puts a row back and keeps the dialog open; on `phone`, workout entries by touch keep the current entry and stay after a reload; no CSP violations | `drag.spec.ts` |
+| Post-M7 | Drag and drop: routines within a group, to another, to an empty one and to No group, and groups; an exercise, and one variation, from the library panel to its place; cards by pointer and keyboard; Esc puts a row back and keeps the dialog open; on `phone`, workout entries by touch keep the current entry and stay after a reload; no CSP violations | `drag.spec.ts` |
 
 ### Manual checklist (each gate)
 

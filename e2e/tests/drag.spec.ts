@@ -4,7 +4,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
-import { makeExercise, makeGroup, makeRoutine, makeSuperset, makeVariant, straight } from "../support/library";
+import { makeExercise, makeGroup, makeRoutine, makeSuperset, makeVariant, makeVariation, straight } from "../support/library";
 import { Api } from "../support/stack";
 import { browserToday, startWorkout } from "../support/workouts";
 
@@ -135,6 +135,31 @@ test("an exercise drags from the library panel to its place, and cards reorder b
   await expect(page).toHaveURL(/selected=/);
   const items = (await api.json("GET", `/v1/routines/${r.id}`)).items;
   expect(items.map((i: { variant: { display_name: string } }) => i.variant.display_name)).toEqual(["Calf Raise", "Squat", "Leg Press"]);
+  await api.dispose();
+});
+
+test("one variation drags out of an opened exercise in the library panel, and every muscle-group chip is in reach", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  const [squat] = await threeVariants(api);
+  const curl = await makeExercise(api, "Curl", "Arms");
+  const rope = await makeVariation(api, curl.id, "Rope", "Barbell");
+  await makeVariant(api, rope.id, straight(4, 12, 40));
+  const r = await makeRoutine(api, "Arms A", [{ variant_id: squat.id }]);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto(`/routines/${r.id}`);
+
+  const panel = page.getByRole("complementary", { name: "Exercise library" });
+  await expect(panel.getByRole("button", { name: /^Curl/ })).toBeVisible();
+  const chips = panel.getByRole("group", { name: "Filter by muscle group" });
+  expect(await chips.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await chips.getByRole("button", { name: "Arms" }).click();
+  await panel.getByRole("button", { name: /^Curl/ }).click();
+  await drag(page, panel.getByRole("button", { name: "Rope" }), page.getByRole("article").first(), -30);
+
+  const dialog = page.getByRole("dialog", { name: "Add to routine" });
+  await expect(dialog.getByText("Which variation?")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Add Curl · Rope · 4 × 12" }).click();
+  await expect(page.getByRole("article").first()).toHaveAccessibleName("1. Curl · Rope");
   await api.dispose();
 });
 
