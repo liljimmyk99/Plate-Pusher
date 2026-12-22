@@ -141,3 +141,25 @@ func TestTransactionSurvivesConcurrentWrite(t *testing.T) {
 		t.Fatalf("other write: %v", err)
 	}
 }
+
+// writerFunc is a function used as an io.Writer.
+type writerFunc func(p []byte) (int, error)
+
+// Write calls f with p and returns its result.
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+// A backup download, however slow, doesn't hold up saves.
+func TestWriteBackupDoesNotBlockWrites(t *testing.T) {
+	db := NewTestDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	calls := 0
+	err := WriteBackup(ctx, db, 1, writerFunc(func(p []byte) (int, error) {
+		calls++
+		_, err := db.ExecContext(ctx, `UPDATE schema_migrations SET applied_at = applied_at || 'x'`)
+		return len(p), err
+	}))
+	if err != nil || calls == 0 {
+		t.Fatalf("backup with a write during it: %v (%d writes)", err, calls)
+	}
+}

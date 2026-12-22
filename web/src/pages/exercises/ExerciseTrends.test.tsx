@@ -78,14 +78,15 @@ const progressions: Record<string, VariantProgression> = {
 /**
  * Renders an exercise page with trends over a fake API.
  * @param path - The path to open.
+ * @param page - Bench's page.
  * @returns What `renderApp` returns.
  */
-function render(path: string) {
+function render(path: string, page = benchPage) {
   return renderApp({
     path,
     routes: {
       "GET /v1/muscle-groups": { items: groups },
-      "GET /v1/exercises/:id/page": (req: { params: { id: string } }) => (req.params.id === pull.id ? pullPage : benchPage),
+      "GET /v1/exercises/:id/page": (req: { params: { id: string } }) => (req.params.id === pull.id ? pullPage : page),
       "GET /v1/variants/:id/progression": (req: { params: { id: string } }) => progressions[req.params.id],
       "GET /v1/variants/:id/history": (req: { params: { id: string } }) => ({
         items: req.params.id === "v310" ? [
@@ -151,6 +152,19 @@ describe("Exercise page trends", () => {
     const table = await within(detail).findByRole("table", { name: "Bench: working weight of 2 variants" });
     expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Date", "3 × 10", "5 × 5"]);
     expect(within(table).getAllByRole("row")).toHaveLength(4); // three dates
+  });
+
+  it("offers only variants with the same load to compare", async () => {
+    const helped = { ...v58, id: "vhelped", load: "assisted" as const, sets: 4, reps: 6 };
+    const page = {
+      ...benchPage,
+      variations: benchPage.variations.map((x) => ({ ...x, variants: [...x.variants, helped] })),
+      variant_stats: [...benchPage.variant_stats, { ...benchPage.variant_stats[1], variant_id: "vhelped" }],
+    };
+    render(`/exercises/${bench.id}/variants/v310`, page);
+    const detail = await screen.findByRole("region", { name: "Bench · 3 × 10" });
+    expect(within(detail).getByRole("checkbox", { name: "5 × 5" })).toBeInTheDocument();
+    expect(within(detail).queryByRole("checkbox", { name: "4 × 6" })).not.toBeInTheDocument();
   });
 
   it("labels assisted exercises lower is better, without an estimated 1RM", async () => {

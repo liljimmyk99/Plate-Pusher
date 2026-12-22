@@ -15,16 +15,16 @@ import (
 )
 
 // Open opens the SQLite database at path. Pragmas are set in the DSN so that
-// every pooled connection gets them. It returns the pool, or an error when the
-// file can't be opened.
+// every pooled connection gets them. Transactions take the write lock when they
+// begin, so they wait their turn: one that read first and wrote later would fail
+// at once if another connection wrote in between. A read-only transaction must
+// say so (sql.TxOptions) or it blocks every write. It returns the pool, or an
+// error when the file can't be opened.
 func Open(path string) (*sql.DB, error) {
-	q := url.Values{}
+	q := url.Values{"_txlock": {"immediate"}}
 	for _, p := range []string{"foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)", "journal_mode(WAL)"} {
 		q.Add("_pragma", p)
 	}
-	// Transactions take the write lock at BEGIN, where busy_timeout applies. A
-	// deferred one fails at its first write if anything wrote since it read.
-	q.Set("_txlock", "immediate")
 	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
 	if err != nil {
 		return nil, err

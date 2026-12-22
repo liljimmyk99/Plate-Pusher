@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "../../test/renderApp";
 import { exercise, gid, groups, variant } from "../../test/libraryFixtures";
 import { AddExerciseDialog } from "./AddExerciseDialog";
@@ -164,5 +164,32 @@ describe("variation-then-scheme picker", () => {
     expect(api.called("POST", "/v1/exercises")[0].body).toMatchObject({ name: "Cable Row", muscle_group_ids: [gid("Legs")] });
     expect(api.called("POST", "/v1/variants")[0].body).toEqual({ variation_id: "row-std", style: "straight", sets: 3, reps: 10, target_weight: 10000 });
     expect(picked).toHaveLength(1);
+  });
+
+  it("trying again after the scheme fails keeps the exercise, or replaces it when edited", async () => {
+    const made = exercise({ name: "Cable Row", id: "row" });
+    let fails = 2;
+    const { user, api, picked } = render("routine", {
+      "POST /v1/exercises": [201, made],
+      "DELETE /v1/exercises/:id": [204, null],
+      "POST /v1/variants": () => (fails-- > 0 ? [500, { error: { code: "internal", message: "x" } }] : [201, variant(made, { id: "rv" })]),
+    });
+    await user.type(await screen.findByRole("searchbox", { name: "Search exercises" }), "Cable Row");
+    await user.click(screen.getByRole("button", { name: /New exercise/ }));
+    const f = screen.getByRole("form", { name: "New exercise" });
+    await user.click(await within(f).findByRole("button", { name: "Legs" }));
+    await user.type(within(f).getByRole("textbox", { name: "Target lb" }), "100");
+    const submit = within(f).getByRole("button", { name: "Create & add to routine" });
+    await user.click(submit);
+    await within(f).findByRole("alert");
+    await user.click(submit);
+    await waitFor(() => expect(api.called("POST", "/v1/variants")).toHaveLength(2));
+    expect(api.called("POST", "/v1/exercises")).toHaveLength(1);
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.type(within(f).getByLabelText("Name"), " 2");
+    await user.click(submit);
+    await waitFor(() => expect(picked).toHaveLength(1));
+    expect(api.called("DELETE", "/v1/exercises/row")).toHaveLength(1);
+    expect(api.called("POST", "/v1/exercises")).toHaveLength(2);
   });
 });

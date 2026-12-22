@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "../../test/renderApp";
 import { exercise, groups, routine, routineGroup, superset, variant } from "../../test/libraryFixtures";
+import { workout } from "../../test/workoutFixtures";
+import { localToday } from "@/lib/dates";
 
 const legs = routineGroup("rg1", "Legs", 1);
 const back = routineGroup("rg2", "Back", 2);
@@ -59,6 +61,24 @@ describe("Routines list", () => {
     expect(within(panel).getByText("Curl + Pushdown")).toBeInTheDocument();
     expect(within(panel).getByText("Suggested")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/routines/ra");
+  });
+
+  it("starts the selected routine and opens the workout", async () => {
+    let current: ReturnType<typeof workout> | null = null;
+    const { user, api } = render("/routines?selected=ra", {
+      "GET /v1/workouts/current": () => ({ workout: current }),
+      "POST /v1/workouts": () => [201, (current = workout({ entries: [] }))],
+    });
+    await user.click(await screen.findByRole("button", { name: "Start workout" }));
+    expect(api.called("POST", "/v1/workouts")[0].body).toEqual({ routine_id: "ra", date: localToday() });
+    expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
+  });
+
+  it("can't start a routine while a workout is in progress", async () => {
+    render("/routines?selected=ra", { "GET /v1/workouts/current": { workout: workout({ entries: [] }) } });
+    const button = await screen.findByRole("button", { name: "Start workout" });
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(button).toHaveAttribute("title", "Finish or discard the workout in progress first");
   });
 
   it("deleting a group says its routines move to No group", async () => {

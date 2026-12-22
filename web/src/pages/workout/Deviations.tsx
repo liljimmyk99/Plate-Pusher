@@ -94,7 +94,7 @@ export function EntryMenu({ workoutId, entry }: { workoutId: string; entry: Work
       <AddExerciseDialog
         open={swapOpen}
         onOpenChange={setSwapOpen}
-        target="routine"
+        target="workout"
         title={`Swap ${name}`}
         onPicked={(r) => {
           if (r.kind !== "variant") return;
@@ -192,12 +192,13 @@ export function AddEntryDialogs({
       <AddExerciseDialog
         open={mode === "exercise"}
         onOpenChange={(o) => !o && onClose()}
-        target="routine"
+        target="workout"
         onPicked={(r) => {
           if (r.kind === "variant") add.mutate({ workoutId: workout.id, body: { variant_id: r.variant.id } }, added);
         }}
       />
       <AddSupersetDialog
+        target="workout"
         open={mode === "superset"}
         onOpenChange={(o) => !o && onClose()}
         onDone={(s) => add.mutate({ workoutId: workout.id, body: { superset_id: s.id } }, added)}

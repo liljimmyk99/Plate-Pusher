@@ -157,7 +157,8 @@ export function VariantDetail({ page, variant, closeHref }: { page: ExercisePage
   const api = useApi();
   const prog = useVariantProgression(variant.id);
   const [compare, setCompare] = useState<string[]>([]);
-  const candidates = page.variations.flatMap((r) => r.variants).filter((v) => v.id !== variant.id && v.tracking === variant.tracking && page.variant_stats.some((s) => s.variant_id === v.id));
+  // Same load too: added weight, assistance and weight lifted don't share a scale.
+  const candidates = page.variations.flatMap((r) => r.variants).filter((v) => v.id !== variant.id && v.tracking === variant.tracking && v.load === variant.load && page.variant_stats.some((s) => s.variant_id === v.id));
   const others = useQueries({
     queries: compare.map((id) => ({
       queryKey: [...analyticsKey, "progression", id],

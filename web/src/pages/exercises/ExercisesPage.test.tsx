@@ -68,6 +68,11 @@ describe("Exercises", () => {
     expect(screen.queryByRole("link", { name: /^Curl/ })).not.toBeInTheDocument();
   });
 
+  it("says what is loading once", () => {
+    render();
+    expect(screen.getByRole("region", { name: "Loading exercises" })).toBeInTheDocument();
+  });
+
   it("filters by any of the exercise's groups, by search and archived", async () => {
     const { user } = render();
     await screen.findByRole("heading", { name: "Arms · 2" });

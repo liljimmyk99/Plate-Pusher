@@ -141,7 +141,7 @@ export function ExercisesPage() {
       {exercises.isError ? (
         <LoadError message={errorMessage(exercises.error)} onRetry={() => void exercises.refetch()} />
       ) : exercises.isPending || groups.isPending ? (
-        <LoadingSection label="Loading exercises" />
+        <LoadingSection label="exercises" />
       ) : total === 0 ? (
         <Card className="items-center gap-3 border-dashed p-8 text-center">
           <p className="m-0 font-semibold">No exercises yet</p>
