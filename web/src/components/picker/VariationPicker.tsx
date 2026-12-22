@@ -1,3 +1,4 @@
+import { RadioGroup } from "@/components/ui/radio-group";
 import { X } from "lucide-react";
 import { useId, useState } from "react";
 import { ApiError, errorMessage, unwrap, useLibMutation, useVariants, type Exercise, type Variant, type VariantScheme, type Variation } from "@/api";
@@ -115,12 +116,16 @@ export function VariationPicker({
       {showStep1 && (
         <div className="flex flex-col gap-1.5">
           <SectionLabel id={`${id}-v`}>1 · Which variation?</SectionLabel>
-          <div role="radiogroup" aria-labelledby={`${id}-v`} className="flex flex-wrap gap-1.5">
-            {variations.map((v) => (
-              <Chip key={v.id} role="radio" aria-checked={variation === v.id} selected={variation === v.id} onClick={() => (setVariation(v.id), setScheme(""))}>
-                {v.name}
-              </Chip>
-            ))}
+          <div className="flex flex-wrap gap-1.5">
+            <RadioGroup.Root value={variation} onValueChange={(v) => (setVariation(v), setScheme(""))} aria-labelledby={`${id}-v`} className="contents">
+              {variations.map((v) => (
+                <RadioGroup.Item key={v.id} value={v.id} asChild>
+                  <Chip selected={variation === v.id}>
+                    {v.name}
+                  </Chip>
+                </RadioGroup.Item>
+              ))}
+            </RadioGroup.Root>
             <Chip onClick={() => setAdding(true)}>Other…</Chip>
           </div>
         </div>
@@ -131,12 +136,12 @@ export function VariationPicker({
         <SectionLabel id={`${id}-s`}>
           {showStep1 ? `2 · Sets & reps for ${variationName || "the new variation"}` : "Sets & reps"}
         </SectionLabel>
-        <div role="radiogroup" aria-labelledby={`${id}-s`} className="flex flex-col gap-1.5">
+        <RadioGroup.Root value={picked ? effectiveScheme : NEW} onValueChange={setScheme} aria-labelledby={`${id}-s`} className="flex flex-col gap-1.5">
           {options.map((v) => (
-            <SchemeOption key={v.id} checked={effectiveScheme === v.id} onSelect={() => setScheme(v.id)} title={variantLabel(v)} meta={`${styleLabel(v)} · ${v.used_by.length ? `in ${usedByLabel(v)}` : "planned"}`} drop={v.style === "drop"} />
+            <SchemeOption key={v.id} value={v.id} checked={effectiveScheme === v.id} title={variantLabel(v)} meta={`${styleLabel(v)} · ${v.used_by.length ? `in ${usedByLabel(v)}` : "planned"}`} drop={v.style === "drop"} />
           ))}
-          <SchemeOption checked={!picked} onSelect={() => setScheme(NEW)} title="New scheme" dashed />
-        </div>
+          <SchemeOption value={NEW} checked={!picked} title="New scheme" dashed />
+        </RadioGroup.Root>
         {!picked && (
           <div className="rounded-lg border bg-background p-3">
             <SchemeForm exercise={{ ...fields, name: exercise.name }} value={draft} onChange={setDraft} />
@@ -173,13 +178,10 @@ export function VariationPicker({
  * @param props - Whether it is chosen, its text and its look.
  * @returns The option.
  */
-function SchemeOption({ checked, onSelect, title, meta, drop, dashed }: { checked: boolean; onSelect: () => void; title: string; meta?: string; drop?: boolean; dashed?: boolean }) {
+function SchemeOption({ value, checked, title, meta, drop, dashed }: { value: string; checked: boolean; title: string; meta?: string; drop?: boolean; dashed?: boolean }) {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      onClick={onSelect}
+    <RadioGroup.Item
+      value={value}
       className={cn(
         "flex min-h-12 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-left focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
         dashed && "border-dashed",
@@ -191,7 +193,7 @@ function SchemeOption({ checked, onSelect, title, meta, drop, dashed }: { checke
         <span className={cn("text-sm font-semibold tabular-nums", drop && "text-drop-foreground")}>{title}</span>
         {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
       </span>
-    </button>
+    </RadioGroup.Item>
   );
 }
 

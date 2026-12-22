@@ -90,22 +90,22 @@ export function WorkoutPage() {
   if (current.isError) {
     return (
       <Frame>
-        <div className="p-4">
+        <main className="p-4">
           <LoadError message={errorMessage(current.error)} onRetry={() => void current.refetch()} />
-        </div>
+        </main>
       </Frame>
     );
   }
   if (!current.data) {
     return (
       <Frame>
-        <div className="flex flex-col items-start gap-3 p-6">
+        <main className="flex flex-col items-start gap-3 p-6">
           <h1 className="m-0 font-heading text-2xl font-semibold">No workout in progress</h1>
           <p className="m-0 text-muted-foreground">Start one from a routine, or an empty workout, on Today</p>
           <Button asChild>
             <Link to="/">Go to Today</Link>
           </Button>
-        </div>
+        </main>
       </Frame>
     );
   }

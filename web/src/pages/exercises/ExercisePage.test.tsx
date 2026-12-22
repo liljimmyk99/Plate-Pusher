@@ -225,7 +225,7 @@ describe("Exercise page", () => {
     });
     await screen.findByRole("group", { name: "Variation Standing" });
     await user.click(toggleOf("Incline bench"));
-    await user.click(screen.getByRole("button", { name: "Add a variant to Incline bench" }));
+    await user.click(screen.getByRole("button", { name: "Add variant sets × reps or drop set, Incline bench" }));
     const form = screen.getByRole("form", { name: "New Incline bench variant" });
     await user.click(within(form).getByRole("radio", { name: "Drop set" }));
     for (const [i, w] of ["20", "25", "30"].entries()) await user.type(within(form).getByRole("textbox", { name: `Weight, step ${i + 1}` }), w);

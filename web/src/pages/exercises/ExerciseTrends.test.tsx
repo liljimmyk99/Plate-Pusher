@@ -134,7 +134,7 @@ describe("Exercise page trends", () => {
     const history = await within(detail).findByRole("list", { name: "3 × 10 history" });
     expect(history).toHaveTextContent("Nov 16 · Push A");
     expect(history).toHaveTextContent("140 × 10, 140 × 8");
-    expect(within(detail).getByRole("link", { name: "Close variant" })).toHaveAttribute("href", `/exercises/${bench.id}`);
+    expect(within(detail).getByRole("link", { name: "Back, close variant" })).toHaveAttribute("href", `/exercises/${bench.id}`);
     expect(screen.getByRole("link", { name: "Progression of 3 × 10" })).toHaveAttribute("aria-current", "true");
   });
 

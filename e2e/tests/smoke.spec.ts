@@ -39,6 +39,7 @@ test("the sign-in screen loads with no CSP violations", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   // Self-hosted fonts loaded from our own origin.
+  await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
   expect(violations).toEqual([]);
 });

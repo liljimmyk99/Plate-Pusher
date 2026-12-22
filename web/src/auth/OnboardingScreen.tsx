@@ -1,3 +1,4 @@
+import { RadioGroup } from "@/components/ui/radio-group";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiError, errorMessage, meQueryKey, unwrap, useApi, type Schemas } from "@/api";
@@ -48,14 +49,11 @@ export function OnboardingScreen() {
           <h1 className="m-0 font-heading text-3xl font-semibold tracking-[-0.02em]">Which split do you follow?</h1>
           <p className="m-0 text-muted-foreground">We'll create an empty routine group for each day of it. Rename, delete or add to them any time.</p>
         </div>
-        <div role="radiogroup" aria-label="Split" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <RadioGroup.Root value={split} onValueChange={(v) => setSplit(v as Split)} aria-label="Split" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SPLITS.map((s) => (
-            <button
+            <RadioGroup.Item
               key={s.value}
-              type="button"
-              role="radio"
-              aria-checked={split === s.value}
-              onClick={() => setSplit(s.value)}
+              value={s.value}
               className={cn(
                 "flex min-h-28 flex-col items-start gap-2.5 rounded-xl border bg-card p-4 text-left focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
                 split === s.value ? "border-primary bg-primary/5" : "hover:bg-accent",
@@ -73,9 +71,9 @@ export function OnboardingScreen() {
               ) : (
                 <span className="text-sm text-muted-foreground">No groups. Build your own.</span>
               )}
-            </button>
+            </RadioGroup.Item>
           ))}
-        </div>
+        </RadioGroup.Root>
         <section aria-labelledby="goal-heading" className="flex flex-col gap-2 rounded-xl border bg-card p-4">
           <h2 id="goal-heading" className="m-0 text-base font-semibold">
             Weekly workout goal

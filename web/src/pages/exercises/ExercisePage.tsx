@@ -573,7 +573,7 @@ function AddVariation({ exercise }: { exercise: Exercise }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" className="self-start border-dashed" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="h-auto min-h-11 self-start border-dashed py-2 text-left whitespace-normal" onClick={() => setOpen(true)}>
         <Plus aria-hidden /> Add variation (e.g. Incline, Seated, Cable)
       </Button>
       <AddVariationSheet exercise={exercise} open={open} onOpenChange={setOpen} />
