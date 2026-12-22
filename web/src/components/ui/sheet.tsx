@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { keepOpenWhileDragging } from "@/components/ui/dialog"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
@@ -48,6 +49,7 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -71,6 +73,7 @@ function SheetContent({
           className
         )}
         {...props}
+        onEscapeKeyDown={keepOpenWhileDragging(onEscapeKeyDown)}
       >
         {children}
         {showCloseButton && (

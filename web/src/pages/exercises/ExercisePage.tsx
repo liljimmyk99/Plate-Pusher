@@ -27,6 +27,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { MoveMenuItems, SortableList, SortableRow } from "@/components/sortable/Sortable";
+import { inOrder, useSavedOrder } from "@/components/sortable/order";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -129,6 +131,13 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
 
   const single = page.variations.length === 1 ? page.variations[0] : null;
   const rows = page.variations.filter((r) => showArchived || !r.variation.archived);
+  const reorder = useLibMutation((api, ids: string[]) =>
+    unwrap(api.PUT("/v1/exercises/{id}/variations/order", { params: { path: { id: exercise.id } }, body: { ids } })),
+  );
+  const { order, saving, move } = useSavedOrder(page.variations.map((r) => r.variation.id), (ids, settled) =>
+    reorder.mutate(ids, { onSettled: settled, onError: (err) => toast.error(errorMessage(err)) }),
+  );
+  const shownIds = order.filter((id) => rows.some((r) => r.variation.id === id));
   const live = page.variations.filter((r) => !r.variation.archived);
   const variantCount = live.reduce((n, r) => n + r.variant_count, 0);
   const counts = [single ? null : plural(live.length, "variation"), plural(variantCount, "variant")].filter(Boolean).join(" · ");
@@ -244,22 +253,20 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
         {single ? (
           <VariationVariants page={page} variation={single.variation} showArchived={showArchived} openId={openId} />
         ) : (
-          rows.map((r) => {
-            const i = page.variations.indexOf(r);
-            return (
+          <SortableList ids={shownIds} disabled={saving} onMove={move}>
+            {inOrder(rows, order, (r) => r.variation.id).map((r) => (
               <VariationRow
                 key={r.variation.id}
                 page={page}
                 row={r}
                 open={openRows.has(r.variation.id)}
                 onToggle={() => toggle(r.variation.id)}
-                first={i === 0}
-                last={i === page.variations.length - 1}
+                moves={{ ids: shownIds, onMove: move, disabled: saving }}
                 showArchived={showArchived}
                 openId={openId}
               />
-            );
-          })
+            ))}
+          </SortableList>
         )}
         <AddVariation exercise={exercise} />
         <VariationVariants.Supersets page={page} showArchived={showArchived} openId={openId} />
@@ -358,8 +365,7 @@ function VariationRow({
   row,
   open,
   onToggle,
-  first,
-  last,
+  moves,
   showArchived,
   openId,
 }: {
@@ -367,8 +373,8 @@ function VariationRow({
   row: Row;
   open: boolean;
   onToggle: () => void;
-  first: boolean;
-  last: boolean;
+  /** The rows on screen, in order, and how to move one. */
+  moves: { ids: string[]; onMove: (id: string, overId: string) => void; disabled: boolean };
   showArchived: boolean;
   openId?: string;
 }) {
@@ -384,12 +390,6 @@ function VariationRow({
   const [archiving, setArchiving] = useState(false);
   const [moving, setMoving] = useState(false);
   const unarchive = useLibMutation((api) => unwrap(api.POST("/v1/variations/{id}/unarchive", { params: { path: { id: variation.id } } })));
-  const move = useLibMutation((api, dir: -1 | 1) => {
-    const ids = exercise.variations.map((v) => v.id);
-    const i = ids.indexOf(variation.id);
-    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
-    return unwrap(api.PUT("/v1/exercises/{id}/variations/order", { params: { path: { id: exercise.id } }, body: { ids } }));
-  });
   const done = Boolean(row.last_done);
   const noE1rm = variation.load === "assisted" || variation.tracking === "duration";
   const pr = row.prs.find((p) => p.kind === "most_reps") ?? row.prs[0];
@@ -402,117 +402,119 @@ function VariationRow({
     .filter(Boolean)
     .join(" · ");
   return (
-    <div
-      id={`variation-${variation.id}`}
-      tabIndex={-1}
-      role="group"
-      aria-label={`Variation ${name}`}
-      className={cn(
-        "scroll-mt-4 overflow-hidden rounded-xl border bg-card focus:ring-[3px] focus:ring-ring/35 focus:outline-none",
-        !done && "border-dashed border-planned-border bg-transparent",
-        open && "border-primary/50",
-        variation.archived && "opacity-70",
-      )}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={onToggle}
-        className="flex min-h-17 w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-left hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-2rem)] sm:min-w-48">
-          <span className="flex items-center gap-2 font-heading text-lg font-semibold">
-            {name}
-            {variation.archived && <Badge variant="archived">Archived</Badge>}
-          </span>
-          <span className="text-xs text-muted-foreground">{sub}</span>
-        </span>
-        {!done ? (
-          <Badge variant="planned" className="max-sm:order-1">No history yet</Badge>
-        ) : (
-          // On a phone the numbers are a second line, under the name and arrow.
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:order-1 max-sm:w-full">
-            {row.e1rm_series.length > 0 && (
-              <Sparkline values={row.e1rm_series.map((p) => p.e1rm)} label="Est. 1RM" formatValue={formatPounds} width={120} />
-            )}
-            <span className="flex flex-col sm:w-28 sm:items-end">
-              <span className="font-heading text-lg font-semibold text-primary tabular-nums">
-                {noE1rm || row.best_e1rm === null ? "—" : formatPounds(row.best_e1rm)}
-              </span>
-              <span className="text-xs text-muted-foreground">{noE1rm ? "no 1RM" : "est. 1RM"}</span>
-            </span>
-            <span className="text-meta tabular-nums max-sm:ml-auto sm:w-32">{pr ? `PR ${prShort(pr)}` : ""}</span>
-          </span>
-        )}
-        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
-      </button>
-      <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
-      <MoveVariationDialog exercise={exercise} variation={variation} open={moving} onOpenChange={setMoving} />
-      <ArchiveVariationDialog exercise={exercise} variation={variation} open={archiving} onOpenChange={setArchiving} />
-      {open && (
-        <div id={bodyId} className="flex flex-col gap-3 border-t px-4 pt-3 pb-4">
-          {renaming !== null && (
-            <form
-              className="flex flex-wrap items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (renaming.trim()) rename.mutate(renaming.trim(), { onSuccess: () => setRenaming(null) });
-              }}
-            >
-              <Input aria-label={`New name for ${name}`} value={renaming} maxLength={80} onChange={(e) => setRenaming(e.target.value)} className="max-w-xs" autoFocus />
-              <Button type="submit" size="sm" disabled={!renaming.trim() || rename.isPending}>
-                Save
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>
-                Cancel
-              </Button>
-              {rename.isError && <ErrorAlert>{errorMessage(rename.error)}</ErrorAlert>}
-            </form>
+    <SortableRow id={variation.id} name={name} as="div">
+      {(handle) => (
+        <div
+          id={`variation-${variation.id}`}
+          tabIndex={-1}
+          role="group"
+          aria-label={`Variation ${name}`}
+          className={cn(
+            "scroll-mt-4 overflow-hidden rounded-xl border bg-card focus:ring-[3px] focus:ring-ring/35 focus:outline-none",
+            !done && "border-dashed border-planned-border bg-transparent",
+            open && "border-primary/50",
+            variation.archived && "opacity-70",
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="py-1 text-meta">{loadLabel(variation)}</Badge>
-            <span className="ml-1 text-meta text-muted-foreground">Extra muscle groups</span>
-            <ul aria-label={`Extra muscle groups for ${name}`} className="m-0 flex list-none flex-wrap gap-2 p-0">
-              {variation.extra_muscle_group_ids.map((id) => (
-                <li key={id}>
-                  <GroupChip>{groups.find((g) => g.id === id)?.name ?? "…"}</GroupChip>
-                </li>
-              ))}
-            </ul>
-            <Button size="sm" variant="outline" className="rounded-full border-dashed" onClick={() => setDetails(true)}>
-              <Plus aria-hidden /> Add muscle group
-            </Button>
-            <span className="flex-1" />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" aria-label={`Edit ${name}`}>
-                  Edit <ChevronDown aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setRenaming(name)}>Rename</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDetails(true)}>Load and tracking</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDetails(true)}>Muscle groups</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem disabled={first || move.isPending} onSelect={() => move.mutate(-1)}>
-                  Move up
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={last || move.isPending} onSelect={() => move.mutate(1)}>
-                  Move down
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setMoving(true)}>Move or merge…</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (variation.archived ? unarchive.mutate() : setArchiving(true))}>{variation.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+        >
+          <div className="flex items-center">
+            {handle}
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={onToggle}
+              className="flex min-h-17 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 py-2.5 pr-4 pl-1 text-left hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-2rem)] sm:min-w-48">
+                <span className="flex items-center gap-2 font-heading text-lg font-semibold">
+                  {name}
+                  {variation.archived && <Badge variant="archived">Archived</Badge>}
+                </span>
+                <span className="text-xs text-muted-foreground">{sub}</span>
+              </span>
+              {!done ? (
+                <Badge variant="planned" className="max-sm:order-1">No history yet</Badge>
+              ) : (
+                // On a phone the numbers are a second line, under the name and arrow.
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:order-1 max-sm:w-full">
+                  {row.e1rm_series.length > 0 && (
+                    <Sparkline values={row.e1rm_series.map((p) => p.e1rm)} label="Est. 1RM" formatValue={formatPounds} width={120} />
+                  )}
+                  <span className="flex flex-col sm:w-28 sm:items-end">
+                    <span className="font-heading text-lg font-semibold text-primary tabular-nums">
+                      {noE1rm || row.best_e1rm === null ? "—" : formatPounds(row.best_e1rm)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{noE1rm ? "no 1RM" : "est. 1RM"}</span>
+                  </span>
+                  <span className="text-meta tabular-nums max-sm:ml-auto sm:w-32">{pr ? `PR ${prShort(pr)}` : ""}</span>
+                </span>
+              )}
+              <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+            </button>
           </div>
-          <HowTo exercise={exercise} variation={variation} />
-          <VariationVariants page={page} variation={variation} showArchived={showArchived} openId={openId} />
-          {row.prs.length > 0 && <PRList prs={row.prs} label={`${name} PRs`} withinExercise />}
+          <VariationDetailsDialog exercise={exercise} variation={variation} open={details} onOpenChange={setDetails} />
+          <MoveVariationDialog exercise={exercise} variation={variation} open={moving} onOpenChange={setMoving} />
+          <ArchiveVariationDialog exercise={exercise} variation={variation} open={archiving} onOpenChange={setArchiving} />
+          {open && (
+            <div id={bodyId} className="flex flex-col gap-3 border-t px-4 pt-3 pb-4">
+              {renaming !== null && (
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (renaming.trim()) rename.mutate(renaming.trim(), { onSuccess: () => setRenaming(null) });
+                  }}
+                >
+                  <Input aria-label={`New name for ${name}`} value={renaming} maxLength={80} onChange={(e) => setRenaming(e.target.value)} className="max-w-xs" autoFocus />
+                  <Button type="submit" size="sm" disabled={!renaming.trim() || rename.isPending}>
+                    Save
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>
+                    Cancel
+                  </Button>
+                  {rename.isError && <ErrorAlert>{errorMessage(rename.error)}</ErrorAlert>}
+                </form>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="py-1 text-meta">{loadLabel(variation)}</Badge>
+                <span className="ml-1 text-meta text-muted-foreground">Extra muscle groups</span>
+                <ul aria-label={`Extra muscle groups for ${name}`} className="m-0 flex list-none flex-wrap gap-2 p-0">
+                  {variation.extra_muscle_group_ids.map((id) => (
+                    <li key={id}>
+                      <GroupChip>{groups.find((g) => g.id === id)?.name ?? "…"}</GroupChip>
+                    </li>
+                  ))}
+                </ul>
+                <Button size="sm" variant="outline" className="rounded-full border-dashed" onClick={() => setDetails(true)}>
+                  <Plus aria-hidden /> Add muscle group
+                </Button>
+                <span className="flex-1" />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" aria-label={`Edit ${name}`}>
+                      Edit <ChevronDown aria-hidden />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setRenaming(name)}>Rename</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setDetails(true)}>Load and tracking</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setDetails(true)}>Muscle groups</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <MoveMenuItems {...moves} id={variation.id} />
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setMoving(true)}>Move or merge…</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => (variation.archived ? unarchive.mutate() : setArchiving(true))}>{variation.archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <HowTo exercise={exercise} variation={variation} />
+              <VariationVariants page={page} variation={variation} showArchived={showArchived} openId={openId} />
+              {row.prs.length > 0 && <PRList prs={row.prs} label={`${name} PRs`} withinExercise />}
+            </div>
+          )}
         </div>
       )}
-    </div>
+    </SortableRow>
   );
 }
 

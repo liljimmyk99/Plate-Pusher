@@ -1,8 +1,10 @@
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError, errorMessage, unwrap, useLibMutation, useSupersets, type Superset, type Variant, type VariantScheme } from "@/api";
 import { ErrorAlert } from "@/components/LoadError";
 import { ExercisePicker } from "@/components/picker/ExercisePicker";
+import { MoveMenu, SortableList, SortableRow } from "@/components/sortable/Sortable";
+import { inOrder, moveId } from "@/components/sortable/order";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supersetName } from "@/lib/library";
@@ -11,9 +13,13 @@ import { SectionLabel } from "@/components/SectionLabel";
 import { StackedLabel } from "@/components/FormField";
 
 /** A member being built: one the superset already has, or a new scheme. */
-type Member =
+type Member = { key: string } & (
   | { kind: "existing"; variant: Variant }
-  | { kind: "new"; scheme: VariantScheme; displayName: string; label: string };
+  | { kind: "new"; scheme: VariantScheme; displayName: string; label: string }
+);
+
+let nextKey = 0;
+const newKey = () => `m${nextKey++}`;
 
 const memberTitle = (m: Member) =>
   m.kind === "existing" ? m.variant.display_name : m.displayName;
@@ -28,7 +34,7 @@ const memberScheme = (m: Member) => (m.kind === "existing" ? variantLabel(m.vari
 export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onDone: (s: Superset) => void }) {
   const existing = useSupersets().data ?? [];
   const [name, setName] = useState(superset?.name ?? "");
-  const [members, setMembers] = useState<Member[]>(() => superset?.members.map((m) => ({ kind: "existing", variant: m.variant })) ?? []);
+  const [members, setMembers] = useState<Member[]>(() => superset?.members.map((m) => ({ key: newKey(), kind: "existing", variant: m.variant })) ?? []);
   const [adding, setAdding] = useState(false);
 
   const save = useLibMutation(async (api) => {
@@ -39,11 +45,8 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
     return unwrap(api.PUT("/v1/supersets/{id}/members", { params: { path: { id: superset.id } }, body: { members: body } }));
   });
 
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...members];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    setMembers(next);
-  };
+  const keys = members.map((m) => m.key);
+  const move = (id: string, overId: string) => setMembers(inOrder(members, moveId(keys, id, overId), (m) => m.key));
   const reusable = superset ? [] : existing;
   return (
     <div className="flex flex-col gap-5">
@@ -75,8 +78,8 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
               setMembers([
                 ...members,
                 r.kind === "scheme"
-                  ? { kind: "new", scheme: r.scheme, displayName: r.displayName, label: r.label }
-                  : { kind: "existing", variant: r.variant },
+                  ? { key: newKey(), kind: "new", scheme: r.scheme, displayName: r.displayName, label: r.label }
+                  : { key: newKey(), kind: "existing", variant: r.variant },
               ]);
               setAdding(false);
             }}
@@ -99,26 +102,37 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
             Name (optional)
             <Input value={name} maxLength={80} placeholder="e.g. Arm finisher" onChange={(e) => setName(e.target.value)} />
           </StackedLabel>
-          <ol className="m-0 flex list-none flex-col gap-2 p-0">
-            {members.map((m, i) => (
-              <li key={i} aria-label={`${memberLetter(i + 1)} · ${memberTitle(m)}`} className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2">
-                <span className="w-5 font-semibold text-muted-foreground">{memberLetter(i + 1)}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-medium">{memberTitle(m)}</span>
-                  <span className="text-xs text-info tabular-nums">{memberScheme(m)}</span>
-                </span>
-                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${memberLetter(i + 1)} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                  <ArrowUp aria-hidden />
-                </Button>
-                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${memberLetter(i + 1)} down`} disabled={i === members.length - 1} onClick={() => move(i, 1)}>
-                  <ArrowDown aria-hidden />
-                </Button>
-                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${memberLetter(i + 1)}`} onClick={() => setMembers(members.filter((_, j) => j !== i))}>
-                  <X aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ol>
+          <SortableList ids={keys} onMove={move}>
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {members.map((m, i) => {
+                const letter = memberLetter(i + 1);
+                return (
+                  <SortableRow
+                    key={m.key}
+                    id={m.key}
+                    name={`${letter} · ${memberTitle(m)}`}
+                    aria-label={`${letter} · ${memberTitle(m)}`}
+                    className="flex items-center gap-2 rounded-lg bg-muted py-1 pr-2"
+                  >
+                    {(handle) => (
+                      <>
+                        {handle}
+                        <span className="w-5 font-semibold text-muted-foreground">{letter}</span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="text-sm font-medium">{memberTitle(m)}</span>
+                          <span className="text-xs text-info tabular-nums">{memberScheme(m)}</span>
+                        </span>
+                        <MoveMenu name={letter} ids={keys} id={m.key} onMove={move} />
+                        <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${letter}`} onClick={() => setMembers(members.filter((x) => x !== m))}>
+                          <X aria-hidden />
+                        </Button>
+                      </>
+                    )}
+                  </SortableRow>
+                );
+              })}
+            </ol>
+          </SortableList>
           <Button type="button" variant="outline" className="self-start border-dashed" onClick={() => setAdding(true)}>
             <Plus aria-hidden /> Add member
           </Button>

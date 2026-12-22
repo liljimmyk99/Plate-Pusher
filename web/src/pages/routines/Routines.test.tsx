@@ -69,7 +69,8 @@ describe("Routines list", () => {
     await user.click(await screen.findByRole("button", { name: "Legs group actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Move down" }));
     expect(api.called("PUT", "/v1/routine-groups/order")[0].body).toEqual({ ids: ["rg2", "rg1"] });
-    await user.click(screen.getByRole("button", { name: "Move Legs B up" }));
+    await user.click(screen.getByRole("button", { name: "Actions for Legs B" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move up" }));
     expect(api.called("PUT", "/v1/routines/order")[0].body).toEqual({ group_id: "rg1", ids: ["rb", "ra"] });
   });
 });
@@ -97,6 +98,25 @@ describe("Routine editor", () => {
     expect(api.called("POST", "/v1/routines")[0].body).toEqual({ name: "Legs C", group_id: "rg1", items: [{ variant_id: "vs" }] });
   });
 
+  it("on a wide screen, adds an exercise from the library panel, and cancelling adds nothing", async () => {
+    const narrow = window.matchMedia;
+    window.matchMedia = (query: string) => ({ ...narrow(query), matches: query === "(min-width: 1024px)" });
+    try {
+      const { user } = render("/routines/ra", { "GET /v1/exercises/:id": squat });
+      const panel = await screen.findByRole("complementary", { name: "Exercise library" });
+      await user.click(await within(panel).findByRole("button", { name: /^Squat/ }));
+      await screen.findByRole("dialog", { name: "Add to routine" });
+      await user.keyboard("{Escape}");
+      expect(screen.getAllByRole("article")).toHaveLength(2);
+
+      await user.click(within(panel).getByRole("button", { name: /^Squat/ }));
+      await user.click(await screen.findByRole("button", { name: "Add Squat · 4 × 6" }));
+      expect(await screen.findByRole("article", { name: "3. Squat" })).toBeInTheDocument();
+    } finally {
+      window.matchMedia = narrow;
+    }
+  });
+
   it("edits an existing routine: rename and reorder", async () => {
     const { user, api } = render("/routines/ra", {
       "PATCH /v1/routines/:id": legsADetail,
@@ -106,7 +126,8 @@ describe("Routine editor", () => {
     expect(within(form).getByRole("article", { name: "2. Curl + Pushdown" })).toHaveTextContent("A");
     // Shared note leaves out this routine.
     expect(within(form).getByText("Shared target · also in Legs B")).toBeInTheDocument();
-    await user.click(within(form).getByRole("button", { name: "Move Squat down" }));
+    await user.click(screen.getByRole("button", { name: "Move Squat" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move down" }));
     const nameBox = within(form).getByLabelText("Routine name");
     await user.clear(nameBox);
     await user.type(nameBox, "Legs A · Heavy");

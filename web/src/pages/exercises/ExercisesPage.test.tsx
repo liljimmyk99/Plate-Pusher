@@ -176,7 +176,8 @@ describe("Merge exercises", () => {
     expect(within(dialog).getByRole("button", { name: "Continue" })).toBeDisabled();
     await user.clear(cable);
     await user.type(cable, "Cable hammer");
-    await user.click(within(dialog).getByRole("button", { name: "Move Cable hammer up" }));
+    await user.click(screen.getByRole("button", { name: "Move Cable hammer" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move up" }));
     await user.clear(within(dialog).getByLabelText("New exercise name"));
     await user.type(within(dialog).getByLabelText("New exercise name"), "Curls");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));

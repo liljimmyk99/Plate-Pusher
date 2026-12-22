@@ -1,9 +1,10 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { errorMessage, fieldErrors, unwrap, useLibMutation, useMuscleGroups, type Exercise } from "@/api";
 import { FormField } from "@/components/FormField";
 import { ErrorAlert } from "@/components/LoadError";
 import { MuscleGroupPicker } from "@/components/library/MuscleGroupPicker";
+import { MoveMenu, SortableList, SortableRow } from "@/components/sortable/Sortable";
+import { inOrder, moveId } from "@/components/sortable/order";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -78,12 +79,8 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
   const extras = extraGroups(sources, groupIds);
   const errors = fieldErrors(merge.error);
 
-  const move = (i: number, by: number) =>
-    setRows((rs) => {
-      const next = [...rs];
-      [next[i], next[i + by]] = [next[i + by], next[i]];
-      return next;
-    });
+  const rowIds = rows.map((r) => r.variationId);
+  const move = (id: string, overId: string) => setRows(inOrder(rows, moveId(rowIds, id, overId), (r) => r.variationId));
 
   function run() {
     merge.mutate(undefined, {
@@ -125,44 +122,33 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
             />
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
               <legend className="mb-1.5 p-0 text-sm font-semibold">Variations</legend>
-              <ol className="m-0 flex list-none flex-col gap-2 p-0">
-                {rows.map((r, i) => (
-                  <li key={r.variationId} className="flex items-center gap-2 rounded-lg border bg-background p-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <Input
-                        aria-label={`Name for ${r.from === null ? r.source : `${r.source} · ${r.from}`}`}
-                        value={r.name}
-                        maxLength={80}
-                        autoComplete="off"
-                        onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                      />
-                      <span className="text-meta text-muted-foreground">{r.from === null ? `From ${r.source} (unnamed)` : `From ${r.source} · ${r.from}`}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-11"
-                      aria-label={`Move ${r.name || r.from || r.source} up`}
-                      disabled={i === 0}
-                      onClick={() => move(i, -1)}
-                    >
-                      <ArrowUp aria-hidden />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-11"
-                      aria-label={`Move ${r.name || r.from || r.source} down`}
-                      disabled={i === rows.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      <ArrowDown aria-hidden />
-                    </Button>
-                  </li>
-                ))}
-              </ol>
+              <SortableList ids={rowIds} onMove={move}>
+                <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                  {rows.map((r, i) => {
+                    const label = r.name || r.from || r.source;
+                    return (
+                      <SortableRow key={r.variationId} id={r.variationId} name={label} className="flex items-center gap-1 rounded-lg border bg-background py-2 pr-1">
+                        {(handle) => (
+                          <>
+                            {handle}
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                              <Input
+                                aria-label={`Name for ${r.from === null ? r.source : `${r.source} · ${r.from}`}`}
+                                value={r.name}
+                                maxLength={80}
+                                autoComplete="off"
+                                onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                              />
+                              <span className="text-meta text-muted-foreground">{r.from === null ? `From ${r.source} (unnamed)` : `From ${r.source} · ${r.from}`}</span>
+                            </div>
+                            <MoveMenu name={label} ids={rowIds} id={r.variationId} onMove={move} />
+                          </>
+                        )}
+                      </SortableRow>
+                    );
+                  })}
+                </ol>
+              </SortableList>
             </fieldset>
             <ul aria-label="What happens" className="m-0 flex list-none flex-col gap-1.5 rounded-lg border bg-background p-3 text-sm text-muted-foreground">
               {unnamed.map((e) => (

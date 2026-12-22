@@ -156,7 +156,7 @@ describe("Workout screen", () => {
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: "All entries" }));
     const list = await screen.findByRole("list", { name: "Entries" });
-    await user.click(within(list).getByRole("button", { name: /Cable Fly/ }));
+    await user.click(within(list).getByRole("button", { name: /^Cable Fly/ }));
     expect(screen.getByRole("heading", { name: "Cable Fly" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Done, set 1" }).className).toMatch(/\bh-12\b/);
   });

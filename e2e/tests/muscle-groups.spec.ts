@@ -62,11 +62,15 @@ test("add, rename and reorder muscle groups", async ({ signedIn: page, account }
 
   // New groups go last; Move up swaps it with Cardio, Move down on Legs swaps the first two.
   await expect.poll(names).toEqual(["Legs", "Chest", "Back", "Shoulders", "Arms", "Cardio", "Abs"]);
-  await page.getByRole("button", { name: "Move Abs up" }).click();
+  await page.getByRole("button", { name: "Move Abs", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
   await expect.poll(names).toEqual(["Legs", "Chest", "Back", "Shoulders", "Arms", "Abs", "Cardio"]);
-  await page.getByRole("button", { name: "Move Legs down" }).click();
+  await page.getByRole("button", { name: "Move Legs", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move down" }).click();
   await expect.poll(names).toEqual(["Chest", "Legs", "Back", "Shoulders", "Arms", "Abs", "Cardio"]);
-  await expect(page.getByRole("button", { name: "Move Chest up" })).toBeDisabled();
+  await page.getByRole("button", { name: "Move Chest", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByRole("region", { name: "Muscle groups" }).getByRole("listitem")).toHaveText([/^Chest/, /^Legs/, /^Back/, /^Shoulders/, /^Arms/, /^Abs/, /^Cardio/]);
   await api.dispose();

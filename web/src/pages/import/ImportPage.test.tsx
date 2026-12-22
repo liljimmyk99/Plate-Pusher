@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ImportReview, ImportRow, ImportSummary } from "@/api";
 import { describeMember } from "@/lib/importText";
 import { exercise, groups, importRef, importVariation } from "@/test/libraryFixtures";
@@ -72,6 +72,16 @@ describe("Import: upload", () => {
     });
     const input = await screen.findByLabelText("Choose a file to import");
     await user.upload(input, new File(["| Name | Amount | Weight |"], "log.md", { type: "text/markdown" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Review import" })).toBeInTheDocument();
+    expect(api.called("POST", "/v1/imports")).toHaveLength(1);
+  });
+
+  it("takes a file dropped on the upload box", async () => {
+    const { api } = renderApp({
+      path: "/import",
+      routes: { ...baseRoutes, "POST /v1/imports": [201, review()], "GET /v1/imports/:id": review() },
+    });
+    fireEvent.drop(await screen.findByTestId("file-drop"), { dataTransfer: { files: [new File(["x"], "log.md")] } });
     expect(await screen.findByRole("heading", { level: 1, name: "Review import" })).toBeInTheDocument();
     expect(api.called("POST", "/v1/imports")).toHaveLength(1);
   });

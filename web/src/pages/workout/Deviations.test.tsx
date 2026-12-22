@@ -70,9 +70,11 @@ describe("Deviations", () => {
     const { user, api } = setup();
     await user.click(await screen.findByRole("button", { name: "Workout menu" }));
     await user.click(await screen.findByRole("menuitem", { name: "Reorder" }));
-    await user.click(await screen.findByRole("button", { name: "Move Row up" }));
-    await user.click(screen.getByRole("button", { name: "Save order" }));
+    await user.click(await screen.findByRole("button", { name: "Move Row" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move to top" }));
     expect(api.called("PUT", "/v1/workouts/w1/entries/order")[0].body).toEqual({ ids: ["e2", "e1"] });
+    // Still on the entry being logged, now second.
+    expect(await screen.findByText(/entry 2 of 2/)).toBeInTheDocument();
     // No routine route is ever called.
     expect(api.calls.some((c) => c.path.startsWith("/v1/routines"))).toBe(false);
   });

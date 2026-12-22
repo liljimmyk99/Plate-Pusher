@@ -1,9 +1,13 @@
-import { ArrowDown, ArrowUp, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
-import { useState } from "react";
+import { useDndContext } from "@dnd-kit/core";
+import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { errorMessage, unwrap, useLibMutation, useRoutine, useRoutineGroups, useRoutines, type Routine, type RoutineGroup } from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
+import { dataOf } from "@/components/sortable/InsertContext";
+import { DragArea, DropZone, MoveMenuItems, SortableRow, SortableRows, type Drop } from "@/components/sortable/Sortable";
+import { inOrder, insertId, moveId, useSavedOrder } from "@/components/sortable/order";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,10 +36,17 @@ import { DuplicateDialog } from "./DuplicateDialog";
 import { itemSummary, routineDates, routineMeta } from "./routineText";
 import { SectionLabel } from "@/components/SectionLabel";
 
+/** Drag ids say what they are: a group and a routine can have the same id. `empty:` is a group with no routines. */
+const NO_GROUP = "none";
+const groupDragId = (id: string) => `group:${id}`;
+const routineDragId = (id: string) => `routine:${id}`;
+type Placement = { routine: Routine; groupId: string | null; ids: string[] };
+
 /**
  * Routines (use case 4): listed by group, then No group, in the user's
  * order. Groups can be added, renamed, reordered and deleted (their
- * routines move to No group). On desktop a routine opens in a side panel.
+ * routines move to No group). Groups drag among themselves; a routine drags
+ * within its group or into another. On desktop a routine opens in a side panel.
  */
 export function RoutinesPage() {
   const groups = useRoutineGroups();
@@ -48,7 +59,52 @@ export function RoutinesPage() {
 
   const loading = groups.isPending || routines.isPending;
   const error = groups.error ?? routines.error;
-  const all = routines.data ?? [];
+  const groupList = groups.data ?? [];
+  const reorderGroups = useLibMutation((api, ids: string[]) => unwrap(api.PUT("/v1/routine-groups/order", { body: { ids } })));
+  const groupOrder = useSavedOrder(groupList.map((g) => g.id), (ids, settled) => reorderGroups.mutate(ids, { onSettled: settled }));
+
+  const place = useLibMutation(async (api, { routine, groupId, ids }: Placement) => {
+    if (groupId !== routine.group_id)
+      await unwrap(api.PATCH("/v1/routines/{id}", { params: { path: { id: routine.id } }, body: { group_id: groupId } }));
+    await unwrap(api.PUT("/v1/routines/order", { body: { group_id: groupId, ids } }));
+  });
+  // Shown at once; the refreshed list (or, on an error, the server's) takes over when the save settles.
+  const [placing, setPlacing] = useState<Placement | null>(null);
+  const saved = routines.data ?? [];
+  const all = placing
+    ? inOrder(
+        saved.map((r) => (r.id === placing.routine.id ? { ...r, group_id: placing.groupId } : r)).filter((r) => r.group_id === placing.groupId),
+        placing.ids,
+        (r) => r.id,
+      ).concat(saved.filter((r) => r.id !== placing.routine.id && r.group_id !== placing.groupId))
+    : saved;
+  const placeRoutine = (p: Placement) => {
+    if (placing) return;
+    setPlacing(p);
+    place.mutate(p, {
+      // The move can work and the order fail: reload what the server has.
+      onError: () => void routines.refetch(),
+      onSettled: () => setPlacing(null),
+    });
+  };
+  const idsIn = (groupId: string | null) => all.filter((r) => r.group_id === groupId).map((r) => r.id);
+  const moveRoutine = (id: string, overId: string) => {
+    const routine = all.find((r) => r.id === id)!;
+    placeRoutine({ routine, groupId: routine.group_id, ids: moveId(idsIn(routine.group_id), id, overId) });
+  };
+  const onDrop = (d: Drop) => {
+    if (d.id === d.overId) return;
+    const [kind, id] = d.id.split(":");
+    const [overKind, overId] = d.overId.split(":");
+    if (kind === "group") return groupOrder.move(id, overId);
+    if (d.sameList) return moveRoutine(id, overId);
+    const routine = all.find((r) => r.id === id)!;
+    const empty = overKind === "empty";
+    const groupId = empty ? (overId === NO_GROUP ? null : overId) : all.find((r) => r.id === overId)!.group_id;
+    placeRoutine({ routine, groupId, ids: insertId(idsIn(groupId), id, empty ? null : overId, d.after) });
+  };
+  const orderError = reorderGroups.error ?? place.error;
+  const section = { selected, moveRoutine, saving: placing !== null };
   const select = (r: Routine) => (isMobile ? navigate(`/routines/${r.id}`) : setParams({ selected: r.id }, { replace: true }));
 
   return (
@@ -75,20 +131,26 @@ export function RoutinesPage() {
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
             {addingGroup && <NewGroupForm onDone={() => setAddingGroup(false)} />}
-            {groups.data!.map((g, i) => (
-              <GroupSection
-                key={g.id}
-                group={g}
-                groups={groups.data!}
-                index={i}
-                routines={all.filter((r) => r.group_id === g.id)}
-                selected={selected}
-                onSelect={select}
-              />
-            ))}
-            {(all.some((r) => r.group_id === null) || groups.data!.length === 0) && (
-              <GroupSection group={null} groups={groups.data!} index={-1} routines={all.filter((r) => r.group_id === null)} selected={selected} onSelect={select} />
-            )}
+            {orderError && <ErrorAlert>{errorMessage(orderError)}</ErrorAlert>}
+            <DragArea onDrop={onDrop}>
+              <SortableRows ids={groupOrder.order.map(groupDragId)} disabled={groupOrder.saving}>
+                {inOrder(groupList, groupOrder.order, (g) => g.id).map((g) => (
+                  <SortableRow key={g.id} id={groupDragId(g.id)} name={g.name} kind="group" as="div">
+                    {(handle) => (
+                      <GroupSection
+                        group={g}
+                        handle={handle}
+                        moves={{ ids: groupOrder.order, id: g.id, onMove: groupOrder.move, disabled: groupOrder.saving }}
+                        routines={all.filter((r) => r.group_id === g.id)}
+                        onSelect={select}
+                        {...section}
+                      />
+                    )}
+                  </SortableRow>
+                ))}
+              </SortableRows>
+              <NoGroupSection always={groupList.length === 0} routines={all.filter((r) => r.group_id === null)} onSelect={select} {...section} />
+            </DragArea>
           </div>
           {!isMobile && selected && all.some((r) => r.id === selected) && (
             <RoutinePanel id={selected} groups={groups.data!} />
@@ -123,20 +185,34 @@ function NewGroupForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function GroupSection({
-  group,
-  groups,
-  index,
-  routines,
-  selected,
-  onSelect,
-}: {
-  group: RoutineGroup | null;
-  groups: RoutineGroup[];
-  index: number;
+type SectionProps = {
   routines: Routine[];
   selected: string | null;
   onSelect: (r: Routine) => void;
+  moveRoutine: (id: string, overId: string) => void;
+  saving: boolean;
+};
+
+/** No group: shown when it has routines or is the only section, and while a routine is dragged, so one can land there. */
+function NoGroupSection({ always, ...props }: SectionProps & { always: boolean }) {
+  const { active } = useDndContext();
+  const dragging = active && dataOf(active)?.kind === "routine";
+  return (always || dragging || props.routines.length > 0) && <GroupSection group={null} {...props} />;
+}
+
+function GroupSection({
+  group,
+  handle,
+  moves,
+  routines,
+  selected,
+  onSelect,
+  moveRoutine,
+  saving,
+}: SectionProps & {
+  group: RoutineGroup | null;
+  handle?: ReactNode;
+  moves?: Parameters<typeof MoveMenuItems>[0];
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -145,16 +221,7 @@ function GroupSection({
     unwrap(api.PATCH("/v1/routine-groups/{id}", { params: { path: { id: group!.id } }, body: { name } })),
   );
   const remove = useLibMutation((api) => unwrap(api.DELETE("/v1/routine-groups/{id}", { params: { path: { id: group!.id } } })));
-  const moveGroup = useLibMutation((api, d: -1 | 1) => {
-    const ids = groups.map((g) => g.id);
-    [ids[index], ids[index + d]] = [ids[index + d], ids[index]];
-    return unwrap(api.PUT("/v1/routine-groups/order", { body: { ids } }));
-  });
-  const moveRoutine = useLibMutation((api, { i, d }: { i: number; d: -1 | 1 }) => {
-    const ids = routines.map((r) => r.id);
-    [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
-    return unwrap(api.PUT("/v1/routines/order", { body: { group_id: group?.id ?? null, ids } }));
-  });
+  const ids = routines.map((r) => r.id);
   const [sharing, setSharing] = useState<string | null>(null);
   const addHref = group ? `/routines/new?group=${group.id}` : "/routines/new";
   return (
@@ -178,6 +245,7 @@ function GroupSection({
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-1">
+          {handle}
           <SectionLabel as="h2" className="m-0 flex-1">{`${title} · ${routines.length}`}</SectionLabel>
           {group && (
             <DropdownMenu>
@@ -188,12 +256,8 @@ function GroupSection({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setRenaming(title)}>Rename</DropdownMenuItem>
-                <DropdownMenuItem disabled={index === 0} onSelect={() => moveGroup.mutate(-1)}>
-                  Move up
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={index === groups.length - 1} onSelect={() => moveGroup.mutate(1)}>
-                  Move down
-                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {moves && <MoveMenuItems {...moves} />}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setDeleting(true)}>Delete group</DropdownMenuItem>
               </DropdownMenuContent>
@@ -206,51 +270,55 @@ function GroupSection({
           </Button>
         </div>
       )}
-      {routines.map((r, i) => (
-        <div key={r.id} className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={selected === r.id}
-            onClick={() => onSelect(r)}
-            className={cn(
-              "flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
-              selected === r.id && "border-primary bg-primary/5",
+      <SortableRows ids={ids.map(routineDragId)} disabled={saving}>
+        {routines.map((r) => (
+          <SortableRow key={r.id} id={routineDragId(r.id)} name={r.name} kind="routine" as="div" className="flex items-center gap-1">
+            {(rowHandle) => (
+              <>
+                {rowHandle}
+                <button
+                  type="button"
+                  aria-pressed={selected === r.id}
+                  onClick={() => onSelect(r)}
+                  className={cn(
+                    "flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
+                    selected === r.id && "border-primary bg-primary/5",
+                  )}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-base font-semibold">{r.name}</span>
+                    <span className="text-meta text-muted-foreground">{routineMeta(r)}</span>
+                    <span className="text-xs text-muted-foreground">{routineDates(r)}</span>
+                  </span>
+                  <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${r.name}`}>
+                      <MoreHorizontal aria-hidden />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setSharing(r.id)}>Share…</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <MoveMenuItems ids={ids} id={r.id} onMove={moveRoutine} disabled={saving} />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
             )}
-          >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-base font-semibold">{r.name}</span>
-              <span className="text-meta text-muted-foreground">{routineMeta(r)}</span>
-              <span className="text-xs text-muted-foreground">{routineDates(r)}</span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${r.name}`}>
-                <MoreHorizontal aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setSharing(r.id)}>Share…</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="flex flex-col">
-            <Button size="icon-sm" variant="ghost" aria-label={`Move ${r.name} up`} disabled={i === 0} onClick={() => moveRoutine.mutate({ i, d: -1 })}>
-              <ArrowUp aria-hidden />
-            </Button>
-            <Button size="icon-sm" variant="ghost" aria-label={`Move ${r.name} down`} disabled={i === routines.length - 1} onClick={() => moveRoutine.mutate({ i, d: 1 })}>
-              <ArrowDown aria-hidden />
-            </Button>
-          </div>
-        </div>
-      ))}
+          </SortableRow>
+        ))}
+      </SortableRows>
       {routines.length === 0 && (
-        <Link
-          to={addHref}
-          className="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-planned-border text-sm font-semibold text-muted-foreground no-underline hover:bg-accent"
-        >
-          {group ? `Create a routine in ${group.name}` : "Create a routine"}
-        </Link>
+        <DropZone id={`empty:${group?.id ?? NO_GROUP}`} name={title} accepts={["routine"]}>
+          <Link
+            to={addHref}
+            draggable={false}
+            className="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-planned-border text-sm font-semibold text-muted-foreground no-underline hover:bg-accent"
+          >
+            {group ? `Create a routine in ${group.name}` : "Create a routine"}
+          </Link>
+        </DropZone>
       )}
       {sharing && <ShareDialog kind="routine" id={sharing} open onOpenChange={(o) => !o && setSharing(null)} />}
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
