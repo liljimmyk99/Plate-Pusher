@@ -5,18 +5,21 @@ import { SupersetBuilder } from "./SupersetBuilder";
 /**
  * Add superset (or Edit superset with `superset`) in a dialog.
  *
- * @param props - Whether it is open, the superset to edit, if any, and `onDone` with the result.
+ * @param props - Whether it is open, the superset to edit, if any, what a new one is added to (a
+ *   routine unless given), and `onDone` with the result.
  * @returns The dialog.
  */
 export function AddSupersetDialog({
   open,
   onOpenChange,
   superset,
+  target,
   onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   superset?: Superset;
+  target?: "routine" | "workout";
   onDone: (s: Superset) => void;
 }) {
   return (
@@ -29,6 +32,7 @@ export function AddSupersetDialog({
         {open && (
           <SupersetBuilder
             superset={superset}
+            target={target}
             onDone={(s) => {
               onDone(s);
               onOpenChange(false);

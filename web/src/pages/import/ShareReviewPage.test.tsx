@@ -121,6 +121,33 @@ describe("share review", () => {
     expect(body.resolutions).toEqual([]);
   });
 
+  it("sends a picked variation for names containing |, and drops it when the exercise's answer changes", async () => {
+    const mine = importRef(exercise({ name: "Press", id: "e1", variations: [{ id: "a1", name: "Flat" }, { id: "a2", name: "Decline" }] }));
+    const other = importRef(exercise({ name: "Push", id: "e2", variations: [{ id: "b1", name: "Flat" }, { id: "b2", name: "Decline" }] }));
+    const share = routineShareV2();
+    share.exercises = [{ ...share.exercises[0], name: "Press | Bench", variations: [{ ...share.exercises[0].variations[0], name: "Wide | Slow" }] }];
+    const r = review({
+      names: [{ ...review().names[0], name: "Press | Bench", kind: "similar", exercise: null, similar: [mine, other] }],
+      variants: [{ ...review().variants[0], exercise: "Press | Bench", variation: "Wide | Slow", status: "new", own_target: null }],
+    });
+    const { api, user } = renderApp({ path: { pathname: "/import/share", state: { share } }, routes: { ...routes(r), "POST /v1/shares/import": [500, { error: { code: "internal", message: "x" } }] } });
+    /** The variation maps sent so far. @returns One per import request. */
+    const maps = () => api.called("POST", "/v1/shares/import").map((c) => (c.body as Schemas["ShareImportRequest"]).variation_map);
+    await user.click(await screen.findByRole("button", { name: "Same exercise" }));
+    await user.click(screen.getByRole("combobox", { name: "Variation for Press | Bench · Wide | Slow" }));
+    await user.click(await screen.findByRole("option", { name: "Your Decline" }));
+    await user.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(maps()).toEqual([[{ exercise: "Press | Bench", variation: "Wide | Slow", variation_id: "a2" }]]));
+
+    await user.click(screen.getByRole("combobox", { name: /^Which exercise is Press \| Bench/ }));
+    await user.click(await screen.findByRole("option", { name: "Push" }));
+    expect(screen.getByRole("combobox", { name: "Variation for Press | Bench · Wide | Slow" })).toHaveTextContent("New variation");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(maps()).toHaveLength(2));
+    expect(maps()[1]).toEqual([]);
+  });
+
   it("asks for targets when the file has no weights", async () => {
     const share = withoutWeights(routineShare());
     const { api, user } = renderApp({

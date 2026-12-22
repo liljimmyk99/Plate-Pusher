@@ -105,12 +105,12 @@ func skipShareVariations(in *ShareImportInput) error {
 	if f.Kind != ShareExerciseKind && f.Kind != ShareLibraryKind {
 		return invalid("skip_variations", "is only for exercise and library shares")
 	}
-	key := func(ex string, vn *string) string { return lc(ex) + "|" + lc(deref(vn)) }
-	skip := map[string]bool{}
+	key := func(ex string, vn *string) [2]string { return [2]string{lc(ex), lc(deref(vn))} }
+	skip := map[[2]string]bool{}
 	for _, r := range in.SkipVariations {
 		skip[key(r.Exercise, r.Variation)] = true
 	}
-	found := map[string]bool{}
+	found := map[[2]string]bool{}
 	dropped := map[string]bool{}
 	var exs []ShareExercise
 	for _, e := range f.Exercises {

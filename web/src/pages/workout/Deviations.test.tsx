@@ -71,6 +71,19 @@ describe("Deviations", () => {
     expect(api.called("POST", "/v1/workouts/w1/entries")[0].body).toEqual({ variant_id: "vd" });
   });
 
+  it("says a new exercise or superset goes to the workout, not the routine", async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Workout menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Add superset" }));
+    expect(await screen.findByRole("button", { name: "Add superset to workout" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Workout menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Add exercise" }));
+    await user.click(await screen.findByRole("button", { name: /New exercise/ }));
+    expect(screen.getByRole("button", { name: "Create & add to workout" })).toBeInTheDocument();
+    expect(screen.getByText("For this workout")).toBeInTheDocument();
+  });
+
   it("reorders what's left for this workout only", async () => {
     const { user, api } = setup();
     await user.click(await screen.findByRole("button", { name: "Workout menu" }));

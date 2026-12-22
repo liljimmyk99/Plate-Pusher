@@ -96,8 +96,8 @@ func bodyLimit(r *http.Request) int64 {
 // expensiveRoute reports whether r is one of the costly requests with their
 // own, stricter limit: adding a user and resetting a password (both hash a
 // password), and the routes that parse or write a whole file: uploading and
-// committing an import, undoing one, previewing and importing a share, and
-// everything under /v1/exports/.
+// committing an import, undoing one, previewing and importing a share, sharing
+// the whole library, and everything under /v1/exports/.
 func expensiveRoute(r *http.Request) bool {
 	p := r.URL.Path
 	switch r.Method {
@@ -107,7 +107,7 @@ func expensiveRoute(r *http.Request) bool {
 			(strings.HasPrefix(p, "/v1/imports/") && (strings.HasSuffix(p, "/commit") ||
 				(strings.HasSuffix(p, "/undo") && !strings.HasSuffix(p, "/edits/undo"))))
 	case http.MethodGet:
-		return strings.HasPrefix(p, "/v1/exports/")
+		return p == "/v1/shares/library" || strings.HasPrefix(p, "/v1/exports/")
 	}
 	return false
 }

@@ -162,6 +162,16 @@ func TestEditUndoIsNotAnExpensiveRoute(t *testing.T) {
 	}
 }
 
+func TestLibraryShareIsAnExpensiveRoute(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/v1/shares/library": true, "/v1/exports/backup.json": true, "/v1/exercises/1/share": false,
+	} {
+		if got := expensiveRoute(httptest.NewRequest("GET", path, nil)); got != want {
+			t.Errorf("%s = %v, want %v", path, got, want)
+		}
+	}
+}
+
 // wantOK fails t unless rec has status 200.
 func wantOK(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()

@@ -2,7 +2,18 @@ import { useDndContext } from "@dnd-kit/core";
 import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { errorMessage, unwrap, useLibMutation, useRoutine, useRoutineGroups, useRoutines, type Routine, type RoutineGroup } from "@/api";
+import {
+  errorMessage,
+  unwrap,
+  useCurrentWorkout,
+  useLibMutation,
+  useRoutine,
+  useRoutineGroups,
+  useRoutines,
+  useStartWorkout,
+  type Routine,
+  type RoutineGroup,
+} from "@/api";
 import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { dataOf } from "@/components/sortable/InsertContext";
@@ -29,6 +40,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { localToday } from "@/lib/dates";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
 import { ShareDialog } from "@/components/share/ShareDialog";
@@ -399,8 +412,8 @@ function GroupSection({
 }
 
 /**
- * The selected routine beside the list (desktop): its items, with Edit and Duplicate. Its Start
- * workout button is a disabled placeholder.
+ * The selected routine beside the list (desktop): its items, with Edit, Start workout and
+ * Duplicate. Start is disabled while a workout is in progress.
  *
  * @param props - The routine's id, and the groups.
  * @returns The panel.
@@ -408,6 +421,9 @@ function GroupSection({
 function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
   const routine = useRoutine(id);
   const [duplicating, setDuplicating] = useState(false);
+  const navigate = useNavigate();
+  const start = useStartWorkout();
+  const busy = Boolean(useCurrentWorkout().data);
   const r = routine.data;
   if (!r) return <LoadingSection label="routine" className="flex-[1_1_360px]" />;
   const group = groups.find((g) => g.id === r.group_id)?.name ?? "No group";
@@ -439,7 +455,17 @@ function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
         {r.items.length === 0 && <li className="text-sm text-muted-foreground">No exercises yet</li>}
       </ol>
       <div className="flex flex-wrap gap-2.5">
-        <Button className="h-12 flex-1" disabled title="Logging arrives in M2">
+        <Button
+          className="h-12 flex-1"
+          disabled={busy || start.isPending}
+          title={busy ? "Finish or discard the workout in progress first" : undefined}
+          onClick={() =>
+            start.mutate(
+              { routine_id: r.id, date: localToday() },
+              { onSuccess: () => void navigate("/workout"), onError: (err) => toast.error(errorMessage(err)) },
+            )
+          }
+        >
           Start workout
         </Button>
         <Button variant="outline" className="h-12" onClick={() => setDuplicating(true)}>

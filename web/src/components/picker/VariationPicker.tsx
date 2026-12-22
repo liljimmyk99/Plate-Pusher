@@ -77,7 +77,7 @@ export function VariationPicker({
     if (variation === OTHER) throw new Error("Add a variation first.");
     let body: VariantScheme;
     if (picked) {
-      if (target === "routine") return { kind: "variant", variant: picked };
+      if (target !== "superset") return { kind: "variant", variant: picked };
       const copy = draftToScheme(draftFromVariant(picked), variationId, fields);
       body = copy.scheme!;
     } else {

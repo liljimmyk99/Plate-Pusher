@@ -47,10 +47,11 @@ const memberScheme = (m: Member) => (m.kind === "existing" ? variantLabel(m.vari
  * members (any exercises, the same one twice with different variations too), each chosen with the
  * variation picker, in order. With `superset`, edits that superset's name and members instead.
  *
- * @param props - The superset to edit, if any, and `onDone` with the one chosen or saved.
+ * @param props - The superset to edit, if any, what a new one is added to, and `onDone` with the one
+ *   chosen or saved.
  * @returns The builder.
  */
-export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onDone: (s: Superset) => void }) {
+export function SupersetBuilder({ superset, target = "routine", onDone }: { superset?: Superset; target?: "routine" | "workout"; onDone: (s: Superset) => void }) {
   const existing = useSupersets().data ?? [];
   const [name, setName] = useState(superset?.name ?? "");
   const [members, setMembers] = useState<Member[]>(() => superset?.members.map((m) => ({ key: newKey(), kind: "existing", variant: m.variant })) ?? []);
@@ -170,7 +171,7 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
             </ErrorAlert>
           )}
           <Button type="submit" className="h-12" disabled={members.length < 2 || save.isPending}>
-            {superset ? "Save superset" : "Add superset to routine"}
+            {superset ? "Save superset" : `Add superset to ${target}`}
           </Button>
         </form>
       )}

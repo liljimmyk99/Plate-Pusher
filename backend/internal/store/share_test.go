@@ -102,3 +102,19 @@ func TestFormatsOfWeightsAndLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestSkipShareVariationsKeepsNamesWithAPipeApart(t *testing.T) {
+	in := ShareImportInput{
+		Share: ShareFile{Kind: ShareLibraryKind, Exercises: []ShareExercise{
+			{Name: "A", Variations: []ShareVariation{{Name: ptr("B|")}}},
+			{Name: "A|B", Variations: []ShareVariation{{}}},
+		}},
+		SkipVariations: []ShareVariationRef{{Exercise: "A|B"}},
+	}
+	if err := skipShareVariations(&in); err != nil {
+		t.Fatal(err)
+	}
+	if left := in.Share.Exercises; len(left) != 1 || left[0].Name != "A" {
+		t.Fatalf("exercises left = %+v", left)
+	}
+}
