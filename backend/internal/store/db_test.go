@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/liljimmyk99/plate-pusher/backend/migrations"
 )
@@ -105,5 +106,63 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 	db.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&applied)
 	if rows != 0 || applied != 1 {
 		t.Fatalf("rows = %d, applied = %d; want 0 and 1", rows, applied)
+	}
+}
+
+// A transaction that reads before it writes still commits when another
+// connection writes meanwhile (every request updates its session).
+func TestReadThenWriteTransactionSurvivesAnotherWriter(t *testing.T) {
+	db := NewTestDB(t)
+	ctx := context.Background()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var n int
+	if err := tx.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	other := make(chan error, 1)
+	go func() {
+		_, err := db.Exec(`UPDATE schema_migrations SET applied_at = applied_at || 'x'`)
+		other <- err
+	}()
+	select {
+	case err := <-other:
+		t.Errorf("the other write didn't wait (err %v)", err)
+		other <- err
+	case <-time.After(100 * time.Millisecond):
+	}
+	if _, err := tx.Exec(`UPDATE schema_migrations SET applied_at = applied_at || 'x'`); err != nil {
+		t.Fatalf("write after read: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-other; err != nil {
+		t.Fatalf("the other write: %v", err)
+	}
+}
+
+// writerFunc is a function used as an io.Writer.
+type writerFunc func(p []byte) (int, error)
+
+// Write calls f with p and returns its result.
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+// A backup download, however slow, doesn't hold up saves.
+func TestWriteBackupDoesNotBlockWrites(t *testing.T) {
+	db := NewTestDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	calls := 0
+	err := WriteBackup(ctx, db, 1, writerFunc(func(p []byte) (int, error) {
+		calls++
+		_, err := db.ExecContext(ctx, `UPDATE schema_migrations SET applied_at = applied_at || 'x'`)
+		return len(p), err
+	}))
+	if err != nil || calls == 0 {
+		t.Fatalf("backup with a write during it: %v (%d writes)", err, calls)
 	}
 }

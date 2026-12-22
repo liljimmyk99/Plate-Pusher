@@ -183,7 +183,7 @@ func (j *jsonStream) value(v any) {
 // and userID is the signed-in user. It returns the first read or write error;
 // w then holds an incomplete file.
 func WriteBackup(ctx context.Context, db *sql.DB, userID int64, w io.Writer) error {
-	tx, err := db.BeginTx(ctx, nil)
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return err
 	}
