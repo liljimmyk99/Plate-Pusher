@@ -25,13 +25,26 @@ import { cn } from "@/lib/utils";
 
 type Confirm = { group: MuscleGroup; kind: "deprecate" | "delete" } | null;
 
+/**
+ * A count of exercises in words.
+ *
+ * @param n - The count.
+ * @returns The text, e.g. "2 exercises".
+ */
 const exercises = (n: number) => `${n} ${n === 1 ? "exercise" : "exercises"}`;
+/**
+ * How many exercises use a muscle group.
+ *
+ * @param g - The muscle group.
+ * @returns The text, "Not used" for none.
+ */
 const countLabel = (g: MuscleGroup) => (g.exercise_count === 0 ? "Not used" : exercises(g.exercise_count));
 
 /**
- * Muscle groups: add, rename, reorder (drag, or the ⋯ menu), deprecate and restore;
- * delete only unused ones. Deprecate and Delete ask first. On a phone each
- * row's actions sit in a ⋯ menu.
+ * Muscle groups: add, rename, reorder (drag, or the ⋯ menu), deprecate and restore; delete only
+ * unused ones. Deprecate and Delete ask first. On a phone each row's actions sit in a ⋯ menu.
+ *
+ * @returns The section.
  */
 export function MuscleGroupsSection() {
   const groups = useMuscleGroups(true);
@@ -51,7 +64,17 @@ export function MuscleGroupsSection() {
     order,
     saving,
     onMove: move,
+    /**
+     * Restores a deprecated group at once, or asks before deprecating one.
+     *
+     * @param g - The muscle group.
+     */
     onToggle: (g: MuscleGroup) => (g.deprecated ? toggle.mutate(g) : setConfirm({ group: g, kind: "deprecate" })),
+    /**
+     * Asks before deleting a group.
+     *
+     * @param g - The muscle group.
+     */
     onDelete: (g: MuscleGroup) => setConfirm({ group: g, kind: "delete" }),
   };
 
@@ -140,6 +163,13 @@ export function MuscleGroupsSection() {
   );
 }
 
+/**
+ * One muscle group with its actions: buttons on desktop, a ⋯ menu on a phone.
+ *
+ * @param props - The group, the list's order and whether it is being saved, whether this is a
+ *   phone, and the handlers.
+ * @returns The row.
+ */
 function GroupRow({
   group,
   order,

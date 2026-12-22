@@ -8,6 +8,13 @@ import { expect, heading, test } from "../support/fixtures";
 import { makeExercise } from "../support/library";
 import { Api } from "../support/stack";
 
+/**
+ * Creates an exercise with the New exercise dialog and waits for its page.
+ * @param page - The signed-in page.
+ * @param name - The exercise's name.
+ * @param opts - Its muscle groups, and its tracking, load type and how-to notes where they aren't
+ *   the defaults.
+ */
 async function createExercise(
   page: Page,
   name: string,

@@ -6,6 +6,12 @@ import { expect, test } from "../support/fixtures";
 import { drop, makeExercise, makeRoutine, makeSuperset, makeVariant, makeVariation, straight } from "../support/library";
 import { Api } from "../support/stack";
 
+/**
+ * Edits a variant's target weights on its card and saves them.
+ * @param page - The page showing the card. Unused: `article` finds everything.
+ * @param article - The variant's card.
+ * @param weights - The new target in pounds, or one per drop step.
+ */
 async function editTarget(page: Page, article: ReturnType<Page["getByRole"]>, weights: string[]) {
   await article.getByRole("button", { name: /Edit target/ }).click();
   const boxes = article.getByRole("textbox", { name: /Target weight/ });

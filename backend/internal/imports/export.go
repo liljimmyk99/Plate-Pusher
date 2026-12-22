@@ -27,8 +27,8 @@ type ExportEntry struct {
 	Members []ExportMember
 }
 
-// FormatHundredths writes hundredths of a pound as decimal pounds:
-// 13500 → "135", 250 → "2.5", 5 → "0.05".
+// FormatHundredths returns h, hundredths of a pound, as decimal pounds: 13500
+// → "135", 250 → "2.5", 5 → "0.05".
 func FormatHundredths(h int64) string {
 	whole, frac := h/100, h%100
 	if frac == 0 {
@@ -38,8 +38,9 @@ func FormatHundredths(h int64) string {
 	return strconv.FormatInt(whole, 10) + "." + strings.TrimRight(f, "0")
 }
 
-// formatWeights writes weights joined by sep ("/" per set, ">" per step), for
-// the exercise's load: plain, BW / BW + N, or "N pound assist".
+// formatWeights returns the weights ws joined by sep ("/" per set, ">" per
+// step), written for the exercise's load: plain, BW / BW + N, or "N pound
+// assist".
 func formatWeights(ws []int64, sep, load string) string {
 	parts := make([]string, len(ws))
 	for i, w := range ws {
@@ -62,6 +63,7 @@ func formatWeights(ws []int64, sep, load string) string {
 // chunk is one Amount and Weight that the grammar can say in a single row.
 type chunk struct{ amount, weight string }
 
+// allSame reports whether every value in xs is equal; an empty list is.
 func allSame[T comparable](xs []T) bool {
 	for _, x := range xs {
 		if x != xs[0] {
@@ -71,6 +73,7 @@ func allSame[T comparable](xs []T) bool {
 	return true
 }
 
+// sameSegments reports whether the sets a and b have the same segments.
 func sameSegments(a, b Set) bool {
 	if len(a.Segments) != len(b.Segments) {
 		return false
@@ -83,9 +86,10 @@ func sameSegments(a, b Set) bool {
 	return true
 }
 
+// itoa returns n in decimal.
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
-// repsText is a segment's count: "10", "F" or "8F".
+// repsText returns the count of the segment g: "10", "F" or "8F".
 func repsText(g Segment) string {
 	switch {
 	case !g.ToFailure:
@@ -96,7 +100,7 @@ func repsText(g Segment) string {
 	return itoa(g.Reps) + "F"
 }
 
-// holdText is a timed segment's count: "60s", "Fs" or "45sF".
+// holdText returns the count of the timed segment g: "60s", "Fs" or "45sF".
 func holdText(g Segment) string {
 	switch {
 	case !g.ToFailure:
@@ -107,7 +111,8 @@ func holdText(g Segment) string {
 	return itoa(g.Seconds) + "sF"
 }
 
-// perSetWeight is one weight for every set when they match, else one per set.
+// perSetWeight returns the weights ws, one per set, for this load: one weight
+// for every set when they match, else one per set.
 func perSetWeight(ws []int64, load string) string {
 	if allSame(ws) {
 		return formatWeights(ws[:1], "/", load)
@@ -115,7 +120,8 @@ func perSetWeight(ws []int64, load string) string {
 	return formatWeights(ws, "/", load)
 }
 
-// chunksOf splits a member's sets into runs the grammar can write exactly.
+// chunksOf splits the sets of the member m into runs the grammar can write
+// exactly, and returns the Amount and Weight of each.
 func chunksOf(m ExportMember) []chunk {
 	var out []chunk
 	sets := m.Sets
@@ -174,7 +180,7 @@ func chunksOf(m ExportMember) []chunk {
 	return out
 }
 
-// safeCell stops a spreadsheet from running a text cell as a formula: a cell
+// safeCell returns s so that a spreadsheet won't run it as a formula: a cell
 // starting with = + - @ (or a tab or return) gets a leading apostrophe.
 func safeCell(s string) string {
 	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
@@ -230,7 +236,8 @@ func (e ExportEntry) Records() [][]string {
 // CSVWriter writes the export file.
 type CSVWriter struct{ w *csv.Writer }
 
-// NewCSVWriter writes the header row and returns a writer for entries.
+// NewCSVWriter writes the header row to out and returns a writer for entries,
+// or the write's error.
 func NewCSVWriter(out io.Writer) (*CSVWriter, error) {
 	w := csv.NewWriter(out)
 	if err := w.Write(Columns); err != nil {
@@ -239,7 +246,7 @@ func NewCSVWriter(out io.Writer) (*CSVWriter, error) {
 	return &CSVWriter{w: w}, nil
 }
 
-// Write adds an entry's records.
+// Write adds the records of the entry e. It returns the first write error.
 func (c *CSVWriter) Write(e ExportEntry) error {
 	for _, r := range e.Records() {
 		if err := c.w.Write(r); err != nil {

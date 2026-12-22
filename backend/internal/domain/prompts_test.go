@@ -5,8 +5,13 @@ import (
 	"testing"
 )
 
-func r(w, n int64) Seg   { return Seg{Weight: w, Reps: &n} }
-func d(s int64) Seg      { return Seg{Seconds: &s} }
+// r returns a segment of n reps at weight w (hundredths of a pound).
+func r(w, n int64) Seg { return Seg{Weight: w, Reps: &n} }
+
+// d returns a timed segment of s seconds with no weight.
+func d(s int64) Seg { return Seg{Seconds: &s} }
+
+// p64 returns a pointer to v.
 func p64(v int64) *int64 { return &v }
 
 func TestWorkingWeight(t *testing.T) {

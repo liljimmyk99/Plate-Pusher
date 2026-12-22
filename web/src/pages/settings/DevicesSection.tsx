@@ -21,12 +21,19 @@ import { shortDate } from "@/lib/dates";
 
 type Confirm = { id: string; label: string } | "others" | null;
 
+/**
+ * A count of devices in words.
+ *
+ * @param n - The count.
+ * @returns The text, e.g. "2 devices".
+ */
 const devices = (n: number) => `${n} ${n === 1 ? "device" : "devices"}`;
 
 /**
- * Signed-in devices: each session, Sign out per device, and Sign out
- * everywhere else, both behind a confirm dialog. A table on desktop, a list
- * on a phone.
+ * Signed-in devices: each session, Sign out per device, and Sign out everywhere else, both behind a
+ * confirm dialog. A table on desktop, a list on a phone.
+ *
+ * @returns The section.
  */
 export function DevicesSection() {
   const sessions = useSessions();
@@ -35,6 +42,13 @@ export function DevicesSection() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const list = sessions.data ?? [];
   const others = list.filter((s) => !s.current);
+  /**
+   * A device's Sign out button, which asks first.
+   *
+   * @param id - The session's id.
+   * @param label - The device's label.
+   * @returns The button.
+   */
   const signOut = (id: string, label: string) => (
     <Button {...phoneSize} variant="ghost" aria-label={`Sign out ${label}`} onClick={() => setConfirm({ id, label })}>
       Sign out

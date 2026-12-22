@@ -25,12 +25,13 @@ type Identity struct {
 
 type ctxKey struct{}
 
-// WithIdentity returns a context carrying id.
+// WithIdentity returns a copy of ctx carrying id, the signed-in user.
 func WithIdentity(ctx context.Context, id Identity) context.Context {
 	return context.WithValue(ctx, ctxKey{}, id)
 }
 
-// FromContext returns the request's identity, if authentication has run.
+// FromContext returns the identity WithIdentity put on ctx; the bool is false
+// when authentication hasn't run.
 func FromContext(ctx context.Context) (Identity, bool) {
 	id, ok := ctx.Value(ctxKey{}).(Identity)
 	return id, ok

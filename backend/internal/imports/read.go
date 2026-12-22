@@ -56,7 +56,8 @@ type Table struct {
 	Pasted bool
 }
 
-// FormatFor picks a format from a file name; ok is false for others.
+// FormatFor returns the format the file name's extension stands for, or false
+// for any other.
 func FormatFor(name string) (string, bool) {
 	n := strings.ToLower(name)
 	switch {
@@ -70,7 +71,8 @@ func FormatFor(name string) (string, bool) {
 	return "", false
 }
 
-// Read reads data as the given format.
+// Read returns the table in data, read as the given format, or ErrUnreadable,
+// ErrNoColumns or ErrTooManyRows.
 func Read(format string, data []byte) (Table, error) {
 	switch format {
 	case FormatMarkdown:
@@ -110,6 +112,8 @@ func findHeader(cells []string) (header, bool) {
 	return h, h.name >= 0 && h.amount >= 0 && h.weight >= 0
 }
 
+// cell returns the one of cells at index i, trimmed and clipped, or "" when
+// the column is missing (i is -1) or the row is too short.
 func (h header) cell(cells []string, i int) string {
 	if i < 0 || i >= len(cells) {
 		return ""
@@ -117,6 +121,7 @@ func (h header) cell(cells []string, i int) string {
 	return strings.TrimSpace(clip(cells[i]))
 }
 
+// clip returns s cut to maxCellRunes characters.
 func clip(s string) string {
 	if r := []rune(s); len(r) > maxCellRunes {
 		return string(r[:maxCellRunes])
@@ -124,6 +129,8 @@ func clip(s string) string {
 	return s
 }
 
+// row returns the row on this line of the file from its cells, using the
+// columns the header found. raw is the line as shown in review.
 func (h header) row(line int, raw string, cells []string) Row {
 	return Row{
 		Line: line, Raw: raw,
@@ -133,6 +140,7 @@ func (h header) row(line int, raw string, cells []string) Row {
 	}
 }
 
+// blank reports whether all of cells are empty.
 func blank(cells []string) bool {
 	for _, c := range cells {
 		if strings.TrimSpace(c) != "" {
@@ -142,8 +150,9 @@ func blank(cells []string) bool {
 	return true
 }
 
-// fromRecords builds a Table from a grid (csv, xlsx): the first row that
-// names the required columns is the header.
+// fromRecords returns the Table in recs, a grid read from a file of this
+// format (csv, xlsx): the first row that names the required columns is the
+// header. It returns ErrNoColumns without one, or ErrTooManyRows.
 func fromRecords(format string, recs [][]string) (Table, error) {
 	t := Table{Format: format}
 	var h header
@@ -170,6 +179,8 @@ func fromRecords(format string, recs [][]string) (Table, error) {
 	return t, nil
 }
 
+// trimAll returns cells trimmed and clipped, without the empty ones at the
+// end.
 func trimAll(cells []string) []string {
 	out := make([]string, len(cells))
 	for i, c := range cells {
@@ -182,7 +193,9 @@ func trimAll(cells []string) []string {
 	return out
 }
 
-// ReadCSV reads a .csv file (first row with the required columns is the header).
+// ReadCSV returns the table in data, a .csv file (the first row with the
+// required columns is the header), or ErrUnreadable, ErrNoColumns or
+// ErrTooManyRows.
 func ReadCSV(data []byte) (Table, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	r := csv.NewReader(bytes.NewReader(data))
@@ -205,8 +218,9 @@ func ReadCSV(data []byte) (Table, error) {
 	return fromRecords(FormatCSV, recs)
 }
 
-// ReadXLSX reads the first sheet of an .xlsx file. Zip bombs are refused by
-// size limits on the uncompressed content.
+// ReadXLSX returns the table in the first sheet of data, an .xlsx file, or
+// ErrUnreadable, ErrNoColumns or ErrTooManyRows. Zip bombs are refused by size
+// limits on the uncompressed content.
 func ReadXLSX(data []byte) (Table, error) {
 	if err := checkZip(data); err != nil {
 		return Table{}, err
@@ -232,8 +246,8 @@ func ReadXLSX(data []byte) (Table, error) {
 	return fromRecords(FormatXLSX, recs)
 }
 
-// checkZip refuses an archive whose declared uncompressed size is too large,
-// before anything is inflated.
+// checkZip returns ErrUnreadable when data isn't a zip archive or its declared
+// uncompressed size is too large, before anything is inflated.
 func checkZip(data []byte) error {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -255,9 +269,10 @@ var (
 	reSepCell   = regexp.MustCompile(`^:?-{1,}:?$`)
 )
 
-// ReadMarkdown reads pipe tables. A heading with a date ("# 2025-03-14 Pull")
-// gives the date, and the rest of the heading the routine, to the table rows
-// that follow it, unless the table has a Date column.
+// ReadMarkdown returns the rows of the pipe tables in data. A heading with a
+// date ("# 2025-03-14 Pull") gives the date, and the rest of the heading the
+// routine, to the table rows that follow it, unless the table has a Date
+// column. It returns ErrUnreadable, ErrNoColumns or ErrTooManyRows.
 func ReadMarkdown(data []byte) (Table, error) {
 	t := Table{Format: FormatMarkdown}
 	sc := bufio.NewScanner(bytes.NewReader(data))
@@ -330,6 +345,8 @@ func ReadMarkdown(data []byte) (Table, error) {
 	return t, nil
 }
 
+// firstHeader returns the first table line in data that names the required
+// columns, or false when there is none.
 func firstHeader(data []byte) (header, bool) {
 	for _, l := range strings.Split(string(data), "\n") {
 		l = strings.TrimSpace(l)
@@ -342,7 +359,7 @@ func firstHeader(data []byte) (header, bool) {
 	return header{}, false
 }
 
-// splitPipes splits a table line into cells, honouring \| escapes.
+// splitPipes returns the cells of line, a table line, honouring \| escapes.
 func splitPipes(line string) []string {
 	line = strings.TrimSpace(line)
 	line = strings.TrimPrefix(line, "|")
@@ -365,6 +382,7 @@ func splitPipes(line string) []string {
 	return append(cells, strings.TrimSpace(cur.String()))
 }
 
+// isSeparator reports whether cells are the dashes line under a table header.
 func isSeparator(cells []string) bool {
 	if len(cells) == 0 {
 		return false

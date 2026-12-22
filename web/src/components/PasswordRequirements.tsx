@@ -3,10 +3,12 @@ import type { PasswordRule } from "@/lib/password";
 import { cn } from "@/lib/utils";
 
 /**
- * The live checklist under a new password (#201). Each rule shows ✓ or ○ plus
- * its text and a "(met)" / "(not met)" status for screen readers, so it never
- * relies on colour; changes are announced politely. Rules come from
- * `newPasswordRules` in `lib/password`.
+ * The live checklist under a new password (#201). Each rule shows ✓ or ○ plus its text and a
+ * "(met)" / "(not met)" status for screen readers, so it never relies on colour; changes are
+ * announced politely. Rules come from `newPasswordRules` in `lib/password`.
+ *
+ * @param props - The rules, each with whether it is met.
+ * @returns The checklist.
  */
 export function PasswordRequirements({ rules, className }: { rules: PasswordRule[]; className?: string }) {
   return (

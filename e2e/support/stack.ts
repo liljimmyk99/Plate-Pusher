@@ -16,12 +16,22 @@ export const BASE_URL = process.env.E2E_BASE_URL ?? "https://localhost:18443";
 export const HSTS_URL = BASE_URL.replace("//localhost:", "//plate-pusher.localhost:");
 const E2E_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 
-/** `docker compose ...` for this stack (project plate-pusher-e2e). */
+/**
+ * Runs `docker compose ...` for this stack (project plate-pusher-e2e). Throws when the command
+ * fails.
+ * @param args - The arguments after `docker compose`.
+ * @returns What the command wrote to stdout.
+ */
 export function compose(...args: string[]): string {
   return composeWithInput(undefined, ...args);
 }
 
-/** Like `compose`, with `input` on the command's stdin. */
+/**
+ * Like `compose`, with `input` on the command's stdin.
+ * @param input - The text for stdin, or undefined for none.
+ * @param args - The arguments after `docker compose`.
+ * @returns What the command wrote to stdout.
+ */
 export function composeWithInput(input: string | undefined, ...args: string[]): string {
   return execFileSync("docker", ["compose", ...args], {
     cwd: E2E_DIR,
@@ -37,12 +47,19 @@ export interface TestAccount {
   name?: string;
 }
 
-/** A fresh username, unique per call: `label-xxxxxxxx`. */
+/**
+ * Makes a fresh username, unique per call.
+ * @param label - The start of the name.
+ * @returns The username, `label-xxxxxxxx`.
+ */
 export function newUsername(label = "user"): string {
   return `${label}-${randomUUID().slice(0, 8)}`;
 }
 
-/** A generated test password (never a real one), well over the 12-character minimum. */
+/**
+ * Generates a test password (never a real one), well over the 12-character minimum.
+ * @returns The password.
+ */
 export function newPassword(): string {
   return `pw-${randomBytes(12).toString("base64url")}`;
 }
@@ -60,8 +77,11 @@ export interface AccountOptions {
 }
 
 /**
- * Adds a user with the real admin CLI, `api user add`, the way the first admin
- * is made. The password goes in on stdin, as the CLI reads it when not on a terminal.
+ * Adds a user with the real admin CLI, `api user add`, the way the first admin is made. The
+ * password goes in on stdin, as the CLI reads it when not on a terminal. Throws with the CLI's
+ * message when it fails.
+ * @param account - The new user's username and password.
+ * @param opts - The user's role, display name and must-change-password flag.
  */
 export function addUser(account: Pick<TestAccount, "username" | "password">, opts: AccountOptions = {}): void {
   const args = ["exec", "-T", "api", "/api", "user", "add", "--username", account.username, "--role", opts.role ?? "member"];
@@ -75,7 +95,13 @@ export function addUser(account: Pick<TestAccount, "username" | "password">, opt
   }
 }
 
-/** A new user with a generated username and test password, added with the CLI. */
+/**
+ * Creates a user with a generated username and test password, added with the CLI, and skips
+ * onboarding unless `opts` says otherwise or the password must be changed.
+ * @param label - The start of the username.
+ * @param opts - The user's role, display name, must-change-password and onboarded flags.
+ * @returns The account, with its password.
+ */
 export function createAccount(label = "user", opts: AccountOptions = {}): TestAccount {
   const account: TestAccount = { username: newUsername(label), password: newPassword(), name: opts.name };
   addUser(account, opts);
@@ -83,7 +109,14 @@ export function createAccount(label = "user", opts: AccountOptions = {}): TestAc
   return account;
 }
 
-/** `curl` against the stack, synchronously (createAccount is synchronous). */
+/**
+ * Runs `curl` against the stack, synchronously (createAccount is synchronous).
+ * @param method - The HTTP method.
+ * @param path - The path on the stack.
+ * @param body - The value to send as JSON.
+ * @param token - A session token to send as the bearer, if any.
+ * @returns The parsed answer whatever its status, or null when it is empty.
+ */
 function curlJson(method: string, path: string, body: unknown, token?: string): unknown {
   const args = ["-sk", "-X", method, `${BASE_URL}${path}`, "-H", "Content-Type: application/json", "--data-binary", "@-"];
   if (token) args.push("-H", `Authorization: Bearer ${token}`);
@@ -91,7 +124,12 @@ function curlJson(method: string, path: string, body: unknown, token?: string): 
   return out ? JSON.parse(out) : null;
 }
 
-/** Skips first sign-in's split choice (Custom: no groups) through the API. */
+/**
+ * Skips first sign-in's split choice through the API, with a session of its own. Throws when it
+ * fails.
+ * @param account - The account's username and password.
+ * @param split - The split to choose (default Custom: no groups).
+ */
 export function onboardSync(account: Pick<TestAccount, "username" | "password">, split = "custom"): void {
   const res = curlJson("POST", "/v1/auth/login", { username: account.username, password: account.password }) as { token?: string };
   if (!res?.token) throw new Error(`sign-in as ${account.username} failed while onboarding`);
@@ -100,7 +138,12 @@ export function onboardSync(account: Pick<TestAccount, "username" | "password">,
   if (!me?.onboarded) throw new Error(`onboarding ${account.username} failed: ${JSON.stringify(me)}`);
 }
 
-/** `POST /v1/auth/login`, as is: the response, for checking refusals. */
+/**
+ * Calls `POST /v1/auth/login` as is, for checking refusals.
+ * @param username - The username to send.
+ * @param password - The password to send.
+ * @returns The response's status, headers and parsed body (null when it isn't JSON).
+ */
 export async function login(username: string, password: string) {
   const ctx = await request.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true });
   try {
@@ -116,10 +159,12 @@ export async function login(username: string, password: string) {
 }
 
 /**
- * Moves a session's start back by `days` in the database, through the
- * compose `dbtool` service (Node's built-in SQLite on the API's volume, while
- * the API keeps running; WAL allows the second writer). Sessions are found by
- * the SHA-256 of their token, as the API stores them.
+ * Moves a session's start back by `days` in the database, through the compose `dbtool` service
+ * (Node's built-in SQLite on the API's volume, while the API keeps running; WAL allows the second
+ * writer). Sessions are found by the SHA-256 of their token, as the API stores them. Throws unless
+ * exactly one session changed.
+ * @param sessionToken - The session's token.
+ * @param days - How many days before now the session should have started.
  */
 export function ageSession(sessionToken: string, days: number): void {
   const out = compose(
@@ -140,19 +185,33 @@ export function ageSession(sessionToken: string, days: number): void {
 export class Api {
   private readonly ctx: APIRequestContext;
 
-  // A plain field, not a parameter property: `npm run seed` runs this file
-  // with Node's type stripping, which doesn't support those.
+  /**
+   * Wraps a request context; use `Api.as` or `Api.withToken`. `ctx` is a plain field, not a
+   * parameter property: `npm run seed` runs this file with Node's type stripping, which doesn't
+   * support those.
+   * @param ctx - A context that already sends the session token.
+   */
   private constructor(ctx: APIRequestContext) {
     this.ctx = ctx;
   }
 
-  /** Signs in with the account's password: its own session, like another device. */
+  /**
+   * Signs in with the account's password: its own session, like another device. Throws when sign-in
+   * is refused.
+   * @param account - The account's username and password.
+   * @returns A client for the new session.
+   */
   static async as(account: Pick<TestAccount, "username" | "password">): Promise<Api> {
     const res = await login(account.username, account.password);
     if (res.status !== 200) throw new Error(`sign-in as ${account.username} failed: ${res.status}`);
     return Api.withToken((res.body as { token: string }).token);
   }
 
+  /**
+   * Makes a client for a session that already exists.
+   * @param sessionToken - The session's token, sent as the bearer.
+   * @returns The client.
+   */
   static async withToken(sessionToken: string): Promise<Api> {
     const ctx = await request.newContext({
       baseURL: BASE_URL,
@@ -162,13 +221,22 @@ export class Api {
     return new Api(ctx);
   }
 
+  /**
+   * Sends a GET request, whatever its status.
+   * @param path - The path to get.
+   * @returns The raw response.
+   */
   async get(path: string) {
     return this.ctx.get(path);
   }
 
   /**
-   * Sends a JSON request and returns the parsed body. Fails on any status
-   * other than `expect` (default: any 2xx).
+   * Sends a JSON request. Throws on any status other than `expect` (default: any 2xx).
+   * @param method - The HTTP method.
+   * @param path - The path to call.
+   * @param data - The body to send, if any.
+   * @param expect - The only status to accept.
+   * @returns The parsed body, or null when it is empty.
    */
   async json<T = any>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", path: string, data?: unknown, expect?: number): Promise<T> {
     const res = await this.ctx.fetch(path, { method, data });
@@ -178,6 +246,7 @@ export class Api {
     return (text ? JSON.parse(text) : null) as T;
   }
 
+  /** Closes the client's request context. The session stays signed in. */
   async dispose() {
     await this.ctx.dispose();
   }

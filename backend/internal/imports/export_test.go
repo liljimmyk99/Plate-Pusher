@@ -7,8 +7,11 @@ import (
 	"testing"
 )
 
+// set returns a one-segment set of reps at weight (hundredths of a pound).
 func set(weight, reps int64) Set { return Set{Segments: []Segment{{Weight: weight, Reps: reps}}} }
 
+// one returns an export entry with one weight_reps exercise called name, of load
+// type load, with these sets. Its date and routine are fixed.
 func one(name, load string, sets ...Set) ExportEntry {
 	return ExportEntry{Date: "2025-03-14", Routine: "Pull", Members: []ExportMember{{Name: name, Tracking: TrackingWeightReps, Load: load, Sets: sets}}}
 }

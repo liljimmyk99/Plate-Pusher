@@ -16,6 +16,9 @@ import (
 	"strings"
 )
 
+// main reads the file named by -in, finds StrictServerInterface and writes the
+// Unimplemented stub for each of its operations to the file named by -out. Any
+// failure exits with an error.
 func main() {
 	in := flag.String("in", "", "generated file containing StrictServerInterface")
 	out := flag.String("out", "", "file to write")
@@ -71,6 +74,7 @@ func main() {
 	}
 }
 
+// expr returns the Go source text of the expression e.
 func expr(e ast.Expr) string {
 	var b bytes.Buffer
 	if err := format.Node(&b, token.NewFileSet(), e); err != nil {

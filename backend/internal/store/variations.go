@@ -48,16 +48,18 @@ type VariationPatch struct {
 	Extras    []int64
 }
 
-// shownNameSQL is variation va's name when its exercise has two or more
-// unarchived variations, else NULL. With displayNameSQL it is the one place
-// the display-name rule lives (root AGENTS.md §5); archiving down to one
-// variation hides the survivor's name without rewriting anything.
+// shownNameSQL returns the SQL for the name of variation va (a table alias)
+// when its exercise has two or more unarchived variations, else NULL. With
+// displayNameSQL it is the one place the display-name rule lives (root
+// AGENTS.md §5); archiving down to one variation hides the survivor's name
+// without rewriting anything.
 func shownNameSQL(va string) string {
 	return `(CASE WHEN (SELECT count(*) FROM variations o WHERE o.exercise_id = ` + va + `.exercise_id AND o.archived = 0) > 1 THEN ` + va + `.name END)`
 }
 
-// displayNameSQL is "Exercise · Variation" for exercise e and variation va,
-// or the exercise name when the variation's name isn't shown.
+// displayNameSQL returns the SQL for "Exercise · Variation", where e and va
+// are the exercise's and variation's table aliases, or for the exercise name
+// when the variation's name isn't shown.
 func displayNameSQL(e, va string) string {
 	return e + `.name || coalesce(' · ' || ` + shownNameSQL(va) + `, '')`
 }
@@ -67,7 +69,10 @@ var (
 	errVariationNameRequired = badRequest("variation_name_required", "Every variation needs a name once an exercise has two or more.")
 )
 
-// listVariations returns the user's variations matching where (on va and e).
+// listVariations returns the user's variations matching where, by exercise and
+// then order. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner. where is a constant "AND …" clause on va and e (or
+// empty) and args are its arguments.
 func listVariations(ctx context.Context, q queryer, userID int64, where string, args []any) ([]Variation, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT va.id, va.exercise_id, va.name, e.name, `+displayNameSQL("e", "va")+`, `+shownNameSQL("va")+`,
@@ -126,7 +131,9 @@ func listVariations(ctx context.Context, q queryer, userID int64, where string, 
 	return out, groups.Err()
 }
 
-// GetVariation returns one of the user's variations, or ErrNotFound.
+// GetVariation returns the user's variation with this id, or ErrNotFound. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func GetVariation(ctx context.Context, q queryer, userID, id int64) (Variation, error) {
 	vs, err := listVariations(ctx, q, userID, `AND va.id = ?`, []any{id})
 	if err != nil {
@@ -138,8 +145,10 @@ func GetVariation(ctx context.Context, q queryer, userID, id int64) (Variation, 
 	return vs[0], nil
 }
 
-// extrasKeep is what a variation's extras may keep although deprecated:
-// its own extras and its exercise's groups.
+// extrasKeep returns the group ids a variation's extras may keep although
+// deprecated: own, its current extras, and the groups of its exercise
+// exerciseID. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner.
 func extrasKeep(ctx context.Context, q queryer, userID, exerciseID int64, own []int64) (map[int64]bool, error) {
 	keep := map[int64]bool{}
 	for _, g := range own {
@@ -161,8 +170,11 @@ func extrasKeep(ctx context.Context, q queryer, userID, exerciseID int64, own []
 }
 
 // CreateVariation adds a variation at the end of the exercise's list. The
-// exercise's first variation, when unnamed, is named in the same
-// transaction (both names are needed from then on).
+// exercise's first variation, when unnamed, is named in the same transaction
+// (both names are needed from then on). ctx cancels the work, db is the
+// database and userID is the signed-in user. exerciseID is the exercise and n
+// the new variation. It returns the variation, ErrNotFound, 409
+// variation_exists, or errVariationNameRequired when a name is missing.
 func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, n NewVariation) (Variation, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -179,8 +191,10 @@ func CreateVariation(ctx context.Context, db *sql.DB, userID, exerciseID int64, 
 	return GetVariation(ctx, db, userID, id)
 }
 
-// createVariationTx is CreateVariation inside a transaction (also used by
-// import and share import).
+// createVariationTx is CreateVariation inside the caller's transaction (also
+// used by import and share import), returning the new id. ctx cancels the
+// work, tx is the caller's transaction and userID is the owner. exerciseID is
+// the exercise and n the new variation.
 func createVariationTx(ctx context.Context, tx *sql.Tx, userID, exerciseID int64, n NewVariation) (int64, error) {
 	ex, err := GetExercise(ctx, tx, userID, exerciseID)
 	if err != nil {
@@ -232,14 +246,21 @@ func createVariationTx(ctx context.Context, tx *sql.Tx, userID, exerciseID int64
 	return id, writeExtras(ctx, tx, userID, id, n.ExtraGroupIDs)
 }
 
-// RenameVariation renames a variation. Logged sets are never touched.
+// RenameVariation renames a variation to name. Logged sets are never touched.
+// ctx cancels the work, db is the database, userID is the signed-in user and
+// id is the variation. It returns the updated variation, ErrNotFound when it
+// isn't one of the user's, or 409 variation_exists.
 func RenameVariation(ctx context.Context, db *sql.DB, userID, id int64, name string) (Variation, error) {
 	return UpdateVariation(ctx, db, userID, id, VariationPatch{NameSet: true, Name: &name})
 }
 
 // UpdateVariation changes a variation's name, tracking, load, notes and extra
 // muscle groups. Tracking is locked once it has variants and load once it has
-// logged sets. Logged sets are never touched.
+// logged sets. Logged sets are never touched. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the variation and p holds
+// the fields to change. It returns the updated variation, ErrNotFound when it
+// isn't one of the user's, or 409 tracking_locked, load_locked or
+// variation_exists.
 func UpdateVariation(ctx context.Context, db *sql.DB, userID, id int64, p VariationPatch) (Variation, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -322,7 +343,10 @@ func UpdateVariation(ctx context.Context, db *sql.DB, userID, id int64, p Variat
 	return GetVariation(ctx, db, userID, id)
 }
 
-// SetVariationArchived archives or unarchives a variation. Always allowed.
+// SetVariationArchived archives a variation, or unarchives it when archived is
+// false. Always allowed. ctx cancels the work, db is the database, userID is
+// the signed-in user and id is the variation. It returns the updated
+// variation, or ErrNotFound when it isn't one of the user's.
 func SetVariationArchived(ctx context.Context, db *sql.DB, userID, id int64, archived bool) (Variation, error) {
 	res, err := db.ExecContext(ctx, `UPDATE variations SET archived = ? WHERE id = ? AND user_id = ?`, archived, id, userID)
 	if err != nil {
@@ -334,7 +358,10 @@ func SetVariationArchived(ctx context.Context, db *sql.DB, userID, id int64, arc
 	return GetVariation(ctx, db, userID, id)
 }
 
-// ReorderVariations sets an exercise's variation order.
+// ReorderVariations sets the order of the variations of the exercise
+// exerciseID; ids must list each once. ctx cancels the work, db is the
+// database and userID is the signed-in user. It returns ErrNotFound for an
+// unknown exercise, or a validation error for a bad list.
 func ReorderVariations(ctx context.Context, db *sql.DB, userID, exerciseID int64, ids []int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -355,7 +382,10 @@ func ReorderVariations(ctx context.Context, db *sql.DB, userID, exerciseID int64
 }
 
 // DeleteVariation deletes a variation that has no history, isn't used by a
-// routine or superset, and isn't the exercise's only one.
+// routine or superset, and isn't the exercise's only one. ctx cancels the
+// work, db is the database, userID is the signed-in user and id is the
+// variation. It returns ErrNotFound when it isn't one of the user's, or 409
+// last_variation, variation_has_history or variation_in_use.
 func DeleteVariation(ctx context.Context, db *sql.DB, userID, id int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

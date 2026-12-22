@@ -2,9 +2,11 @@ import { useEffect, type ReactNode } from "react";
 import { SectionLabel } from "@/components/SectionLabel";
 
 /**
- * A screen's frame inside the shell: optional eyebrow, the page title (which
- * also names the browser tab) and the content. The title takes focus after
- * navigation (see AppShell), hence tabIndex -1.
+ * A screen's frame inside the shell: optional eyebrow, the page title (which also names the browser
+ * tab) and the content. The title takes focus after navigation (see AppShell), hence tabIndex -1.
+ *
+ * @param props - The title and what goes around it, with the content as `children`.
+ * @returns The page.
  */
 export function Page({
   title,

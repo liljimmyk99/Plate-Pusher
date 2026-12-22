@@ -38,15 +38,28 @@ import { SectionLabel } from "@/components/SectionLabel";
 
 /** Drag ids say what they are: a group and a routine can have the same id. `empty:` is a group with no routines. */
 const NO_GROUP = "none";
+/**
+ * A group's drag id.
+ *
+ * @param id - The group's id.
+ * @returns The drag id.
+ */
 const groupDragId = (id: string) => `group:${id}`;
+/**
+ * A routine's drag id.
+ *
+ * @param id - The routine's id.
+ * @returns The drag id.
+ */
 const routineDragId = (id: string) => `routine:${id}`;
 type Placement = { routine: Routine; groupId: string | null; ids: string[] };
 
 /**
- * Routines (use case 4): listed by group, then No group, in the user's
- * order. Groups can be added, renamed, reordered and deleted (their
- * routines move to No group). Groups drag among themselves; a routine drags
- * within its group or into another. On desktop a routine opens in a side panel.
+ * Routines (use case 4): listed by group, then No group, in the user's order. Groups can be added,
+ * renamed, reordered and deleted (their routines move to No group). Groups drag among themselves; a
+ * routine drags within its group or into another. On desktop a routine opens in a side panel.
+ *
+ * @returns The page.
  */
 export function RoutinesPage() {
   const groups = useRoutineGroups();
@@ -78,6 +91,11 @@ export function RoutinesPage() {
         (r) => r.id,
       ).concat(saved.filter((r) => r.id !== placing.routine.id && r.group_id !== placing.groupId))
     : saved;
+  /**
+   * Shows a routine in its new place and saves it. Ignored while another move is being saved.
+   *
+   * @param p - The routine, its group, and that group's new order.
+   */
   const placeRoutine = (p: Placement) => {
     if (placing) return;
     setPlacing(p);
@@ -87,11 +105,29 @@ export function RoutinesPage() {
       onSettled: () => setPlacing(null),
     });
   };
+  /**
+   * The routines of a group, in the order shown.
+   *
+   * @param groupId - The group's id, or null for No group.
+   * @returns Their ids.
+   */
   const idsIn = (groupId: string | null) => all.filter((r) => r.group_id === groupId).map((r) => r.id);
+  /**
+   * Moves a routine within its group.
+   *
+   * @param id - The routine's id.
+   * @param overId - The routine whose place it takes.
+   */
   const moveRoutine = (id: string, overId: string) => {
     const routine = all.find((r) => r.id === id)!;
     placeRoutine({ routine, groupId: routine.group_id, ids: moveId(idsIn(routine.group_id), id, overId) });
   };
+  /**
+   * Handles a drop: a group among the groups, or a routine in its group, in another, or in an empty
+   * one.
+   *
+   * @param d - The drop.
+   */
   const onDrop = (d: Drop) => {
     if (d.id === d.overId) return;
     const [kind, id] = d.id.split(":");
@@ -105,6 +141,12 @@ export function RoutinesPage() {
   };
   const orderError = reorderGroups.error ?? place.error;
   const section = { selected, moveRoutine, saving: placing !== null };
+  /**
+   * Opens a routine: beside the list on desktop, on its own screen on a phone.
+   *
+   * @param r - The routine.
+   * @returns Whatever the router returns; no caller uses it.
+   */
   const select = (r: Routine) => (isMobile ? navigate(`/routines/${r.id}`) : setParams({ selected: r.id }, { replace: true }));
 
   return (
@@ -161,6 +203,12 @@ export function RoutinesPage() {
   );
 }
 
+/**
+ * The form for a new group.
+ *
+ * @param props - `onDone`, called once it is added or cancelled.
+ * @returns The form.
+ */
 function NewGroupForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const add = useLibMutation((api, n: string) => unwrap(api.POST("/v1/routine-groups", { body: { name: n } })));
@@ -193,13 +241,26 @@ type SectionProps = {
   saving: boolean;
 };
 
-/** No group: shown when it has routines or is the only section, and while a routine is dragged, so one can land there. */
+/**
+ * No group: shown when it has routines or is the only section, and while a routine is dragged, so
+ * one can land there.
+ *
+ * @param props - The section's routines and handlers, and `always` to show it even when empty.
+ * @returns The section, or false when it is hidden.
+ */
 function NoGroupSection({ always, ...props }: SectionProps & { always: boolean }) {
   const { active } = useDndContext();
   const dragging = active && dataOf(active)?.kind === "routine";
   return (always || dragging || props.routines.length > 0) && <GroupSection group={null} {...props} />;
 }
 
+/**
+ * One group with its menu and routines, or No group.
+ *
+ * @param props - The group (null for No group), its drag handle and moves, its routines, the
+ *   selected one, and the handlers.
+ * @returns The section.
+ */
 function GroupSection({
   group,
   handle,
@@ -337,7 +398,13 @@ function GroupSection({
   );
 }
 
-/** The selected routine beside the list (desktop): its items, Edit, Start workout and Duplicate. */
+/**
+ * The selected routine beside the list (desktop): its items, with Edit and Duplicate. Its Start
+ * workout button is a disabled placeholder.
+ *
+ * @param props - The routine's id, and the groups.
+ * @returns The panel.
+ */
 function RoutinePanel({ id, groups }: { id: string; groups: RoutineGroup[] }) {
   const routine = useRoutine(id);
   const [duplicating, setDuplicating] = useState(false);

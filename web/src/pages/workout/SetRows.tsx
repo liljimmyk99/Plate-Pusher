@@ -5,16 +5,24 @@ import { Button } from "@/components/ui/button";
 import { setLabel, stepWeightText, type DraftRow, type DraftSegment } from "@/lib/logging";
 import { cn } from "@/lib/utils";
 
-/** Weight field label by load type: what the number means. */
+/**
+ * Weight field label by load type: what the number means.
+ *
+ * @param v - The variant.
+ * @returns The label.
+ */
 function weightLabel(v: Pick<Variant, "load">) {
   return v.load === "bodyweight" ? "Added lb" : v.load === "assisted" ? "Assist lb" : "lb";
 }
 
 /**
- * The set rows of one variant on the workout screen (web/AGENTS.md
- * "Workout"): logged sets (orange tint, check, tap to undo), then the rows
- * still to do (steppers and Done), with failed saves shown on the row with
- * Retry. Every control is at least 48px tall.
+ * The set rows of one variant on the workout screen (web/AGENTS.md "Workout"): logged sets (orange
+ * tint, check, tap to undo), then the rows still to do (steppers and Done), with failed saves shown
+ * on the row with Retry. Every control is at least 48px tall.
+ *
+ * @param props - The variant, its logged sets, the rows still to do, how to number and name them,
+ *   and the handlers.
+ * @returns The list.
  */
 export function SetRows({
   variant,
@@ -168,6 +176,14 @@ export function SetRows({
   );
 }
 
+/**
+ * Replaces one item of a list.
+ *
+ * @param list - The list.
+ * @param i - The item's index.
+ * @param value - The new item.
+ * @returns A new list.
+ */
 function replace<T>(list: T[], i: number, value: T): T[] {
   return list.map((x, j) => (j === i ? value : x));
 }

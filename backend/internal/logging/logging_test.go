@@ -51,6 +51,8 @@ func TestSecurityEventAttributesAreKept(t *testing.T) {
 // A group (or a LogValuer that resolves to one) can't hide a sensitive value.
 type workoutValue struct{}
 
+// LogValue returns a log group with a weight and a kind, as a workout value
+// would.
 func (workoutValue) LogValue() slog.Value {
 	return slog.GroupValue(slog.Int("weight", 9500), slog.String("kind", "set"))
 }

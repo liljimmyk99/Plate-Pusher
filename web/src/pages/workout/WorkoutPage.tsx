@@ -34,7 +34,11 @@ import { TargetPromptCard } from "./TargetPromptCard";
 import { useDraftStore } from "./useDrafts";
 import { SectionLabel } from "@/components/SectionLabel";
 
-/** A clock that ticks once a second while mounted. */
+/**
+ * A clock that ticks once a second while mounted.
+ *
+ * @returns The time now, in milliseconds.
+ */
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -44,7 +48,12 @@ function useNow() {
   return now;
 }
 
-/** The full-screen frame of the workout screen (no dock or tab bar; phone-first). */
+/**
+ * The full-screen frame of the workout screen (no dock or tab bar; phone-first).
+ *
+ * @param props - The screen's content.
+ * @returns The frame.
+ */
 function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-background text-foreground">
@@ -55,9 +64,10 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /**
- * The workout screen (use case 6), phone-first: the workout in progress,
- * resumed from the server on any device. One entry at a time with the full
- * list a tap away; every set saves as it is logged.
+ * The workout screen (use case 6), phone-first: the workout in progress, resumed from the server on
+ * any device. One entry at a time with the full list a tap away; every set saves as it is logged.
+ *
+ * @returns The screen, or a note when no workout is in progress.
  */
 export function WorkoutPage() {
   const current = useCurrentWorkout();
@@ -102,6 +112,13 @@ export function WorkoutPage() {
   return <WorkoutScreen key={current.data.id} workout={current.data} />;
 }
 
+/**
+ * The workout in progress: its current entry, the target prompts, and the list, menu and dialogs
+ * around it.
+ *
+ * @param props - The workout.
+ * @returns The screen.
+ */
 export function WorkoutScreen({ workout }: { workout: Workout }) {
   const navigate = useNavigate();
   const now = useNow();
@@ -140,6 +157,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
   const prompted = entries.filter((e) => unanswered(e) && entryProgress(e).complete);
   const prompt = prompted.find((e) => e.id === entry?.id) ?? prompted.at(-1);
 
+  /** Finishes the workout and opens its summary. */
   const onFinish = () =>
     finish.mutate(workout.id, {
       onSuccess: () => void navigate(`/workout/${workout.id}/summary`),

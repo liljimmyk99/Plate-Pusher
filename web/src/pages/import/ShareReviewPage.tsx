@@ -32,7 +32,11 @@ import { NewChoice, SimilarChoice, Warnings } from "./ImportReviewPage";
 
 type Answer = { kind: "create" } | { kind: "group"; id: string };
 
-/** The share the Import tab opened, passed in the router state (nothing is stored). */
+/**
+ * Reviews the share the Import tab opened, which is passed in the router state (nothing is stored).
+ *
+ * @returns The page, or a way back when there is no share.
+ */
 export function ShareReviewPage() {
   const share = (useLocation().state as { share?: ShareFile } | null)?.share;
   if (!share) {
@@ -48,6 +52,12 @@ export function ShareReviewPage() {
   return <ShareLoader share={share} />;
 }
 
+/**
+ * Reads the share against the user's library, then shows the review.
+ *
+ * @param props - The share.
+ * @returns The page.
+ */
 function ShareLoader({ share }: { share: ShareFile }) {
   const preview = usePreviewShare(share);
   if (preview.isPending) {
@@ -72,16 +82,37 @@ function ShareLoader({ share }: { share: ShareFile }) {
 
 const KIND_LABEL = { routine: "Shared routine", exercise: "Shared exercise", workout: "Shared workout", library: "Shared exercises" } as const;
 
-/** "exercise|variation" (lower case, "" when unnamed): how a file variation is skipped. */
+/**
+ * "exercise|variation" (lower case, "" when unnamed): how a file variation is skipped.
+ *
+ * @param ex - The exercise's name in the file.
+ * @param vn - The variation's name, or null.
+ * @returns The key.
+ */
 const skipKey = (ex: string, vn: string | null) => `${ex.toLowerCase()}|${(vn ?? "").toLowerCase()}`;
 
-/** The exercise a name resolves to, once answered: its variations are what the file's variations map onto. */
+/**
+ * The exercise a name resolves to, once answered: its variations are what the file's variations map
+ * onto.
+ *
+ * @param n - The name in the file.
+ * @param c - Its answer, if any.
+ * @param all - The exercises an answer can point at.
+ * @returns The exercise, or null while unanswered or when it will be created.
+ */
 function resolved(n: ImportName, c: Choice | undefined, all: { id: string; name: string; variations: NonNullable<ImportName["exercise"]>["variations"] }[]) {
   if (n.kind === "exact" || n.kind === "alias") return n.exercise;
   if (c?.action !== "same") return null;
   return n.similar.find((e) => e.id === c.exerciseId) ?? all.find((e) => e.id === c.exerciseId) ?? null;
 }
 
+/**
+ * The review itself: what to import, the questions to answer, and Import. The answers live here
+ * until Import sends them.
+ *
+ * @param props - The share, and how it reads against the user's library.
+ * @returns The page.
+ */
 function ShareForm({ share, review }: { share: ShareFile; review: ShareReview }) {
   const navigate = useNavigate();
   const importShare = useImportShare();
@@ -100,10 +131,22 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const isWorkout = share.kind === "workout";
   const withRoutine = share.kind === "routine" || (isWorkout && saveWorkout);
   const routineName = (name ?? review.routine_name).trim();
+  /**
+   * Answers one exercise name.
+   *
+   * @param n - The name in the file.
+   * @param c - The answer.
+   */
   const set = (n: string, c: Choice) => setChoices((all) => ({ ...all, [n]: c }));
 
   // Skipped variations, and exercises left with none, drop out of every question below.
   const canSkip = share.kind === "exercise" || share.kind === "library";
+  /**
+   * An exercise's variations that aren't unchecked.
+   *
+   * @param ex - The exercise in the file.
+   * @returns The variations to import.
+   */
   const keptVariations = (ex: ShareFile["exercises"][number]) => ex.variations.filter((vn) => !skipped.has(skipKey(ex.name, shareVariationName(share, ex, vn))));
   const keptExercises = new Set(share.exercises.filter((ex) => keptVariations(ex).length > 0).map((ex) => ex.name.toLowerCase()));
   const keptGroups = new Set(
@@ -129,11 +172,24 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
     if (!needTargets || v.status !== "new") return false;
     return shareVariant(share, v.ref)?.tracking === "weight_reps";
   });
+  /**
+   * The target weights typed for a new variant.
+   *
+   * @param ref - The variant's ref in the file.
+   * @param count - How many it needs: one, or one per drop step.
+   * @returns The weights in hundredths of a pound, or null until every one can be read.
+   */
   const targetsFor = (ref: string, count: number): number[] | null => {
     const fields = targets[ref] ?? [];
     const out = Array.from({ length: count }, (_, i) => parsePounds(fields[i] ?? ""));
     return out.every((w) => w !== null) ? (out as number[]) : null;
   };
+  /**
+   * How many target weights a variant needs.
+   *
+   * @param ref - The variant's ref in the file.
+   * @returns Its number of drop steps, or 1.
+   */
   const stepCount = (ref: string) => shareVariant(share, ref)?.v.steps.length || 1;
   const targetsPending = targetRows.filter((v) => !targetsFor(v.ref, stepCount(v.ref)));
 
@@ -162,6 +218,7 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const newVariants = variants.filter((v) => v.status === "new").length;
   const summary = `Creates ${withRoutine ? "1 routine, " : ""}${names.length - used} exercise${names.length - used === 1 ? "" : "s"} and ${newVariants} variant${newVariants === 1 ? "" : "s"}; uses ${used} of your exercises`;
 
+  /** Imports the copy with the answers given, then opens what it created. */
   function submit() {
     const body: ShareImportRequest = {
       share,
@@ -406,13 +463,28 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
 
 const AUTO = "__auto__";
 
-/** "Exercise · Variation", or the exercise alone for an unnamed variation. */
+/**
+ * "Exercise · Variation", or the exercise alone for an unnamed variation.
+ *
+ * @param v - The exercise's and variation's names.
+ * @returns The name.
+ */
 const variantName = (v: { exercise: string; variation: string | null }) => (v.variation ? `${v.exercise} · ${v.variation}` : v.exercise);
 
 type Target = NonNullable<ReturnType<typeof resolved>>;
 type MapRow = { key: string; ex: string; vn: string | null; own: Target["variations"]; target: Target };
 
-/** Each file variation of an exercise that resolves to one of yours, keyed "exercise|variation" ("" when unnamed). */
+/**
+ * Each file variation of an exercise that resolves to one of yours, keyed "exercise|variation" (""
+ * when unnamed).
+ *
+ * @param share - The share.
+ * @param names - The exercise names being imported.
+ * @param choices - The answers so far.
+ * @param all - The exercises an answer can point at.
+ * @param skipped - The unchecked variations' keys.
+ * @returns A row for each variation.
+ */
 function mapRows(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2], skipped: Set<string>): MapRow[] {
   return share.exercises.flatMap((ex) => {
     const n = names.find((x) => x.name === ex.name);
@@ -426,13 +498,27 @@ function mapRows(share: ShareFile, names: ImportName[], choices: Choices, all: P
   });
 }
 
-/** Your variation with the file variation's name (ignoring case); an unnamed file variation lands on the matched or first one. */
+/**
+ * Your variation with the file variation's name (ignoring case); an unnamed file variation lands on
+ * the matched or first one.
+ *
+ * @param r - The row.
+ * @returns The variation, or undefined when one will be created.
+ */
 const sameAs = (r: MapRow): MapRow["own"][number] | undefined =>
   r.vn === null ? ((("variation" in r.target ? r.target.variation : null) as MapRow["own"][number] | null) ?? r.own[0]) : r.own.find((v) => v.name?.toLowerCase() === r.vn!.toLowerCase());
 
 /**
- * Exercises of yours whose only variation is unnamed, where the share creates
- * a second (named) one: that one has to be named too.
+ * Exercises of yours whose only variation is unnamed, where the share creates a second (named) one:
+ * that one has to be named too.
+ *
+ * @param share - The share.
+ * @param names - The exercise names being imported.
+ * @param choices - The answers so far.
+ * @param all - The exercises an answer can point at.
+ * @param map - The variations picked by hand, by row key.
+ * @param skipped - The unchecked variations' keys.
+ * @returns Each such exercise once: its name in the file (`ex`) and yours (`target`).
  */
 function namingNeeded(share: ShareFile, names: ImportName[], choices: Choices, all: Parameters<typeof resolved>[2], map: Record<string, string>, skipped: Set<string>) {
   const out: { ex: string; target: string }[] = [];
@@ -443,7 +529,15 @@ function namingNeeded(share: ShareFile, names: ImportName[], choices: Choices, a
   return out;
 }
 
-/** Adds `existing_variation_name` to each such exercise's `same` resolution (adding one for an exact or alias match). */
+/**
+ * Adds `existing_variation_name` to each such exercise's `same` resolution (adding one for an exact
+ * or alias match).
+ *
+ * @param resolutions - The resolutions so far.
+ * @param naming - The exercises that need the extra name.
+ * @param names - The names typed, by the exercise's name in the file.
+ * @returns A new list of resolutions.
+ */
 function withExistingNames(resolutions: ImportResolution[], naming: { ex: string }[], names: Record<string, string>): ImportResolution[] {
   const out = [...resolutions];
   for (const { ex } of naming) {
@@ -456,7 +550,14 @@ function withExistingNames(resolutions: ImportResolution[], naming: { ex: string
   return out;
 }
 
-/** A matched exercise uses the variation with the same name, else creates it; a row can pick another one. */
+/**
+ * A matched exercise uses the variation with the same name, else creates it; a row can pick another
+ * one.
+ *
+ * @param props - The share and the answers so far, the variations picked by hand, and the names
+ *   their exercises need.
+ * @returns The section, or nothing when no exercise is matched.
+ */
 function VariationMapping({
   share,
   names,
@@ -482,6 +583,12 @@ function VariationMapping({
 }) {
   const rows = mapRows(share, names, choices, all, skipped);
   if (rows.length === 0) return null;
+  /**
+   * A variation of yours in words.
+   *
+   * @param v - The variation.
+   * @returns Its own name, or the exercise's when it has none.
+   */
   const text = (v: Target["variations"][number]) => v.shown_variation_name ?? v.display_name;
   return (
     <SectionCard title="Variations" description="A variation with the same name is used, or created. Change a row to use one of yours instead.">
@@ -534,12 +641,27 @@ function VariationMapping({
 }
 
 /**
- * Which exercises and variations to import (exercise and library shares).
- * Everything starts checked; an exercise with every variation unchecked is left out.
+ * Which exercises and variations to import (exercise and library shares). Everything starts
+ * checked; an exercise with every variation unchecked is left out.
+ *
+ * @param props - The share, the unchecked variations' keys and `onChange`.
+ * @returns The section.
  */
 function ChooseVariations({ share, skipped, onChange }: { share: ShareFile; skipped: Set<string>; onChange: (s: Set<string>) => void }) {
+  /**
+   * The keys of an exercise's variations.
+   *
+   * @param ex - The exercise in the file.
+   * @returns One key per variation, in order.
+   */
   const keysOf = (ex: ShareFile["exercises"][number]) => ex.variations.map((vn) => skipKey(ex.name, shareVariationName(share, ex, vn)));
   const all = share.exercises.flatMap(keysOf);
+  /**
+   * Checks or unchecks variations.
+   *
+   * @param keys - The variations' keys.
+   * @param on - Whether to import them.
+   */
   const toggle = (keys: string[], on: boolean) => {
     const next = new Set(skipped);
     for (const k of keys) {

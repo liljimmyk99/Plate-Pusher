@@ -16,8 +16,12 @@ import (
 
 type pinger struct{ err error }
 
+// PingContext ignores its context and returns the pinger's fixed error.
 func (p pinger) PingContext(context.Context) error { return p.err }
 
+// get requests /healthz from a router whose database check is db, with a clock
+// that moves on 5 seconds at every reading. It returns the response and its
+// decoded body; a body that isn't JSON fails t.
 func get(t *testing.T, db Pinger) (*httptest.ResponseRecorder, api.Health) {
 	t.Helper()
 	clock := time.Unix(1000, 0)

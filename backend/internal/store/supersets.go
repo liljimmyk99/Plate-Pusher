@@ -28,6 +28,8 @@ type MemberInput struct {
 	Spec      *VariantSpec
 }
 
+// cleanSupersetName returns the optional name p trimmed (blank becomes nil),
+// or a validation error over 80 characters.
 func cleanSupersetName(p *string) (*string, error) {
 	n := optText(p)
 	if n != nil && len([]rune(*n)) > 80 {
@@ -36,7 +38,10 @@ func cleanSupersetName(p *string) (*string, error) {
 	return n, nil
 }
 
-// loadSupersets returns full supersets matching where (on s), newest first.
+// loadSupersets returns full supersets matching where, newest first. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner. where is a constant "AND …" clause on s (or empty) and args are its
+// arguments.
 func loadSupersets(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Superset, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT s.id, s.name, s.archived, s.created_at FROM supersets s WHERE s.user_id = ? `+where+` ORDER BY s.id DESC`,
@@ -112,7 +117,9 @@ func loadSupersets(ctx context.Context, q queryer, userID int64, where string, a
 	return out, used.Err()
 }
 
-// ListSupersets returns the user's supersets, newest first.
+// ListSupersets returns the user's supersets, newest first. ctx cancels the
+// work, db is the database and userID is the signed-in user. Archived ones are
+// left out unless includeArchived is true.
 func ListSupersets(ctx context.Context, db *sql.DB, userID int64, includeArchived bool) ([]Superset, error) {
 	where := ""
 	if !includeArchived {
@@ -121,7 +128,9 @@ func ListSupersets(ctx context.Context, db *sql.DB, userID int64, includeArchive
 	return loadSupersets(ctx, db, userID, where)
 }
 
-// GetSuperset returns one of the user's supersets, or ErrNotFound.
+// GetSuperset returns the user's superset with this id, or ErrNotFound. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func GetSuperset(ctx context.Context, q queryer, userID, id int64) (Superset, error) {
 	ss, err := loadSupersets(ctx, q, userID, `AND s.id = ?`, id)
 	if err != nil {
@@ -133,7 +142,10 @@ func GetSuperset(ctx context.Context, q queryer, userID, id int64) (Superset, er
 	return ss[0], nil
 }
 
-// writeMembers replaces a superset's ordered members.
+// writeMembers replaces the ordered members of the superset supersetID with
+// members. ctx cancels the work, tx is the caller's transaction and userID is
+// the owner. It returns 400 superset_too_small or superset_duplicate_member,
+// or a validation error for a member that doesn't fit.
 func writeMembers(ctx context.Context, tx *sql.Tx, userID, supersetID int64, members []MemberInput) error {
 	if len(members) < 2 {
 		return badRequest("superset_too_small", "A superset needs at least two members.")
@@ -181,7 +193,10 @@ func writeMembers(ctx context.Context, tx *sql.Tx, userID, supersetID int64, mem
 }
 
 // CreateSuperset creates a superset and its member variants in one
-// transaction.
+// transaction. ctx cancels the work, db is the database and userID is the
+// signed-in user. name is optional and members, in order, each need a scheme.
+// It returns the superset, or 400 superset_too_small or
+// superset_duplicate_member.
 func CreateSuperset(ctx context.Context, db *sql.DB, userID int64, name *string, members []MemberInput) (Superset, error) {
 	n, err := cleanSupersetName(name)
 	if err != nil {
@@ -211,8 +226,11 @@ func CreateSuperset(ctx context.Context, db *sql.DB, userID int64, name *string,
 	return GetSuperset(ctx, db, userID, id)
 }
 
-// ReplaceSupersetMembers sets a superset's ordered members. Variants of
-// removed members are kept.
+// ReplaceSupersetMembers sets a superset's ordered members to members.
+// Variants of removed members are kept. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the superset. It returns
+// the updated superset, ErrNotFound when it isn't one of the user's, or 400
+// superset_too_small or superset_duplicate_member.
 func ReplaceSupersetMembers(ctx context.Context, db *sql.DB, userID, id int64, members []MemberInput) (Superset, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -235,7 +253,10 @@ func ReplaceSupersetMembers(ctx context.Context, db *sql.DB, userID, id int64, m
 	return GetSuperset(ctx, db, userID, id)
 }
 
-// RenameSuperset sets or clears a superset's name.
+// RenameSuperset sets a superset's name, or clears it when name is nil or
+// blank. ctx cancels the work, db is the database, userID is the signed-in
+// user and id is the superset. It returns the updated superset, or ErrNotFound
+// when it isn't one of the user's.
 func RenameSuperset(ctx context.Context, db *sql.DB, userID, id int64, name *string) (Superset, error) {
 	n, err := cleanSupersetName(name)
 	if err != nil {
@@ -244,11 +265,18 @@ func RenameSuperset(ctx context.Context, db *sql.DB, userID, id int64, name *str
 	return updateSuperset(ctx, db, userID, id, `name = ?`, n)
 }
 
-// SetSupersetArchived archives or unarchives a superset. Always allowed.
+// SetSupersetArchived archives a superset, or unarchives it when archived is
+// false. Always allowed. ctx cancels the work, db is the database, userID is
+// the signed-in user and id is the superset. It returns the updated superset,
+// or ErrNotFound when it isn't one of the user's.
 func SetSupersetArchived(ctx context.Context, db *sql.DB, userID, id int64, archived bool) (Superset, error) {
 	return updateSuperset(ctx, db, userID, id, `archived = ?`, archived)
 }
 
+// updateSuperset updates one column of a superset: set is a constant "column =
+// ?" clause and arg its value. ctx cancels the work, db is the database,
+// userID is the signed-in user and id is the superset. It returns the updated
+// superset, or ErrNotFound when it isn't one of the user's.
 func updateSuperset(ctx context.Context, db *sql.DB, userID, id int64, set string, arg any) (Superset, error) {
 	res, err := db.ExecContext(ctx, `UPDATE supersets SET `+set+`, updated_at = ? WHERE id = ? AND user_id = ?`, arg, nowTS(), id, userID)
 	if err != nil {
@@ -260,8 +288,10 @@ func updateSuperset(ctx context.Context, db *sql.DB, userID, id int64, set strin
 	return GetSuperset(ctx, db, userID, id)
 }
 
-// DeleteSuperset deletes a superset no routine uses and with no history,
-// with its member variants.
+// DeleteSuperset deletes a superset no routine uses and with no history, with
+// its member variants. ctx cancels the work, db is the database, userID is the
+// signed-in user and id is the superset. It returns ErrNotFound when it isn't
+// one of the user's, 409 superset_has_history or 409 superset_in_use.
 func DeleteSuperset(ctx context.Context, db *sql.DB, userID, id int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -290,4 +320,3 @@ func DeleteSuperset(ctx context.Context, db *sql.DB, userID, id int64) error {
 	}
 	return tx.Commit()
 }
-

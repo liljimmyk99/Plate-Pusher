@@ -9,10 +9,13 @@ import { SignInScreen } from "./SignInScreen";
 import { Splash, StatusActions, StatusMessage, StatusScreen } from "./StatusScreen";
 
 /**
- * Renders the app only for a signed-in user: the sign-in screen when signed
- * out; otherwise the splash while `GET /v1/me` checks the stored token, then
- * the forced Change password page if the password must change, then the app.
- * A 401 from any request signs the user out (see `Session.end`).
+ * Renders the app only for a signed-in user: the sign-in screen when signed out; otherwise the
+ * splash while `GET /v1/me` checks the stored token, then the forced Change password page if the
+ * password must change, then the app. A 401 from any request signs the user out (see
+ * `Session.end`).
+ *
+ * @param props - The signed-in app, as `children`.
+ * @returns The app, or the screen the session calls for.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const state = useSessionState();
@@ -27,6 +30,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return <CheckedSession mustChange={state.mustChange}>{children}</CheckedSession>;
 }
 
+/**
+ * The signed-in half of the gate: loads `/v1/me`, then shows the forced Change password page, the
+ * first sign-in split choice or the app.
+ *
+ * @param props - Whether the password must change first, and the app as `children`.
+ * @returns Whichever screen the user's account calls for.
+ */
 function CheckedSession({ mustChange, children }: { mustChange: boolean; children: ReactNode }) {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -43,7 +53,12 @@ function CheckedSession({ mustChange, children }: { mustChange: boolean; childre
   return <MeFailed error={me.error} retry={() => void me.refetch()} />;
 }
 
-/** `/v1/me` failed for a reason other than the session (network, server error). */
+/**
+ * `/v1/me` failed for a reason other than the session (network, server error).
+ *
+ * @param props - The error, and `retry`, which loads `/v1/me` again.
+ * @returns The message with Try again and Sign out.
+ */
 function MeFailed({ error, retry }: { error: unknown; retry: () => void }) {
   const session = useSession();
   const [signingOut, setSigningOut] = useState(false);

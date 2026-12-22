@@ -45,6 +45,10 @@ test("deprecate, restore and delete muscle groups", async ({ signedIn: page, acc
 
 test("add, rename and reorder muscle groups", async ({ signedIn: page, account }) => {
   const api = await Api.as(account);
+  /**
+   * Lists the user's muscle groups, deprecated ones included.
+   * @returns The names, in order.
+   */
   const names = async () =>
     (await api.json<{ items: { name: string }[] }>("GET", "/v1/muscle-groups?include_deprecated=true")).items.map((g) => g.name);
 

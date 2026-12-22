@@ -11,6 +11,10 @@ import (
 
 // Analytics handlers (use case 11). Everything is read-only.
 
+// GetWeeklyAnalytics implements GET /v1/analytics/weekly: it totals reps and
+// volume per week, muscle group and workout over a date range. ctx carries the
+// signed-in user and req the request. It returns the weeks and workouts, or
+// 400 for a bad range.
 func (s *Server) GetWeeklyAnalytics(ctx context.Context, req api.GetWeeklyAnalyticsRequestObject) (api.GetWeeklyAnalyticsResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -40,12 +44,15 @@ func (s *Server) GetWeeklyAnalytics(ctx context.Context, req api.GetWeeklyAnalyt
 	return api.GetWeeklyAnalytics200JSONResponse(out), nil
 }
 
+// dateOfStr returns s, a stored YYYY-MM-DD, as an API date.
 func dateOfStr(s string) api.Date { return api.Date{Time: mustDate(s)} }
 
+// toExerciseWeek returns the week w of an exercise as the API sends it.
 func toExerciseWeek(w store.ExerciseWeek) api.ExerciseWeek {
 	return api.ExerciseWeek{WeekStart: dateOfStr(w.Start), Sets: int(w.Sets), Reps: int(w.Reps), Volume: w.Volume}
 }
 
+// toOverview returns the exercise overview o as the API sends it.
 func toOverview(o store.ExerciseOverview) api.ExerciseOverview {
 	out := api.ExerciseOverview{ThisWeek: toExerciseWeek(o.ThisWeek), Weekly: make([]api.ExerciseWeek, len(o.Weekly)), LastDone: dateOf(o.LastDone)}
 	for i, w := range o.Weekly {
@@ -54,6 +61,7 @@ func toOverview(o store.ExerciseOverview) api.ExerciseOverview {
 	return out
 }
 
+// toVariantStats returns the variant stats ss as the API sends them.
 func toVariantStats(ss []store.VariantStats) []api.VariantStats {
 	out := make([]api.VariantStats, len(ss))
 	for i, s := range ss {
@@ -67,6 +75,10 @@ func toVariantStats(ss []store.VariantStats) []api.VariantStats {
 	return out
 }
 
+// GetVariantProgression implements GET /v1/variants/{id}/progression: it
+// charts a variant workout by workout, against its target load. ctx carries
+// the signed-in user and req the request. It returns the points, oldest first,
+// or 404.
 func (s *Server) GetVariantProgression(ctx context.Context, req api.GetVariantProgressionRequestObject) (api.GetVariantProgressionResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -88,6 +100,9 @@ func (s *Server) GetVariantProgression(ctx context.Context, req api.GetVariantPr
 	return api.GetVariantProgression200JSONResponse(out), nil
 }
 
+// GetVariantHistory implements GET /v1/variants/{id}/history: it lists the
+// workouts a variant was done in, with its sets. ctx carries the signed-in
+// user and req the request. It returns one page, newest first, or 404.
 func (s *Server) GetVariantHistory(ctx context.Context, req api.GetVariantHistoryRequestObject) (api.GetVariantHistoryResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -108,6 +123,7 @@ func (s *Server) GetVariantHistory(ctx context.Context, req api.GetVariantHistor
 	return api.GetVariantHistory200JSONResponse(out), nil
 }
 
+// toPRs returns the personal records ps as the API sends them.
 func toPRs(ps []store.PR) []api.PersonalRecord {
 	out := make([]api.PersonalRecord, len(ps))
 	for i, p := range ps {
@@ -122,6 +138,9 @@ func toPRs(ps []store.PR) []api.PersonalRecord {
 	return out
 }
 
+// ListRecords implements GET /v1/analytics/records: it lists the newest
+// personal records. ctx carries the signed-in user and req the request. It
+// returns the records.
 func (s *Server) ListRecords(ctx context.Context, req api.ListRecordsRequestObject) (api.ListRecordsResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -138,10 +157,15 @@ func (s *Server) ListRecords(ctx context.Context, req api.ListRecordsRequestObje
 	return api.ListRecords200JSONResponse(api.RecordList{Items: toPRs(ps)}), nil
 }
 
+// toFrequencyWeek returns the week w as the API sends it.
 func toFrequencyWeek(w store.FrequencyWeek) api.FrequencyWeek {
 	return api.FrequencyWeek{WeekStart: dateOfStr(w.Start), WeekEnd: dateOfStr(w.End), Workouts: int(w.Workouts), DaysTrained: int(w.DaysTrained)}
 }
 
+// GetFrequency implements GET /v1/analytics/frequency: it counts workouts per
+// week and the weekly-goal and muscle-group streaks. ctx carries the signed-in
+// user and req the request. It returns the weeks and streaks, or 400 for a bad
+// date or number of weeks.
 func (s *Server) GetFrequency(ctx context.Context, req api.GetFrequencyRequestObject) (api.GetFrequencyResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -171,8 +195,9 @@ func (s *Server) GetFrequency(ctx context.Context, req api.GetFrequencyRequestOb
 	return api.GetFrequency200JSONResponse(out), nil
 }
 
-// pageVariations is one row per variation, in variation order, with its
-// variants and its own est. 1RM and PRs (never combined across variations).
+// pageVariations returns one row per variation of the exercise page p, in
+// variation order, with its variants and its own est. 1RM and PRs (never
+// combined across variations).
 func pageVariations(p store.ExercisePage) []api.ExercisePageVariation {
 	out := make([]api.ExercisePageVariation, len(p.Exercise.Variations))
 	for i, sv := range p.Exercise.Variations {

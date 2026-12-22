@@ -59,13 +59,13 @@ import { VariationVariants } from "./VariationVariants";
 type Row = ExercisePageData["variations"][number];
 
 /**
- * An exercise's page (use cases 2 and 16): the header with its muscle groups,
- * the overview, then its variations. With several, each is a collapsible row
- * (est. 1RM trend, best and PR in the row; load, extra groups, how-to notes
- * and variant cards inside). With one, its notes and variant cards sit on the
- * page with no variation heading. `/exercises/:id/variants/:variantId` opens a
- * variant's progression and history: under the page on desktop, as its own
- * view on a phone.
+ * An exercise's page (use cases 2 and 16): the header with its muscle groups, the overview, then
+ * its variations. With several, each is a collapsible row (est. 1RM trend, best and PR in the row;
+ * load, extra groups, how-to notes and variant cards inside). With one, its notes and variant cards
+ * sit on the page with no variation heading. `/exercises/:id/variants/:variantId` opens a variant's
+ * progression and history: under the page on desktop, as its own view on a phone.
+ *
+ * @returns The page.
  */
 export function ExercisePage() {
   const { id, variantId } = useParams();
@@ -85,6 +85,12 @@ export function ExercisePage() {
   return <ExerciseView page={page.data} openId={variantId} />;
 }
 
+/**
+ * The page once its data has loaded.
+ *
+ * @param props - The page's data, and the id of the variant whose detail is open.
+ * @returns The page.
+ */
 function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: string }) {
   const exercise = page.exercise;
   const groups = useMuscleGroups(true).data ?? [];
@@ -157,6 +163,11 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
   }, [openedId]);
   // On a phone an open variant is the whole view.
   const rest = open ? "max-lg:hidden" : undefined;
+  /**
+   * Opens a variation's row, or closes it.
+   *
+   * @param id - The variation's id.
+   */
   const toggle = (id: string) =>
     setOpenRows((s) => {
       const next = new Set(s);
@@ -276,9 +287,21 @@ function ExerciseView({ page, openId }: { page: ExercisePageData; openId?: strin
   );
 }
 
+/**
+ * A count with its word: "1 variant", "3 variants".
+ *
+ * @param n - The count.
+ * @param word - The word, in the singular.
+ * @returns The text.
+ */
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** The row that starts open: the variation done most recently, else the first. */
+/**
+ * The row that starts open: the unarchived variation done most recently, else the first.
+ *
+ * @param rows - The page's variations.
+ * @returns The variation's id, or undefined when all are archived.
+ */
 function mostRecent(rows: Row[]): string | undefined {
   const live = rows.filter((r) => !r.variation.archived);
   const done = live.filter((r) => r.last_done);
@@ -286,22 +309,42 @@ function mostRecent(rows: Row[]): string | undefined {
   return (latest ?? live[0])?.variation.id;
 }
 
-/** "Weighted · weight × reps", "Assisted · duration". */
+/**
+ * "Weighted · weight × reps", "Assisted · duration".
+ *
+ * @param v - The variation.
+ * @returns The label.
+ */
 const loadLabel = (v: Variation) => `${LOAD_LABELS[v.load]} · ${v.tracking === "duration" ? "duration" : "weight × reps"}`;
 
-/** A PR in the variation's own terms: "50 × 12", "BW + 35 × 8", "Assist 30 × 10", "186.66 est. 1RM". */
+/**
+ * A PR in the variation's own terms: "50 × 12", "BW + 35 × 8", "Assist 30 × 10", "186.66 est. 1RM".
+ *
+ * @param pr - The record.
+ * @returns The text.
+ */
 function prShort(pr: PersonalRecord): string {
   if (pr.kind === "most_reps") return `${formatWeight(pr.weight ?? 0, pr.load)} × ${pr.value}`;
   if (pr.kind === "best_e1rm") return `${formatPounds(pr.value)} est. 1RM`;
   return formatWeight(pr.value, pr.load);
 }
 
-/** A muscle group chip (orange outline); the header's are the exercise's, a row's are its extras. */
+/**
+ * A muscle group chip (orange outline); the header's are the exercise's, a row's are its extras.
+ *
+ * @param props - The group's name, as `children`.
+ * @returns The chip.
+ */
 function GroupChip({ children }: { children: ReactNode }) {
   return <span className="inline-flex items-center rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-meta font-semibold text-foreground">{children}</span>;
 }
 
-/** How to do it: a variation's notes as a list, editable in place. */
+/**
+ * How to do it: a variation's notes as a list, editable in place.
+ *
+ * @param props - The variation and its exercise.
+ * @returns The section.
+ */
 function HowTo({ exercise, variation }: { exercise: Exercise; variation: Variation }) {
   const [draft, setDraft] = useState<string | null>(null);
   const save = useLibMutation((api, notes: string) =>
@@ -354,11 +397,13 @@ function HowTo({ exercise, variation }: { exercise: Exercise; variation: Variati
 }
 
 /**
- * One variation as a collapsible row: name, variant count, last done, est.
- * 1RM sparkline, best est. 1RM and a PR. Open, it shows load and tracking,
- * extra muscle groups, How to do it, its variant cards and its PRs, with an
- * Edit menu (rename, load and tracking, muscle groups, reorder, move or
+ * One variation as a collapsible row: name, variant count, last done, est. 1RM sparkline, best est.
+ * 1RM and a PR. Open, it shows load and tracking, extra muscle groups, How to do it, its variant
+ * cards and its PRs, with an Edit menu (rename, load and tracking, muscle groups, reorder, move or
  * merge, archive).
+ *
+ * @param props - The page's data, the row, whether it is open, and what its menu can do.
+ * @returns The row.
  */
 function VariationRow({
   page,
@@ -518,6 +563,12 @@ function VariationRow({
   );
 }
 
+/**
+ * The Add variation button and the sheet it opens.
+ *
+ * @param props - The exercise.
+ * @returns The button and its sheet.
+ */
 function AddVariation({ exercise }: { exercise: Exercise }) {
   const [open, setOpen] = useState(false);
   return (

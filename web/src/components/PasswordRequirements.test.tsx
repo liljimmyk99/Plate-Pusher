@@ -5,6 +5,10 @@ import { describe, expect, it } from "vitest";
 import { newPasswordRules } from "@/lib/password";
 import { PasswordRequirements } from "./PasswordRequirements";
 
+/**
+ * Shows the requirements for a new password as it is typed and repeated.
+ * @returns The two inputs and the requirements.
+ */
 function Harness() {
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");

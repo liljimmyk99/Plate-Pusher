@@ -19,6 +19,11 @@ const drop = variant(fly, {
   ],
 });
 
+/**
+ * Renders the workout screen over the in-memory workout server.
+ * @param entries - The workout's entries.
+ * @returns What `renderApp` returns, plus `server`.
+ */
 function setup(entries = [isoEntry("e1", v1, { last_sets: [loggedSet("v1", [[13500, 10]]), loggedSet("v1", [[13500, 9]])] }), isoEntry("e2", drop)]) {
   const server = workoutServer(workout({ entries }));
   const r = renderApp({

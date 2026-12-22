@@ -18,6 +18,9 @@ type MuscleGroup struct {
 	ExerciseCount int64
 }
 
+// seedMuscleGroups gives a new user the groups in SeedMuscleGroups, in that
+// order. ctx cancels the work, tx is the caller's transaction and userID is
+// the owner. It returns the first error.
 func seedMuscleGroups(ctx context.Context, tx *sql.Tx, userID int64) error {
 	for i, name := range SeedMuscleGroups {
 		if _, err := tx.ExecContext(ctx,
@@ -35,13 +38,16 @@ const muscleGroupSelect = `SELECT g.id, g.name, g.sort_order, g.deprecated,
                      WHERE va.exercise_id = e.id AND vm.muscle_group_id = g.id)))
   FROM muscle_groups g`
 
+// scanMuscleGroup returns the group read from sc, a row of muscleGroupSelect.
 func scanMuscleGroup(sc interface{ Scan(...any) error }) (MuscleGroup, error) {
 	var g MuscleGroup
 	err := sc.Scan(&g.ID, &g.Name, &g.SortOrder, &g.Deprecated, &g.ExerciseCount)
 	return g, err
 }
 
-// ListMuscleGroups returns the user's groups in order.
+// ListMuscleGroups returns the user's groups in order. ctx cancels the work,
+// db is the database and userID is the signed-in user. Deprecated groups are
+// left out unless includeDeprecated is true.
 func ListMuscleGroups(ctx context.Context, db *sql.DB, userID int64, includeDeprecated bool) ([]MuscleGroup, error) {
 	q := muscleGroupSelect + ` WHERE g.user_id = ?`
 	if !includeDeprecated {
@@ -63,7 +69,9 @@ func ListMuscleGroups(ctx context.Context, db *sql.DB, userID int64, includeDepr
 	return out, rows.Err()
 }
 
-// GetMuscleGroup returns one of the user's groups, or ErrNotFound.
+// GetMuscleGroup returns the user's group with this id, or ErrNotFound. ctx
+// cancels the query, db is the database or a transaction, and userID is the
+// owner.
 func GetMuscleGroup(ctx context.Context, db queryer, userID, id int64) (MuscleGroup, error) {
 	g, err := scanMuscleGroup(db.QueryRowContext(ctx, muscleGroupSelect+` WHERE g.id = ? AND g.user_id = ?`, id, userID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -74,7 +82,9 @@ func GetMuscleGroup(ctx context.Context, db queryer, userID, id int64) (MuscleGr
 
 var errMuscleGroupExists = conflict("muscle_group_exists", "A muscle group with this name already exists.")
 
-// CreateMuscleGroup adds a group at the end of the order.
+// CreateMuscleGroup adds a group at the end of the order. ctx cancels the
+// work, db is the database and userID is the signed-in user. It returns the
+// new group, or 409 muscle_group_exists when name is taken.
 func CreateMuscleGroup(ctx context.Context, db *sql.DB, userID int64, name string) (MuscleGroup, error) {
 	n, err := cleanName("name", name)
 	if err != nil {
@@ -93,7 +103,10 @@ func CreateMuscleGroup(ctx context.Context, db *sql.DB, userID int64, name strin
 	return GetMuscleGroup(ctx, db, userID, id)
 }
 
-// RenameMuscleGroup renames one of the user's groups.
+// RenameMuscleGroup renames one of the user's groups to name. ctx cancels the
+// work, db is the database, userID is the signed-in user and id is the group.
+// It returns the updated group, ErrNotFound when it isn't one of the user's,
+// or 409 muscle_group_exists.
 func RenameMuscleGroup(ctx context.Context, db *sql.DB, userID, id int64, name string) (MuscleGroup, error) {
 	n, err := cleanName("name", name)
 	if err != nil {
@@ -112,8 +125,10 @@ func RenameMuscleGroup(ctx context.Context, db *sql.DB, userID, id int64, name s
 	return GetMuscleGroup(ctx, db, userID, id)
 }
 
-// SetMuscleGroupDeprecated deprecates or restores a group. It never touches
-// exercises or logged sets.
+// SetMuscleGroupDeprecated deprecates a group, or restores it when deprecated
+// is false. It never touches exercises or logged sets. ctx cancels the work,
+// db is the database, userID is the signed-in user and id is the group. It
+// returns the updated group, or ErrNotFound when it isn't one of the user's.
 func SetMuscleGroupDeprecated(ctx context.Context, db *sql.DB, userID, id int64, deprecated bool) (MuscleGroup, error) {
 	res, err := db.ExecContext(ctx, `UPDATE muscle_groups SET deprecated = ? WHERE id = ? AND user_id = ?`, deprecated, id, userID)
 	if err != nil {
@@ -125,8 +140,10 @@ func SetMuscleGroupDeprecated(ctx context.Context, db *sql.DB, userID, id int64,
 	return GetMuscleGroup(ctx, db, userID, id)
 }
 
-// DeleteMuscleGroup deletes an unused group; one in use is
-// 409 muscle_group_in_use.
+// DeleteMuscleGroup deletes an unused group; one in use is 409
+// muscle_group_in_use. ctx cancels the work, db is the database, userID is the
+// signed-in user and id is the group. It returns ErrNotFound when it isn't one
+// of the user's.
 func DeleteMuscleGroup(ctx context.Context, db *sql.DB, userID, id int64) error {
 	g, err := GetMuscleGroup(ctx, db, userID, id)
 	if err != nil {
@@ -142,7 +159,9 @@ func DeleteMuscleGroup(ctx context.Context, db *sql.DB, userID, id int64) error 
 	return err
 }
 
-// ReorderMuscleGroups sets the order; ids must list every group once.
+// ReorderMuscleGroups sets the order; ids must list every group once. ctx
+// cancels the work, db is the database and userID is the signed-in user. It
+// returns a validation error when ids doesn't.
 func ReorderMuscleGroups(ctx context.Context, db *sql.DB, userID int64, ids []int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

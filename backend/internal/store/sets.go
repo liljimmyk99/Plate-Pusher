@@ -24,6 +24,9 @@ type entryRef struct {
 	supersetID    *int64
 }
 
+// getEntryRef returns the state and plan ids of one workout entry, or
+// ErrNotFound. ctx cancels the query, q is the database or a transaction, and
+// userID, workoutID and entryID name the entry.
 func getEntryRef(ctx context.Context, q queryer, userID, workoutID, entryID int64) (entryRef, error) {
 	var r entryRef
 	var vid, sid sql.NullInt64
@@ -37,7 +40,9 @@ func getEntryRef(ctx context.Context, q queryer, userID, workoutID, entryID int6
 	return r, err
 }
 
-// GetEntry returns one entry of a workout with its plan and sets.
+// GetEntry returns one entry of a workout with its plan and sets, or
+// ErrNotFound. ctx cancels the query, q is the database or a transaction, and
+// userID, workoutID and entryID name the entry.
 func GetEntry(ctx context.Context, q queryer, userID, workoutID, entryID int64) (Entry, error) {
 	if _, err := workoutState(ctx, q, userID, workoutID); err != nil {
 		return Entry{}, err
@@ -54,7 +59,8 @@ func GetEntry(ctx context.Context, q queryer, userID, workoutID, entryID int64) 
 	return Entry{}, ErrNotFound
 }
 
-// checkSegments validates segments against the exercise's tracking type.
+// checkSegments validates segs, the segments of one set, against the
+// exercise's tracking type. It returns nil or a validation error.
 func checkSegments(tracking string, segs []Segment) error {
 	if len(segs) < 1 || len(segs) > domain.MaxDropSteps {
 		return invalid("segments", "must have 1 to 10 segments")
@@ -88,6 +94,9 @@ func checkSegments(tracking string, segs []Segment) error {
 	return nil
 }
 
+// writeSegments replaces the segments of the logged set setID with segs,
+// already checked. ctx cancels the work and tx is the caller's transaction. It
+// returns the first error.
 func writeSegments(ctx context.Context, tx *sql.Tx, setID int64, segs []Segment) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM set_segments WHERE logged_set_id = ?`, setID); err != nil {
 		return err
@@ -102,6 +111,8 @@ func writeSegments(ctx context.Context, tx *sql.Tx, setID int64, segs []Segment)
 	return nil
 }
 
+// variantTracking returns the tracking type of the variant variantID. ctx
+// cancels the query and q is the database or a transaction.
 func variantTracking(ctx context.Context, q queryer, variantID int64) (string, error) {
 	var tracking string
 	err := q.QueryRowContext(ctx, `SELECT va.tracking FROM variants v JOIN variations va ON va.id = v.variation_id WHERE v.id = ?`, variantID).Scan(&tracking)
@@ -109,7 +120,10 @@ func variantTracking(ctx context.Context, q queryer, variantID int64) (string, e
 }
 
 // LogSet saves one set on an entry. With a client_id already used on this
-// entry it saves nothing and reports created false.
+// entry it saves nothing and reports created false. ctx cancels the work, db
+// is the database, and userID, workoutID and entryID name the entry. n holds
+// the set. It returns the entry and whether the set was created, or 409
+// entry_skipped or set_exists.
 func LogSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, n NewSet) (Entry, bool, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -213,7 +227,9 @@ func LogSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, n
 	return e, true, err
 }
 
-// setRef finds one of the user's sets on the given workout entry.
+// setRef returns the variant of one of the user's sets on the given workout
+// entry, or ErrNotFound. ctx cancels the query, q is the database or a
+// transaction, and userID, workoutID, entryID and setID name the set.
 func setRef(ctx context.Context, q queryer, userID, workoutID, entryID, setID int64) (variantID int64, err error) {
 	err = q.QueryRowContext(ctx,
 		`SELECT s.variant_id FROM logged_sets s JOIN workout_entries we ON we.id = s.entry_id
@@ -224,7 +240,10 @@ func setRef(ctx context.Context, q queryer, userID, workoutID, entryID, setID in
 	return variantID, err
 }
 
-// UpdateSet replaces a set's segments. It never changes a target load.
+// UpdateSet replaces a set's segments with segs. It never changes a target
+// load. ctx cancels the work, db is the database, and userID, workoutID,
+// entryID and setID name the set. It returns the updated entry, or
+// ErrNotFound.
 func UpdateSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setID int64, segs []Segment) (Entry, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -257,8 +276,10 @@ func UpdateSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setI
 	return GetEntry(ctx, db, userID, workoutID, entryID)
 }
 
-// DeleteSet deletes a set. An isolated entry's remaining sets of that
-// variant are renumbered 1..n; superset rounds keep their numbers.
+// DeleteSet deletes a set. An isolated entry's remaining sets of that variant
+// are renumbered 1..n; superset rounds keep their numbers. ctx cancels the
+// work, db is the database, and userID, workoutID, entryID and setID name the
+// set. It returns the updated entry, or ErrNotFound.
 func DeleteSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setID int64) (Entry, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -299,7 +320,9 @@ func DeleteSet(ctx context.Context, db *sql.DB, userID, workoutID, entryID, setI
 }
 
 // renumberSets sets set_number 1..n in order for an entry's variant, moving
-// them out of the way first so the unique key never collides mid-update.
+// them out of the way first so the unique key never collides mid-update. ctx
+// cancels the work, tx is the caller's transaction, and entryID and variantID
+// pick the sets. It returns the first error.
 func renumberSets(ctx context.Context, tx *sql.Tx, entryID, variantID int64) error {
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM logged_sets WHERE entry_id = ? AND variant_id = ? ORDER BY set_number`, entryID, variantID)
 	if err != nil {
@@ -331,7 +354,9 @@ func renumberSets(ctx context.Context, tx *sql.Tx, entryID, variantID int64) err
 
 // clearDecision forgets an entry's answer to its target prompt when its sets
 // change mid-workout, so the prompt is asked again. History edits keep it:
-// editing a past workout never prompts a target change.
+// editing a past workout never prompts a target change. ctx cancels the work,
+// tx is the caller's transaction, and userID, workoutID and entryID name the
+// entry. It returns the write's error.
 func clearDecision(ctx context.Context, tx *sql.Tx, userID, workoutID, entryID int64) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE workout_entries SET target_decision = NULL WHERE id = ? AND user_id = ?

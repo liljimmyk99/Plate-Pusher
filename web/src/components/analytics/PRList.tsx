@@ -4,9 +4,12 @@ import { monthDay, prKindLabel, prPreviousLabel, prSubject, prValueLabel } from 
 import { SectionLabel } from "@/components/SectionLabel";
 
 /**
- * Personal records as a list (#42): kind, exercise · variant, value, the
- * previous best and the date. On an exercise's own page (`withinExercise`)
- * the exercise isn't named again, only the scheme when the PR is one scheme's.
+ * Personal records as a list (#42): kind, exercise · variant, value, the previous best and the
+ * date. On an exercise's own page (`withinExercise`) the exercise isn't named again, only the
+ * scheme when the PR is one scheme's.
+ *
+ * @param props - The records, the list's name, and what to leave out.
+ * @returns The list.
  */
 export function PRList({
   prs,

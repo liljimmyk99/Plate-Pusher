@@ -98,6 +98,12 @@ test("weekly-goal and muscle-group streaks across weeks, a week below goal and t
 
   const today = await browserToday(page);
   const monday = mondayOf(today);
+  /**
+   * Finds a date in an earlier week.
+   * @param n - How many weeks ago.
+   * @param day - The day of that week, 0 for Monday.
+   * @returns The date as YYYY-MM-DD.
+   */
   const week = (n: number, day = 0) => addDays(monday, -7 * n + day);
   // Four weeks ago: one workout, below the goal of two. Then three weeks at goal.
   await quickWorkout(api, week(4), legs.id);

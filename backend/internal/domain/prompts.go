@@ -44,9 +44,9 @@ type Prompt struct {
 	LoggedSteps    []int64
 }
 
-// WorkingWeight is the best first-segment weight across the sets: the
-// heaviest, or the least assistance for an assisted exercise. An unplanned
-// drop counts by its first segment. ok is false with no sets.
+// WorkingWeight returns the best first-segment weight across the sets: the
+// heaviest, or the least assistance when load is assisted. An unplanned drop
+// counts by its first segment. ok is false with no sets.
 func WorkingWeight(load string, sets [][]Seg) (w int64, ok bool) {
 	for _, s := range sets {
 		if len(s) == 0 {
@@ -65,7 +65,8 @@ func WorkingWeight(load string, sets [][]Seg) (w int64, ok bool) {
 	return w, ok
 }
 
-// LongestDuration is the longest first-segment duration across the sets.
+// LongestDuration returns the longest first-segment duration across the sets,
+// in seconds. ok is false when no set has one.
 func LongestDuration(sets [][]Seg) (d int64, ok bool) {
 	for _, s := range sets {
 		if len(s) == 0 || s[0].Seconds == nil {
@@ -78,9 +79,9 @@ func LongestDuration(sets [][]Seg) (d int64, ok bool) {
 	return d, ok
 }
 
-// TargetPrompt compares a variant's logged sets in one entry with its
-// target load and returns the prompt, or nil when they match (or nothing
-// comparable was logged).
+// TargetPrompt compares the sets logged for one variant in one entry with p,
+// its plan and target load. It returns the prompt, or nil when they match (or
+// nothing comparable was logged).
 func TargetPrompt(p Plan, sets [][]Seg) *Prompt {
 	switch {
 	case p.Style == StyleDrop:

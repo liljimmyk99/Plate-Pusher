@@ -13,7 +13,13 @@ import { suggestVariationName } from "@/lib/variationName";
 import { LOAD_HINTS, LOAD_LABELS, type LoadType } from "@/lib/weight";
 import { Chip } from "./Chip";
 
-/** A bottom sheet on a phone, a dialog on desktop. Its body mounts only while open, so form state starts fresh each time. */
+/**
+ * A bottom sheet on a phone, a dialog on desktop. Its body mounts only while open, so form state
+ * starts fresh each time.
+ *
+ * @param props - Whether it is open, its title and description, and the body as `children`.
+ * @returns The sheet or dialog.
+ */
 export function ResponsiveDialog({
   open,
   onOpenChange,
@@ -54,9 +60,12 @@ export function ResponsiveDialog({
 }
 
 /**
- * A variation's extra muscle groups: the exercise's groups as a fixed
- * "Always: …" line, then every other group as a toggle chip (picked ones
- * orange-outlined). Deprecated groups show only when already picked.
+ * A variation's extra muscle groups: the exercise's groups as a fixed "Always: …" line, then every
+ * other group as a toggle chip (picked ones orange-outlined). Deprecated groups show only when
+ * already picked.
+ *
+ * @param props - The exercise, every muscle group, the picked ids and `onChange`.
+ * @returns The field.
  */
 export function ExtraGroupsField({
   exercise,
@@ -94,11 +103,13 @@ export function ExtraGroupsField({
 }
 
 /**
- * Add a variation (use cases 2 and 16), from the exercise page and the
- * picker's Other…. While the exercise's only variation is unnamed, it asks to
- * name that one too (prefilled with a suggestion) and previews both display
- * names; then the new one's name, load, extra muscle groups and notes.
+ * Add a variation (use cases 2 and 16), from the exercise page and the picker's Other…. While the
+ * exercise's only variation is unnamed, it asks to name that one too (prefilled with a suggestion)
+ * and previews both display names; then the new one's name, load, extra muscle groups and notes.
  * `onAdded` gets the created variation.
+ *
+ * @param props - The exercise, whether it is open, and `onAdded`.
+ * @returns The sheet.
  */
 export function AddVariationSheet({
   exercise,
@@ -130,6 +141,12 @@ export function AddVariationSheet({
   );
 }
 
+/**
+ * The Add variation form.
+ *
+ * @param props - The exercise, `onDone` with the created variation, and `onCancel`.
+ * @returns The form.
+ */
 function AddBody({ exercise, onDone, onCancel }: { exercise: Exercise; onDone: (v: Variation) => void; onCancel: () => void }) {
   const groups = useMuscleGroups(true).data ?? [];
   const unnamed = exercise.variations.find((v) => v.name === null);
@@ -158,6 +175,13 @@ function AddBody({ exercise, onDone, onCancel }: { exercise: Exercise; onDone: (
   const existingError = code === "variation_name_required" ? "Name the one you have too." : undefined;
   const other = add.isError && !nameError && !existingError ? errorMessage(add.error) : null;
   const ready = name.trim() && (!unnamed || existing.trim());
+  /**
+   * A display name for the preview.
+   *
+   * @param n - The variation's name as typed.
+   * @param fallback - What to show while it is empty.
+   * @returns "Exercise · Variation".
+   */
   const shown = (n: string, fallback: string) => `${exercise.name} · ${n.trim() || fallback}`;
   return (
     <form

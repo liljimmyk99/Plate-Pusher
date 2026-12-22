@@ -18,11 +18,13 @@ const (
 	maxEditLines = 5000
 )
 
+// toHistoryState returns the undo and redo state h as the API sends it.
 func toHistoryState(h store.HistoryState) api.ImportHistoryState {
 	return api.ImportHistoryState{CanUndo: h.CanUndo, CanRedo: h.CanRedo}
 }
 
-// rowChanges checks the lengths of the cells sent.
+// rowChanges checks the lengths of the cells sent in c and returns them as the
+// store's changes, or a 400 on the cell that is too long.
 func rowChanges(c api.ImportRowChanges) (store.RowChanges, error) {
 	for _, f := range []struct {
 		name string
@@ -38,6 +40,8 @@ func rowChanges(c api.ImportRowChanges) (store.RowChanges, error) {
 	return store.RowChanges{Date: c.Date, Routine: c.Routine, Name: c.Name, Amount: c.Amount, Weight: c.Weight, Notes: c.Notes}, nil
 }
 
+// checkLines returns a 400 when lines names more rows than one edit may
+// change, else nil.
 func checkLines(lines []int) error {
 	if len(lines) > maxEditLines {
 		return &store.ValidationError{Field: "lines", Issue: "has too many rows"}
@@ -45,7 +49,9 @@ func checkLines(lines []int) error {
 	return nil
 }
 
-// rowsAction runs an action on an import and returns it with the live review.
+// rowsAction runs an action on an import and returns its result with the live
+// review. ctx carries the signed-in user, rawID is the import's id from the
+// path and run does the work.
 func (s *Server) rowsAction(ctx context.Context, rawID string, run func(uid, id int64) (store.EditResult, error)) (api.ImportRowsResult, error) {
 	uid, id, err := userAndID(ctx, rawID)
 	if err != nil {
@@ -66,6 +72,10 @@ func (s *Server) rowsAction(ctx context.Context, rawID string, run func(uid, id 
 
 var errNoBody = &store.ValidationError{Field: "body", Issue: "is required"}
 
+// EditImportRows implements POST /v1/imports/{id}/rows/edit: it changes cells
+// of the named rows. ctx carries the signed-in user and req the request. It
+// returns the live review and what changed, 400, 404, or 409
+// import_not_in_review.
 func (s *Server) EditImportRows(ctx context.Context, req api.EditImportRowsRequestObject) (api.EditImportRowsResponseObject, error) {
 	out, err := s.rowsAction(ctx, req.Id, func(uid, id int64) (store.EditResult, error) {
 		if req.Body == nil {
@@ -86,6 +96,10 @@ func (s *Server) EditImportRows(ctx context.Context, req api.EditImportRowsReque
 	return api.EditImportRows200JSONResponse(out), nil
 }
 
+// SkipImportRows implements POST /v1/imports/{id}/rows/skip: it leaves the
+// named rows out of the import. ctx carries the signed-in user and req the
+// request. It returns the live review and what changed, 404, or 409
+// import_not_in_review.
 func (s *Server) SkipImportRows(ctx context.Context, req api.SkipImportRowsRequestObject) (api.SkipImportRowsResponseObject, error) {
 	out, err := s.rowsAction(ctx, req.Id, func(uid, id int64) (store.EditResult, error) {
 		if req.Body == nil {
@@ -102,6 +116,9 @@ func (s *Server) SkipImportRows(ctx context.Context, req api.SkipImportRowsReque
 	return api.SkipImportRows200JSONResponse(out), nil
 }
 
+// RestoreImportRows implements POST /v1/imports/{id}/rows/restore: it puts
+// skipped rows back. ctx carries the signed-in user and req the request. It
+// returns the live review and what changed, 404, or 409 import_not_in_review.
 func (s *Server) RestoreImportRows(ctx context.Context, req api.RestoreImportRowsRequestObject) (api.RestoreImportRowsResponseObject, error) {
 	out, err := s.rowsAction(ctx, req.Id, func(uid, id int64) (store.EditResult, error) {
 		if req.Body == nil {
@@ -118,6 +135,10 @@ func (s *Server) RestoreImportRows(ctx context.Context, req api.RestoreImportRow
 	return api.RestoreImportRows200JSONResponse(out), nil
 }
 
+// RevertImportRows implements POST /v1/imports/{id}/rows/revert: it puts the
+// named rows back to the file's cells. ctx carries the signed-in user and req
+// the request. It returns the live review and what changed, 404, or 409
+// import_not_in_review.
 func (s *Server) RevertImportRows(ctx context.Context, req api.RevertImportRowsRequestObject) (api.RevertImportRowsResponseObject, error) {
 	out, err := s.rowsAction(ctx, req.Id, func(uid, id int64) (store.EditResult, error) {
 		if req.Body == nil {
@@ -134,6 +155,10 @@ func (s *Server) RevertImportRows(ctx context.Context, req api.RevertImportRowsR
 	return api.RevertImportRows200JSONResponse(out), nil
 }
 
+// ListImportEdits implements GET /v1/imports/{id}/edits: it lists the edit
+// history of an import in review. ctx carries the signed-in user and req the
+// request. It returns the steps, newest first, 404, or 409
+// import_not_in_review.
 func (s *Server) ListImportEdits(ctx context.Context, req api.ListImportEditsRequestObject) (api.ListImportEditsResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -157,6 +182,9 @@ func (s *Server) ListImportEdits(ctx context.Context, req api.ListImportEditsReq
 	return api.ListImportEdits200JSONResponse(out), nil
 }
 
+// UndoImportEdit implements POST /v1/imports/{id}/edits/undo: it undoes the
+// latest edit. ctx carries the signed-in user and req the request. It returns
+// the live review and what changed, 400 when there is nothing to undo, or 404.
 func (s *Server) UndoImportEdit(ctx context.Context, req api.UndoImportEditRequestObject) (api.UndoImportEditResponseObject, error) {
 	out, err := s.rowsAction(ctx, req.Id, func(uid, id int64) (store.EditResult, error) {
 		return store.UndoImportEdit(ctx, s.data, uid, id)
@@ -167,6 +195,10 @@ func (s *Server) UndoImportEdit(ctx context.Context, req api.UndoImportEditReque
 	return api.UndoImportEdit200JSONResponse(out), nil
 }
 
+// RedoImportEdit implements POST /v1/imports/{id}/edits/redo: it redoes the
+// edit just undone. ctx carries the signed-in user and req the request. It
+// returns the live review and what changed, 400 when there is nothing to redo,
+// or 404.
 func (s *Server) RedoImportEdit(ctx context.Context, req api.RedoImportEditRequestObject) (api.RedoImportEditResponseObject, error) {
 	out, err := s.rowsAction(ctx, req.Id, func(uid, id int64) (store.EditResult, error) {
 		return store.RedoImportEdit(ctx, s.data, uid, id)

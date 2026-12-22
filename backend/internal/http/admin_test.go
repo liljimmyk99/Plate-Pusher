@@ -12,6 +12,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/backup"
 )
 
+// loginFull signs in to a with username and password, and returns the status
+// code and the decoded result (zero on a refusal). A body that can't be encoded
+// fails t.
 func loginFull(t *testing.T, a *testAPI, username, password string) (int, api.LoginResult) {
 	t.Helper()
 	rec := a.call("POST", "/v1/auth/login", "", jsonOf(t, map[string]string{"username": username, "password": password}))

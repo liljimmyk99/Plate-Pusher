@@ -4,6 +4,11 @@ import { describeMember } from "@/lib/importText";
 import { exercise, groups, importRef, importVariation } from "@/test/libraryFixtures";
 import { renderApp } from "@/test/renderApp";
 
+/**
+ * Builds an import still in review, with every count 0.
+ * @param over - The fields to set.
+ * @returns The import's summary.
+ */
 const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
   id: "i1",
   file_name: "log.md",
@@ -24,17 +29,44 @@ const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
 const bench = exercise({ name: "Bench Press" });
 const benchRef = importRef(bench);
 
+/**
+ * Builds one parsed segment.
+ * @param weight - The weight, in hundredths of a pound.
+ * @param reps - The reps.
+ * @returns The segment.
+ */
 const seg = (weight: number, reps: number) => ({ weight, reps, seconds: null, to_failure: false });
+
+/**
+ * Builds one exercise of a parsed row: 3 × 10 @ 135.
+ * @param name - The exercise's name in the file.
+ * @param over - The fields to set.
+ * @returns The member.
+ */
 const member = (name: string, over: Record<string, unknown> = {}) => ({
   name, notes: [], tracking: "weight_reps", style: "straight", bodyweight: false, assisted: false, blank_weight: false,
   sets: [0, 1, 2].map(() => ({ segments: [seg(13500, 10)] })), ...over,
 });
+
+/**
+ * Builds a ready row of the review.
+ * @param line - The row's line number in the file.
+ * @param raw - The line as it is in the file.
+ * @param name - The exercise's name in the file.
+ * @param over - The fields to set.
+ * @returns The row.
+ */
 const row = (line: number, raw: string, name: string, over: Partial<ImportRow> = {}): ImportRow =>
   ({
     line, raw, status: "ok", problem: null, date: "2025-03-14", routine: "Pull", notes: [], members: [member(name)], edited: false,
     cells: { date: "2025-03-14", routine: "Pull", name, amount: "3x10", weight: "135", notes: "" }, ...over,
   }) as ImportRow;
 
+/**
+ * Builds a review with two ready rows, one of them a similar name, and a problem row.
+ * @param over - The fields to set.
+ * @returns The review.
+ */
 function review(over: Partial<ImportReview> = {}): ImportReview {
   return {
     import: summary(),
@@ -138,11 +170,20 @@ describe("Import: upload", () => {
     click.mockRestore();
   });
 
+  /**
+   * Builds the preview of what undoing an import removes.
+   * @param over - The fields to set.
+   * @returns The preview.
+   */
   const preview = (over: Record<string, unknown> = {}) => ({
     workouts: 2, entries: 6, sets: 18, routines: [], exercises: ["Cable Fly", "Lat Row"], variations: [], variants: ["Cable Fly · Standard · 3x12"],
     supersets: ["Bicep Curl + Tricep Pushdown"], aliases: ["Bench-Press"], ...over,
   });
 
+  /**
+   * Renders the Import tab with one past import that can be undone.
+   * @returns What `renderApp` returns.
+   */
   function pastImports() {
     let imports = [summary({ id: "i9", file_name: "old.csv", status: "imported", workouts: 2, sets: 18, exercises_created: 1 })];
     return renderApp({
@@ -235,6 +276,12 @@ describe("Import: upload", () => {
 });
 
 describe("Import: review", () => {
+  /**
+   * Renders a review over a fake API that can commit it.
+   * @param r - The review to show.
+   * @param extra - Extra or replacement routes.
+   * @returns What `renderApp` returns.
+   */
   function setup(r = review(), extra: Record<string, unknown> = {}) {
     let current = r;
     return renderApp({
@@ -555,7 +602,12 @@ describe("Import: review", () => {
     expect(within(dialog).queryByRole("button", { name: "Undo, keep exercises" })).not.toBeInTheDocument();
   });
 
-  /** Answers POST …/rows/edit with the rows read again: ok unless the weight says "heavy". */
+  /**
+   * Fakes a review whose rows can be edited. POST …/rows/edit answers with the rows read again: ok
+   * unless the weight says "heavy".
+   * @param start - The review before any edit.
+   * @returns The routes to get and edit the review.
+   */
   function editRoutes(start: ImportReview = review()) {
     let current = start;
     return {
@@ -580,10 +632,22 @@ describe("Import: review", () => {
       },
     };
   }
+  /**
+   * Lists the row edits sent so far.
+   * @param api - The fake API.
+   * @returns The request bodies, in order.
+   */
   const sentEdits = (api: ReturnType<typeof setup>["api"]) => api.called("POST", "/v1/imports/i1/rows/edit").map((c) => c.body);
+  /**
+   * Lists the rows the table shows.
+   * @returns The labels of their Edit buttons, such as "Edit line 3".
+   */
   const rowsShown = () => within(screen.getByRole("table", { name: "Rows" })).queryAllByRole("button", { name: /^Edit line/ }).map((b) => b.getAttribute("aria-label"));
 
-  /** Ready (3), problem (5), skipped (7), edited (8). */
+  /**
+   * Builds a review with one row of each status: ready (3), problem (5), skipped (7), edited (8).
+   * @returns The review.
+   */
   const mixed = () =>
     review({
       rows: [
@@ -751,13 +815,26 @@ describe("Import: review", () => {
     expect(within(editor).getByLabelText("Routine for line 3", { selector: "input" })).toBeDisabled();
   });
 
-  /** A fake of skip, restore, revert, undo and redo that keeps one step each way. */
+  /**
+   * Fakes skip, restore, revert, undo and redo on a review, keeping one step each way.
+   * @returns The routes.
+   */
   function historyRoutes() {
     let current = review();
     let before: ImportReview | null = null;
     let after: ImportReview | null = null;
     const steps: { id: number; action: string; fields: string[]; rows_changed: number; created_at: string; undone: boolean }[] = [];
+    /**
+     * Builds the answer to an action on rows.
+     * @param changed - How many rows changed.
+     * @returns The answer, with the review as it is now.
+     */
     const answer = (changed: number) => ({ review: current, changed, still_with_problems: 0, history: current.history });
+    /**
+     * Makes the handler of one row action, which can then be undone.
+     * @param action - What to do to the rows sent.
+     * @returns The handler, which changes the review and answers with it.
+     */
     const act = (action: "skip" | "restore" | "revert") => (req: { body: unknown }) => {
       const { lines } = req.body as { lines: number[] };
       before = current;
@@ -890,6 +967,11 @@ describe("Import: review", () => {
 });
 
 describe("describeMember", () => {
+  /**
+   * Builds a parsed member for `describeMember`.
+   * @param over - The fields to set.
+   * @returns The member.
+   */
   const m = (over: Record<string, unknown>) => ({ ...member("x"), ...over }) as Parameters<typeof describeMember>[0];
   it("reads sets as the file's grammar did", () => {
     expect(describeMember(m({}))).toBe("3 × 10 @ 135");

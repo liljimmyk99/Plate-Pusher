@@ -6,7 +6,11 @@ import { savedKeepAwake, savedWeightStep, saveKeepAwake, saveWeightStep, WEIGHT_
 import { formatPounds } from "@/lib/weight";
 import { ThisDevice } from "./AccentSection";
 
-/** Logging: the weight step for − / + and keep the screen awake (both per device). */
+/**
+ * Logging: the weight step for − / + and keep the screen awake (both per device).
+ *
+ * @returns The section.
+ */
 export function LoggingSection() {
   const id = useId();
   const [step, setStep] = useState<WeightStep>(() => savedWeightStep());

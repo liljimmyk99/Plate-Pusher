@@ -20,10 +20,12 @@ export interface LineSeries {
 const PAD = { top: 10, right: 12, bottom: 24 };
 
 /**
- * A line chart on the design tokens (#45): several series over the same
- * x labels (workouts or weeks, evenly spaced), optional step lines for
- * targets and a dashed reference line. Hovering or tapping shows the values
- * at that point; a hidden table is its text alternative.
+ * A line chart on the design tokens (#45): several series over the same x labels (workouts or
+ * weeks, evenly spaced), optional step lines for targets and a dashed reference line. Hovering or
+ * tapping shows the values at that point; a hidden table is its text alternative.
+ *
+ * @param props - The title, the labels, the lines, how to write their values, and the look.
+ * @returns The chart, or a "No data yet" box when no line has a value.
  */
 export function LineChart({
   title,
@@ -66,8 +68,20 @@ export function LineChart({
   const x = n <= 1 ? () => (M.left + width - M.right) / 2 : scaleLinear(0, n - 1, M.left, width - M.right);
   const y = scaleLinear(axis.min, axis.max, height - M.bottom, M.top);
 
-  // The unfinished last point, when there is one to draw.
+  /**
+   * Whether a line's last point is still in progress.
+   *
+   * @param s - The line.
+   * @returns True when it has a last value and the chart was told that point is partial.
+   */
   const partial = (s: LineSeries) => partialLast !== undefined && s.values[n - 1] != null;
+  /**
+   * A line's SVG path, without a partial last point (drawn dashed on its own). Gaps break it,
+   * unless it is a step line or joins across them.
+   *
+   * @param s - The line.
+   * @returns The path's `d`, empty when it has no points.
+   */
   const pathFor = (s: LineSeries) => {
     let d = "";
     let open = false;
@@ -90,6 +104,11 @@ export function LineChart({
     return d;
   };
 
+  /**
+   * Makes the point nearest the pointer the active one.
+   *
+   * @param e - The pointer event on the drawing.
+   */
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     if (n === 0) return;
     const box = e.currentTarget.getBoundingClientRect();
@@ -234,7 +253,12 @@ export function LineChart({
   );
 }
 
-/** A small value box near x, kept inside the chart. */
+/**
+ * A small value box near x, kept inside the chart.
+ *
+ * @param props - The point's x, the chart's bounds, and the lines of text.
+ * @returns The box.
+ */
 function Tip({ x, width, lines, left: minLeft, top }: { x: number; width: number; lines: string[]; left: number; top: number }) {
   const w = Math.max(...lines.map((l) => l.length)) * 6.6 + 16;
   const h = lines.length * 16 + 8;

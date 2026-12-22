@@ -11,7 +11,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// seg builds a one-segment set list.
+// straight returns n one-segment sets of reps at weight (hundredths of a pound).
 func straight(reps int64, weight int64, n int) []Set {
 	var out []Set
 	for i := 0; i < n; i++ {
@@ -104,6 +104,9 @@ func TestParseRowGrammar(t *testing.T) {
 	}
 }
 
+// checkParsed fails t unless the parsed row p matches w: a problem row without
+// members, or the expected number of members with the first one's fields, sets
+// and notes as given.
 func checkParsed(t *testing.T, p Parsed, w want) {
 	t.Helper()
 	if w.problem {
@@ -223,6 +226,8 @@ func TestReadersGiveTheSameRows(t *testing.T) {
 	}
 }
 
+// mdTable returns recs as a Markdown table, the first record as its header. Any
+// "|" in a cell is escaped.
 func mdTable(recs [][]string) string {
 	var b strings.Builder
 	for i, rec := range recs {
@@ -358,7 +363,10 @@ func TestFormatHundredths(t *testing.T) {
 }
 
 func TestFailureGrammar(t *testing.T) {
+	// f returns a segment at 40 lb marked to failure, with reps reached (0 for
+	// none given).
 	f := func(reps int64) Segment { return Segment{Weight: 4000, Reps: reps, ToFailure: true} }
+	// n returns an ordinary segment of reps at 40 lb.
 	n := func(reps int64) Segment { return Segment{Weight: 4000, Reps: reps} }
 	for _, c := range []struct {
 		amount, tracking, style string

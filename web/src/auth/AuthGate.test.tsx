@@ -9,9 +9,22 @@ import { createSession } from "./session";
 import { SessionProvider } from "./SessionProvider";
 
 const me = { ...testMe };
+
+/**
+ * Builds an API error response.
+ * @param status - The HTTP status.
+ * @param code - The error code, also used as the message.
+ * @returns The response.
+ */
 const error = (status: number, code: string) =>
   Response.json({ error: { code, message: code } }, { status });
 
+/**
+ * Renders the app behind the real AuthGate.
+ * @param auth - The fake sign-in service.
+ * @param respond - Answers each API request.
+ * @returns The fetch spy, the query client and a userEvent instance.
+ */
 function renderApp(auth: FakeAuth, respond: (req: Request) => Response | Promise<Response>) {
   const fetchMock = vi.fn(async (req: Request) => respond(req));
   const session = createSession(auth);
@@ -34,7 +47,11 @@ function renderApp(auth: FakeAuth, respond: (req: Request) => Response | Promise
   return { fetchMock, queryClient, user: userEvent.setup() };
 }
 
-/** Settings, opened from the profile menu, holds the Change password form. */
+/**
+ * Opens Settings from the profile menu, which holds the Change password form.
+ * @param user - The userEvent instance.
+ * @returns The Change password section.
+ */
 async function openChangePassword(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: /Account menu for/ }));
   await user.click(await screen.findByRole("menuitem", { name: "Settings" }));

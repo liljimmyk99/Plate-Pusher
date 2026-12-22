@@ -32,7 +32,12 @@ const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "sho
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** The workout in progress: the largest thing on the screen, with Resume. */
+/**
+ * The workout in progress: the largest thing on the screen, with Resume.
+ *
+ * @param props - The workout.
+ * @returns The card.
+ */
 function ResumeCard({ workout }: { workout: Workout }) {
   const [now] = useState(() => Date.now());
   const done = workout.entries.filter((e) => entryProgress(e).complete).length;
@@ -64,9 +69,12 @@ function ResumeCard({ workout }: { workout: Workout }) {
 }
 
 /**
- * This week: goal progress and the weekly goal streak in one line, a
- * Monday–Sunday strip of squares (filled on days a workout was finished,
- * today outlined until then), and volume and reps (the same numbers as Analytics).
+ * This week: goal progress and the weekly goal streak in one line, a Monday–Sunday strip of squares
+ * (filled on days a workout was finished, today outlined until then), and volume and reps (the same
+ * numbers as Analytics).
+ *
+ * @param props - The weekly goal, once loaded.
+ * @returns The card.
  */
 function ThisWeek({ goal }: { goal: number | undefined }) {
   const today = localToday();
@@ -138,7 +146,11 @@ function ThisWeek({ goal }: { goal: number | undefined }) {
   );
 }
 
-/** The last finished workout, linking to it in History. */
+/**
+ * The last finished workout, linking to it in History.
+ *
+ * @returns The link, or nothing before the first workout.
+ */
 function LastWorkout() {
   const last = useWorkoutsInRange(undefined, undefined, 1).data?.items?.[0];
   if (!last) return null;
@@ -161,9 +173,11 @@ function LastWorkout() {
 }
 
 /**
- * Today (use case 18): the workout in progress (Resume), this week (goal
- * progress, streak and days trained), Start from a routine (one per group, most
- * overdue first; see RoutineGroupList), Start Empty Workout, and the last workout.
+ * Today (use case 18): the workout in progress (Resume), this week (goal progress, streak and days
+ * trained), Start from a routine (one per group, most overdue first; see RoutineGroupList), Start
+ * Empty Workout, and the last workout.
+ *
+ * @returns The page.
  */
 export function TodayPage() {
   const navigate = useNavigate();
@@ -174,6 +188,11 @@ export function TodayPage() {
   const start = useStartWorkout();
   const list = routines.data ?? [];
   const busy = Boolean(current.data);
+  /**
+   * Starts a workout and opens it.
+   *
+   * @param routineId - The routine, or nothing for an empty workout.
+   */
   const begin = (routineId?: string) =>
     start.mutate(
       { routine_id: routineId, date: localToday() },

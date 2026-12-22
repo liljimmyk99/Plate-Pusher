@@ -19,6 +19,8 @@ type schemaFixture struct {
 	routine1, routineOth int64
 }
 
+// mustExec runs q with args on db and returns the last inserted row's id. An
+// error fails t.
 func mustExec(t *testing.T, db *sql.DB, q string, args ...any) int64 {
 	t.Helper()
 	res, err := db.Exec(q, args...)
@@ -29,6 +31,8 @@ func mustExec(t *testing.T, db *sql.DB, q string, args ...any) int64 {
 	return id
 }
 
+// wantFail fails t unless running q with args on db gives an error; what names
+// the case in the message.
 func wantFail(t *testing.T, db *sql.DB, what, q string, args ...any) {
 	t.Helper()
 	if _, err := db.Exec(q, args...); err == nil {
@@ -36,6 +40,9 @@ func wantFail(t *testing.T, db *sql.DB, what, q string, args ...any) {
 	}
 }
 
+// newSchemaFixture returns two users in a new database with rows added by plain
+// SQL: groups, an exercise, a variation and a routine for the first, and the
+// same (with one group) for the second. An error fails t.
 func newSchemaFixture(t *testing.T) *schemaFixture {
 	t.Helper()
 	db := NewTestDB(t)

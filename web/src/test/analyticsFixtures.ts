@@ -2,9 +2,17 @@
 import type { Frequency, PersonalRecord, WeeklyAnalytics } from "@/api";
 import { addDays, localToday, weekStartOf } from "@/lib/dates";
 
+/**
+ * Finds the Monday of the current week.
+ * @returns The date as YYYY-MM-DD.
+ */
 export const thisMonday = () => weekStartOf(localToday());
 
-/** n weeks ending this week; volumes and reps per week, oldest first. */
+/**
+ * Builds weekly analytics for consecutive weeks ending this week.
+ * @param rows - Each week's volume, reps, workouts and muscle groups, oldest first.
+ * @returns The analytics, with no per-workout rows.
+ */
 export function weekly(rows: { volume: number; reps: number; workouts?: number; groups?: { name: string; volume: number }[] }[]): WeeklyAnalytics {
   const start = addDays(thisMonday(), -7 * (rows.length - 1));
   return {
@@ -31,6 +39,12 @@ export function weekly(rows: { volume: number; reps: number; workouts?: number; 
   };
 }
 
+/**
+ * Builds workout frequency and streaks for consecutive weeks ending this week.
+ * @param over - The fields to set. `workouts` is the count of each week, oldest first, and its last
+ *   week is this week.
+ * @returns The frequency.
+ */
 export function frequency(over: Partial<Frequency> & { workouts?: number[] } = {}): Frequency {
   const counts = over.workouts ?? [3, 3, 1];
   const start = addDays(thisMonday(), -7 * (counts.length - 1));
@@ -51,6 +65,11 @@ export function frequency(over: Partial<Frequency> & { workouts?: number[] } = {
   };
 }
 
+/**
+ * Builds a personal record: a heaviest Bench of 140 lb, up from 135.
+ * @param over - The fields to set.
+ * @returns The record.
+ */
 export function pr(over: Partial<PersonalRecord> = {}): PersonalRecord {
   return {
     kind: "heaviest",

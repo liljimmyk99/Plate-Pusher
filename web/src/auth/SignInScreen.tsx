@@ -12,9 +12,11 @@ import { useSession } from "./context";
 import type { SessionNotice } from "./session";
 
 /**
- * The one line shown under a failed sign-in. It never says which half was
- * wrong. After 10 failures in a row the API locks the username for 15 minutes
- * and says how long to wait (Retry-After).
+ * The one line shown under a failed sign-in. It never says which half was wrong. After 10 failures
+ * in a row the API locks the username for 15 minutes and says how long to wait (Retry-After).
+ *
+ * @param err - What the sign-in threw.
+ * @returns The line to show.
  */
 function signInError(err: unknown): string {
   if (err instanceof ApiError && err.code === "rate_limited") {
@@ -26,8 +28,11 @@ function signInError(err: unknown): string {
 }
 
 /**
- * Sign in with a username and password. There is no sign-up, no Google and no
- * reset email: an admin creates accounts and resets forgotten passwords.
+ * Sign in with a username and password. There is no sign-up, no Google and no reset email: an admin
+ * creates accounts and resets forgotten passwords.
+ *
+ * @param props - `notice`: why the user was signed out, or null.
+ * @returns The page.
  */
 export function SignInScreen({ notice }: { notice: SessionNotice | null }) {
   const session = useSession();
@@ -39,6 +44,11 @@ export function SignInScreen({ notice }: { notice: SessionNotice | null }) {
   const ids = useId();
   const errorId = `${ids}-error`;
 
+  /**
+   * Signs in. On success AuthGate replaces this screen; on failure the error shows in the form.
+   *
+   * @param e - The form's submit event.
+   */
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -116,7 +126,12 @@ export function SignInScreen({ notice }: { notice: SessionNotice | null }) {
   );
 }
 
-/** The title and lead line at the top of the auth card. */
+/**
+ * The title and lead line at the top of the auth card.
+ *
+ * @param props - The title, and the lead line as `children`.
+ * @returns The heading and its line.
+ */
 export function AuthHeading({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -126,6 +141,12 @@ export function AuthHeading({ title, children }: { title: string; children: Reac
   );
 }
 
+/**
+ * A red alert with an icon, for errors on the auth screens.
+ *
+ * @param props - The message as `children`, and an optional `id` for fields to point at.
+ * @returns The alert.
+ */
 function ErrorAlert({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <Alert id={id} variant="destructive">
@@ -136,8 +157,11 @@ function ErrorAlert({ id, children }: { id?: string; children: ReactNode }) {
 }
 
 /**
- * The split sign-in layout: the dark brand panel on the left and the card on
- * the right. Below 600px the panel shrinks to a header with just the logo.
+ * The split sign-in layout: the dark brand panel on the left and the card on the right. Below 600px
+ * the panel shrinks to a header with just the logo.
+ *
+ * @param props - The card's content as `children`, and an optional `footer` line.
+ * @returns The page layout.
  */
 export function AuthLayout({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
@@ -171,6 +195,11 @@ const FEATURES = [
   },
 ];
 
+/**
+ * The brand side of the auth layout: logo, tagline and three features.
+ *
+ * @returns The panel.
+ */
 export function BrandPanel() {
   return (
     <section

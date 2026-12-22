@@ -17,12 +17,14 @@ const OTHER = "other";
 const NEW = "new";
 
 /**
- * The shared variation-then-scheme picker (web/AGENTS.md "Add exercise"):
- * 1 · Which variation? (chips, plus Other… to name a new one), then
- * 2 · Sets & reps for it: an existing variant (with the routines using it)
- * or New scheme. Picking an existing scheme reuses its variant. A
- * single-variation exercise skips step 1 and offers "+ Add a variation".
- * `variationId` is a variation already chosen, which skips step 1 too.
+ * The shared variation-then-scheme picker (web/AGENTS.md "Add exercise"): 1 · Which variation?
+ * (chips, plus Other… to name a new one), then 2 · Sets & reps for it: an existing variant (with
+ * the routines using it) or New scheme. Picking an existing scheme reuses its variant. A
+ * single-variation exercise skips step 1 and offers "+ Add a variation". `variationId` is a
+ * variation already chosen, which skips step 1 too.
+ *
+ * @param props - The exercise, what is being added to, `onPicked` and `onClose`.
+ * @returns The picker.
  */
 export function VariationPicker({
   exercise,
@@ -40,6 +42,12 @@ export function VariationPicker({
   const id = useId();
   const variations = exercise.variations.filter((v) => !v.archived);
   const all = useVariants(exercise.id).data ?? [];
+  /**
+   * A variation's variants outside supersets.
+   *
+   * @param variationId - The variation's id.
+   * @returns Its isolated variants.
+   */
   const isolated = (variationId: string) => all.filter((v) => v.variation_id === variationId && v.superset_id === null);
 
   const single = variations.length === 1;
@@ -159,6 +167,12 @@ export function VariationPicker({
   );
 }
 
+/**
+ * One scheme to choose, as a radio button.
+ *
+ * @param props - Whether it is chosen, its text and its look.
+ * @returns The option.
+ */
 function SchemeOption({ checked, onSelect, title, meta, drop, dashed }: { checked: boolean; onSelect: () => void; title: string; meta?: string; drop?: boolean; dashed?: boolean }) {
   return (
     <button
@@ -181,12 +195,26 @@ function SchemeOption({ checked, onSelect, title, meta, drop, dashed }: { checke
   );
 }
 
+/**
+ * Whether a variant has the scheme of a request, whatever their targets.
+ *
+ * @param v - The variant.
+ * @param s - The scheme asked for.
+ * @returns True when style, sets and counts are the same.
+ */
 function sameScheme(v: Variant, s: VariantScheme): boolean {
   if (v.style !== s.style || v.sets !== s.sets) return false;
   if (s.style === "drop") return v.steps.map((x) => x.reps ?? "F").join(">") === (s.steps ?? []).map((x) => x.reps ?? "F").join(">");
   return v.to_failure === !!s.to_failure && (v.reps ?? null) === (s.reps ?? null);
 }
 
+/**
+ * A scheme and its target in words, before it is a saved variant.
+ *
+ * @param s - The scheme.
+ * @param f - Its variation's tracking and load.
+ * @returns The label, e.g. "3 × 10 @ 135".
+ */
 function variantLabelOf(s: VariantScheme, f: Pick<Variation, "tracking" | "load">): string {
   return variantLabel({
     style: s.style,

@@ -13,8 +13,11 @@ type LoadingSectionProps = {
 };
 
 /**
- * A loading placeholder (#170): the section is `aria-busy` and says what is
- * loading in text, while the skeleton shapes stay hidden from assistive tech.
+ * A loading placeholder (#170): the section is `aria-busy` and says what is loading in text, while
+ * the skeleton shapes stay hidden from assistive tech.
+ *
+ * @param props - See `LoadingSectionProps`.
+ * @returns The placeholder.
  */
 export function LoadingSection({ label, rows = 3, children, className }: LoadingSectionProps) {
   return (

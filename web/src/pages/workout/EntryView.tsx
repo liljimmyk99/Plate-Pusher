@@ -7,7 +7,12 @@ import { variantLabel } from "@/lib/scheme";
 import { SetRows } from "./SetRows";
 import type { Drafts } from "./useDrafts";
 
-/** The variation's how-to notes under its name, as a collapsible line (use case 2). */
+/**
+ * The variation's how-to notes under its name, as a collapsible line (use case 2).
+ *
+ * @param props - The exercise's and the variation's ids.
+ * @returns The notes, or nothing without any.
+ */
 export function HowTo({ exerciseId, variationId }: { exerciseId: string; variationId?: string }) {
   const exercise = useExercise(exerciseId).data;
   const notes = exercise?.variations.find((x) => x.id === variationId)?.notes ?? "";
@@ -26,10 +31,13 @@ export function HowTo({ exerciseId, variationId }: { exerciseId: string; variati
 }
 
 /**
- * One isolated entry on the workout screen: the exercise as the title with the
- * variation on its own line (so a long name never wraps the header), the target
- * (`3 × 10 @ 135`), last time's numbers and the how-to notes, then the set rows,
- * Add set / Add drop, and the shorthand field.
+ * One isolated entry on the workout screen: the exercise as the title with the variation on its own
+ * line (so a long name never wraps the header), the target (`3 × 10 @ 135`), last time's numbers
+ * and the how-to notes, then the set rows, Add set / Add drop, and the shorthand field.
+ *
+ * @param props - The entry and its workout, its draft rows, the weight step, and the entry's
+ *   menu.
+ * @returns The entry.
  */
 export function EntryView({
   workoutId,
@@ -51,6 +59,7 @@ export function EntryView({
   const last = lastTimeLabel(entry.last_sets, v.load);
   const skipped = entry.status === "skipped";
 
+  /** Logs the sets the shorthand says, or shows what is wrong with it. */
   const addShorthand = () => {
     if (!shorthand.trim()) return;
     setShortError(null);

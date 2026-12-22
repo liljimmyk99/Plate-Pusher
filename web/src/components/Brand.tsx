@@ -7,8 +7,11 @@ const sizes = {
 } as const;
 
 /**
- * The Plate Pusher mark: an orange plate ring with a blue centre, from the
- * design canvas. The colours are the fixed brand tokens, never the accent.
+ * The Plate Pusher mark: an orange plate ring with a blue centre, from the design canvas. The
+ * colours are the fixed brand tokens, never the accent.
+ *
+ * @param props - Classes for the mark's size.
+ * @returns The mark, hidden from assistive tech.
  */
 export function BrandMark({ className }: { className?: string }) {
   return (
@@ -21,6 +24,9 @@ export function BrandMark({ className }: { className?: string }) {
 
 /**
  * The mark plus the wordmark in Space Grotesk.
+ *
+ * @param props - How big to draw it.
+ * @returns The logo.
  */
 export function Brand({ size = "md" }: { size?: keyof typeof sizes }) {
   const s = sizes[size];

@@ -5,6 +5,14 @@ import { renderApp } from "../../test/renderApp";
 import { isoEntry, loggedSet, workout } from "../../test/workoutFixtures";
 
 const monday = weekStartOf(localToday());
+
+/**
+ * Builds a finished workout of this week for the list.
+ * @param id - The workout's id.
+ * @param date - Its date, YYYY-MM-DD.
+ * @param name - Its routine's name, or null for an empty workout.
+ * @returns The list item.
+ */
 const listItem = (id: string, date: string, name: string | null) => ({
   id,
   routine_id: name ? "r" : null,
@@ -19,6 +27,12 @@ const listItem = (id: string, date: string, name: string | null) => ({
 
 const v = variant(exercise({ name: "Squat" }), { id: "v1", sets: 2 });
 
+/**
+ * Renders Today over a fake API that can start a workout.
+ * @param routines - The user's routines.
+ * @param opts - `current`, the workout in progress, and `week`, this week's workouts, newest first.
+ * @returns What `renderApp` returns.
+ */
 function render(routines: ReturnType<typeof routine>[], opts: { current?: ReturnType<typeof workout> | null; week?: ReturnType<typeof listItem>[] } = {}) {
   const week = opts.week ?? [];
   const state = { current: opts.current ?? null };
@@ -112,6 +126,11 @@ describe("Today", () => {
 });
 
 describe("Today · week squares", () => {
+  /**
+   * Reads the state of a square in the week strip.
+   * @param i - The day, 0 for Monday.
+   * @returns The square's `data-state`.
+   */
   const state = (i: number) => screen.getByTitle(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]).dataset.state;
   const todayIndex = (new Date().getDay() + 6) % 7;
 

@@ -10,15 +10,31 @@ import { lastDoneLabel, localToday } from "@/lib/dates";
 import { toast } from "@/lib/toast";
 import { RoutineGroupList } from "../pages/today/RoutineGroupList";
 
+/**
+ * When a routine was last done, for its row.
+ *
+ * @param r - The routine.
+ * @returns "last done 3 days ago", or "never done".
+ */
 const lastDone = (r: Routine) => (r.last_done ? `last ${lastDoneLabel(r.last_done)}` : "never done");
 
-/** The sheet's body; Radix mounts it only while open, so the lists load on demand. */
+/**
+ * The sheet's body; Radix mounts it only while open, so the lists load on demand.
+ *
+ * @param props - `close`, which closes the sheet.
+ * @returns The routine list and the Start Empty Workout button.
+ */
 function StartList({ close }: { close: () => void }) {
   const navigate = useNavigate();
   const routines = useRoutines();
   const groups = useRoutineGroups();
   const start = useStartWorkout();
   const list = routines.data ?? [];
+  /**
+   * Starts a workout, then closes the sheet and opens the workout; a failure shows as a toast.
+   *
+   * @param routineId - The routine to start, or undefined for an empty workout.
+   */
   const begin = (routineId?: string) =>
     start.mutate(
       { routine_id: routineId, date: localToday() },
@@ -71,8 +87,11 @@ function StartList({ close }: { close: () => void }) {
 }
 
 /**
- * The phone "Start a workout" sheet (use case 22), opened by `children` (the
- * tab bar's Start button): Today's grouped routine list and Start Empty Workout.
+ * The phone "Start a workout" sheet (use case 22), opened by `children` (the tab bar's Start
+ * button): Today's grouped routine list and Start Empty Workout.
+ *
+ * @param props - The button that opens the sheet, as `children`.
+ * @returns The button and its sheet.
  */
 export function StartSheet({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);

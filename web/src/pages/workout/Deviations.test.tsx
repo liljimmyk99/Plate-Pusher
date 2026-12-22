@@ -11,6 +11,11 @@ const vBench = variant(bench, { id: "vb", sets: 3, reps: 10, target_weight: 1350
 const vDip = variant(dip, { id: "vd", sets: 3, reps: 8, target_weight: 0 });
 const vRow = variant(row, { id: "vr", sets: 3, reps: 12, target_weight: 6000 });
 
+/**
+ * Renders the workout screen over the in-memory workout server, with exercises to swap in.
+ * @param entries - The workout's entries.
+ * @returns What `renderApp` returns, plus `server`.
+ */
 function setup(entries = [isoEntry("e1", vBench), isoEntry("e2", vRow)]) {
   const server = workoutServer(workout({ entries }), [vBench, vDip, vRow]);
   const r = renderApp({

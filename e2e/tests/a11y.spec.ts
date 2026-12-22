@@ -24,12 +24,21 @@ const SCREENS: { path: string; title: string }[] = [
   { path: "/admin", title: "Admin" },
 ];
 
-/** axe's WCAG 2.0–2.2 A and AA rules. */
+/**
+ * Runs axe's WCAG 2.0–2.2 A and AA rules.
+ * @param page - The page to check.
+ * @returns The violations: each rule's id, impact and first three elements.
+ */
 async function axe(page: Page) {
   const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return res.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) }));
 }
 
+/**
+ * Saves an accent colour in the page's preferences. It shows after a reload.
+ * @param page - A page already on the app.
+ * @param accent - The accent's name or hex.
+ */
 async function setAccent(page: Page, accent: string) {
   await page.evaluate((a) => {
     const prefs = JSON.parse(localStorage.getItem("prefs") ?? "{}");

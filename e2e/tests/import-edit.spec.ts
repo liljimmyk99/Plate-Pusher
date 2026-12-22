@@ -18,10 +18,43 @@ const FILE = [
   "",
 ].join("\n");
 
+/**
+ * Finds the review's table of rows.
+ * @param page - The page showing the review.
+ * @returns A locator for the table.
+ */
 const rows = (page: Page) => page.getByRole("table", { name: "Rows" });
+
+/**
+ * Finds one row of the review.
+ * @param page - The page showing the review.
+ * @param name - Text in the row, as a regular expression.
+ * @returns A locator for the row.
+ */
 const row = (page: Page, name: string) => rows(page).getByRole("row", { name: new RegExp(name) });
+
+/**
+ * Finds a status filter above the rows.
+ * @param page - The page showing the review.
+ * @param name - The filter's name.
+ * @returns A locator for the filter.
+ */
 const filter = (page: Page, name: string) => page.getByRole("radiogroup", { name: "Show rows" }).getByRole("radio", { name });
+
+/**
+ * Finds a button by its exact name.
+ * @param page - The page to look in.
+ * @param name - The button's name.
+ * @returns A locator for the button.
+ */
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/**
+ * Checks that a status message shows.
+ * @param page - The page to look in.
+ * @param text - Text in the message.
+ * @returns A promise that resolves when it is visible.
+ */
 const said = (page: Page, text: string) => expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
 
 test("bulk-fixes a file, skips a row, undoes, imports and shows it in history", async ({ signedIn: page, account }) => {

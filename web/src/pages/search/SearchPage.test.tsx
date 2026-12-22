@@ -18,8 +18,19 @@ const results = {
 };
 const empty = { exercises: [], routines: [], workouts: [], workout_total: 0 };
 
+/**
+ * Renders the Search page over a fake API.
+ * @param path - The path to open, with any query.
+ * @param handler - The search results, or a function that makes them.
+ * @returns What `renderApp` returns.
+ */
 const render = (path: string, handler: unknown = results) =>
   renderApp({ path, routes: { "GET /v1/search": handler } });
+
+/**
+ * Finds the search box.
+ * @returns The box.
+ */
 const box = () => screen.getByRole("searchbox");
 
 describe("Search page", () => {
@@ -89,6 +100,11 @@ describe("Search page", () => {
   });
 
   it("loads more workouts from the offset", async () => {
+    /**
+     * Builds a workout result.
+     * @param n - A number for its id and routine name.
+     * @returns The result.
+     */
     const workout = (n: number) => ({ id: `w${n}`, routine_name: `Day ${n}`, date: "2026-11-25", matched_in: null });
     const { user, api } = render("/search?q=day", (req: FakeRequest) => {
       const offset = Number(req.query.get("workouts_offset"));

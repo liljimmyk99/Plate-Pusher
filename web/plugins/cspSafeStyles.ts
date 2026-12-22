@@ -25,6 +25,12 @@ const rewrites: Rewrite[] = [
   {
     // Sonner adds its stylesheet with `__insertCSS(...)` as soon as it is imported.
     file: /[\\/]node_modules[\\/]sonner[\\/]dist[\\/]index\.mjs$/,
+    /**
+     * Makes Sonner hand its stylesheet to `insertCss` instead of adding a <style> element.
+     *
+     * @param code - The module's source.
+     * @returns The rewritten source, or null when the expected function isn't in it.
+     */
     apply(code) {
       const head = "function __insertCSS(code) {";
       if (!code.includes(head)) return null;
@@ -37,6 +43,12 @@ const rewrites: Rewrite[] = [
   {
     // Radix Select and ScrollArea render a <style> element that hides the viewport's scrollbar.
     file: /[\\/]node_modules[\\/]@radix-ui[\\/]react-(select|scroll-area)[\\/]dist[\\/]index\.mjs$/,
+    /**
+     * Swaps each `<style>` Radix renders for `CspStyle`.
+     *
+     * @param code - The module's source.
+     * @returns The rewritten source, or null when it renders no `<style>`.
+     */
     apply(code) {
       const style = /\bjsx\(\s*"style",/g;
       if (!style.test(code)) return null;
@@ -45,10 +57,23 @@ const rewrites: Rewrite[] = [
   },
 ];
 
+/**
+ * The Vite plugin that applies the rewrites above.
+ *
+ * @returns The plugin, run before Vite's own transforms.
+ */
 export function cspSafeStyles(): Plugin {
   return {
     name: "penny-pincher:csp-safe-styles",
     enforce: "pre",
+    /**
+     * Rewrites a module when it is one of the dependencies listed above, and fails the build when
+     * that module no longer has the code its rewrite expects.
+     *
+     * @param code - The module's source.
+     * @param id - The module's id: its file path, maybe with a query string.
+     * @returns The rewritten module, or null to leave it unchanged.
+     */
     transform(code, id) {
       const file = id.split("?")[0];
       const rewrite = rewrites.find((r) => r.file.test(file));

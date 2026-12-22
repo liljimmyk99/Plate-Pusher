@@ -110,6 +110,10 @@ describe("Checkbox", () => {
 });
 
 describe("Select", () => {
+  /**
+   * Shows a controlled select in a labelled field.
+   * @returns The field.
+   */
   function Category() {
     const [value, setValue] = useState("food");
     return (

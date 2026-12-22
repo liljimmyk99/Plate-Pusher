@@ -10,21 +10,31 @@ import { cn } from "@/lib/utils";
 import { StackedLabel } from "@/components/FormField";
 import { SectionLabel } from "@/components/SectionLabel";
 
-/** The tag on cards saved in this browser rather than on the account. */
+/**
+ * The tag on cards saved in this browser rather than on the account.
+ *
+ * @returns The tag.
+ */
 export const ThisDevice = () => <Badge variant="info">This device</Badge>;
 
 const NAMES: Record<AccentName, string> = { orange: "Orange", blue: "Blue", green: "Green", red: "Red" };
 const SWATCH: Record<AccentName, string> = { orange: "bg-swatch-orange", blue: "bg-swatch-blue", green: "bg-swatch-green", red: "bg-swatch-red" };
 
 /**
- * Accent colour (root §10): a preset or a custom hex, saved on this device
- * and applied at once. A custom colour too dark for the background is
- * lightened for text and charts (the note says so).
+ * Accent colour (root §10): a preset or a custom hex, saved on this device and applied at once. A
+ * custom colour too dark for the background is lightened for text and charts (the note says so).
+ *
+ * @returns The section.
  */
 export function AccentSection() {
   const [accent, setAccent] = useState<Accent>(() => savedAccent());
   const custom = !(accent in ACCENTS);
   const [hex, setHex] = useState(custom ? accent : "");
+  /**
+   * Applies a colour at once and saves it on this device.
+   *
+   * @param a - The colour.
+   */
   const choose = (a: Accent) => {
     setAccent(a);
     saveAccent(a);

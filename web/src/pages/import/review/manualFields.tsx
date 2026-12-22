@@ -8,6 +8,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LOAD_LABELS, type LoadType } from "@/lib/weight";
 import type { AmountDraft, WeightDraft } from "../rowText";
 
+/**
+ * Picks an exercise from the library; a name that isn't in it shows as the placeholder.
+ *
+ * @param props - Which row it is for, the Name cell's text and `onChange`.
+ * @returns The select.
+ */
 export function ExerciseSelect({ line, value, onChange }: { line: string; value: string; onChange: (name: string) => void }) {
   const exercises = useExercises();
   const list = exercises.data ?? [];
@@ -34,6 +40,12 @@ const AMOUNT_KINDS = [
   { value: "timed", label: "Timed" },
 ] as const satisfies readonly { value: AmountDraft["kind"]; label: string }[];
 
+/**
+ * A small box that takes digits only.
+ *
+ * @param props - Its label, text and `onChange`.
+ * @returns The box.
+ */
 function NumberBox({ label, value, onChange, className }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
   return (
     <Input
@@ -46,7 +58,18 @@ function NumberBox({ label, value, onChange, className }: { label: string; value
   );
 }
 
+/**
+ * Manual entry for the Amount cell: sets × reps, drop steps or timed sets.
+ *
+ * @param props - Which row it is for, the entry and `onChange`.
+ * @returns The controls.
+ */
 export function AmountManual({ line, draft, onChange }: { line: string; draft: AmountDraft; onChange: (d: AmountDraft) => void }) {
+  /**
+   * Switches the kind of amount, starting it with common numbers.
+   *
+   * @param k - The kind.
+   */
   function kind(k: AmountDraft["kind"]) {
     if (k === draft.kind) return;
     if (k === "reps") onChange({ kind: "reps", sets: "3", reps: "10" });
@@ -118,6 +141,12 @@ export function AmountManual({ line, draft, onChange }: { line: string; draft: A
 
 const LOADS = (["weighted", "bodyweight", "assisted"] as const).map((value) => ({ value, label: LOAD_LABELS[value] }));
 
+/**
+ * Manual entry for the Weight cell: a load type, and one weight or one per drop step.
+ *
+ * @param props - Which row it is for, the entry and `onChange`.
+ * @returns The controls.
+ */
 export function WeightManual({ line, draft, onChange }: { line: string; draft: WeightDraft; onChange: (d: WeightDraft) => void }) {
   const unit = draft.load === "bodyweight" ? "lb added" : draft.load === "assisted" ? "lb assistance" : "lb";
   return (

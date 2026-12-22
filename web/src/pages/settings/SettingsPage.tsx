@@ -24,10 +24,15 @@ import { BackupHealthBadge, BackupHealthValue, BackupsSection } from "./backups/
 type SectionId = "account" | "preferences" | "muscle-groups" | "data" | "backups";
 
 const SECTIONS: Record<SectionId, { label: string; Icon: LucideIcon; render: () => ReactNode }> = {
-  account: { label: "Account", Icon: User, render: () => <AccountSection /> },
+  account: { label: "Account", Icon: User, /** Renders the Account section. @returns The section. */ render: () => <AccountSection /> },
   preferences: {
     label: "Preferences",
     Icon: SlidersHorizontal,
+    /**
+     * Renders the Preferences section.
+     *
+     * @returns Its cards.
+     */
     render: () => (
       <>
         <GoalSection />
@@ -37,10 +42,15 @@ const SECTIONS: Record<SectionId, { label: string; Icon: LucideIcon; render: () 
       </>
     ),
   },
-  "muscle-groups": { label: "Muscle groups", Icon: List, render: () => <MuscleGroupsSection /> },
+  "muscle-groups": { label: "Muscle groups", Icon: List, /** Renders the Muscle groups section. @returns The section. */ render: () => <MuscleGroupsSection /> },
   data: {
     label: "Data",
     Icon: Database,
+    /**
+     * Renders the Data section.
+     *
+     * @returns Its cards.
+     */
     render: () => (
       <>
         <ExportSection />
@@ -51,25 +61,41 @@ const SECTIONS: Record<SectionId, { label: string; Icon: LucideIcon; render: () 
   backups: {
     label: "Backups",
     Icon: History,
+    /**
+     * Renders the Backups section.
+     *
+     * @returns The section.
+     */
     render: () => <BackupsSection />,
   },
 };
 
 const USER_SECTIONS: SectionId[] = ["account", "preferences", "muscle-groups", "data"];
+/**
+ * A section's address.
+ *
+ * @param id - The section.
+ * @returns The path.
+ */
 const sectionPath = (id: SectionId) => `${SETTINGS_PATH}/${id}`;
 
-/** Active muscle groups, for the menu's count (shares the Muscle groups section's query). */
+/**
+ * Active muscle groups, for the menu's count (shares the Muscle groups section's query).
+ *
+ * @returns The count, or undefined until it has loaded.
+ */
 function useActiveGroupCount() {
   const groups = useMuscleGroups(true).data;
   return groups?.filter((g) => !g.deprecated).length;
 }
 
 /**
- * Settings (root §6, use case 15; web/AGENTS.md "Settings"): one route per
- * section, `/settings/<section>`. On desktop a section menu sits beside the
- * section and `/settings` opens Account; on a phone `/settings` is a grouped
- * list and each section opens on its own screen with a back button. Backups
- * is for admins; anyone else sent there lands on Account.
+ * Settings (root §6, use case 15; web/AGENTS.md "Settings"): one route per section,
+ * `/settings/<section>`. On desktop a section menu sits beside the section and `/settings` opens
+ * Account; on a phone `/settings` is a grouped list and each section opens on its own screen with a
+ * back button. Backups is for admins; anyone else sent there lands on Account.
+ *
+ * @returns The page, or a redirect to Account for an unknown section.
  */
 export function SettingsPage() {
   const { section } = useParams();
@@ -108,9 +134,21 @@ export function SettingsPage() {
 const menuLink =
   "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground [&>svg]:size-4";
 
-/** The desktop section menu. Links keep focus on themselves (the page heading doesn't take it). */
+/**
+ * The desktop section menu. Links keep focus on themselves (the page heading doesn't take it).
+ *
+ * @param props - Whether to show the admins' group.
+ * @returns The menu.
+ */
 function SectionMenu({ admin }: { admin: boolean }) {
   const groupCount = useActiveGroupCount();
+  /**
+   * One link of the menu.
+   *
+   * @param id - The section.
+   * @param extra - What to show after its name.
+   * @returns The link.
+   */
   const item = (id: SectionId, extra?: ReactNode) => {
     const { label, Icon } = SECTIONS[id];
     return (
@@ -145,7 +183,12 @@ const rowLink =
   "flex min-h-14 items-center gap-3 px-4 font-medium text-foreground no-underline hover:bg-accent [&+&]:border-t [&+&]:border-border";
 const groupBox = "flex flex-col overflow-hidden rounded-xl border border-border bg-card";
 
-/** A phone row: the section's name, a short summary and a chevron. */
+/**
+ * A phone row: the section's name, a short summary and a chevron.
+ *
+ * @param props - The section, and its summary.
+ * @returns The row.
+ */
 function Row({ id, value }: { id: SectionId; value?: ReactNode }) {
   return (
     <Link to={sectionPath(id)} className={rowLink}>
@@ -156,12 +199,22 @@ function Row({ id, value }: { id: SectionId; value?: ReactNode }) {
   );
 }
 
+/**
+ * The saved accent colour's name.
+ *
+ * @returns The name, "Custom" for a hex.
+ */
 const accentLabel = () => {
   const a = savedAccent();
   return a in ACCENTS ? a[0].toUpperCase() + a.slice(1) : "Custom";
 };
 
-/** `/settings` on a phone: profile card, sections, the admin group and Sign out. */
+/**
+ * `/settings` on a phone: profile card, sections, the admin group and Sign out.
+ *
+ * @param props - Whether to show the admins' group.
+ * @returns The page.
+ */
 function PhoneList({ admin }: { admin: boolean }) {
   const me = useMe().data;
   const session = useSession();

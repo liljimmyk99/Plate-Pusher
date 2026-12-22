@@ -25,10 +25,26 @@ export type EntrySwap = Schemas["EntrySwap"];
 
 export const workoutsKey = ["workouts"] as const;
 export const currentWorkoutKey = [...workoutsKey, "current"] as const;
+/**
+ * The query key of one workout.
+ *
+ * @param id - The workout's id.
+ * @returns The key.
+ */
 export const workoutKey = (id: string) => [...workoutsKey, "one", id] as const;
+/**
+ * The query key of a workout's finish summary.
+ *
+ * @param id - The workout's id.
+ * @returns The key.
+ */
 export const summaryKey = (id: string) => [...workoutsKey, "summary", id] as const;
 
-/** The workout in progress, or null. Any device resumes it from here. */
+/**
+ * The workout in progress, or null. Any device resumes it from here.
+ *
+ * @returns The query; its data is the workout or null.
+ */
 export function useCurrentWorkout() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -42,6 +58,12 @@ export function useCurrentWorkout() {
   });
 }
 
+/**
+ * One workout with its entries and sets.
+ *
+ * @param id - The workout's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useWorkout(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -51,26 +73,53 @@ export function useWorkout(id: string | undefined) {
   });
 }
 
-/** Stores a fresh copy of a workout everywhere it is cached. */
+/**
+ * Stores a fresh copy of a workout everywhere it is cached. A finished one stops being the workout
+ * in progress.
+ *
+ * @param queryClient - The query cache.
+ * @param w - The workout.
+ */
 export function putWorkout(queryClient: QueryClient, w: Workout) {
   queryClient.setQueryData(workoutKey(w.id), w);
   queryClient.setQueryData<Workout | null>(currentWorkoutKey, (cur) => (w.finished_at ? (cur?.id === w.id ? null : cur) : w));
 }
 
-/** Replaces one entry inside the cached workout. */
+/**
+ * Replaces one entry inside the cached workout.
+ *
+ * @param queryClient - The query cache.
+ * @param workoutId - The workout the entry belongs to.
+ * @param entry - The entry as it is now.
+ */
 export function putEntry(queryClient: QueryClient, workoutId: string, entry: WorkoutEntry) {
+  /**
+   * Swaps the entry into a cached workout.
+   *
+   * @param w - The cached workout, if any.
+   * @returns A copy with the new entry, or `w` itself when it is another workout or none.
+   */
   const update = (w: Workout | null | undefined) =>
     w && w.id === workoutId ? { ...w, entries: w.entries.map((e) => (e.id === entry.id ? entry : e)) } : w;
   queryClient.setQueryData<Workout>(workoutKey(workoutId), (w) => update(w) ?? undefined);
   queryClient.setQueryData<Workout | null>(currentWorkoutKey, (w) => update(w) ?? null);
 }
 
-/** Refreshes everything derived from workouts: history, last done, Suggested. */
+/**
+ * Refreshes everything derived from workouts: history, last done, Suggested.
+ *
+ * @param queryClient - The query cache.
+ */
 function refreshDerived(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: [...workoutsKey, "list"] });
   void queryClient.invalidateQueries({ queryKey: libKey });
 }
 
+/**
+ * Starts a workout, from a routine or empty, and caches it as the one in progress.
+ *
+ * @returns The mutation; it takes the date and an optional routine id.
+ */
 export function useStartWorkout() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -80,6 +129,11 @@ export function useStartWorkout() {
   });
 }
 
+/**
+ * Finishes a workout, caches its summary and refreshes everything derived from it.
+ *
+ * @returns The mutation; it takes the workout's id.
+ */
 export function useFinishWorkout() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -95,8 +149,11 @@ export function useFinishWorkout() {
 }
 
 /**
- * A finished workout's summary: totals, unanswered prompts and new PRs.
- * Finishing fills it in; after a reload it is fetched again.
+ * A finished workout's summary: totals, unanswered prompts and new PRs. Finishing fills it in;
+ * after a reload it is fetched again.
+ *
+ * @param id - The workout's id; nothing is fetched while it is undefined.
+ * @returns The query.
  */
 export function useWorkoutSummary(id: string | undefined) {
   const api = useApi();
@@ -107,7 +164,11 @@ export function useWorkoutSummary(id: string | undefined) {
   });
 }
 
-/** Discards the workout in progress or deletes a past one. */
+/**
+ * Discards the workout in progress or deletes a past one.
+ *
+ * @returns The mutation; it takes the workout's id.
+ */
 export function useDeleteWorkout() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -122,9 +183,19 @@ export function useDeleteWorkout() {
 }
 
 type EntryRef = { workoutId: string; entryId: string };
+/**
+ * The path parameters of an entry's routes.
+ *
+ * @param r - The workout's and the entry's ids.
+ * @returns The parameters, for openapi-fetch.
+ */
 const entryPath = (r: EntryRef) => ({ path: { id: r.workoutId, entry_id: r.entryId } });
 
-/** Logs one set. The client id makes a retry safe: the server never logs it twice. */
+/**
+ * Logs one set. The client id makes a retry safe: the server never logs it twice.
+ *
+ * @returns The mutation; it takes the entry and the set.
+ */
 export function useLogSet() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -138,6 +209,11 @@ export function useLogSet() {
   });
 }
 
+/**
+ * Replaces a logged set's segments (its weights and counts).
+ *
+ * @returns The mutation; it takes the entry, the set's id and the new segments.
+ */
 export function useUpdateSet() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -153,6 +229,11 @@ export function useUpdateSet() {
   });
 }
 
+/**
+ * Deletes a logged set.
+ *
+ * @returns The mutation; it takes the entry and the set's id.
+ */
 export function useDeleteSet() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -167,7 +248,11 @@ export function useDeleteSet() {
   });
 }
 
-/** Logs sets from shorthand ("3x10 @135", "10@135 > 8@115"); parsed by the API. */
+/**
+ * Logs sets from shorthand ("3x10 @135", "10@135 > 8@115"); parsed by the API.
+ *
+ * @returns The mutation; it takes the entry, the shorthand and an idempotency key.
+ */
 export function useExpandShorthand() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -183,13 +268,22 @@ export function useExpandShorthand() {
   });
 }
 
-/** A fresh idempotency key for a set. */
+/**
+ * A fresh idempotency key for a set.
+ *
+ * @returns A random id, a UUID where the browser can make one.
+ */
 export function newClientId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID().slice(0, 36);
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Mid-workout deviations (use case 7). None of them changes the routine. */
+/**
+ * Adds an exercise or superset that isn't in the routine to the workout. Like every mid-workout
+ * deviation (use case 7), it never changes the routine.
+ *
+ * @returns The mutation; it takes the workout's id and the entry.
+ */
 export function useAddEntry() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -200,6 +294,11 @@ export function useAddEntry() {
   });
 }
 
+/**
+ * Reorders a workout's entries.
+ *
+ * @returns The mutation; it takes the workout's id and the entry ids in their new order.
+ */
 export function useReorderEntries() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -210,6 +309,11 @@ export function useReorderEntries() {
   });
 }
 
+/**
+ * Removes an entry from the workout.
+ *
+ * @returns The mutation; it takes the entry.
+ */
 export function useRemoveEntry() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -219,7 +323,11 @@ export function useRemoveEntry() {
   });
 }
 
-/** Skip, undo a skip, swap, or set a note: each answers with the entry. */
+/**
+ * Skip, undo a skip, swap, or set a note: each answers with the entry.
+ *
+ * @returns The mutation; it takes the entry, the action and what the action needs.
+ */
 export function useEntryAction() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -245,9 +353,10 @@ export function useEntryAction() {
 }
 
 /**
- * Answers an entry's target prompt. "update" changes the target load of the
- * entry's own variants, so every routine using them shows the new target;
- * logged weights never change.
+ * Answers an entry's target prompt. "update" changes the target load of the entry's own variants,
+ * so every routine using them shows the new target; logged weights never change.
+ *
+ * @returns The mutation; it takes the entry and the decision.
  */
 export function useDecideTarget() {
   const api = useApi();
@@ -262,14 +371,24 @@ export function useDecideTarget() {
   });
 }
 
-/** True when the entry has a target prompt nobody has answered yet. */
+/**
+ * True when the entry has a target prompt nobody has answered yet.
+ *
+ * @param e - The entry.
+ * @returns Whether its prompt still needs an answer.
+ */
 export const unanswered = (e: WorkoutEntry) => e.target_prompts.length > 0 && e.target_decision == null;
 
 export type WorkoutListItem = Schemas["WorkoutListItem"];
 export type WeekProgress = Schemas["WeekProgress"];
 export type HistoryFilter = { from?: string; to?: string; routineId?: string };
 
-/** Finished workouts, newest first, a page at a time ("Load older workouts"). */
+/**
+ * Finished workouts, newest first, a page at a time ("Load older workouts").
+ *
+ * @param filter - An optional date range and routine.
+ * @returns The infinite query.
+ */
 export function useHistory(filter: HistoryFilter) {
   const api = useApi();
   return useInfiniteQuery({
@@ -286,7 +405,11 @@ export function useHistory(filter: HistoryFilter) {
   });
 }
 
-/** Changes a workout's date or notes; never a target. */
+/**
+ * Changes a workout's date or notes; never a target.
+ *
+ * @returns The mutation; it takes the workout's id and the fields to change.
+ */
 export function useUpdateWorkout() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -300,7 +423,14 @@ export function useUpdateWorkout() {
   });
 }
 
-/** Finished workouts in a date range (one page): Today's week and last workout. */
+/**
+ * Finished workouts in a date range (one page): Today's week and last workout.
+ *
+ * @param from - The first day, YYYY-MM-DD, or undefined for no start.
+ * @param to - The last day, YYYY-MM-DD, or undefined for no end.
+ * @param limit - How many workouts to fetch at most.
+ * @returns The query.
+ */
 export function useWorkoutsInRange(from: string | undefined, to: string | undefined, limit = 20) {
   const api = useApi();
   return useQuery({

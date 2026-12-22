@@ -49,6 +49,12 @@ const pullPage: Page = exercisePage({
   variant_stats: [{ variant_id: "vassist", best_weight: 3500, best_seconds: null, best_e1rm: null, trend: [{ date: "2026-11-02", value: 5000 }, { date: "2026-11-16", value: 3500 }] }],
 });
 
+/**
+ * Builds one point of a progression, with every value null.
+ * @param date - The workout's date, YYYY-MM-DD.
+ * @param over - The values to set.
+ * @returns The point.
+ */
 const point = (date: string, over: Partial<VariantProgression["points"][number]>) => ({
   workout_id: `w-${date}`, date, working_weight: null, step_weights: null, seconds: null, e1rm: null,
   target_weight: null, target_steps: null, target_seconds: null, ...over,
@@ -69,6 +75,11 @@ const progressions: Record<string, VariantProgression> = {
   ] },
 };
 
+/**
+ * Renders an exercise page with trends over a fake API.
+ * @param path - The path to open.
+ * @returns What `renderApp` returns.
+ */
 function render(path: string) {
   return renderApp({
     path,

@@ -48,8 +48,10 @@ const streakSQL = `SELECT q.k AS k, COUNT(*) AS n FROM (
 	 WHERE CAST(round((julianday(q.a) - julianday(q.ws)) / 7) AS INTEGER) = q.rn - 1
 	 GROUP BY q.k`
 
-// GetFrequency returns the last n weeks (ending with today's week) and the
-// weekly-goal and muscle-group streaks.
+// GetFrequency returns the last n weeks (ending with the week of today,
+// YYYY-MM-DD) and the weekly-goal and muscle-group streaks. n is 1 to 104; 0
+// means 12. ctx cancels the work, db is the database and userID is the
+// signed-in user.
 func GetFrequency(ctx context.Context, db *sql.DB, userID int64, today string, n int) (Frequency, error) {
 	if err := validDate("today", today); err != nil {
 		return Frequency{}, err

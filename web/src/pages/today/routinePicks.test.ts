@@ -1,6 +1,11 @@
 import { routine, routineGroup } from "../../test/libraryFixtures";
 import { routineSections } from "./routinePicks";
 
+/**
+ * Reduces the sections to names, to compare them.
+ * @param s - The sections.
+ * @returns Each section's group name (null for No group), picked routine and other routines.
+ */
 const names = (s: ReturnType<typeof routineSections>) => s.map((x) => [x.group?.name ?? null, x.pick.name, x.rest.map((r) => r.name)]);
 
 describe("routineSections", () => {

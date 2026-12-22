@@ -27,9 +27,19 @@ export type ImportEditHistory = Schemas["ImportEditHistory"];
 export type ImportEditAction = Schemas["ImportEditAction"];
 
 export const importsKey = ["imports"] as const;
+/**
+ * The query key of one import's review.
+ *
+ * @param id - The import's id.
+ * @returns The key.
+ */
 export const importKey = (id: string) => [...importsKey, "one", id] as const;
 
-/** The user's imports, newest first. */
+/**
+ * The user's imports, newest first.
+ *
+ * @returns The query; its data is the list of imports.
+ */
 export function useImports() {
   const api = useApi();
   return useQuery({
@@ -38,7 +48,12 @@ export function useImports() {
   });
 }
 
-/** An import's review (while in review) or its result. */
+/**
+ * An import's review (while in review) or its result.
+ *
+ * @param id - The import's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useImportReview(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -48,7 +63,11 @@ export function useImportReview(id: string | undefined) {
   });
 }
 
-/** Uploads a file (multipart) and returns its review. */
+/**
+ * Uploads a file, or pasted text, as a multipart form and caches the review it answers with.
+ *
+ * @returns The mutation; it takes the file, or the text as `{ text }`.
+ */
 export function useUploadImport() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -68,11 +87,27 @@ export function useUploadImport() {
   });
 }
 
+/**
+ * The query key of an import's edit history.
+ *
+ * @param id - The import's id.
+ * @returns The key.
+ */
 const editsKey = (id: string) => [...importKey(id), "edits"] as const;
-/** Every change to a review's rows runs under this key, so the page can wait for it. */
+/**
+ * Every change to a review's rows runs under this key, so the page can wait for it.
+ *
+ * @param id - The import's id.
+ * @returns The mutation key.
+ */
 const rowsMutationKey = (id: string) => ["import-rows", id] as const;
 
-/** Stores the review a row change answered with, and marks the history list stale. */
+/**
+ * Stores the review a row change answered with, and marks the history list stale.
+ *
+ * @param id - The import's id.
+ * @returns A function that takes the answer and resolves once the history is refreshed.
+ */
 function useApplyRowsResult(id: string) {
   const queryClient = useQueryClient();
   return (res: ImportRowsResult) => {
@@ -81,7 +116,12 @@ function useApplyRowsResult(id: string) {
   };
 }
 
-/** Sets the given cells on rows during review; the answer carries the review, read again. */
+/**
+ * Sets the given cells on rows during review; the answer carries the review, read again.
+ *
+ * @param id - The import's id.
+ * @returns The mutation; it takes the row lines and the cells to set.
+ */
 export function useEditImportRows(id: string) {
   const api = useApi();
   const apply = useApplyRowsResult(id);
@@ -95,6 +135,12 @@ export function useEditImportRows(id: string) {
 /** Skip, restore or revert the named rows, or undo or redo the latest step. */
 export type ImportRowsAction = { action: "skip" | "restore" | "revert"; lines: number[] } | { action: "undo" | "redo" };
 
+/**
+ * Skips, restores or reverts rows, or undoes or redoes the latest step.
+ *
+ * @param id - The import's id.
+ * @returns The mutation; it takes the action, with the row lines where it needs them.
+ */
 export function useImportRowsAction(id: string) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -122,12 +168,23 @@ export function useImportRowsAction(id: string) {
   });
 }
 
-/** Whether a change to the review's rows is on its way. */
+/**
+ * Whether a change to the review's rows is on its way.
+ *
+ * @param id - The import's id.
+ * @returns True while one is running.
+ */
 export function useImportRowsBusy(id: string): boolean {
   return useIsMutating({ mutationKey: rowsMutationKey(id) }) > 0;
 }
 
-/** The review's steps, newest first; fetched only while the history is open. */
+/**
+ * The review's steps, newest first; fetched only while the history is open.
+ *
+ * @param id - The import's id.
+ * @param enabled - Whether the history is open.
+ * @returns The query.
+ */
 export function useImportEdits(id: string, enabled: boolean) {
   const api = useApi();
   return useQuery({
@@ -137,6 +194,11 @@ export function useImportEdits(id: string, enabled: boolean) {
   });
 }
 
+/**
+ * Refreshes everything an import can change: imports, workouts, the library and analytics.
+ *
+ * @returns A function that resolves once all of it is refreshed.
+ */
 function useRefreshAfterChange() {
   const queryClient = useQueryClient();
   return () =>
@@ -145,6 +207,12 @@ function useRefreshAfterChange() {
     );
 }
 
+/**
+ * Imports a reviewed file, then refreshes everything it can change.
+ *
+ * @param id - The import's id.
+ * @returns The mutation; it takes the answers given in review.
+ */
 export function useCommitImport(id: string) {
   const api = useApi();
   const refresh = useRefreshAfterChange();
@@ -154,7 +222,11 @@ export function useCommitImport(id: string) {
   });
 }
 
-/** Undoes an import; `keepExercises` deletes only its workouts. */
+/**
+ * Undoes an import; `keepExercises` deletes only its workouts.
+ *
+ * @returns The mutation; it takes the import's `id` and `keepExercises`.
+ */
 export function useUndoImport() {
   const api = useApi();
   const refresh = useRefreshAfterChange();
@@ -165,7 +237,12 @@ export function useUndoImport() {
   });
 }
 
-/** What an undo would delete: the counts, and the exercises and other rows the import created. */
+/**
+ * What an undo would delete: the counts, and the exercises and other rows the import created.
+ *
+ * @param id - The import's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useUndoPreview(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -176,7 +253,11 @@ export function useUndoPreview(id: string | undefined) {
   });
 }
 
-/** Cancels a review or removes an undone import. */
+/**
+ * Cancels a review or removes an undone import.
+ *
+ * @returns The mutation; it takes the import's id.
+ */
 export function useDeleteImport() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -186,7 +267,12 @@ export function useDeleteImport() {
   });
 }
 
-/** Fetches a binary download (the template, the exports) and saves it under `fileName`. */
+/**
+ * Saves data that has already been fetched (the template, the exports) as a download.
+ *
+ * @param blob - The file's contents.
+ * @param fileName - The name to save it under.
+ */
 export function saveBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -198,6 +284,11 @@ export function saveBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Downloads the import template spreadsheet.
+ *
+ * @returns The mutation; it takes nothing.
+ */
 export function useDownloadTemplate() {
   const api = useApi();
   return useMutation({

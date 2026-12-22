@@ -19,8 +19,11 @@ type MoveInput struct {
 
 // MoveVariation moves a variation to another exercise, or merges it into
 // another variation (root AGENTS.md §6, use case 19). It returns the exercise
-// the variation is now on. An exercise left without variations is deleted.
-// It can't be undone.
+// the variation is now on. An exercise left without variations is deleted. It
+// can't be undone. ctx cancels the work, db is the database, userID is the
+// signed-in user and id is the variation; in names the destination. It returns
+// ErrNotFound when either isn't the user's, and 409 variation_merge_mismatch
+// or variation_merge_superset when a merge isn't possible.
 func MoveVariation(ctx context.Context, db *sql.DB, userID, id int64, in MoveInput) (Exercise, error) {
 	if (in.IntoID == nil) == (in.ExerciseID == nil) {
 		return Exercise{}, invalid("into_id", "send exactly one of into_id and exercise_id")
@@ -126,14 +129,20 @@ func MoveVariation(ctx context.Context, db *sql.DB, userID, id int64, in MoveInp
 }
 
 // forgetCreated detaches a row from the import that created it. Deleted rows
-// need it too: SQLite can give their id to a new row.
+// need it too: SQLite can give their id to a new row. ctx cancels the work, tx
+// is the caller's transaction and userID is the owner. kind and ref name the
+// row ("variation", 12). It returns the write's error.
 func forgetCreated(ctx context.Context, tx *sql.Tx, userID int64, kind string, ref int64) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM import_created WHERE user_id = ? AND kind = ? AND ref_id = ?`, userID, kind, ref)
 	return err
 }
 
 // reparentVariationTx puts v last on another exercise. Only exercise ids
-// change: its variants and logged sets keep their rows.
+// change: its variants and logged sets keep their rows. ctx cancels the work,
+// tx is the caller's transaction and userID is the owner. exerciseID is the
+// destination, and in holds the name v takes there and one for that exercise's
+// unnamed variation. It returns a validation error when it is the same
+// exercise, ErrNotFound, or 409 variation_exists.
 func reparentVariationTx(ctx context.Context, tx *sql.Tx, userID int64, v Variation, exerciseID int64, in MoveInput) error {
 	if exerciseID == v.ExerciseID {
 		return invalid("exercise_id", "is the exercise it is already on")
@@ -164,10 +173,13 @@ func reparentVariationTx(ctx context.Context, tx *sql.Tx, userID int64, v Variat
 }
 
 // mergeVariationTx folds from's variants and notes into another variation; the
-// caller deletes from. This is
-// the one plan change that writes to logged_sets: where both have an isolated
-// variant with the same scheme, from's sets are pointed at into's variant.
-// Weights, counts, set numbers and timestamps are never written.
+// caller deletes from. This is the one plan change that writes to logged_sets:
+// where both have an isolated variant with the same scheme, from's sets are
+// pointed at into's variant. Weights, counts, set numbers and timestamps are
+// never written. ctx cancels the work, tx is the caller's transaction and
+// userID is the owner. It returns 409 variation_merge_mismatch when they are
+// tracked or loaded differently, or 409 variation_merge_superset when a
+// superset uses both with the same scheme.
 func mergeVariationTx(ctx context.Context, tx *sql.Tx, userID int64, from, into Variation) error {
 	if from.ID == into.ID {
 		return invalid("into_id", "is the same variation")
@@ -259,7 +271,11 @@ func mergeVariationTx(ctx context.Context, tx *sql.Tx, userID int64, from, into 
 }
 
 // nameExistingTx names an exercise's unnamed variation when a second one,
-// called name, joins it. Only an only variation can be unnamed.
+// called name, joins it. Only an only variation can be unnamed. ctx cancels
+// the work, tx is the caller's transaction and userID is the owner. ex is the
+// exercise and existingName the name to give. It returns nil when there is
+// nothing to name, or an error when existingName is missing, invalid or the
+// same as name.
 func nameExistingTx(ctx context.Context, tx *sql.Tx, userID int64, ex Exercise, name, existingName string) error {
 	for _, v := range ex.Variations {
 		if v.Name != nil {

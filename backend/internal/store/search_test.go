@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+// search returns the results of searching for q as userID in h, from the first
+// workout on. An error fails t.
 func search(t *testing.T, h *testDBHandle, userID int64, q string) SearchResults {
 	t.Helper()
 	r, err := Search(context.Background(), h.db, userID, q, 0)
@@ -16,6 +18,8 @@ func search(t *testing.T, h *testDBHandle, userID int64, q string) SearchResults
 	return r
 }
 
+// exec runs query with args on h and returns the last inserted row's id. An
+// error fails t.
 func exec(t *testing.T, h *testDBHandle, query string, args ...any) int64 {
 	t.Helper()
 	res, err := h.db.Exec(query, args...)
@@ -26,6 +30,7 @@ func exec(t *testing.T, h *testDBHandle, query string, args ...any) int64 {
 	return id
 }
 
+// matchedIn returns the text p points to, or "-" for nil.
 func matchedIn(p *string) string {
 	if p == nil {
 		return "-"
@@ -132,6 +137,9 @@ func TestSearchWorkouts(t *testing.T) {
 		variants = append(variants, mustVariant(t, f.h, f.u, straight(e.Variations[0].ID, 3, 5, 100)))
 	}
 	w := f.start(t, false, "2026-03-02")
+	// entry inserts an entry at position pos of the workout w with this variant,
+	// swappedFrom (the planned variant, or nil), status and notes ("" stores
+	// none), and returns its id.
 	entry := func(pos int, variant, swappedFrom any, status, notes string) int64 {
 		return exec(t, f.h, `INSERT INTO workout_entries (workout_id, user_id, position, variant_id, swapped_from_variant_id, status, notes)
 			VALUES (?, ?, ?, ?, ?, ?, nullif(?, ''))`, w.ID, f.u, pos, variant, swappedFrom, status, notes)

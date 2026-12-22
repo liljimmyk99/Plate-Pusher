@@ -23,13 +23,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { entryName } from "@/lib/logging";
 import { toast } from "@/lib/toast";
 
+/**
+ * Shows a failed change as a toast.
+ *
+ * @param err - What the change failed with.
+ * @returns The toast's id.
+ */
 const fail = (err: unknown) => toast.error(errorMessage(err));
 
 /**
- * The entry menu (use case 7): Skip (or undo it), Swap exercise via the
- * variation-then-scheme picker (logged against the substitute, "swapped
- * from" kept), Add note, and Remove for an entry added during the workout.
- * Nothing here changes the routine.
+ * The entry menu (use case 7): Skip (or undo it), Swap exercise via the variation-then-scheme
+ * picker (logged against the substitute, "swapped from" kept), Add note, and Remove for an entry
+ * added during the workout. Nothing here changes the routine.
+ *
+ * @param props - The workout's id, and the entry.
+ * @returns The menu and its dialogs.
  */
 export function EntryMenu({ workoutId, entry }: { workoutId: string; entry: WorkoutEntry }) {
   const act = useEntryAction();
@@ -123,9 +131,11 @@ export function EntryMenu({ workoutId, entry }: { workoutId: string; entry: Work
 export type AddMode = "exercise" | "superset" | null;
 
 /**
- * The workout menu: Add exercise, Add superset (reuse one or build one),
- * Reorder (opens All entries), and any extra items (Discard). Added entries are ad hoc: the
- * routine never changes.
+ * The workout menu: Add exercise, Add superset (reuse one or build one), Reorder (opens All
+ * entries), and any extra items (Discard). Added entries are ad hoc: the routine never changes.
+ *
+ * @param props - The workout, `onAdd` with what to add, `onReorder`, and the extra items.
+ * @returns The menu.
  */
 export function WorkoutMenu({
   workout,
@@ -157,7 +167,12 @@ export function WorkoutMenu({
   );
 }
 
-/** The Add exercise and Add superset dialogs; the new entry goes at the end. */
+/**
+ * The Add exercise and Add superset dialogs; the new entry goes at the end.
+ *
+ * @param props - The workout, which dialog is open, `onClose` and `onAdded`.
+ * @returns The dialogs.
+ */
 export function AddEntryDialogs({
   workout,
   mode,
@@ -171,7 +186,7 @@ export function AddEntryDialogs({
   onAdded: (index: number) => void;
 }) {
   const add = useAddEntry();
-  const added = { onSuccess: (w: Workout) => onAdded(w.entries.length - 1), onError: fail };
+  const added = { /** Opens the new entry, which is the last one. @param w - The workout with the entry added. */ onSuccess: (w: Workout) => onAdded(w.entries.length - 1), onError: fail };
   return (
     <>
       <AddExerciseDialog

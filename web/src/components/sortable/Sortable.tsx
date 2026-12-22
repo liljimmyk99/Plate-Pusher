@@ -20,6 +20,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 import { accepts, dataOf, InsertContext, listOf, type Insert } from "./InsertContext";
 
+/**
+ * Finds what is being dragged over: the nearest place, by its centre, among those that take it.
+ *
+ * @param args - dnd-kit's rectangles and pointer position.
+ * @returns The collisions, nearest first.
+ */
 const collision: CollisionDetection = (args) => {
   const { active, pointerCoordinates: p, droppableRects } = args;
   const outsider = listOf(active) === undefined;
@@ -34,21 +40,68 @@ const collision: CollisionDetection = (args) => {
   });
 };
 
-/** Arrow keys step only through places the dragged row can go. */
+/**
+ * Arrow keys step only through places the dragged row can go.
+ *
+ * @param event - The key press.
+ * @param args - dnd-kit's sensor arguments.
+ * @returns Where to move to, or undefined to stay.
+ */
 const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   const { active, droppableContainers: all } = args.context;
   const droppableContainers = {
+    /**
+     * Looks up any droppable, as dnd-kit's own map does.
+     *
+     * @param id - The droppable's id.
+     * @returns The droppable, if there is one.
+     */
     get: (id: string) => all.get(id),
+    /**
+     * The droppables arrow keys may step to.
+     *
+     * @returns Those that take the dragged row.
+     */
     getEnabled: () => all.getEnabled().filter((c) => active && accepts(active, c)),
   } as unknown as typeof all;
   return sortableKeyboardCoordinates(event, { ...args, context: { ...args.context, droppableContainers } });
 };
 
+/**
+ * An item's name for screen readers.
+ *
+ * @param x - The dragged item, or a place it can land.
+ * @returns Its name, or "item".
+ */
 const nameOf = (x: Parameters<typeof dataOf>[0]) => dataOf(x)?.name ?? "item";
 const announcements: Announcements = {
+  /**
+   * Says what was picked up.
+   *
+   * @param event - The dragged item.
+   * @returns The announcement.
+   */
   onDragStart: ({ active }) => `Picked up ${nameOf(active)}.`,
+  /**
+   * Says what the item is over.
+   *
+   * @param event - The dragged item, and what it is over.
+   * @returns The announcement.
+   */
   onDragOver: ({ active, over }) => (over ? `${nameOf(active)} is over ${nameOf(over)}.` : `${nameOf(active)} is not over a place it can go.`),
+  /**
+   * Says where the item landed.
+   *
+   * @param event - The dragged item, and what it was dropped on.
+   * @returns The announcement.
+   */
   onDragEnd: ({ active, over }) => (over ? `${nameOf(active)} was dropped at ${nameOf(over)}.` : `${nameOf(active)} was put back.`),
+  /**
+   * Says the item went back.
+   *
+   * @param event - The dragged item.
+   * @returns The announcement.
+   */
   onDragCancel: ({ active }) => `${nameOf(active)} was put back.`,
 };
 const screenReaderInstructions = {
@@ -57,19 +110,38 @@ const screenReaderInstructions = {
 
 export type Drop = { id: string; overId: string; after: boolean; sameList: boolean };
 
+/**
+ * Where an item from outside the list it is over would land: after a row once its middle passes the
+ * row's.
+ *
+ * @param event - The dragged item, what it is over, and how far it has moved.
+ * @returns The insertion point, or null when it is over nothing or its own list.
+ */
 function insertAt({ active, over, delta }: Pick<DragMoveEvent, "active" | "over" | "delta">): Insert {
   if (!over || (listOf(active) !== undefined && listOf(active) === listOf(over))) return null;
   const r = active.rect.current.translated;
   return { overId: String(over.id), after: !!r && r.top + r.height / 2 > over.rect.top + over.rect.height / 2, dy: delta.y };
 }
 
-/** The drag surface: sensors, announcements and the insertion point. Use `SortableList` unless a page has several lists. */
+/**
+ * The drag surface: sensors, announcements and the insertion point. Use `SortableList` unless a
+ * page has several lists.
+ *
+ * @param props - `onDrop`, the lists as `children`, and optional callbacks; `onDragCancel` runs
+ *   at the end of every drag, dropped or not.
+ * @returns The drag context.
+ */
 export function DragArea({ onDrop, children, onDragStart, onDragCancel }: { onDrop: (d: Drop) => void } & Pick<DndContextProps, "children" | "onDragStart" | "onDragCancel">) {
   const [insert, setInsert] = useState<Insert>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
+  /**
+   * Moves the insertion line as the drag moves.
+   *
+   * @param e - The drag event.
+   */
   const track = (e: Pick<DragMoveEvent, "active" | "over" | "delta">) => setInsert(insertAt(e));
   return (
     <DndContext
@@ -96,7 +168,12 @@ export function DragArea({ onDrop, children, onDragStart, onDragCancel }: { onDr
   );
 }
 
-/** The rows of one list, inside a `DragArea`. */
+/**
+ * The rows of one list, inside a `DragArea`.
+ *
+ * @param props - The row ids in order, and the rows as `children`.
+ * @returns The sortable context.
+ */
 export function SortableRows({ ids, disabled, children }: { ids: string[]; disabled?: boolean; children: ReactNode }) {
   return (
     <SortableContext items={ids} strategy={verticalListSortingStrategy} disabled={disabled}>
@@ -105,7 +182,12 @@ export function SortableRows({ ids, disabled, children }: { ids: string[]; disab
   );
 }
 
-/** One list that reorders itself. */
+/**
+ * One list that reorders itself.
+ *
+ * @param props - The row ids in order, `onMove`, and the rows as `children`.
+ * @returns The drag area and its rows.
+ */
 export function SortableList({ ids, disabled, onMove, children }: { ids: string[]; disabled?: boolean; onMove: (id: string, overId: string) => void; children: ReactNode }) {
   return (
     <DragArea onDrop={(d) => d.id !== d.overId && onMove(d.id, d.overId)}>
@@ -121,6 +203,12 @@ const line = "before:absolute before:inset-x-0 before:z-10 before:h-1 before:rou
 type HandleProps = Pick<ReturnType<typeof useSortable>, "attributes" | "listeners"> & { setRef: (el: HTMLElement | null) => void; dragging: boolean };
 const HandleContext = createContext<HandleProps | null>(null);
 
+/**
+ * The grip a row is dragged by. It works only inside a `SortableRow`, which wires it up.
+ *
+ * @param props - The row's name, for its label.
+ * @returns The button.
+ */
 function DragHandle({ name }: { name: string }) {
   const { attributes, listeners, setRef, dragging } = useContext(HandleContext)!;
   return (
@@ -140,7 +228,13 @@ function DragHandle({ name }: { name: string }) {
   );
 }
 
-/** A row that moves by its handle, which `children` places. `accepts` lists the other kinds that can land beside it. */
+/**
+ * A row that moves by its handle, which `children` places. `accepts` lists the other kinds that can
+ * land beside it.
+ *
+ * @param props - The row's id and name, and `children`, which gets the handle to place.
+ * @returns The row.
+ */
 export function SortableRow({
   id,
   name,
@@ -177,7 +271,12 @@ export function SortableRow({
   );
 }
 
-/** A place to drop when a list has no rows. */
+/**
+ * A place to drop when a list has no rows.
+ *
+ * @param props - Its id and name, the kinds it accepts, and what it holds as `children`.
+ * @returns The drop zone.
+ */
 export function DropZone({ id, name, accepts: kinds, className, children }: { id: string; name: string; accepts: string[]; className?: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id, data: { accepts: kinds, name } });
   return (
@@ -189,10 +288,24 @@ export function DropZone({ id, name, accepts: kinds, className, children }: { id
 
 type MoveProps = { ids: string[]; id: string; onMove: (id: string, overId: string) => void; disabled?: boolean };
 
-/** Move to top, up, down and to bottom, for reordering without dragging. `ids` are the rows on screen. */
+/**
+ * Move to top, up, down and to bottom, for reordering without dragging. `ids` are the rows on
+ * screen.
+ *
+ * @param props - The rows on screen, this row's id, and `onMove`.
+ * @returns The four menu items.
+ */
 export function MoveMenuItems({ ids, id, onMove, disabled }: MoveProps) {
   const i = ids.indexOf(id);
   const last = ids.length - 1;
+  /**
+   * One menu item.
+   *
+   * @param label - Its text.
+   * @param to - The index to move to.
+   * @param off - Whether the row is already there.
+   * @returns The item.
+   */
   const item = (label: string, to: number, off: boolean) => (
     <DropdownMenuItem disabled={disabled || off} onSelect={() => onMove(id, ids[to])}>
       {label}
@@ -208,7 +321,12 @@ export function MoveMenuItems({ ids, id, onMove, disabled }: MoveProps) {
   );
 }
 
-/** The ⋯ menu of a row whose only actions are moves. */
+/**
+ * The ⋯ menu of a row whose only actions are moves.
+ *
+ * @param props - The row's name, and what `MoveMenuItems` takes.
+ * @returns The menu and its button.
+ */
 export function MoveMenu({ name, ...move }: MoveProps & { name: string }) {
   return (
     <DropdownMenu>

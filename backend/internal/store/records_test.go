@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// prs renders PRs compactly: "scope kind value(prev)[@weight]".
+// prs returns ps written compactly, separated by commas: "scope kind
+// value(prev)[@weight]".
 func prs(ps []PR) string {
 	var b []string
 	for _, p := range ps {
@@ -19,6 +20,7 @@ func prs(ps []PR) string {
 	return strings.Join(b, ", ")
 }
 
+// prsOf returns the PRs of the workout w, written by prs. An error fails t.
 func (f *analyticsFixture) prsOf(t *testing.T, w Workout) string {
 	t.Helper()
 	ps, err := WorkoutPRs(f.ctx, f.h.db, f.u, w.ID)

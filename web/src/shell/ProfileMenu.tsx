@@ -16,7 +16,12 @@ import { isApplePlatform } from "./platform";
 /** Links inside the menu keep the menu's text colour, not the link colour. */
 const linkItem = "min-h-11 text-inherit no-underline";
 
-/** The initials on the accent colour. Decorative: the name is always shown or announced beside it. */
+/**
+ * The initials on the accent colour. Decorative: the name is always shown or announced beside it.
+ *
+ * @param props - The name to take the initials from, and the avatar's size.
+ * @returns The avatar.
+ */
 export function UserAvatar({ name, size = "default" }: { name: string; size?: "default" | "lg" }) {
   return (
     <Avatar size={size} aria-hidden="true" className="size-9">
@@ -32,9 +37,10 @@ export function UserAvatar({ name, size = "default" }: { name: string; size?: "d
 }
 
 /**
- * The account menu above the dock's avatar: name and @username, Settings, Admin
- * (admins only) and Sign out. Radix supplies focus, arrow keys, Esc and
- * aria-haspopup / aria-expanded on the trigger.
+ * The account menu above the dock's avatar: name and @username, Settings, Admin (admins only) and
+ * Sign out. Radix supplies focus, arrow keys, Esc and aria-haspopup / aria-expanded on the trigger.
+ *
+ * @returns The menu's content, for a `DropdownMenu`.
  */
 export function AccountMenuContent() {
   const me = useMe().data;

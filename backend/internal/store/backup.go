@@ -154,27 +154,34 @@ type jsonStream struct {
 	err error
 }
 
+// newJSONStream returns a stream that writes JSON pieces to w.
 func newJSONStream(w io.Writer) *jsonStream {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	return &jsonStream{w: w, enc: enc}
 }
 
+// raw writes s as it is, unless an earlier write failed. The error is kept in
+// j.err.
 func (j *jsonStream) raw(s string) {
 	if j.err == nil {
 		_, j.err = io.WriteString(j.w, s)
 	}
 }
 
+// value writes v as JSON, unless an earlier write failed. The error is kept in
+// j.err.
 func (j *jsonStream) value(v any) {
 	if j.err == nil {
 		j.err = j.enc.Encode(v) // appends a newline, which JSON allows between tokens
 	}
 }
 
-// WriteBackup streams the user's full backup to w. It reads from one
-// snapshot (a single read transaction), writes nothing to the database, and
-// never holds more than one workout in memory.
+// WriteBackup streams the user's full backup to w. It reads from one snapshot
+// (a single read transaction), writes nothing to the database, and never holds
+// more than one workout in memory. ctx cancels the work, db is the database
+// and userID is the signed-in user. It returns the first read or write error;
+// w then holds an incomplete file.
 func WriteBackup(ctx context.Context, db *sql.DB, userID int64, w io.Writer) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -241,6 +248,9 @@ func WriteBackup(ctx context.Context, db *sql.DB, userID int64, w io.Writer) err
 	return j.err
 }
 
+// backupMuscleGroups returns the user's muscle groups in their order,
+// deprecated ones included. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner.
 func backupMuscleGroups(ctx context.Context, q queryer, userID int64) ([]backupMuscleGroup, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, name, sort_order, deprecated FROM muscle_groups WHERE user_id = ? ORDER BY sort_order, id`, userID)
 	if err != nil {
@@ -258,6 +268,10 @@ func backupMuscleGroups(ctx context.Context, q queryer, userID int64) ([]backupM
 	return out, rows.Err()
 }
 
+// backupExercises returns the user's exercises, archived ones included, each
+// with its muscle groups, aliases, variations, and variants with their steps
+// and target history. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner.
 func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExercise, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, name, archived FROM exercises WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
@@ -411,7 +425,10 @@ func backupExercises(ctx context.Context, q queryer, userID int64) ([]backupExer
 	return out, nil
 }
 
-// each runs a query and calls fn for every row, with a scan function.
+// each runs a query and calls fn for every row, with a scan function. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// only argument of query. It returns the first error, from the query or from
+// fn, which stops the loop.
 func each(ctx context.Context, q queryer, query string, userID int64, fn func(scan func(...any) error) error) error {
 	rows, err := q.QueryContext(ctx, query, userID)
 	if err != nil {
@@ -426,6 +443,9 @@ func each(ctx context.Context, q queryer, query string, userID int64, fn func(sc
 	return rows.Err()
 }
 
+// backupSupersets returns the user's supersets, archived ones included, with
+// their members' variant ids in order. ctx cancels the query, q is the
+// database or a transaction, and userID is the owner.
 func backupSupersets(ctx context.Context, q queryer, userID int64) ([]backupSuperset, error) {
 	out := []backupSuperset{}
 	idx := map[int64]int{}
@@ -454,6 +474,9 @@ func backupSupersets(ctx context.Context, q queryer, userID int64) ([]backupSupe
 	return out, err
 }
 
+// backupRoutineGroups returns the user's routine groups in their order. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func backupRoutineGroups(ctx context.Context, q queryer, userID int64) ([]backupRoutineGroup, error) {
 	out := []backupRoutineGroup{}
 	err := each(ctx, q, `SELECT id, name, sort_order FROM routine_groups WHERE user_id = ? ORDER BY sort_order, id`, userID, func(sc func(...any) error) error {
@@ -467,6 +490,9 @@ func backupRoutineGroups(ctx context.Context, q queryer, userID int64) ([]backup
 	return out, err
 }
 
+// backupRoutines returns the user's routines with their items in order. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func backupRoutines(ctx context.Context, q queryer, userID int64) ([]backupRoutine, error) {
 	out := []backupRoutine{}
 	idx := map[int64]int{}
@@ -498,7 +524,9 @@ func backupRoutines(ctx context.Context, q queryer, userID int64) ([]backupRouti
 }
 
 // eachBackupWorkout calls fn for every workout (finished or not), oldest
-// first, with its entries and sets.
+// first, with its entries and sets. ctx cancels the query, q is the database
+// or a transaction, and userID is the owner. It returns the first error, from
+// a query or from fn, which stops the loop.
 func eachBackupWorkout(ctx context.Context, q queryer, userID int64, fn func(backupWorkout) error) error {
 	rows, err := q.QueryContext(ctx,
 		`SELECT id, routine_id, routine_name, date, started_at, finished_at, notes, import_id FROM workouts WHERE user_id = ? ORDER BY date, id`, userID)
@@ -534,6 +562,9 @@ func eachBackupWorkout(ctx context.Context, q queryer, userID int64, fn func(bac
 	return nil
 }
 
+// backupEntries returns the entries of one workout, in order, with every set
+// and segment. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner. workoutID is the workout to read.
 func backupEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]backupEntry, error) {
 	out := []backupEntry{}
 	idx := map[int64]int{}

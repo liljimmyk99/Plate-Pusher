@@ -7,7 +7,9 @@ const UnknownDevice = "Unknown device"
 
 // DeviceLabel turns a user agent into a short label for Settings → Signed-in
 // devices, such as "iPhone · Safari" or "Mac · Chrome". Only the label is
-// stored; the raw user agent is never stored or logged.
+// stored; the raw user agent is never stored or logged. userAgent is the
+// request's User-Agent header. It returns UnknownDevice when neither the
+// device nor the browser is recognised.
 func DeviceLabel(userAgent string) string {
 	ua := strings.ToLower(userAgent)
 	if ua == "" {

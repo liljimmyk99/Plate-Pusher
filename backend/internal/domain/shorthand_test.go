@@ -7,7 +7,9 @@ import (
 	"testing"
 )
 
-// render writes an expansion as "10@13500 > 8@11500 | ..." for comparison.
+// render writes the expansion e as "10@13500 > 8@11500 | ..." for comparison:
+// sets are split by " | ", segments by " > ", timed segments read "60s@0", and "
+// BW" is added when e is bodyweight. It returns that text.
 func render(e Expanded) string {
 	var sets []string
 	for _, s := range e.Sets {

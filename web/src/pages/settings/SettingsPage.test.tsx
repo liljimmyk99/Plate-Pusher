@@ -19,6 +19,13 @@ const imports = [
   { ...importSummary, id: "i2", file_name: "notes-export.md", format: "markdown", status: "undone", created_at: "2026-11-30T10:00:00.000Z", workouts: 0 },
 ];
 
+/**
+ * Renders Settings over a fake API.
+ * @param path - The path to open.
+ * @param routes - Extra or replacement routes.
+ * @param me - The signed-in user; left out for the default member.
+ * @returns What `renderApp` returns.
+ */
 function render(path = "/settings", routes: Record<string, unknown> = {}, me?: Schemas["Me"]) {
   return renderApp({
     path,
@@ -40,6 +47,10 @@ function render(path = "/settings", routes: Record<string, unknown> = {}, me?: S
   });
 }
 
+/**
+ * Reads the preferences saved in this browser.
+ * @returns The preferences, or an empty object when none are saved.
+ */
 const prefs = () => JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
 
 describe("Settings", () => {

@@ -8,6 +8,11 @@ import { expect, heading, signIn, test } from "../support/fixtures";
 import { makeExercise } from "../support/library";
 import { Api } from "../support/stack";
 
+/**
+ * Finds the Settings section menu.
+ * @param page - The page showing Settings.
+ * @returns A locator for the menu.
+ */
 const menu = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Settings sections" });
 
 test("the section menu opens each section, deep links work, and members see no Server group", async ({ signedIn: page }) => {
@@ -81,6 +86,11 @@ test("the weekly goal follows the account; accent and logging stay on this devic
   await ctx.close();
 });
 
+/**
+ * Reads the accent colour the page is using.
+ * @param page - The page to read.
+ * @returns The root element's `--primary`, in lower case.
+ */
 const primary = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.style.getPropertyValue("--primary").toLowerCase());
 

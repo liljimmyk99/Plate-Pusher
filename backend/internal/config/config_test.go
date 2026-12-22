@@ -6,6 +6,7 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/ratelimit"
 )
 
+// env returns a getenv-style lookup over m; a name that isn't in m reads as "".
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestDefaults(t *testing.T) {

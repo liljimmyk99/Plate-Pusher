@@ -65,7 +65,8 @@ type EntryPrompt struct {
 // Unanswered reports a prompt still waiting for an answer.
 func (e Entry) Unanswered() bool { return len(e.Prompts) > 0 && e.TargetDecision == nil }
 
-// entryPrompts compares each of the entry's variants with what was logged.
+// entryPrompts compares each variant of the entry e with what was logged, and
+// returns a prompt for each that differs from its target.
 func entryPrompts(e Entry) []EntryPrompt {
 	var variants []Variant
 	switch {
@@ -117,7 +118,8 @@ type Totals struct {
 	EntriesDone, EntriesSkipped, Sets, Reps, Volume int64
 }
 
-// validDate checks a YYYY-MM-DD calendar date.
+// validDate checks that d is a YYYY-MM-DD calendar date. It returns nil, or a
+// validation error on field.
 func validDate(field, d string) error {
 	if _, err := time.Parse("2006-01-02", d); err != nil || len(d) != 10 {
 		return invalid(field, "must be a YYYY-MM-DD date")
@@ -128,7 +130,10 @@ func validDate(field, d string) error {
 var errWorkoutInProgress = conflict("workout_in_progress", "A workout is already in progress. Finish or discard it first.")
 
 // StartWorkout starts a workout from a routine (one entry per item, in order)
-// or empty (routineID nil). Only one workout can be in progress.
+// or empty (routineID nil). Only one workout can be in progress. ctx cancels
+// the work, db is the database and userID is the signed-in user. date is the
+// user's local day, YYYY-MM-DD. It returns the new workout, a validation
+// error, or 409 workout_in_progress.
 func StartWorkout(ctx context.Context, db *sql.DB, userID int64, routineID *int64, date string) (Workout, error) {
 	if err := validDate("date", date); err != nil {
 		return Workout{}, err
@@ -178,7 +183,8 @@ func StartWorkout(ctx context.Context, db *sql.DB, userID int64, routineID *int6
 	return GetWorkout(ctx, db, userID, id)
 }
 
-// CurrentWorkout returns the workout in progress, or nil.
+// CurrentWorkout returns the workout in progress, or nil when there is none.
+// ctx cancels the work, db is the database and userID is the signed-in user.
 func CurrentWorkout(ctx context.Context, db *sql.DB, userID int64) (*Workout, error) {
 	var id int64
 	err := db.QueryRowContext(ctx, `SELECT id FROM workouts WHERE user_id = ? AND finished_at IS NULL`, userID).Scan(&id)
@@ -195,8 +201,9 @@ func CurrentWorkout(ctx context.Context, db *sql.DB, userID int64) (*Workout, er
 	return &w, nil
 }
 
-// GetWorkout returns one of the user's workouts with its entries and every
-// logged set, or ErrNotFound.
+// GetWorkout returns the user's workout with this id, its entries and every
+// logged set, or ErrNotFound. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner.
 func GetWorkout(ctx context.Context, q queryer, userID, id int64) (Workout, error) {
 	var w Workout
 	var rid sql.NullInt64
@@ -215,8 +222,9 @@ func GetWorkout(ctx context.Context, q queryer, userID, id int64) (Workout, erro
 	return w, err
 }
 
-// loadEntries returns a workout's entries with their plan, sets and "last
-// time" sets, in a fixed number of queries.
+// loadEntries returns the entries of the workout workoutID with their plan,
+// sets, "last time" sets and target prompts, in order. ctx cancels the query,
+// q is the database or a transaction, and userID is the owner.
 func loadEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]Entry, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT id, position, status, ad_hoc, variant_id, superset_id, swapped_from_variant_id, notes, target_decision
@@ -315,8 +323,10 @@ func loadEntries(ctx context.Context, q queryer, userID, workoutID int64) ([]Ent
 	return out, nil
 }
 
-// loadSets returns logged sets (with segments) whose entry matches where (on
-// we, the workout_entries alias), ordered by entry, round, then set.
+// loadSets returns logged sets (with segments) whose entry matches where,
+// ordered by entry, round, then set. ctx cancels the query, q is the database
+// or a transaction, and userID is the owner. where is a constant condition on
+// we (the workout_entries alias) and s, and args are its arguments.
 func loadSets(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]LoggedSet, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT s.id, s.entry_id, s.variant_id, s.set_number, s.round_number, s.client_id,
@@ -356,9 +366,11 @@ func loadSets(ctx context.Context, q queryer, userID int64, where string, args .
 	return out, rows.Err()
 }
 
-// fillLastSets sets each entry's LastSets: the sets of the most recent
-// finished workout (other than this one) with an entry for the same variant
-// or superset that has logged sets.
+// fillLastSets sets the LastSets of each of entries: the sets of the most
+// recent finished workout other than workoutID with an entry for the same
+// variant or superset that has logged sets. ctx cancels the query, q is the
+// database or a transaction, and userID is the owner. It returns the first
+// read error.
 func fillLastSets(ctx context.Context, q queryer, userID, workoutID int64, entries []Entry) error {
 	for i := range entries {
 		e := &entries[i]
@@ -392,7 +404,9 @@ func fillLastSets(ctx context.Context, q queryer, userID, workoutID int64, entri
 	return nil
 }
 
-// workoutState returns whether the user's workout exists and is finished.
+// workoutState returns whether the user's workout with this id is finished, or
+// ErrNotFound. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner.
 func workoutState(ctx context.Context, q queryer, userID, id int64) (finished bool, err error) {
 	var fin sql.NullString
 	err = q.QueryRowContext(ctx, `SELECT finished_at FROM workouts WHERE id = ? AND user_id = ?`, id, userID).Scan(&fin)
@@ -403,7 +417,10 @@ func workoutState(ctx context.Context, q queryer, userID, id int64) (finished bo
 }
 
 // FinishWorkout finishes the workout in progress: pending entries with sets
-// become done and the rest skipped. It returns the workout and its totals.
+// become done and the rest skipped. It returns the workout and its totals. ctx
+// cancels the work, db is the database, userID is the signed-in user and id is
+// the workout. It returns ErrNotFound, or 409 workout_finished when it already
+// is.
 func FinishWorkout(ctx context.Context, db *sql.DB, userID, id int64) (Workout, Totals, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -436,8 +453,8 @@ func FinishWorkout(ctx context.Context, db *sql.DB, userID, id int64) (Workout, 
 	return w, TotalsOf(w), nil
 }
 
-// TotalsOf counts a workout's done and skipped entries, sets, reps and
-// volume (the same rules as segFactsSQL).
+// TotalsOf returns the done and skipped entries, sets, reps and volume of the
+// workout w (the same rules as segFactsSQL).
 func TotalsOf(w Workout) Totals {
 	var t Totals
 	load := map[int64]string{}
@@ -472,7 +489,9 @@ func TotalsOf(w Workout) Totals {
 }
 
 // DeleteWorkout discards the workout in progress or deletes a past one with
-// its entries and sets. Routines and target loads are never touched.
+// its entries and sets. Routines and target loads are never touched. ctx
+// cancels the work, db is the database, userID is the signed-in user and id is
+// the workout. It returns ErrNotFound when it isn't one of the user's.
 func DeleteWorkout(ctx context.Context, db *sql.DB, userID, id int64) error {
 	res, err := db.ExecContext(ctx, `DELETE FROM workouts WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
@@ -493,7 +512,9 @@ type Summary struct {
 	NewPRs     []PR
 }
 
-// summaryOf builds the summary of a finished workout.
+// summaryOf returns the summary of w, a finished workout of the user's, with
+// its totals, unanswered prompts and new PRs. ctx cancels the work, db is the
+// database and userID is the signed-in user.
 func summaryOf(ctx context.Context, db *sql.DB, userID int64, w Workout) (Summary, error) {
 	prs, err := WorkoutPRs(ctx, db, userID, w.ID)
 	if err != nil {
@@ -502,7 +523,9 @@ func summaryOf(ctx context.Context, db *sql.DB, userID int64, w Workout) (Summar
 	return Summary{Workout: w, Totals: TotalsOf(w), Unanswered: Unanswered(w), NewPRs: prs}, nil
 }
 
-// GetSummary returns a finished workout's summary.
+// GetSummary returns a finished workout's summary. ctx cancels the work, db is
+// the database, userID is the signed-in user and id is the workout. It returns
+// ErrNotFound, or 409 workout_not_finished.
 func GetSummary(ctx context.Context, db *sql.DB, userID, id int64) (Summary, error) {
 	w, err := GetWorkout(ctx, db, userID, id)
 	if err != nil {
@@ -514,7 +537,7 @@ func GetSummary(ctx context.Context, db *sql.DB, userID, id int64) (Summary, err
 	return summaryOf(ctx, db, userID, w)
 }
 
-// Unanswered returns the entries with target prompts still to answer.
+// Unanswered returns the entries of w with target prompts still to answer.
 func Unanswered(w Workout) []Entry {
 	out := []Entry{}
 	for _, e := range w.Entries {
@@ -525,9 +548,12 @@ func Unanswered(w Workout) []Entry {
 	return out
 }
 
-// DecideTarget answers an entry's target prompt. "update" sets each
-// prompted variant's target load to what was logged; "keep" changes
-// nothing. Logged sets and schemes are never touched.
+// DecideTarget answers an entry's target prompt. "update" sets each prompted
+// variant's target load to what was logged; "keep" changes nothing. Logged
+// sets and schemes are never touched. ctx cancels the work, db is the
+// database, and userID, workoutID and entryID name the entry. decision is
+// "update" or "keep". It returns the updated entry, ErrNotFound, or 409
+// no_target_prompt when there is nothing to answer.
 func DecideTarget(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, decision string) (Entry, error) {
 	if decision != "update" && decision != "keep" {
 		return Entry{}, invalid("decision", "must be update or keep")

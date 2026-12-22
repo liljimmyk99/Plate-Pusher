@@ -1,8 +1,17 @@
 import { readServerEvents } from "./sse";
 
+/**
+ * Builds a response body that arrives in pieces.
+ * @param chunks - The text of each piece, in order.
+ * @returns A stream of the pieces as bytes.
+ */
 function streamOf(...chunks: string[]) {
   const enc = new TextEncoder();
   return new ReadableStream<Uint8Array>({
+    /**
+     * Sends every chunk at once and closes the stream.
+     * @param c - The stream's controller.
+     */
     start(c) {
       for (const ch of chunks) c.enqueue(enc.encode(ch));
       c.close();
@@ -10,6 +19,11 @@ function streamOf(...chunks: string[]) {
   });
 }
 
+/**
+ * Reads every server-sent event in a body.
+ * @param body - The stream to read to its end.
+ * @returns The events, in order.
+ */
 async function all(body: ReadableStream<Uint8Array>) {
   const out = [];
   for await (const e of readServerEvents(body)) out.push(e);

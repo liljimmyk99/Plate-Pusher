@@ -6,6 +6,12 @@ import { formatCount, formatVolume, formatVolumeShort, monthDay } from "@/lib/an
 import { formatPounds } from "@/lib/weight";
 import { SectionLabel } from "@/components/SectionLabel";
 
+/**
+ * One number with its label and an optional line under it.
+ *
+ * @param props - The label, the value and the line.
+ * @returns The tile.
+ */
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-0.5 rounded-xl border bg-card px-4 py-3">
@@ -17,10 +23,12 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 /**
- * The exercise page's overview (use case 16). With several variations it is
- * "This week · all variations": reps, volume, last done and weekly bars, with
- * no est. 1RM (that is per variation, in each row). With one variation it
- * also shows that variation's est. 1RM over time and its PRs.
+ * The exercise page's overview (use case 16). With several variations it is "This week · all
+ * variations": reps, volume, last done and weekly bars, with no est. 1RM (that is per variation, in
+ * each row). With one variation it also shows that variation's est. 1RM over time and its PRs.
+ *
+ * @param props - The exercise page's data.
+ * @returns The section.
  */
 export function ExerciseOverview({ page }: { page: ExercisePageData }) {
   const { overview, exercise } = page;

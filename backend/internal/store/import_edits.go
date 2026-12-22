@@ -74,7 +74,10 @@ type rowMutator func(cur imports.Parsed, rec ImportStored) imports.Parsed
 // EditImportRows sets the given cells on the rows and reads each one again. An
 // undated import ignores Date (review asks for one date). A row whose cells
 // don't change is left as it is; one edited back to the file's cells is no
-// longer marked edited. The skipped mark stays.
+// longer marked edited. The skipped mark stays. ctx cancels the work, db is
+// the database, userID is the signed-in user and id is the import; lines name
+// the rows and ch the cells to set. It returns what changed and the history
+// state.
 func EditImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines []int, ch RowChanges) (EditResult, error) {
 	if ch == (RowChanges{}) {
 		return EditResult{}, invalid("changes", "must set at least one field")
@@ -99,6 +102,9 @@ func EditImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines []i
 	})
 }
 
+// editRow returns the row cur with the changes ch made and its cells read
+// again. rec is its import, which decides whether Date counts and whether the
+// pasted-text rules apply.
 func editRow(cur imports.Parsed, rec ImportStored, ch RowChanges) imports.Parsed {
 	cells := cur.Row
 	set := func(dst, v *string) {
@@ -137,7 +143,9 @@ func editRow(cur imports.Parsed, rec ImportStored, ch RowChanges) imports.Parsed
 	return next
 }
 
-// SkipImportRows leaves the rows out of the import.
+// SkipImportRows leaves the rows on these lines out of the import. ctx cancels
+// the work, db is the database, userID is the signed-in user and id is the
+// import. It returns what changed and the history state.
 func SkipImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines []int) (EditResult, error) {
 	return applyToRows(ctx, db, userID, id, editActionSkip, nil, lines, func(cur imports.Parsed, _ ImportStored) imports.Parsed {
 		cur.Skipped = true
@@ -145,7 +153,9 @@ func SkipImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines []i
 	})
 }
 
-// RestoreImportRows puts skipped rows back.
+// RestoreImportRows puts the skipped rows on these lines back. ctx cancels the
+// work, db is the database, userID is the signed-in user and id is the import.
+// It returns what changed and the history state.
 func RestoreImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines []int) (EditResult, error) {
 	return applyToRows(ctx, db, userID, id, editActionRestore, nil, lines, func(cur imports.Parsed, _ ImportStored) imports.Parsed {
 		cur.Skipped = false
@@ -153,8 +163,10 @@ func RestoreImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines 
 	})
 }
 
-// RevertImportRows puts the rows back to the file's cells and clears their
-// edited mark. The skipped mark stays.
+// RevertImportRows puts the rows on these lines back to the file's cells and
+// clears their edited mark. The skipped mark stays. ctx cancels the work, db
+// is the database, userID is the signed-in user and id is the import. It
+// returns what changed and the history state.
 func RevertImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines []int) (EditResult, error) {
 	return applyToRows(ctx, db, userID, id, editActionRevert, nil, lines, func(cur imports.Parsed, _ ImportStored) imports.Parsed {
 		if cur.Original == nil {
@@ -166,7 +178,9 @@ func RevertImportRows(ctx context.Context, db *sql.DB, userID, id int64, lines [
 	})
 }
 
-// reviewImport returns the import if it is the user's and still in review.
+// reviewImport returns the user's import with this id if it is still in
+// review; otherwise ErrNotFound or 409 import_not_in_review. ctx cancels the
+// query, q is the database or a transaction, and userID is the owner.
 func reviewImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, error) {
 	rec, err := GetImport(ctx, q, userID, id)
 	if err != nil {
@@ -178,7 +192,7 @@ func reviewImport(ctx context.Context, q queryer, userID, id int64) (ImportStore
 	return rec, nil
 }
 
-// rowIndex maps each row's line to its place.
+// rowIndex returns the index in rows of each line number.
 func rowIndex(rows []imports.Parsed) map[int]int {
 	out := make(map[int]int, len(rows))
 	for i, p := range rows {
@@ -187,9 +201,12 @@ func rowIndex(rows []imports.Parsed) map[int]int {
 	return out
 }
 
+// stillWithProblem reports whether p can't be read and isn't skipped.
 func stillWithProblem(p imports.Parsed) bool { return p.Problem != "" && !p.Skipped }
 
-// saveRows stores the rows of an import in review and its skipped count.
+// saveRows stores the rows of rec, an import in review, and its skipped count.
+// ctx cancels the work, tx is the caller's transaction and userID is the
+// owner. It returns the stored payload's size in bytes.
 func saveRows(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored) (int, error) {
 	payload, err := json.Marshal(importPayload{Rows: rec.Rows, DateHint: rec.DateHint, RoutineHint: rec.RoutineHint, Pasted: rec.Pasted})
 	if err != nil {
@@ -207,7 +224,11 @@ func saveRows(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored) (
 }
 
 // applyToRows runs an action on the named rows in one transaction and records
-// one history step for those that changed. fields is nil unless it is an edit.
+// one history step for those that changed. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the import, action the
+// step's name, lines the rows, and mutate returns a row's new state. fields
+// lists the changed cells for the history, and is nil unless it is an edit. It
+// returns what changed and the history state, or 400 import_too_large.
 func applyToRows(ctx context.Context, db *sql.DB, userID, id int64, action string,
 	fields func(ImportStored) []string, lines []int, mutate rowMutator) (EditResult, error) {
 	var res EditResult
@@ -270,8 +291,11 @@ func applyToRows(ctx context.Context, db *sql.DB, userID, id int64, action strin
 	return res, tx.Commit()
 }
 
-// addStep records a step, which ends any redo, and drops the oldest steps while
-// the import is over a cap.
+// addStep records a step, which ends any redo, and drops the oldest steps
+// while the import is over a cap. ctx cancels the work, tx is the caller's
+// transaction and userID is the owner. id is the import, action and fields
+// describe the step, and before holds the changed rows as they were. It
+// returns the first error.
 func addStep(ctx context.Context, tx *sql.Tx, userID, id int64, action string, fields []string, before []imports.Parsed) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM import_edits WHERE import_id = ? AND user_id = ? AND undone = 1`, id, userID); err != nil {
 		return err
@@ -302,6 +326,9 @@ func addStep(ctx context.Context, tx *sql.Tx, userID, id int64, action string, f
 	return err
 }
 
+// historyState returns whether the import id has a step to undo or redo. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func historyState(ctx context.Context, q queryer, userID, id int64) (HistoryState, error) {
 	var h HistoryState
 	err := q.QueryRowContext(ctx,
@@ -311,13 +338,16 @@ func historyState(ctx context.Context, q queryer, userID, id int64) (HistoryStat
 	return h, err
 }
 
-// ImportHistoryState says whether an import's history has a step to undo or
-// redo. Both are false once it has been imported.
+// ImportHistoryState returns whether an import's history has a step to undo or
+// redo. Both are false once it has been imported. ctx cancels the work, db is
+// the database, userID is the signed-in user and id is the import.
 func ImportHistoryState(ctx context.Context, db *sql.DB, userID, id int64) (HistoryState, error) {
 	return historyState(ctx, db, userID, id)
 }
 
-// ImportEdits returns the history of an import in review.
+// ImportEdits returns the history of an import in review, newest step first.
+// ctx cancels the work, db is the database, userID is the signed-in user and
+// id is the import.
 func ImportEdits(ctx context.Context, db *sql.DB, userID, id int64) (EditHistory, error) {
 	h := EditHistory{Items: []EditStep{}}
 	if _, err := reviewImport(ctx, db, userID, id); err != nil {
@@ -354,17 +384,26 @@ func ImportEdits(ctx context.Context, db *sql.DB, userID, id int64) (EditHistory
 }
 
 // UndoImportEdit puts back the rows of the latest step. Only that one step is
-// kept for redo: an earlier undone step is dropped.
+// kept for redo: an earlier undone step is dropped. ctx cancels the work, db
+// is the database, userID is the signed-in user and id is the import. It
+// returns what changed, or a validation error when there is nothing to undo.
 func UndoImportEdit(ctx context.Context, db *sql.DB, userID, id int64) (EditResult, error) {
 	return swapStep(ctx, db, userID, id, false)
 }
 
-// RedoImportEdit brings back the step that was just undone.
+// RedoImportEdit brings back the step that was just undone. ctx cancels the
+// work, db is the database, userID is the signed-in user and id is the import.
+// It returns what changed, or a validation error when there is nothing to
+// redo.
 func RedoImportEdit(ctx context.Context, db *sql.DB, userID, id int64) (EditResult, error) {
 	return swapStep(ctx, db, userID, id, true)
 }
 
-// swapStep exchanges a step's stored rows with the live ones.
+// swapStep exchanges the stored rows of the latest step with the live ones:
+// the latest undone step when redo is true, else the latest done one. ctx
+// cancels the work, db is the database, userID is the signed-in user and id is
+// the import. It returns what changed, or a validation error when there is no
+// such step.
 func swapStep(ctx context.Context, db *sql.DB, userID, id int64, redo bool) (EditResult, error) {
 	var res EditResult
 	tx, err := db.BeginTx(ctx, nil)

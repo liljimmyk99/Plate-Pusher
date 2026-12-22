@@ -1,15 +1,15 @@
 # Backups
 
-Policy: root `AGENTS.md` §10 ("Backups are light"). The API takes a nightly snapshot of its SQLite database into a backup folder and keeps the newest 14. Admins can also take one at any time with **Back up now** in Settings → Backups (from #179). There is no encryption and no cloud copy; copying snapshots off the Mac mini is up to you (below).
+Policy: root `AGENTS.md` §10 ("Backups are light"). The API takes a nightly snapshot of its SQLite database into a backup folder and keeps the newest 14. Admins can also take one at any time with **Back up now** in Settings → Backups. There is no encryption and no cloud copy; copying snapshots off the Mac mini is up to you (below).
 
 ## What the API does
 
 - **When:** every day at **03:00 UTC**, inside the API process. On start, it also takes one at once if the newest snapshot is missing or over a day old, so a server that was down at 03:00 catches up.
 - **How:** `VACUUM INTO`, which writes a compact, consistent copy of the whole database while the app keeps running (WAL mode). The copy is written as `.tmp-…` and renamed when complete, so a half-written file is never kept; a failed run removes its temporary file and leaves the older snapshots alone.
-- **Where:** the folder in `BACKUP_DIR` (inside the container, `/backups`). Each file is `plate-pusher-<UTC time>.db`, e.g. `plate-pusher-20261203T030000Z.db`, and is a complete SQLite database. A manual snapshot (Back up now) is `plate-pusher-<UTC time>-manual.db` (from #179).
+- **Where:** the folder in `BACKUP_DIR` (inside the container, `/backups`). Each file is `plate-pusher-<UTC time>.db`, e.g. `plate-pusher-20261203T030000Z.db`, and is a complete SQLite database. A manual snapshot (Back up now) is `plate-pusher-<UTC time>-manual.db`.
 - **Rotation:** after each snapshot, all but the newest **14** `plate-pusher-*.db` files are deleted, nightly and manual counted together. Other files in the folder are left alone.
 - **Status:** Admin → Status shows the newest snapshot's time and size, "None yet" before the first, or "Off" when `BACKUP_DIR` isn't set (then the API logs a warning at start and takes none).
-- **Logs:** `backup done` with the size, or `backup failed` with the error type. Never a path's contents.
+- **Logs:** `backup done` with the kind (nightly or manual) and size, `backup failed` with the kind and error type, or `backup skipped` when the nightly run finds another one going. Never a path or any contents.
 
 Each snapshot holds every user's data, including password hashes and session token hashes. Keep the folder and every copy of it private.
 
@@ -36,7 +36,7 @@ The root `docker-compose.yml` mounts `${BACKUP_HOST_DIR:-api-backups}` at `/back
 
 `BACKUP_HOST_DIR` is on the encrypted `/srv` volume on the Mac mini, next to the database (`docs/shared-host.md`).
 
-### Showing where a snapshot is, and the copy line (from #179)
+### Showing where a snapshot is, and the copy line
 
 Three settings in the host's `.env` let Settings → Backups say where a finished snapshot sits and how to copy it:
 
@@ -52,7 +52,7 @@ BACKUP_SSH_HOST=macmini
 BACKUP_GROUP_GID=<gid from below>
 ```
 
-### Letting your SSH user read snapshots (optional, from #179)
+### Letting your SSH user read snapshots (optional)
 
 So the `scp` line works without `sudo`, give read access to a dedicated group that holds only your own SSH user. On the Mac mini:
 
@@ -84,7 +84,7 @@ Without `BACKUP_GROUP_GID` the folder stays `0700` and files `0600`, and only ro
 
 Take one before an upgrade, or whenever you want a copy you can take with you.
 
-- **In the app (from #179):** Settings → Backups → **Back up now**. Admins only.
+- **In the app:** Settings → Backups → **Back up now**. Admins only.
 - **From the command line:**
 
   ```bash
@@ -135,14 +135,14 @@ A restore puts the whole database back as it was at the snapshot's time, for eve
 
 ### With the script
 
-From the checkout on the server (`/srv/plate-pusher`):
+From the checkout on the server (`/opt/stacks/plate-pusher` on the Mac mini today, `/srv/plate-pusher` in `docs/deploy.md`'s steps):
 
 ```bash
 scripts/restore.sh --list
 scripts/restore.sh plate-pusher-20261203T030000Z.db
 ```
 
-The argument is a snapshot's name in the backup folder, or the path of a snapshot file on the host (for one copied back from elsewhere). Manual snapshots (`…-manual.db`) are listed and restored the same way (from #179). The script:
+The argument is a snapshot's name in the backup folder, or the path of a snapshot file on the host (for one copied back from elsewhere). Manual snapshots (`…-manual.db`) are listed and restored the same way. The script:
 
 1. Checks the file is a SQLite database.
 2. Stops the API (`docker compose stop api`). The web container keeps serving and shows sign-in errors for a moment.
@@ -151,7 +151,7 @@ The argument is a snapshot's name in the backup folder, or the path of a snapsho
 
 `--yes` skips the confirmation; `--project-dir` restores another Compose project (the e2e stack is `e2e/`).
 
-To undo a restore, run the same steps by hand with the `.pre-restore-…` file. Delete old `.pre-restore-…` files once the restore is confirmed; they sit in the `api-data` volume.
+To undo a restore, run the same steps by hand with the `.pre-restore-…` file. Delete old `.pre-restore-…` files once the restore is confirmed; they sit beside the database, in `/srv/plate-pusher/data` on the Mac mini today or in the `api-data` volume without `docker-compose.prod.yml`.
 
 ### By hand
 

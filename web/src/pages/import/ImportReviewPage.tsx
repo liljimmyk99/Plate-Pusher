@@ -43,7 +43,11 @@ const WARNINGS: Record<ImportName["warnings"][number], string> = {
   bodyweight_mismatch: "These rows say BW, but this exercise isn't a bodyweight one.",
 };
 
-/** Import, steps 2 and 3: review a parsed file and import it, or see what an import did. */
+/**
+ * Import, steps 2 and 3: review a parsed file and import it, or see what an import did.
+ *
+ * @returns The page.
+ */
 export function ImportReviewPage() {
   const { id } = useParams();
   const review = useImportReview(id);
@@ -67,6 +71,13 @@ export function ImportReviewPage() {
   return review.data.import.status === "review" ? <ReviewForm key={review.data.import.id} review={review.data} /> : <ImportResult review={review.data} />;
 }
 
+/**
+ * The review itself: the counts, the questions to answer, the rows, and Import. The answers live
+ * here until Import sends them.
+ *
+ * @param props - The import's review.
+ * @returns The page.
+ */
 function ReviewForm({ review }: { review: ImportReview }) {
   const navigate = useNavigate();
   const commit = useCommitImport(review.import.id);
@@ -98,12 +109,19 @@ function ReviewForm({ review }: { review: ImportReview }) {
   const unnamed = unnamedVariations(review.names, choices);
   const canImport = pending.length === 0 && unnamed.length === 0 && dateOk && routineOk && counts.workouts > 0 && !commit.isPending && !rowsBusy;
 
+  /**
+   * Answers one name.
+   *
+   * @param name - The name in the file.
+   * @param c - The answer.
+   */
   const set = (name: string, c: Choice) => setChoices((all) => ({ ...all, [name]: c }));
   const similar = review.names.filter((n) => n.kind === "similar");
   const created = review.names.filter((n) => n.kind === "new");
   const matched = review.names.filter((n) => n.kind === "exact" || n.kind === "alias");
   const errors = fieldErrors(commit.error);
 
+  /** Imports the file with the answers given, then shows what it did. */
   function submit() {
     const save = saveOn
       ? { name: routineName, groupId: saveGroup, from: workouts.length > 1 ? workouts[Math.max(fromIndex, 0)] : undefined }
@@ -302,6 +320,12 @@ function ReviewForm({ review }: { review: ImportReview }) {
   );
 }
 
+/**
+ * What will go wrong with a name's rows on the exercise it is matched to.
+ *
+ * @param props - The name.
+ * @returns The warnings, or nothing.
+ */
 export function Warnings({ name }: { name: ImportName }) {
   if (name.warnings.length === 0) return null;
   return (
@@ -315,20 +339,40 @@ export function Warnings({ name }: { name: ImportName }) {
   );
 }
 
+/**
+ * Identifies a workout in the file.
+ *
+ * @param w - The workout's date and routine.
+ * @returns The key.
+ */
 const workoutKey = (w: { date: string; routine: string }) => `${w.date}|${w.routine}`;
 
 const NEW_VARIATION = "__new__";
 
-/** A variation as review lists it: its own name, or the exercise's when it has none. */
+/**
+ * A variation as review lists it: its own name, or the exercise's when it has none.
+ *
+ * @param v - The variation.
+ * @returns The text.
+ */
 const variationText = (v: ImportVariation) => v.shown_variation_name ?? v.display_name;
 
-/** The variation a similar candidate picks, when its exercise has several to choose from. */
+/**
+ * The variation a similar candidate picks, when its exercise has several to choose from.
+ *
+ * @param e - The exercise.
+ * @returns The variation's id, or undefined when there is no choice to make.
+ */
 const pickedVariation = (e: ImportExercise) => (e.variations.length > 1 ? e.variation?.id : undefined);
 
 /**
- * The variation a mapped name is logged under: one of the exercise's variations,
- * or "New variation…", which names one to create with the import (and names the
- * exercise's only variation too when it has no name yet).
+ * The variation a mapped name is logged under: one of the exercise's variations, or "New
+ * variation…", which names one to create with the import (and names the exercise's only variation
+ * too when it has no name yet).
+ *
+ * @param props - The exercise, the answer so far, `onChange` with the variation's part of it, and
+ *   the name in the file.
+ * @returns The picker, and the fields for the names it needs.
  */
 function VariationSelect({
   exercise,
@@ -395,7 +439,12 @@ function VariationSelect({
   );
 }
 
-/** A new exercise's muscle groups: one or more, all equal. */
+/**
+ * A new exercise's muscle groups: one or more, all equal.
+ *
+ * @param props - The picked ids and `onChange`.
+ * @returns The picker.
+ */
 function GroupsPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
   const groups = useMuscleGroups();
   return (
@@ -407,10 +456,27 @@ function GroupsPicker({ value, onChange }: { value: string[]; onChange: (ids: st
   );
 }
 
-/** A similar name: "in file ≈ existing", answered Same exercise or Different. */
+/**
+ * A similar name: "in file ≈ existing", answered Same exercise or Different.
+ *
+ * @param props - The name, the answer so far and `onChange`; `hideVariation` where the variation
+ *   is asked elsewhere.
+ * @returns The question.
+ */
 export function SimilarChoice({ name, choice, onChange, hideVariation }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void; hideVariation?: boolean }) {
   const picked = name.similar.find((e) => e.id === choice?.exerciseId) ?? name.similar[0];
+  /**
+   * A candidate as the question shows it, with its variation when that is part of the match.
+   *
+   * @param e - The candidate.
+   * @returns Its name.
+   */
   const label = (e: ImportExercise) => (e.variation && e.variations.length > 1 ? e.variation.display_name : e.name);
+  /**
+   * Answers "Same exercise".
+   *
+   * @param e - The candidate it is the same as.
+   */
   const same = (e: ImportExercise) => onChange({ action: "same", exerciseId: e.id, variationId: pickedVariation(e) });
   return (
     <div className="flex flex-col gap-3">
@@ -453,12 +519,24 @@ export function SimilarChoice({ name, choice, onChange, hideVariation }: { name:
   );
 }
 
-/** The server computes warnings for the first candidate only; others show none. */
+/**
+ * The server computes warnings for the first candidate only; others show none.
+ *
+ * @param name - The name.
+ * @param exerciseId - The candidate picked.
+ * @returns The warnings that apply to it.
+ */
 function warningsFor(name: ImportName, exerciseId: string): ImportName["warnings"] {
   return name.similar[0]?.id === exerciseId ? name.warnings : [];
 }
 
-/** A name with no match: create it (muscle groups) or map it to an existing exercise. */
+/**
+ * A name with no match: create it (muscle groups) or map it to an existing exercise.
+ *
+ * @param props - The name, the answer so far and `onChange`; `hideVariation` where the variation
+ *   is asked elsewhere.
+ * @returns The question.
+ */
 export function NewChoice({ name, choice, onChange, hideVariation }: { name: ImportName; choice: Choice | undefined; onChange: (c: Choice) => void; hideVariation?: boolean }) {
   const exercises = useExercises();
   const mapped = exercises.data?.find((e) => e.id === choice?.exerciseId);
@@ -502,7 +580,12 @@ export function NewChoice({ name, choice, onChange, hideVariation }: { name: Imp
   );
 }
 
-/** An import that is no longer in review: what it did, with Undo. */
+/**
+ * An import that is no longer in review: what it did, with Undo.
+ *
+ * @param props - The import's review, for its counts.
+ * @returns The page.
+ */
 function ImportResult({ review }: { review: ImportReview }) {
   const [undoing, setUndoing] = useState(false);
   const i = review.import;

@@ -13,6 +13,12 @@ afterEach(() => {
   window.matchMedia = desktop;
 });
 
+/**
+ * Renders History over a fake API that can start a workout.
+ * @param routines - The user's routines.
+ * @param routinesHandler - Answers the routines request instead, if given.
+ * @returns What `renderApp` returns.
+ */
 function render(routines: ReturnType<typeof routine>[], routinesHandler?: () => unknown) {
   const state = { current: null as ReturnType<typeof workout> | null };
   return renderApp({
@@ -30,8 +36,22 @@ function render(routines: ReturnType<typeof routine>[], routinesHandler?: () => 
   });
 }
 
+/**
+ * Finds the main navigation, even behind an open sheet.
+ * @returns The tab bar.
+ */
 const nav = () => screen.getByRole("navigation", { name: "Main", hidden: true });
+
+/**
+ * Finds the tab bar's Start button, even behind an open sheet.
+ * @returns The button.
+ */
 const startTab = () => within(nav()).getByRole("button", { name: "Start", hidden: true });
+
+/**
+ * Waits for the Start a workout sheet to open.
+ * @returns The sheet.
+ */
 const sheet = () => screen.findByRole("dialog", { name: "Start a workout" });
 
 describe("the Start sheet", () => {

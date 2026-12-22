@@ -12,8 +12,10 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/imports"
 )
 
-// dumpLog is a canonical, id-free view of a user's finished log: date,
-// routine, then each entry's exercise names with every set and segment.
+// dumpLog returns a canonical, id-free view of the finished log of userID in db:
+// one line per segment with the date, routine, entry position, whether it has
+// notes, exercise name, set, round, and the segment's position, weight, reps and
+// seconds. An error fails t.
 func dumpLog(t *testing.T, db *sql.DB, userID int64) []string {
 	t.Helper()
 	rows, err := db.Query(`
@@ -39,6 +41,8 @@ func dumpLog(t *testing.T, db *sql.DB, userID int64) []string {
 	return out
 }
 
+// exportCSV returns the workout log of userID in db as CSV, for the dates from
+// and to and those between them. An error fails t.
 func exportCSV(t *testing.T, db *sql.DB, userID int64, from, to string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -75,6 +79,8 @@ func TestCSVExportImportsBackToTheSameSets(t *testing.T) {
 	b := addTestUser(t, ctx, h, "two")
 	ga, gb := groupIDs(t, h, a), groupIDs(t, h, b)
 	names := []string{"Row", "Squat", "Fly", "Pull Up", "Assisted Dip", "Curl", "Plank", "Hammer Curl", "Pushdown", "Cable Fly"}
+	// resFor returns resolutions that create every one of names as a new
+	// exercise in the Chest group, whose id is looked up in g.
 	resFor := func(g map[string]int64) []ImportResolution {
 		var rs []ImportResolution
 		for _, n := range names {
@@ -122,7 +128,9 @@ func TestCSVExportImportsBackToTheSameSets(t *testing.T) {
 		t.Fatalf("problems on re-import: %+v", sum)
 	}
 	again := dumpLog(t, h.db, b)
-	// Compare the multiset of (date, routine, name, set, weight, reps).
+	// flat returns the lines ls of dumpLog cut down to date, routine, name, set,
+	// segment position, weight and reps, and sorted, to compare them as a
+	// multiset.
 	flat := func(ls []string) []string {
 		out := make([]string, len(ls))
 		for i, l := range ls {
@@ -161,6 +169,7 @@ func TestCSVExportDateRangeAndScope(t *testing.T) {
 	if _, err := CommitImport(ctx, h.db, a, rec.ID, ImportCommit{Resolutions: rs}); err != nil {
 		t.Fatal(err)
 	}
+	// only returns the date of each data row in csv, in order.
 	only := func(csv []byte) []string {
 		var dates []string
 		for _, l := range strings.Split(strings.TrimSpace(string(csv)), "\n")[1:] {

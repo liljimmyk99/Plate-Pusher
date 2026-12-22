@@ -8,7 +8,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
 
-// importLog imports a tiny dated file as the member and returns the group id used.
+// importLog uploads file, a small dated Markdown log, to a as the member and
+// commits it, creating each of names as a new exercise in the member's first
+// muscle group. A refused upload fails t.
 func importLog(t *testing.T, a *testAPI, file string, names ...string) {
 	t.Helper()
 	g := firstGroup(t, a, tokMember)

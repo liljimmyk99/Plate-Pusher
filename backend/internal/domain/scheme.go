@@ -1,6 +1,6 @@
 // Package domain holds the core rules of the model, with no HTTP and no SQL
-// (backend/AGENTS.md): variant schemes now; shorthand, working weight, 1RM,
-// PRs and name similarity in later milestones.
+// (backend/AGENTS.md): variant schemes, shorthand, target prompts and name
+// similarity.
 package domain
 
 import (
@@ -52,13 +52,17 @@ type SchemeError struct {
 	Issue string
 }
 
+// Error returns the field and what is wrong with it.
 func (e *SchemeError) Error() string { return e.Field + " " + e.Issue }
 
+// bad returns an invalid_request SchemeError saying what issue the field has.
 func bad(field, issue string) *SchemeError {
 	return &SchemeError{Code: "invalid_request", Field: field, Issue: issue}
 }
 
-// CheckWeight validates a weight in hundredths of a pound.
+// CheckWeight validates w, a weight in hundredths of a pound. It returns nil
+// when it is fine, or an error on field: negative_weight below 0,
+// invalid_request above MaxWeight.
 func CheckWeight(field string, w int64) *SchemeError {
 	if w < 0 {
 		return &SchemeError{Code: "negative_weight", Field: field, Issue: "can't be negative"}
@@ -69,7 +73,8 @@ func CheckWeight(field string, w int64) *SchemeError {
 	return nil
 }
 
-// CheckSeconds validates a target duration.
+// CheckSeconds validates s, a target duration in seconds. It returns nil from
+// 1 second to 24 hours, otherwise an error on field.
 func CheckSeconds(field string, s int64) *SchemeError {
 	if s < 1 || s > MaxSeconds {
 		return bad(field, "must be between 1 second and 24 hours")

@@ -21,6 +21,11 @@ const b = variant(push, {
 });
 const ss = superset("ss1", [a, b]);
 
+/**
+ * Renders the workout screen with one superset, over the in-memory workout server.
+ * @param sets - The sets already logged.
+ * @returns What `renderApp` returns, plus `server`.
+ */
 function setup(sets = [] as ReturnType<typeof loggedSet>[]) {
   const server = workoutServer(workout({ entries: [ssEntry("e1", ss, { sets })] }));
   const r = renderApp({ path: "/workout", routes: { ...server.routes, "GET /v1/exercises/:id": curl } });
@@ -67,6 +72,12 @@ describe("Superset rounds", () => {
   });
 
   it("adds a round after the planned ones", async () => {
+    /**
+     * Builds a logged set of a round.
+     * @param v - The id of the member's variant.
+     * @param r - The round number.
+     * @returns The set.
+     */
     const done = (v: string, r: number) => loggedSet(v, [[100, 1]], { round_number: r });
     const { user } = setup([done("va", 1), done("vb", 1), done("va", 2), done("vb", 2)]);
     await user.click(await screen.findByRole("button", { name: "+ Add round" }));

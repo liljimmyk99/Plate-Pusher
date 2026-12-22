@@ -20,7 +20,13 @@ export type ExerciseOverview = Schemas["ExerciseOverview"];
 
 export const analyticsKey = [...libKey, "analytics"] as const;
 
-/** Reps and volume per week (every week of the range) and per workout. */
+/**
+ * Reps and volume per week (every week of the range) and per workout.
+ *
+ * @param from - The first day, YYYY-MM-DD.
+ * @param to - The last day, YYYY-MM-DD.
+ * @returns The query.
+ */
 export function useWeekly(from: string, to: string) {
   const api = useApi();
   return useQuery({
@@ -29,7 +35,13 @@ export function useWeekly(from: string, to: string) {
   });
 }
 
-/** Workouts per week (the last `weeks`, ending with today's) and the weekly streaks. */
+/**
+ * Workouts per week (the last `weeks`, ending with today's) and the weekly streaks.
+ *
+ * @param today - The device's local date, YYYY-MM-DD, since the server has none.
+ * @param weeks - How many weeks to cover.
+ * @returns The query.
+ */
 export function useFrequency(today: string, weeks = 12) {
   const api = useApi();
   return useQuery({
@@ -38,7 +50,12 @@ export function useFrequency(today: string, weeks = 12) {
   });
 }
 
-/** The most recent PRs. */
+/**
+ * The most recent PRs.
+ *
+ * @param limit - How many to fetch at most.
+ * @returns The query; its data is the list of PRs.
+ */
 export function useRecords(limit = 10) {
   const api = useApi();
   return useQuery({
@@ -47,7 +64,12 @@ export function useRecords(limit = 10) {
   });
 }
 
-/** A variant's progression: one point per workout, with the target then. */
+/**
+ * A variant's progression: one point per workout, with the target then.
+ *
+ * @param id - The variant's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useVariantProgression(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -57,7 +79,12 @@ export function useVariantProgression(id: string | undefined) {
   });
 }
 
-/** Every workout a variant was done in, newest first, a page at a time. */
+/**
+ * Every workout a variant was done in, newest first, a page at a time.
+ *
+ * @param id - The variant's id; nothing is fetched while it is undefined.
+ * @returns The infinite query.
+ */
 export function useVariantHistory(id: string | undefined) {
   const api = useApi();
   return useInfiniteQuery({

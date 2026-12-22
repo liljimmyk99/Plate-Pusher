@@ -14,6 +14,9 @@ type logFixture struct {
 	variant, ssVariant, superset, variantOther int64
 }
 
+// newLogFixture returns a schema fixture with variants added by plain SQL: an
+// isolated and a superset one for the first user and an isolated one for the
+// second. An error fails t.
 func newLogFixture(t *testing.T) *logFixture {
 	t.Helper()
 	f := &logFixture{schemaFixture: newSchemaFixture(t)}
@@ -24,6 +27,8 @@ func newLogFixture(t *testing.T) *logFixture {
 	return f
 }
 
+// workout inserts a workout for user, finished or still in progress, and returns
+// its id. An error fails t.
 func (f *logFixture) workout(t *testing.T, user int64, finished bool) int64 {
 	t.Helper()
 	var fin any

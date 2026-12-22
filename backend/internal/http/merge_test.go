@@ -15,6 +15,8 @@ func TestMergeExercisesAPI(t *testing.T) {
 	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Curl", "muscle_group_ids": []string{arms}, "first_variation": map[string]any{}}, 201, &curl)
 	a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": "Hammer Curl", "muscle_group_ids": []string{back}, "first_variation": map[string]any{"notes": "Thumbs up"}}, 201, &hammer)
 
+	// body returns the merge request for sources: a new exercise "Curls" on
+	// arms, with each source's first variation named after its source.
 	body := func(sources ...api.Exercise) map[string]any {
 		ids, vs := []string{}, []map[string]string{}
 		for _, e := range sources {
@@ -55,6 +57,9 @@ func TestMoveVariationAPI(t *testing.T) {
 	var groups api.MuscleGroupList
 	a.jsonCall("GET", "/v1/muscle-groups", tokMember, nil, 200, &groups)
 	arms, back := groups.Items[4].Id, groups.Items[2].Id
+	// mk creates an exercise called name as the member, in the muscle group with
+	// id group and with a first variation of load type load, and returns it as
+	// e.
 	mk := func(name, group, load string) (e api.Exercise) {
 		a.jsonCall("POST", "/v1/exercises", tokMember, map[string]any{"name": name, "muscle_group_ids": []string{group}, "first_variation": map[string]any{"load": load}}, 201, &e)
 		return e

@@ -14,6 +14,9 @@ import (
 
 const cliPassword = "a long enough password"
 
+// runCLI runs `api user` on the database at path with args and stdin as standard
+// input. It returns what the command printed and its error, and marks itself as
+// a helper of t.
 func runCLI(t *testing.T, path, stdin string, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
@@ -93,6 +96,8 @@ func TestRunUserAddSetPasswordRevoke(t *testing.T) {
 }
 
 func TestConfirmPasswordAndPipedInput(t *testing.T) {
+	// answers returns a prompt function that ignores its prompt and gives the
+	// strings in a one per call, then an "eof" error once they run out.
 	answers := func(a ...string) func(string) (string, error) {
 		return func(string) (string, error) {
 			if len(a) == 0 {

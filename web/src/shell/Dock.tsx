@@ -8,7 +8,11 @@ import { AccountMenuContent, UserAvatar } from "./ProfileMenu";
 const item =
   "flex h-14 min-w-[72px] flex-col items-center justify-center gap-1 rounded-[14px] px-2.5 text-[11px] font-medium text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:[&>svg]:text-primary";
 
-/** The floating navigation from 768px up: the screens, then the account menu. */
+/**
+ * The floating navigation from 768px up: the screens, then the account menu.
+ *
+ * @returns The dock.
+ */
 export function Dock() {
   const name = displayName(useMe().data);
   const onSettings = useMatch({ path: SETTINGS_PATH, end: false }) !== null;

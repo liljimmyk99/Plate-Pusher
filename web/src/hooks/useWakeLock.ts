@@ -4,9 +4,11 @@ type Sentinel = { release: () => Promise<void> };
 type WakeLockApi = { request: (type: "screen") => Promise<Sentinel> };
 
 /**
- * Keeps the screen awake while `on` (web/AGENTS.md "Workout"): the Wake Lock
- * API where the browser has it, ignored where it doesn't. The browser drops
- * the lock when the tab is hidden, so it is asked for again on return.
+ * Keeps the screen awake while `on` (web/AGENTS.md "Workout"): the Wake Lock API where the browser
+ * has it, ignored where it doesn't. The browser drops the lock when the tab is hidden, so it is
+ * asked for again on return.
+ *
+ * @param on - Whether to hold the lock.
  */
 export function useWakeLock(on: boolean) {
   useEffect(() => {
@@ -14,6 +16,10 @@ export function useWakeLock(on: boolean) {
     if (!on || !api) return;
     let sentinel: Sentinel | null = null;
     let cancelled = false;
+    /**
+     * Asks for the lock if the tab is visible, and gives it straight back if the hook was turned
+     * off meanwhile.
+     */
     const acquire = () => {
       if (document.visibilityState !== "visible") return;
       api.request("screen").then(

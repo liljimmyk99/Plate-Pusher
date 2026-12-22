@@ -53,6 +53,8 @@ type TargetPatch struct {
 	StepWeights []int64
 }
 
+// schemeErr returns e, a broken scheme rule, as the error the API sends: a
+// validation error, or a 400 with e's own code.
 func schemeErr(e *domain.SchemeError) error {
 	if e.Code == "invalid_request" {
 		return invalid(e.Field, e.Issue)
@@ -68,8 +70,10 @@ var variantSelect = `SELECT v.id, v.exercise_id, e.name, va.tracking, va.load, v
   JOIN exercises e ON e.id = v.exercise_id
   JOIN variations va ON va.id = v.variation_id`
 
-// loadVariants returns full variants matching where (on v, e, va), with
-// their steps and routine usage, in a fixed number of queries.
+// loadVariants returns full variants matching where, with their steps and
+// routine usage, in a fixed number of queries. ctx cancels the query, q is the
+// database or a transaction, and userID is the owner. where is a constant "AND
+// …" clause on v, e and va (or empty) and args are its arguments.
 func loadVariants(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Variant, error) {
 	rows, err := q.QueryContext(ctx, variantSelect+` WHERE v.user_id = ? `+where+
 		` ORDER BY va.sort_order, va.id, v.superset_id IS NOT NULL, v.style DESC, v.sets, v.to_failure, v.reps, v.id`,
@@ -108,6 +112,9 @@ func loadVariants(ctx context.Context, q queryer, userID int64, where string, ar
 	return out, nil
 }
 
+// fillSteps adds the steps of drop variants to out, where idx gives each
+// variant id's index. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner. It returns the first read error.
 func fillSteps(ctx context.Context, q queryer, userID int64, out []Variant, idx map[int64]int) error {
 	rows, err := q.QueryContext(ctx,
 		`SELECT s.variant_id, coalesce(s.reps, 0), s.target_weight, s.to_failure FROM variant_steps s JOIN variants v ON v.id = s.variant_id
@@ -139,6 +146,9 @@ const routineUsage = `SELECT i.variant_id, r.id, r.name, r.sort_order FROM routi
     JOIN routines r ON r.id = i.routine_id
    WHERE m.user_id = ?`
 
+// fillUsedBy adds to each variant in out the routines that use it, where idx
+// gives each variant id's index. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner. It returns the first read error.
 func fillUsedBy(ctx context.Context, q queryer, userID int64, out []Variant, idx map[int64]int) error {
 	rows, err := q.QueryContext(ctx, `SELECT variant_id, id, name FROM (`+routineUsage+`) ORDER BY sort_order, id`, userID, userID)
 	if err != nil {
@@ -158,7 +168,9 @@ func fillUsedBy(ctx context.Context, q queryer, userID int64, out []Variant, idx
 	return rows.Err()
 }
 
-// GetVariant returns one of the user's variants, or ErrNotFound.
+// GetVariant returns the user's variant with this id, or ErrNotFound. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func GetVariant(ctx context.Context, q queryer, userID, id int64) (Variant, error) {
 	vs, err := loadVariants(ctx, q, userID, `AND v.id = ?`, id)
 	if err != nil {
@@ -170,7 +182,10 @@ func GetVariant(ctx context.Context, q queryer, userID, id int64) (Variant, erro
 	return vs[0], nil
 }
 
-// ListVariants returns an exercise's variants, isolated then superset ones.
+// ListVariants returns the variants of the exercise exerciseID, isolated then
+// superset ones, or ErrNotFound. ctx cancels the work, db is the database and
+// userID is the signed-in user. Archived ones are left out unless
+// includeArchived is true.
 func ListVariants(ctx context.Context, db *sql.DB, userID, exerciseID int64, includeArchived bool) ([]Variant, error) {
 	ok, err := exists(ctx, db, `SELECT 1 FROM exercises WHERE id = ? AND user_id = ?`, exerciseID, userID)
 	if err != nil {
@@ -186,9 +201,11 @@ func ListVariants(ctx context.Context, db *sql.DB, userID, exerciseID int64, inc
 	return loadVariants(ctx, db, userID, where, exerciseID)
 }
 
-// getOrCreateVariant finds the variant for spec in the given context
-// (isolated when supersetID is nil) or creates it. existed reports which;
-// an existing variant's target load is left unchanged.
+// getOrCreateVariant finds the variant for spec in the given context (isolated
+// when supersetID is nil) or creates it. existed reports which; an existing
+// variant's target load is left unchanged. ctx cancels the work, tx is the
+// caller's transaction and userID is the owner. It returns the variant's id,
+// or an error when the variation isn't theirs or the scheme is invalid.
 func getOrCreateVariant(ctx context.Context, tx *sql.Tx, userID int64, spec VariantSpec, supersetID *int64) (id int64, existed bool, err error) {
 	var exerciseID int64
 	var tracking string
@@ -242,9 +259,11 @@ func getOrCreateVariant(ctx context.Context, tx *sql.Tx, userID int64, spec Vari
 	return id, false, nil
 }
 
-// CreateVariant gets or creates an isolated variant. existed is true when
-// the scheme already existed for the variation; that variant is returned
-// unchanged (409 variant_exists at the API).
+// CreateVariant gets or creates the isolated variant that spec describes. ctx
+// cancels the work, db is the database and userID is the signed-in user. It
+// returns the variant and whether the scheme already existed for the
+// variation; that variant is returned unchanged (409 variant_exists at the
+// API).
 func CreateVariant(ctx context.Context, db *sql.DB, userID int64, spec VariantSpec) (Variant, bool, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -262,8 +281,11 @@ func CreateVariant(ctx context.Context, db *sql.DB, userID int64, spec VariantSp
 	return v, existed, err
 }
 
-// UpdateVariantTarget changes a variant's target load only: never its
-// scheme, another variant or a logged set.
+// UpdateVariantTarget changes a variant's target load only: never its scheme,
+// another variant or a logged set. ctx cancels the work, db is the database,
+// userID is the signed-in user and id is the variant and p the new target,
+// which must fit its style and tracking. It returns the updated variant, or
+// ErrNotFound when it isn't one of the user's.
 func UpdateVariantTarget(ctx context.Context, db *sql.DB, userID, id int64, p TargetPatch) (Variant, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -326,7 +348,10 @@ func UpdateVariantTarget(ctx context.Context, db *sql.DB, userID, id int64, p Ta
 	return GetVariant(ctx, db, userID, id)
 }
 
-// SetVariantArchived archives or unarchives a variant. Always allowed.
+// SetVariantArchived archives a variant, or unarchives it when archived is
+// false. Always allowed. ctx cancels the work, db is the database, userID is
+// the signed-in user and id is the variant. It returns the updated variant, or
+// ErrNotFound when it isn't one of the user's.
 func SetVariantArchived(ctx context.Context, db *sql.DB, userID, id int64, archived bool) (Variant, error) {
 	res, err := db.ExecContext(ctx, `UPDATE variants SET archived = ? WHERE id = ? AND user_id = ?`, archived, id, userID)
 	if err != nil {
@@ -338,8 +363,10 @@ func SetVariantArchived(ctx context.Context, db *sql.DB, userID, id int64, archi
 	return GetVariant(ctx, db, userID, id)
 }
 
-// DeleteVariant deletes a variant with no history that no routine or
-// superset uses.
+// DeleteVariant deletes a variant with no history that no routine or superset
+// uses. ctx cancels the work, db is the database, userID is the signed-in user
+// and id is the variant. It returns ErrNotFound when it isn't one of the
+// user's, 409 variant_has_history or 409 variant_in_use.
 func DeleteVariant(ctx context.Context, db *sql.DB, userID, id int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

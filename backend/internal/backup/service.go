@@ -92,7 +92,8 @@ type Service struct {
 	ids  []string // done, oldest first
 }
 
-// NewService builds the service; now and log may be nil.
+// NewService returns a service that backs up db with the settings set; now
+// (the clock) and log may be nil for the defaults.
 func NewService(db *sql.DB, set Settings, now func() time.Time, log *slog.Logger) *Service {
 	if now == nil {
 		now = time.Now
@@ -109,7 +110,8 @@ func (s *Service) Enabled() bool { return s.set.Dir != "" }
 // Settings returns the service's settings.
 func (s *Service) Settings() Settings { return s.set }
 
-// Start begins a backup in the background and returns it running.
+// Start begins a backup of the given kind in the background and returns its
+// running state, or ErrOff or ErrRunning.
 func (s *Service) Start(kind string) (State, error) {
 	r, err := s.begin(kind)
 	if err != nil {
@@ -120,8 +122,10 @@ func (s *Service) Start(kind string) (State, error) {
 	return st, nil
 }
 
-// RunNow takes a backup and waits for it. The nightly schedule gets
-// ErrRunning while a manual one runs, and skips.
+// RunNow takes a backup and waits for it. The nightly schedule gets ErrRunning
+// while a manual one runs, and skips. ctx cancels the run and kind is
+// KindNightly or KindManual. It returns the finished state, with an error
+// holding the safe message when the run failed.
 func (s *Service) RunNow(ctx context.Context, kind string) (State, error) {
 	r, err := s.begin(kind)
 	if err != nil {
@@ -135,6 +139,9 @@ func (s *Service) RunNow(ctx context.Context, kind string) (State, error) {
 	return st, nil
 }
 
+// begin claims the single running slot for a backup of the given kind. It
+// returns the new run, ErrOff when no folder is set, or ErrRunning when a
+// backup is already going.
 func (s *Service) begin(kind string) (*run, error) {
 	if s.set.Dir == "" {
 		return nil, ErrOff
@@ -158,6 +165,9 @@ func (s *Service) begin(kind string) (*run, error) {
 	return r, nil
 }
 
+// execute takes the snapshot for r, a run from begin, records how it ended,
+// frees the running slot, closes r.finished and logs the size or the error's
+// type. ctx cancels the snapshot.
 func (s *Service) execute(ctx context.Context, r *run) {
 	snap, err := snapshot(ctx, s.db, s.set.Dir, r.state.FileName, s.set.GroupGID, s.Tick, func(phase string, done, total int64) {
 		s.progress(r, phase, done, total)
@@ -199,8 +209,8 @@ func (s *Service) execute(ctx context.Context, r *run) {
 	s.log.Info("backup done", "kind", r.state.Kind, "size_bytes", snap.Size)
 }
 
-// safeMessage is a failed run's error_message: fixed text per step, never
-// the error itself (which may hold a path).
+// safeMessage returns a failed run's error_message for err: fixed text per
+// step, never the error itself (which may hold a path).
 func safeMessage(err error) string {
 	var pe *phaseError
 	if errors.As(err, &pe) {
@@ -214,6 +224,9 @@ func safeMessage(err error) string {
 	return "The snapshot could not be written. Older snapshots are untouched."
 }
 
+// progress records where r is (its phase, and done of total bytes) and sends
+// that to its subscribers, at most once per publishGap unless the phase
+// changed.
 func (s *Service) progress(r *run, phase string, done, total int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -233,8 +246,8 @@ func (s *Service) progress(r *run, phase string, done, total int64) {
 	}
 }
 
-// addLocation sets the host path and scp line of a succeeded snapshot, when
-// the settings know them.
+// addLocation sets the host path and scp line on st, a succeeded snapshot,
+// when the settings know them.
 func (s *Service) addLocation(st *State) {
 	if s.set.HostDir == "" {
 		return
@@ -247,8 +260,8 @@ func (s *Service) addLocation(st *State) {
 
 var shellSafe = regexp.MustCompile(`^[A-Za-z0-9/._+:@%=,-]+$`)
 
-// ShellQuote quotes s for a POSIX shell when it holds anything but plain
-// path characters.
+// ShellQuote returns s, quoted for a POSIX shell when it holds anything but
+// plain path characters.
 func ShellQuote(s string) string {
 	if shellSafe.MatchString(s) {
 		return s
@@ -256,6 +269,8 @@ func ShellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// fromSnapshot returns the succeeded state of sn, a snapshot file found in the
+// folder.
 func (s *Service) fromSnapshot(sn Snapshot) State {
 	name := filepath.Base(sn.Path)
 	st := State{
@@ -266,8 +281,9 @@ func (s *Service) fromSnapshot(sn Snapshot) State {
 	return st
 }
 
-// List is the run in progress (or nil) and the snapshots in the folder,
-// newest first. A snapshot finished in this server's life keeps its times.
+// List returns the run in progress (or nil) and the snapshots in the folder,
+// newest first; both are empty when backups are off. A snapshot finished in
+// this server's life keeps its times.
 func (s *Service) List() (*State, []State, error) {
 	if s.set.Dir == "" {
 		return nil, nil, nil
@@ -294,7 +310,8 @@ func (s *Service) List() (*State, []State, error) {
 	return running, out, nil
 }
 
-// Get is a run of this server's life, or a snapshot in the folder.
+// Get returns the backup with this id: a run of this server's life, or a
+// snapshot in the folder. The bool is false when there is neither.
 func (s *Service) Get(id string) (State, bool) {
 	s.mu.Lock()
 	if s.cur != nil && s.cur.state.ID == id {
@@ -321,8 +338,9 @@ func (s *Service) Get(id string) (State, bool) {
 }
 
 // Subscribe follows a backup: its state now, then progress on updates until
-// finished closes (then Get has the final state). An already finished one
-// has finished closed. cancel stops the updates. ok is false for an unknown id.
+// finished closes (then Get has the final state). An already finished one has
+// finished closed. cancel stops the updates. ok is false for an unknown id. It
+// returns now, the state at the time of the call, with the rest.
 func (s *Service) Subscribe(id string) (now State, updates <-chan State, finished <-chan struct{}, cancel func(), ok bool) {
 	s.mu.Lock()
 	if r := s.cur; r != nil && r.state.ID == id {

@@ -10,11 +10,13 @@ export interface Bar {
 }
 
 /**
- * Bars on the design tokens (#45). Vertical bars over a time axis (workouts
- * per week, with a dashed goal line), where the latest one with a value is in
- * the accent colour and the earlier ones are neutral; or horizontal bars by category (volume
- * by muscle group). Each bar has a tooltip title; a hidden table is the
- * text alternative.
+ * Bars on the design tokens (#45). Vertical bars over a time axis (workouts per week, with a dashed
+ * goal line), where the latest one with a value is in the accent colour and the earlier ones are
+ * neutral; or horizontal bars by category (volume by muscle group). Each bar has a tooltip title; a
+ * hidden table is the text alternative.
+ *
+ * @param props - The title, the bars, how to write their values and labels, and the look.
+ * @returns The chart, or a "No data yet" box when every value is 0.
  */
 export function BarChart({
   title,

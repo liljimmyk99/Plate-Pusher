@@ -10,6 +10,11 @@ export type Prefs = Record<string, unknown>;
 
 type PrefsStorage = Pick<Storage, "getItem" | "setItem">;
 
+/**
+ * This device's `localStorage`, which throws on access in browsers that block it.
+ *
+ * @returns The storage, or undefined when it is blocked.
+ */
 function defaultStorage(): PrefsStorage | undefined {
   try {
     return globalThis.localStorage;
@@ -18,6 +23,12 @@ function defaultStorage(): PrefsStorage | undefined {
   }
 }
 
+/**
+ * Reads the saved preferences.
+ *
+ * @param storage - Where to read them from.
+ * @returns The preferences, empty when nothing readable is saved.
+ */
 export function readPrefs(storage: PrefsStorage | undefined = defaultStorage()): Prefs {
   try {
     const raw = storage?.getItem(PREFS_KEY);
@@ -28,7 +39,12 @@ export function readPrefs(storage: PrefsStorage | undefined = defaultStorage()):
   }
 }
 
-/** Merges `patch` into the saved preferences. */
+/**
+ * Merges `patch` into the saved preferences.
+ *
+ * @param patch - The preferences to change.
+ * @param storage - Where to save them.
+ */
 export function writePrefs(patch: Prefs, storage: PrefsStorage | undefined = defaultStorage()): void {
   try {
     storage?.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(storage), ...patch }));

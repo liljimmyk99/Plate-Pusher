@@ -140,6 +140,10 @@ type shareBuilder struct {
 	nVar    int
 }
 
+// newShareBuilder returns a builder for a share file of this kind, with the
+// owner's muscle group names loaded. ctx cancels the queries, q is the
+// database or a transaction, uid is the owner, and weights says whether
+// weights go in the file.
 func newShareBuilder(ctx context.Context, q queryer, uid int64, kind string, weights bool) (*shareBuilder, error) {
 	b := &shareBuilder{ctx: ctx, q: q, uid: uid, weights: weights, groups: map[int64]string{},
 		exIdx: map[int64]int{}, vnIdx: map[int64]int{}, refs: map[int64]string{}, ssRefs: map[int64]string{}}
@@ -161,10 +165,12 @@ func newShareBuilder(ctx context.Context, q queryer, uid int64, kind string, wei
 	return b, rows.Err()
 }
 
+// exercise returns e as it appears in the file, without variations yet.
 func (b *shareBuilder) exercise(e Exercise) ShareExercise {
 	return ShareExercise{Name: e.Name, MuscleGroups: b.names(e.GroupIDs), Variations: []ShareVariation{}}
 }
 
+// names returns the names of the muscle groups with these ids.
 func (b *shareBuilder) names(ids []int64) []string {
 	out := []string{}
 	for _, id := range ids {
@@ -173,6 +179,7 @@ func (b *shareBuilder) names(ids []int64) []string {
 	return out
 }
 
+// w returns the weight v, or nil when weights are left out.
 func (b *shareBuilder) w(v *int64) *int64 {
 	if !b.weights {
 		return nil
@@ -180,8 +187,8 @@ func (b *shareBuilder) w(v *int64) *int64 {
 	return v
 }
 
-// variation makes sure the exercise and variation of a variant are in the file
-// and returns their indexes.
+// variation makes sure the exercise and variation of the variant v are in the
+// file and returns their indexes.
 func (b *shareBuilder) variation(v Variant) (int, int, error) {
 	ei, ok := b.exIdx[v.ExerciseID]
 	if !ok {
@@ -209,7 +216,7 @@ func (b *shareBuilder) variation(v Variant) (int, int, error) {
 	return ei, vi, nil
 }
 
-// variant adds a variant (once) and returns its ref.
+// variant adds the variant v (once) and returns its ref.
 func (b *shareBuilder) variant(v Variant) (string, error) {
 	if ref, ok := b.refs[v.ID]; ok {
 		return ref, nil
@@ -236,6 +243,8 @@ func (b *shareBuilder) variant(v Variant) (string, error) {
 	return ref, nil
 }
 
+// superset adds the superset s and its members' variants (once) and returns
+// its ref.
 func (b *shareBuilder) superset(s Superset) (string, error) {
 	if ref, ok := b.ssRefs[s.ID]; ok {
 		return ref, nil
@@ -255,7 +264,10 @@ func (b *shareBuilder) superset(s Superset) (string, error) {
 }
 
 // BuildRoutineShare builds the share of a routine: its items and only what
-// they use. The routine group is left out. Read-only.
+// they use. The routine group is left out. Read-only. ctx cancels the queries,
+// q is the database or a transaction, uid is the owner, id is the routine, and
+// weights says whether weights go in the file. It returns the file, or
+// ErrNotFound when it isn't one of the user's.
 func BuildRoutineShare(ctx context.Context, q queryer, uid, id int64, weights bool) (ShareFile, error) {
 	r, err := GetRoutine(ctx, q, uid, id)
 	if err != nil {
@@ -284,7 +296,10 @@ func BuildRoutineShare(ctx context.Context, q queryer, uid, id int64, weights bo
 
 // BuildExerciseShare builds the share of an exercise: every variation that
 // isn't archived with its non-archived isolated variants. Superset variants
-// and aliases are left out.
+// and aliases are left out. ctx cancels the queries, q is the database or a
+// transaction, uid is the owner, id is the exercise, and weights says whether
+// weights go in the file. It returns the file, or ErrNotFound when it isn't
+// one of the user's.
 func BuildExerciseShare(ctx context.Context, q queryer, uid, id int64, weights bool) (ShareFile, error) {
 	e, err := GetExercise(ctx, q, uid, id)
 	if err != nil {
@@ -304,8 +319,8 @@ func BuildExerciseShare(ctx context.Context, q queryer, uid, id int64, weights b
 	return b.file, nil
 }
 
-// addExercise adds an exercise with its non-archived variations and the given
-// isolated variants of it.
+// addExercise adds the exercise e with its non-archived variations and vs, the
+// isolated variants of it to include. It returns the first read error.
 func (b *shareBuilder) addExercise(e Exercise, vs []Variant) error {
 	if _, ok := b.exIdx[e.ID]; !ok {
 		b.exIdx[e.ID] = len(b.file.Exercises)
@@ -335,7 +350,10 @@ func (b *shareBuilder) addExercise(e Exercise, vs []Variant) error {
 }
 
 // BuildLibraryShare builds the share of every exercise that isn't archived,
-// each with its non-archived variations and isolated variants.
+// each with its non-archived variations and isolated variants. ctx cancels the
+// queries, q is the database or a transaction, uid is the owner, and weights
+// says whether weights go in the file. It returns the file, or 400
+// invalid_share when there are no exercises or too many for one file.
 func BuildLibraryShare(ctx context.Context, q queryer, uid int64, weights bool) (ShareFile, error) {
 	es, err := loadExercises(ctx, q, uid, `AND e.archived = 0`)
 	if err != nil {
@@ -379,7 +397,10 @@ func BuildLibraryShare(ctx context.Context, q queryer, uid int64, weights bool) 
 
 // BuildWorkoutShare builds the share of a finished workout: the done entries
 // with every set and segment. Skipped entries are dropped and a swapped entry
-// is shared as the substitute.
+// is shared as the substitute. ctx cancels the queries, q is the database or a
+// transaction, uid is the owner, id is the workout, and weights says whether
+// weights go in the file. It returns the file, ErrNotFound when it isn't one
+// of the user's, or 409 workout_in_progress.
 func BuildWorkoutShare(ctx context.Context, q queryer, uid, id int64, weights bool) (ShareFile, error) {
 	w, err := GetWorkout(ctx, q, uid, id)
 	if err != nil {
@@ -436,10 +457,13 @@ func BuildWorkoutShare(ctx context.Context, q queryer, uid, id int64, weights bo
 
 // ---- Validation ----
 
+// badShare returns 400 invalid_share for the field at this path in the file;
+// format and a make the issue, as in fmt.Sprintf.
 func badShare(field, format string, a ...any) error {
 	return &RuleError{Status: 400, Code: "invalid_share", Message: "This share file isn't valid.", Field: field, Issue: fmt.Sprintf(format, a...)}
 }
 
+// okText reports whether s, trimmed, is 1 to max characters long.
 func okText(s string, max int) bool {
 	n := len([]rune(strings.TrimSpace(s)))
 	return n >= 1 && n <= max

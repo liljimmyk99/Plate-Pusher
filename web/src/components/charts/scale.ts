@@ -4,7 +4,13 @@
  * stay integers so labels go through the same formatters as everything else.
  */
 
-/** A "nice" step (1, 2 or 5 × 10ⁿ, at least 1) that splits range into about count parts. */
+/**
+ * A "nice" step (1, 2 or 5 × 10ⁿ, at least 1) that splits range into about count parts.
+ *
+ * @param range - The distance to split.
+ * @param count - About how many parts.
+ * @returns The step, 1 when there is nothing to split.
+ */
 export function niceStep(range: number, count: number): number {
   if (!(range > 0) || count < 1) return 1;
   const raw = range / count;
@@ -21,9 +27,12 @@ export interface Axis {
 }
 
 /**
- * A y axis covering every value (and 0 when zero is true): rounded out to
- * whole steps, with about count ticks. An empty or flat range still gets
- * some height.
+ * A y axis covering every value (and 0 when zero is true): rounded out to whole steps, with about
+ * count ticks. An empty or flat range still gets some height.
+ *
+ * @param values - The values to cover.
+ * @param options - About how many ticks to aim for, and whether to include 0.
+ * @returns The axis's ends and its ticks.
  */
 export function axisFor(values: number[], { count = 4, zero = false }: { count?: number; zero?: boolean } = {}): Axis {
   const finite = values.filter((v) => Number.isFinite(v));
@@ -44,13 +53,26 @@ export function axisFor(values: number[], { count = 4, zero = false }: { count?:
   return { min, max, ticks };
 }
 
-/** Maps a value in [d0, d1] to [r0, r1]; the middle of the range when the domain is flat. */
+/**
+ * Maps a value in [d0, d1] to [r0, r1]; the middle of the range when the domain is flat.
+ *
+ * @param d0 - The start of the domain.
+ * @param d1 - The end of the domain.
+ * @param r0 - Where `d0` lands.
+ * @param r1 - Where `d1` lands.
+ * @returns The mapping.
+ */
 export function scaleLinear(d0: number, d1: number, r0: number, r1: number): (v: number) => number {
   if (d1 === d0) return () => (r0 + r1) / 2;
   return (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
 }
 
-/** Room for the y axis labels: about 6.5px per character at 11px, plus a gap. */
+/**
+ * Room for the y axis labels: about 6.5px per character at 11px, plus a gap.
+ *
+ * @param labels - The tick labels.
+ * @returns The width in pixels, at least 28.
+ */
 export function axisLabelWidth(labels: string[]): number {
   return Math.max(28, Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * 6.5) + 12);
 }

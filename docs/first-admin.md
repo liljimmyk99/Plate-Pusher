@@ -1,6 +1,6 @@
 # Creating the first admin
 
-There is no sign-up. Accounts are created on the server with the API's `user` command (and, from M4, the admin panel). The password is prompted for twice without echo, or read from the first line of standard input when piped; it is never taken from a flag, so it stays out of the shell history and process list. Minimum 12 characters.
+There is no sign-up. The first admin is created on the server with the API's `user` command; after that, admins can also add accounts and reset passwords in the app, under Admin → Users. The password is prompted for twice without echo, or read from the first line of standard input when piped; it is never taken from a flag, so it stays out of the shell history and process list. Minimum 12 characters.
 
 ## With Docker Compose
 

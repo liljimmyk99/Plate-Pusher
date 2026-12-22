@@ -89,6 +89,10 @@ describe("Alert", () => {
 });
 
 describe("Table", () => {
+  /**
+   * Shows a small table with a numeric column.
+   * @returns The table.
+   */
   function Sets() {
     return (
       <Table aria-label="Sets">
@@ -136,6 +140,10 @@ describe("Table", () => {
 });
 
 describe("Tabs", () => {
+  /**
+   * Shows controlled tabs with the current tab's value below them.
+   * @returns The tabs.
+   */
   function TrendTabs() {
     const [tab, setTab] = useState("custom");
     return (

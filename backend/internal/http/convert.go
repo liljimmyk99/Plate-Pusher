@@ -12,8 +12,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
-// nullableOf turns a pointer into a response field that is always present:
-// the value, or JSON null. (An unset Nullable would marshal as the zero value.)
+// nullableOf turns the pointer p into a response field that is always present,
+// and returns it: the value, or JSON null. (An unset Nullable would marshal as
+// the zero value.)
 func nullableOf[T any](p *T) nullable.Nullable[T] {
 	if p == nil {
 		return nullable.NewNullNullable[T]()
@@ -21,7 +22,8 @@ func nullableOf[T any](p *T) nullable.Nullable[T] {
 	return nullable.NewNullableWithValue(*p)
 }
 
-// nullableValue reads a request field: nil when it is null or left out.
+// nullableValue returns the value of the request field n, or nil when it is
+// null or left out.
 func nullableValue[T any](n nullable.Nullable[T]) *T {
 	if !n.IsSpecified() || n.IsNull() {
 		return nil
@@ -30,9 +32,9 @@ func nullableValue[T any](n nullable.Nullable[T]) *T {
 	return &v
 }
 
-// userID returns the authenticated user's id. The auth middleware guarantees
-// an identity on every /v1 route; ok is false only if it did not run. Every
-// handler takes the user from here, never from the request.
+// userID returns the authenticated user's id from ctx. The auth middleware
+// guarantees an identity on every /v1 route; ok is false only if it did not
+// run. Every handler takes the user from here, never from the request.
 func userID(ctx context.Context) (int64, bool) {
 	id, ok := auth.FromContext(ctx)
 	if !ok {
@@ -42,8 +44,8 @@ func userID(ctx context.Context) (int64, bool) {
 	return n, err == nil
 }
 
-// parseID turns an opaque id from the request into a row id. A malformed id
-// can't name any row, so it is store.ErrNotFound (404).
+// parseID returns the row id that id, an opaque id from the request, stands
+// for. A malformed id can't name any row, so it is store.ErrNotFound (404).
 func parseID(id string) (int64, error) {
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || n <= 0 {
@@ -52,8 +54,10 @@ func parseID(id string) (int64, error) {
 	return n, nil
 }
 
+// fmtID returns the row id as the opaque string the API uses.
 func fmtID(id int64) string { return strconv.FormatInt(id, 10) }
 
+// fmtIDp returns the optional row id as the API's string, nil when it is nil.
 func fmtIDp(id *int64) *string {
 	if id == nil {
 		return nil
@@ -62,7 +66,8 @@ func fmtIDp(id *int64) *string {
 	return &s
 }
 
-// parseIDs parses a list of ids; a malformed one is a 400 on field.
+// parseIDs returns the row ids that ids, from the request, stand for; a
+// malformed one is a 400 on field.
 func parseIDs(field string, ids []string) ([]int64, error) {
 	out := make([]int64, 0, len(ids))
 	for _, s := range ids {
@@ -75,7 +80,8 @@ func parseIDs(field string, ids []string) ([]int64, error) {
 	return out, nil
 }
 
-// parseOptID parses an optional id; a malformed one is a 400 on field.
+// parseOptID returns the row id of an optional id, nil when it wasn't sent; a
+// malformed one is a 400 on field.
 func parseOptID(field string, id *string) (*int64, error) {
 	if id == nil {
 		return nil, nil
@@ -87,7 +93,8 @@ func parseOptID(field string, id *string) (*int64, error) {
 	return &ids[0], nil
 }
 
-// mustUser returns the authenticated user's id or an error answered as 401.
+// mustUser returns the authenticated user's id from ctx, or an error answered
+// as 401.
 func mustUser(ctx context.Context) (int64, error) {
 	uid, ok := userID(ctx)
 	if !ok {
@@ -100,7 +107,8 @@ func mustUser(ctx context.Context) (int64, error) {
 // unreachable in practice.
 var errUnauthenticated = &store.RuleError{Status: 401, Code: "unauthenticated", Message: "Missing, expired or invalid token."}
 
-// tsOf parses a stored timestamp for a response; an unparseable one is nil.
+// tsOf returns s, a stored timestamp, as a time for a response; an unparseable
+// one is nil.
 func tsOf(s string) *time.Time {
 	t, err := time.Parse(time.RFC3339Nano, s)
 	if err != nil {
@@ -109,7 +117,7 @@ func tsOf(s string) *time.Time {
 	return &t
 }
 
-// dateOf turns a stored YYYY-MM-DD (or nil) into a nullable response date.
+// dateOf returns s, a stored YYYY-MM-DD (or nil), as a nullable response date.
 func dateOf(s *string) nullable.Nullable[api.Date] {
 	if s == nil {
 		return nullable.NewNullNullable[api.Date]()
@@ -121,6 +129,7 @@ func dateOf(s *string) nullable.Nullable[api.Date] {
 	return nullable.NewNullableWithValue(api.Date{Time: t})
 }
 
+// fmtIDs returns the row ids as the API's strings, never nil.
 func fmtIDs(ids []int64) []string {
 	out := make([]string, len(ids))
 	for i, id := range ids {
@@ -129,7 +138,9 @@ func fmtIDs(ids []int64) []string {
 	return out
 }
 
-// userAndID returns the authenticated user and the path id.
+// userAndID returns the authenticated user from ctx and the row id of the path
+// id rawID. It returns a 401 error without a user and store.ErrNotFound for a
+// malformed id.
 func userAndID(ctx context.Context, rawID string) (int64, int64, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {

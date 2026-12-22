@@ -15,7 +15,12 @@ export type SearchWorkout = Schemas["SearchWorkout"];
 /** The longest text the API takes. */
 export const SEARCH_MAX_LENGTH = 100;
 
-/** Results for `q`; nothing is fetched while it is empty. */
+/**
+ * Results for `q`; nothing is fetched while it is empty.
+ *
+ * @param q - The search text.
+ * @returns The infinite query; each page adds more workouts.
+ */
 export function useSearch(q: string) {
   const api = useApi();
   return useInfiniteQuery({

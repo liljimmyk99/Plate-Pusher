@@ -3,7 +3,11 @@ import { Page } from "../Page";
 import { StatusTab } from "./StatusTab";
 import { UsersTab } from "./UsersTab";
 
-/** The admin panel (use case 13), admins only: reached from the profile menu. */
+/**
+ * The admin panel (use case 13), admins only: reached from the account menu, or More on a phone.
+ *
+ * @returns The page.
+ */
 export function AdminPage() {
   return (
     <Page title="Admin" eyebrow="Admins only">

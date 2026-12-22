@@ -40,7 +40,8 @@ type Hasher struct {
 	dummy  string
 }
 
-// NewHasher returns a Hasher that runs at most maxConcurrent hashes at once.
+// NewHasher returns a Hasher that uses the argon2id parameters p and runs at
+// most maxConcurrent hashes at once (at least one).
 func NewHasher(p Params, maxConcurrent int) *Hasher {
 	if maxConcurrent < 1 {
 		maxConcurrent = 1
@@ -52,9 +53,12 @@ func NewHasher(p Params, maxConcurrent int) *Hasher {
 	return h
 }
 
-// NewDefaultHasher uses DefaultParams and at most 4 concurrent hashes.
+// NewDefaultHasher returns a Hasher with DefaultParams and at most 4
+// concurrent hashes.
 func NewDefaultHasher() *Hasher { return NewHasher(DefaultParams, 4) }
 
+// acquire waits for a free hashing slot and returns the function that gives it
+// back.
 func (h *Hasher) acquire() func() {
 	h.sem <- struct{}{}
 	return func() { <-h.sem }
@@ -107,7 +111,8 @@ func (h *Hasher) Verify(password, encoded string) bool {
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
-// DummyVerify spends the time of a real check, for an unknown username.
+// DummyVerify spends the time of a real check on password, for an unknown
+// username. The result is thrown away.
 func (h *Hasher) DummyVerify(password string) {
 	h.Verify(password, h.dummy)
 }

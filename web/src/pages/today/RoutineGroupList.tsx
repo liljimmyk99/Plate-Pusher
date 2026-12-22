@@ -6,9 +6,13 @@ import { cn } from "@/lib/utils";
 import { routineSections } from "./routinePicks";
 
 /**
- * Start from a routine (use case 18), shared by Today and the phone Start
- * sheet: one routine per group, most overdue first, with only the very first
- * row highlighted, and "N more routines" to show the rest of a group.
+ * Start from a routine (use case 18), shared by Today and the phone Start sheet: one routine per
+ * group, most overdue first, with only the very first row highlighted, and "N more routines" to
+ * show the rest of a group.
+ *
+ * @param props - The routines, their groups, `onStart`, and how the buttons and each routine's
+ *   second line look.
+ * @returns The list.
  */
 export function RoutineGroupList({
   routines,
@@ -31,6 +35,11 @@ export function RoutineGroupList({
   buttonClassName?: string;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  /**
+   * Shows the rest of a group, or hides it.
+   *
+   * @param key - The group's id, or an empty string for No group.
+   */
   const toggle = (key: string) =>
     setOpen((prev) => {
       const next = new Set(prev);

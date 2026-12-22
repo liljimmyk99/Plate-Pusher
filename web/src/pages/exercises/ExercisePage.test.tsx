@@ -28,13 +28,24 @@ const page = exercisePage({
   variant_stats: [],
 });
 
-/** The page with each variation's last done date. */
+/**
+ * Copies an exercise page with new last done dates.
+ * @param p - The page.
+ * @param done - Each variation's last done date, by variation id; the rest were never done.
+ * @returns The copy, whose own last done date is the newest of them.
+ */
 const withDone = (p: ExercisePageData, done: Record<string, string>): ExercisePageData => ({
   ...p,
   overview: { ...p.overview, last_done: Object.values(done).sort().at(-1) ?? null },
   variations: p.variations.map((r) => ({ ...r, last_done: done[r.variation.id] ?? null })),
 });
 
+/**
+ * Renders the exercise page over a fake API.
+ * @param routes - Extra or replacement routes.
+ * @param path - The path to open.
+ * @returns What `renderApp` returns.
+ */
 function render(routes: Record<string, unknown> = {}, path = "/exercises/e-curl") {
   return renderApp({
     path,
@@ -50,9 +61,26 @@ function render(routes: Record<string, unknown> = {}, path = "/exercises/e-curl"
   });
 }
 
+/**
+ * Finds a variation's row.
+ * @param name - The variation's name.
+ * @returns The row.
+ */
 const row = (name: string) => screen.getByRole("group", { name: `Variation ${name}` });
+
+/**
+ * Finds the button that opens and closes a variation's row.
+ * @param name - The variation's name.
+ * @returns The button.
+ */
 const toggleOf = (name: string) => row(name).querySelector<HTMLElement>("button[aria-expanded]")!;
 
+/**
+ * Opens an Edit menu and clicks an item.
+ * @param user - The userEvent instance.
+ * @param name - The name of the variation or exercise the menu is for.
+ * @param item - The item's name.
+ */
 async function openMenu(user: ReturnType<typeof render>["user"], name: string, item: string) {
   await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
   await user.click(await screen.findByRole("menuitem", { name: item }));
@@ -313,6 +341,11 @@ describe("Move or merge a variation", () => {
     "POST /v1/variations/:id/move": curl,
   };
 
+  /**
+   * Renders the page and opens Move or merge for Standing.
+   * @param over - Routes that replace this suite's.
+   * @returns What `render` returns, plus the open `dialog`.
+   */
   async function start(over: Record<string, unknown> = {}) {
     const r = render({ ...routes, ...over });
     await screen.findByRole("group", { name: "Variation Standing" });

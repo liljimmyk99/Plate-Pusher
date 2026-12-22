@@ -15,6 +15,12 @@ const s314 = variant(curl, { id: "s314", variation_id: "std", sets: 3, reps: 14,
 const i48 = variant(curl, { id: "i48", variation_id: "inc", sets: 4, reps: 8, target_weight: 2500, used_by: [{ id: "r2", name: "Pull" }] });
 const squat = exercise({ name: "Squat", muscle_group_ids: [gid("Legs")] });
 
+/**
+ * Renders the open Add exercise dialog over a fake API.
+ * @param target - What the exercise is being added to.
+ * @param routes - Extra or replacement routes.
+ * @returns What `renderApp` returns, plus `picked`, the picks made so far.
+ */
 function render(target: "routine" | "superset", routes: Record<string, unknown> = {}) {
   const picked: PickResult[] = [];
   const r = renderApp({
@@ -29,6 +35,11 @@ function render(target: "routine" | "superset", routes: Record<string, unknown> 
   return { ...r, picked };
 }
 
+/**
+ * Picks Curl in the dialog, which has more than one variation.
+ * @param user - The userEvent instance.
+ * @returns The variation choices.
+ */
 async function chooseCurl(user: ReturnType<typeof render>["user"]) {
   await user.click(await screen.findByRole("button", { name: /^Curl/ }));
   return screen.findByRole("radiogroup", { name: "1 · Which variation?" });

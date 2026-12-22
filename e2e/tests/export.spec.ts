@@ -10,6 +10,12 @@ import { drop, makeExercise, makeRoutine, makeSuperset, makeVariant, straight } 
 import { Api, createAccount } from "../support/stack";
 import { loggedWorkout, reps } from "../support/workouts";
 
+/**
+ * Creates a Pull routine (straight sets, a drop set and a superset) and three finished workouts of
+ * it.
+ * @param api - The user's API client.
+ * @returns The routine.
+ */
 async function arrange(api: Api) {
   const row = await makeExercise(api, "Barbell Row", "Back");
   const curl = await makeExercise(api, "Bicep Curl", "Arms");
@@ -21,6 +27,12 @@ async function arrange(api: Api) {
     { variationId: push.variations[0].id, scheme: straight(3, 10, 60) },
   ]);
   const routine = await makeRoutine(api, "Pull", [{ variant_id: rowV.id }, { variant_id: dropV.id }, { superset_id: sup.id }]);
+  /**
+   * Logs one workout of the routine: straight sets and a drop set, with the superset skipped.
+   * @param date - The workout's date, YYYY-MM-DD.
+   * @param w - The straight sets' weight in pounds; the last set is 10 lb lighter.
+   * @returns The finish summary.
+   */
   const wk = (date: string, w: number) =>
     loggedWorkout(api, date, routine.id, [
       [reps(w, 10), reps(w, 10), reps(w - 10, 10)], // per-set weights
@@ -33,8 +45,19 @@ async function arrange(api: Api) {
   return { routine };
 }
 
+/**
+ * Finds the Export section of Settings.
+ * @param page - The page showing Settings.
+ * @returns A locator for the section.
+ */
 const section = (page: Page) => page.getByRole("region", { name: "Export", exact: true });
 
+/**
+ * Clicks a button in the Export section and reads the file it downloads.
+ * @param page - The page showing Settings.
+ * @param button - The button's name.
+ * @returns The file's text.
+ */
 async function downloadText(page: Page, button: string): Promise<string> {
   const [download] = await Promise.all([page.waitForEvent("download"), section(page).getByRole("button", { name: button }).click()]);
   return readFileSync((await download.path())!, "utf8");
@@ -43,6 +66,10 @@ async function downloadText(page: Page, button: string): Promise<string> {
 test("the CSV for a date range re-imports to the same sets, and exporting changes nothing", async ({ signedIn: page, account }) => {
   const api = await Api.as(account);
   await arrange(api);
+  /**
+   * Reads the account's workouts, exercises and routines, to show that nothing changed.
+   * @returns The three lists as one JSON string.
+   */
   const snapshot = async () => JSON.stringify([await api.json("GET", "/v1/workouts?limit=100"), await api.json("GET", "/v1/exercises"), await api.json("GET", "/v1/routines")]);
   const before = await snapshot();
 
@@ -75,6 +102,11 @@ test("the CSV for a date range re-imports to the same sets, and exporting change
   const list = await api.json<{ items: { id: string; date: string }[] }>("GET", "/v1/workouts?limit=100");
   const on = list.items.filter((w) => w.date === "2026-01-05");
   expect(on).toHaveLength(2);
+  /**
+   * Lists what a workout's isolated entries logged, leaving out entries with no sets.
+   * @param id - The workout's id.
+   * @returns Each exercise's name and the weight and reps of every segment, sorted by name.
+   */
   const sets = async (id: string) =>
     (await api.json<any>("GET", `/v1/workouts/${id}`)).entries
       .filter((e: any) => e.variant)

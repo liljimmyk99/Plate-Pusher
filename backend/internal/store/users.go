@@ -32,7 +32,10 @@ type NewUser struct {
 }
 
 // AddUser inserts a user and returns the new id. The six seed muscle groups
-// (root AGENTS.md §4) are created in the same transaction.
+// (root AGENTS.md §4) are created in the same transaction. ctx cancels the
+// work, db is the database and u is the account. It returns ErrUserExists when
+// the username is taken, or an error when a field is missing or the role is
+// unknown.
 func AddUser(ctx context.Context, db *sql.DB, u NewUser) (int64, error) {
 	u.Username = strings.TrimSpace(u.Username)
 	if u.Username == "" {
@@ -92,18 +95,21 @@ type UserAuth struct {
 
 const userAuthCols = `id, username, password_hash, must_change_password, onboarded, display_name, role`
 
-// FindUserByUsername returns the account for a username (case-insensitive),
-// or ErrNoUser.
+// FindUserByUsername returns the account for a username (case-insensitive), or
+// ErrNoUser. ctx cancels the query and db is the database.
 func FindUserByUsername(ctx context.Context, db *sql.DB, username string) (UserAuth, error) {
 	return scanUserAuth(db.QueryRowContext(ctx,
 		`SELECT `+userAuthCols+` FROM users WHERE username = ?`, strings.TrimSpace(username)))
 }
 
-// FindUserByID returns the account for an id, or ErrNoUser.
+// FindUserByID returns the account for an id, or ErrNoUser. ctx cancels the
+// query and db is the database.
 func FindUserByID(ctx context.Context, db *sql.DB, id int64) (UserAuth, error) {
 	return scanUserAuth(db.QueryRowContext(ctx, `SELECT `+userAuthCols+` FROM users WHERE id = ?`, id))
 }
 
+// scanUserAuth returns the account read from row, which selects userAuthCols,
+// or ErrNoUser when there is none.
 func scanUserAuth(row *sql.Row) (UserAuth, error) {
 	var u UserAuth
 	var name sql.NullString
@@ -120,9 +126,10 @@ func scanUserAuth(row *sql.Row) (UserAuth, error) {
 	return u, nil
 }
 
-// SetPassword stores a new password hash and signs the user out on every
-// device (all their sessions are deleted), in one transaction. It returns
-// ErrNoUser when the id matches nobody.
+// SetPassword stores hash as the password of userID and signs them out on
+// every device (all their sessions are deleted), in one transaction.
+// mustChange makes them choose their own at next sign-in. ctx cancels the work
+// and db is the database. It returns ErrNoUser when the id matches nobody.
 func SetPassword(ctx context.Context, db *sql.DB, userID int64, hash string, mustChange bool) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -156,7 +163,8 @@ type AdminUserRow struct {
 	LastActive         *string // latest last_used_at over the account's sessions
 }
 
-// ListUsers returns every account, oldest first (the admin panel).
+// ListUsers returns every account, oldest first (the admin panel). ctx cancels
+// the query and db is the database.
 func ListUsers(ctx context.Context, db *sql.DB) ([]AdminUserRow, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT u.id, u.username, u.display_name, u.role, u.must_change_password, u.created_at,
@@ -179,7 +187,8 @@ func ListUsers(ctx context.Context, db *sql.DB) ([]AdminUserRow, error) {
 	return out, rows.Err()
 }
 
-// GetUserRow returns one account as the admin panel shows it, or ErrNoUser.
+// GetUserRow returns the account with this id as the admin panel shows it, or
+// ErrNoUser. ctx cancels the query and db is the database.
 func GetUserRow(ctx context.Context, db *sql.DB, id int64) (AdminUserRow, error) {
 	rows, err := ListUsers(ctx, db)
 	if err != nil {

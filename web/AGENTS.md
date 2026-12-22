@@ -13,7 +13,7 @@ Read the root `AGENTS.md` first. This file adds rules specific to the React web 
   - Add components with `npx shadcn@latest add <name>`. Never edit a primitive for a one-off look; wrap it outside `ui/` or add a `cva` variant. Edits inside `ui/` are only for app-wide rules, each with a comment.
   - Radix imports only inside `src/components/ui/` (ESLint enforces it).
   - Icons: `lucide-react`, named imports only. Toasts: Sonner, through one `toast` helper.
-- **Charts:** no charting library. Hand-built SVG components on the design tokens, one per chart type (e.g. `LineChart` for progression, `WeeklyBars`, `MuscleGroupBars`), shared by every screen. Every chart has a text alternative (a nearby data table or per-point labels).
+- **Charts:** no charting library. Hand-built SVG components on the design tokens, one per chart type (`LineChart`, `BarChart`, `Sparkline` in `src/components/charts/`), shared by every screen. Every chart has a text alternative (a nearby data table or per-point labels).
 - **Drag and drop:** `@dnd-kit/core` and `@dnd-kit/sortable`, through `src/components/sortable/` (see Reordering below). Not `@dnd-kit/react`.
 - Do not add a major dependency without noting it in the root file.
 
@@ -53,7 +53,7 @@ The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS
 - **Weights** arrive as integer hundredths of a pound. Format and parse them in one utility (`src/lib/weight.ts`): `13500` ↔ `"135"`, `250` ↔ `"2.5"`, bodyweight `0` ↔ `"BW"`, `2500` ↔ `"BW + 25"`, assisted `500` ↔ `"Assist 5"` and `0` ↔ `"Unassisted"` (the formatter takes the variation's load type). On assisted variations the weight stepper's − means *less assistance*, and charts say "lower is better". Never do arithmetic on floats or formatted strings.
 - **Durations** are integer seconds, shown as `45s` or `1:30`.
 - **Dates** are `YYYY-MM-DD` from `src/lib/dates.ts`. A new workout's date is the device's **local** date; never derive it from `toISOString()`.
-- **Shorthand** is parsed by the API (`sets:expand`), not in the browser, so there is one parser.
+- **Shorthand** is parsed by the API (`POST …/sets/expand`), not in the browser, so there is one parser.
 - **Online-only in v1:** no workout data in localStorage or IndexedDB. A set that fails to save stays visible with an error and a Retry button. **UI preferences** may be stored locally, under one `prefs` key: accent colour, weight step, keep-screen-awake, last-opened chart.
 - Keep server state in TanStack Query, not copied into component state.
 - **Content-Security-Policy** (set by the host reverse proxy; its site block lives in `/deploy`): no inline scripts or `<style>` elements, no `eval`. Loading from a new origin means updating the policy in the same change.
@@ -116,7 +116,7 @@ The app is dark only. Token values live in `src/styles/tokens.css` as shadcn CSS
   - **Account:** profile (name, @username, role; read-only); Change password (12-character rule shown inline); Signed-in devices (device, signed in, last active, "This device" badge, Sign out per device, **Sign out everywhere else**); Sign out.
   - **Preferences:** weekly workout goal (stepper, 1–7, with the week bar; stored on the server); Accent colour (swatches, custom hex field and picker, live preview); Logging (weight step 1 / 2.5 / 5 / 10 lb; keep screen awake switch). Accent colour and Logging carry a **This device** tag and keep using the `prefs` key. A one-line note says the app is always dark.
   - **Muscle groups:** rows with their exercise count or "Not used"; reordered by drag or the ⋯ menu; Rename; **Deprecate** / **Restore** for groups in use (deprecated rows dimmed with a badge); delete only for unused groups; + Add group. On a phone each row has a ⋯ menu with the same actions.
-  - **Data:** Export (Workout log · CSV with a date range; Full backup · JSON; "Last exported …"); Import (recent imports with date, file, workouts and status, **Undo import** from the undo preview, and **Open Import**).
+  - **Data:** Export (Workout log · CSV with a date range; Exercises · Share file; Full backup · JSON; "Last exported …"); Import (recent imports with date, file, workouts and status, **Undo import** from the undo preview, and **Open Import**).
   - **Backups** (admins only): a status pill (Nightly on / Behind / Off; Behind when the newest snapshot is over a day old; Off explains `BACKUP_DIR` and `BACKUP_HOST_DIR`), **Back up now** (disabled while one runs, hidden when off), tiles for last backup, next nightly and the folder on the Mac mini; a snapshots table (taken, file name, Nightly / Manual, size, copy `scp`); and a Restore card with the restore command and a link to `docs/backups.md` (no restore button).
     - Progress comes from `GET /v1/admin/backups/{id}/events` (Server-Sent Events), read with `fetch` and a stream reader, since `EventSource` can't send the bearer token. It shows the step, a bar with MB done of total (indeterminate without a total), step dots and an elapsed timer. A dropped stream falls back to a slow check of `GET /v1/admin/backups`, and a reload during a run picks it back up from that list.
     - When done: size and time taken, the snapshot's path on the Mac mini and a ready `scp` line, each with a copy button. When failed: the safe message; older snapshots are untouched.

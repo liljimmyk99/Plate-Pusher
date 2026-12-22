@@ -21,6 +21,12 @@ const admin: Schemas["Me"] = {
 
 const NAV_ORDER = ["Today", "Routines", "Exercises", "History", "Search", "Analytics", "Import"];
 
+/**
+ * Renders the app's routes inside the shell, signed in.
+ * @param props - `me`, the user; `path`, the path to open; and `inProgress`, whether a workout is
+ *   in progress.
+ * @returns The fake sign-in service and a userEvent instance.
+ */
 function renderShell({ me = member, path = "/", inProgress = false }: { me?: Schemas["Me"]; path?: string; inProgress?: boolean } = {}) {
   const auth = fakeAuth("test-token");
   const session = createSession(auth);
@@ -51,11 +57,30 @@ function renderShell({ me = member, path = "/", inProgress = false }: { me?: Sch
   return { auth, user: userEvent.setup() };
 }
 
+/**
+ * Finds the main navigation.
+ * @returns The dock or tab bar.
+ */
 const nav = () => screen.getByRole("navigation", { name: "Main" });
+
+/**
+ * Finds the page's main heading (level 1).
+ * @returns The heading.
+ */
 const heading = () => screen.getByRole("heading", { level: 1 });
-// `hidden`: Radix hides the rest of the page from assistive tech while the menu is open.
+
+/**
+ * Finds the avatar button. `hidden`: Radix hides the rest of the page from assistive tech while the
+ * menu is open.
+ * @returns The button.
+ */
 const profileButton = () => screen.getByRole("button", { name: /^Account menu for/, hidden: true });
 
+/**
+ * Opens the account menu from the keyboard.
+ * @param user - The userEvent instance.
+ * @returns The menu.
+ */
 async function openProfileMenu(user: ReturnType<typeof userEvent.setup>) {
   profileButton().focus();
   await user.keyboard("{Enter}");
@@ -94,6 +119,10 @@ describe("the dock", () => {
 });
 
 describe('the "/" shortcut', () => {
+  /**
+   * Finds the search box.
+   * @returns The box.
+   */
   const box = () => screen.getByRole("searchbox", { name: "Search exercises, routines and workouts" });
 
   it("goes to Search with the box focused, and refocuses it there", async () => {
@@ -137,7 +166,16 @@ describe("phone width", () => {
     window.matchMedia = desktop;
   });
 
+  /**
+   * Lists the links in the tab bar.
+   * @returns The links, in order.
+   */
   const tabs = () => within(nav()).getAllByRole("link");
+  /**
+   * Finds a link in the tab bar.
+   * @param name - The link's name.
+   * @returns The link.
+   */
   const tab = (name: string) => within(nav()).getByRole("link", { name });
 
   it("has a tab bar with Start in the middle, opening the Start sheet", () => {
@@ -156,6 +194,10 @@ describe("phone width", () => {
   it("lists the other screens on More, which stays the active tab there", async () => {
     const { user, auth } = renderShell({ path: "/more" });
     const main = screen.getByRole("main");
+    /**
+     * Lists where the page's links go.
+     * @returns Each link's `href`, in order.
+     */
     const links = () => within(main).getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(links()).toEqual(["/exercises", "/search", "/analytics", "/import", "/settings"]);
 

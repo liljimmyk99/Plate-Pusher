@@ -26,8 +26,13 @@ import { StackedLabel } from "@/components/FormField";
 const ACCEPT = ".md,.markdown,.xlsx,.csv,.json";
 
 /**
- * Opens the share review when the text holds a share (a `pp-share:` line or share JSON).
- * Returns true when it did; a broken or newer share sets `onError` and also returns true.
+ * Opens the share review when the text holds a share (a `pp-share:` line or share JSON). Returns
+ * true when it did; a broken or newer share sets `onError` and also returns true.
+ *
+ * @param text - The pasted text or the file's text.
+ * @param navigate - The router's navigate function.
+ * @param onError - Shows the message.
+ * @returns Whether the text was a share, readable or not.
  */
 async function openShare(text: string, navigate: ReturnType<typeof useNavigate>, onError: (m: string) => void): Promise<boolean> {
   try {
@@ -40,7 +45,11 @@ async function openShare(text: string, navigate: ReturnType<typeof useNavigate>,
   return true;
 }
 
-/** Import, step 1: upload a file (or download the template), and past imports with Undo. */
+/**
+ * Import, step 1: upload a file (or download the template), paste text, and past imports with Undo.
+ *
+ * @returns The page.
+ */
 export function ImportPage() {
   const navigate = useNavigate();
   const upload = useUploadImport();
@@ -49,6 +58,12 @@ export function ImportPage() {
   const [shareError, setShareError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
 
+  /**
+   * Opens a chosen or dropped file: a share goes to the share review, anything else is uploaded and
+   * goes to the import review.
+   *
+   * @param file - The file, or undefined when none was chosen.
+   */
   async function onFile(file: File | undefined) {
     if (!file) return;
     setShareError(null);
@@ -115,7 +130,11 @@ export function ImportPage() {
 
 const PASTE_PLACEHOLDER = "Push Day 3/12\nName\tAmount\tWeight\nBench Press\t3 x 10\t135\nCable Fly\t15x12x10\t30";
 
-/** Import from pasted text: a table copied from Notes (tab-separated) or a Markdown table. */
+/**
+ * Import from pasted text: a table copied from Notes (tab-separated) or a Markdown table.
+ *
+ * @returns The section.
+ */
 function PasteText() {
   const navigate = useNavigate();
   const upload = useUploadImport();
@@ -166,11 +185,22 @@ function PasteText() {
 
 const STATUS_LABEL: Record<ImportSummary["status"], string> = { review: "In review", imported: "Imported", undone: "Undone" };
 
-/** An import's status as a badge (also on Settings → Data). */
+/**
+ * An import's status as a badge (also on Settings → Data).
+ *
+ * @param props - The status.
+ * @returns The badge.
+ */
 export function ImportStatusBadge({ status }: { status: ImportSummary["status"] }) {
   return <Badge variant={status === "imported" ? "info" : status === "undone" ? "archived" : "planned"}>{STATUS_LABEL[status]}</Badge>;
 }
 
+/**
+ * What an import did, in one line.
+ *
+ * @param i - The import.
+ * @returns The line, e.g. "3 workouts · 42 sets".
+ */
 function summaryLine(i: ImportSummary): string {
   if (i.status === "review") return "Waiting for review";
   if (i.status === "undone") return "Everything it added was removed";
@@ -182,6 +212,11 @@ function summaryLine(i: ImportSummary): string {
   return parts.join(" · ");
 }
 
+/**
+ * Every import so far, with what can be done to each: review, undo or remove.
+ *
+ * @returns The section.
+ */
 function PastImports() {
   const imports = useImports();
   const remove = useDeleteImport();

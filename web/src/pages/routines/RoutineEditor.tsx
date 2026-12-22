@@ -59,13 +59,43 @@ import { StackedLabel } from "@/components/FormField";
 type Item = { key: string; variant?: Variant; superset?: Superset };
 
 let nextKey = 0;
+/**
+ * Gives an item a key of its own, since a routine can hold the same variant twice.
+ *
+ * @param it - The item.
+ * @returns The item with its key.
+ */
 const keyed = (it: Omit<Item, "key">): Item => ({ key: `k${nextKey++}`, ...it });
+/**
+ * A saved routine's items, ready to edit.
+ *
+ * @param r - The routine.
+ * @returns The items, with new keys.
+ */
 const fromRoutine = (r: RoutineDetail): Item[] => r.items.map((it) => keyed({ variant: it.variant ?? undefined, superset: it.superset ?? undefined }));
+/**
+ * An item as the API takes it.
+ *
+ * @param it - The item.
+ * @returns Its variant's or its superset's id.
+ */
 const itemInput = (it: Item) => (it.variant ? { variant_id: it.variant.id } : { superset_id: it.superset!.id });
+/**
+ * Whether two lists hold the same variants and supersets in the same order. The items are only
+ * saved when they don't, so that a rename leaves the modified date alone.
+ *
+ * @param a - One list.
+ * @param b - The other list.
+ * @returns True when they match.
+ */
 const sameList = (a: Item[], b: Item[]) =>
   a.length === b.length && a.every((x, i) => (x.variant?.id ?? x.superset?.id) === (b[i].variant?.id ?? b[i].superset?.id));
 
-/** New routine (`/routines/new?group=`) or the editor for an existing one. */
+/**
+ * New routine (`/routines/new?group=`) or the editor for an existing one.
+ *
+ * @returns The page.
+ */
 export function RoutineEditor() {
   const { id } = useParams();
   const groups = useRoutineGroups();
@@ -87,6 +117,12 @@ export function RoutineEditor() {
   return <EditorForm key={id ?? "new"} routine={routine.data} groups={groups.data} routines={routines.data} />;
 }
 
+/**
+ * The editor's form, once everything it needs has loaded. Nothing is saved until Save routine.
+ *
+ * @param props - The routine to edit (none for a new one), the groups, and every routine.
+ * @returns The page.
+ */
 function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; groups: RoutineGroup[]; routines: Routine[] }) {
   const api = useApi();
   const navigate = useNavigate();
@@ -126,17 +162,41 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
   const copy = useLibMutation((client, from: string) => unwrap(client.GET("/v1/routines/{id}", { params: { path: { id: from } } })));
 
   const canSave = name.trim() !== "" && items.length > 0;
+  /**
+   * Changes one item in place, keeping its key.
+   *
+   * @param i - The item's index.
+   * @param it - What to change.
+   */
   const replace = (i: number, it: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...it } : x)));
   const keys = items.map((it) => it.key);
+  /**
+   * Moves an item to where another one is.
+   *
+   * @param id - The moved item's key.
+   * @param overId - The other item's key.
+   */
   const move = (id: string, overId: string) => setItems(inOrder(items, moveId(keys, id, overId), (it) => it.key));
 
   // An exercise from the library panel, waiting for its scheme (and variation, unless that was chosen). Without `overId` it goes last.
   const wide = useIsWide();
   const [placing, setPlacing] = useState<{ exerciseId: string; variationId?: string; overId: string | null; after: boolean } | null>(null);
+  /**
+   * Adds the exercise being placed, where it was dropped.
+   *
+   * @param variant - The variant picked for it.
+   */
   const insert = (variant: Variant) => {
     const it = keyed({ variant });
     setItems(inOrder([...items, it], insertId(keys, it.key, placing!.overId, placing!.after), (x) => x.key));
   };
+  /**
+   * Handles a drop: an item changes place, and an exercise from the library asks for its scheme
+   * first.
+   *
+   * @param d - The drop.
+   * @returns Nothing the caller uses.
+   */
   const onDrop = (d: Drop) => {
     if (d.sameList) return d.id !== d.overId && move(d.id, d.overId);
     const [, exerciseId, variationId] = d.id.split(":");
@@ -282,6 +342,12 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
   );
 }
 
+/**
+ * Fills a new routine with a copy of another routine's items.
+ *
+ * @param props - The routines to copy from, and `onPick` with the chosen one's id.
+ * @returns The field.
+ */
 function CopyFrom({ routines, onPick }: { routines: Routine[]; onPick: (id: string) => void }) {
   return (
     <div className="flex max-w-xs flex-col gap-1.5">
@@ -304,9 +370,21 @@ function CopyFrom({ routines, onPick }: { routines: Routine[]; onPick: (id: stri
   );
 }
 
+/**
+ * What an item is called.
+ *
+ * @param it - The item.
+ * @returns The exercise's display name, or the superset's name.
+ */
 const itemTitle = (it: Item) => (it.variant ? it.variant.display_name : supersetName(it.superset!));
 
-/** The exercise library beside the editor (wide screens): drag one to its place, or click to add it at the end. */
+/**
+ * The exercise library beside the editor (wide screens): drag one to its place, or click to add it
+ * at the end.
+ *
+ * @param props - `onPick`, called with the exercise, and with the variation when one was clicked.
+ * @returns The panel.
+ */
 function LibraryPanel({ onPick }: Pick<ComponentProps<typeof ExerciseList>, "onPick">) {
   const [query, setQuery] = useState("");
   return (
@@ -320,7 +398,12 @@ function LibraryPanel({ onPick }: Pick<ComponentProps<typeof ExerciseList>, "onP
   );
 }
 
-/** What follows the pointer while an exercise leaves the panel (whose scroll box would clip the row itself). */
+/**
+ * What follows the pointer while an exercise leaves the panel (whose scroll box would clip the row
+ * itself).
+ *
+ * @returns The overlay.
+ */
 function DraggedExercise() {
   const { active } = useDndContext();
   const data = active && dataOf(active);
@@ -331,7 +414,13 @@ function DraggedExercise() {
   );
 }
 
-/** One item: its variation and variant, its shared target and the other routines sharing it. */
+/**
+ * One item: its variation and variant, its shared target and the other routines sharing it.
+ *
+ * @param props - The item and its index, the routine's id (none while it is new), its drag handle
+ *   and menu, and `onRemove` and `onChange`.
+ * @returns The card.
+ */
 function ItemCard({
   item,
   index,
@@ -371,6 +460,14 @@ function ItemCard({
   );
 }
 
+/**
+ * One variant: its scheme and target, with Edit target, Change, and the other routines that share
+ * the target.
+ *
+ * @param props - The variant, the routine being edited, `onChange`, and its `letter` in a
+ *   superset, where Change is left out.
+ * @returns The row.
+ */
 function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant; routineId?: string; onChange: (v: Variant) => void; letter?: string }) {
   const [editing, setEditing] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -403,6 +500,12 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
   );
 }
 
+/**
+ * A superset's members, with Edit superset.
+ *
+ * @param props - The superset, the routine being edited, and `onChange`.
+ * @returns The rows.
+ */
 function SupersetRows({ superset, routineId, onChange }: { superset: Superset; routineId?: string; onChange: (s: Superset) => void }) {
   const [editing, setEditing] = useState(false);
   return (
@@ -424,7 +527,14 @@ function SupersetRows({ superset, routineId, onChange }: { superset: Superset; r
   );
 }
 
-/** Pick a variation and scheme of one exercise: to change an item, or place one from the library panel. */
+/**
+ * Pick a variation and scheme of one exercise: to change an item, or place one from the library
+ * panel.
+ *
+ * @param props - The title, the exercise, its variation when that is already chosen, `onClose`,
+ *   and `onPicked` with the variant.
+ * @returns The dialog.
+ */
 function PickSchemeDialog({ title, exerciseId, variationId, onClose, onPicked }: { title: string; exerciseId: string; variationId?: string; onClose: () => void; onPicked: (v: Variant) => void }) {
   const exercise = useExercise(exerciseId);
   return (

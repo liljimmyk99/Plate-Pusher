@@ -31,7 +31,9 @@ const variantWorkoutSQL = `SELECT variant_id, MIN(variation_id) AS variation_id,
 // maxProgressionPoints caps a progression series.
 const maxProgressionPoints = 200
 
-// recordTarget appends the variant's current target load to its history.
+// recordTarget appends the variant's current target load to its history. ctx
+// cancels the work, q is the database or a transaction, and variantID is the
+// variant. It returns the write's error.
 func recordTarget(ctx context.Context, q queryer, variantID int64) error {
 	_, err := q.ExecContext(ctx,
 		`INSERT INTO variant_targets (user_id, variant_id, set_at, target_weight, target_seconds, step_weights)
@@ -42,7 +44,8 @@ func recordTarget(ctx context.Context, q queryer, variantID int64) error {
 	return err
 }
 
-// parseWeights reads a comma-separated list of integers (variant_targets).
+// parseWeights returns the integers in s, a comma-separated list
+// (variant_targets), or nil when it is empty.
 func parseWeights(s sql.NullString) []int64 {
 	if !s.Valid || s.String == "" {
 		return nil
@@ -78,8 +81,10 @@ type VariantProgression struct {
 	Points        []ProgressionPoint
 }
 
-// GetVariantProgression returns one point per finished workout with a set
-// of the variant (the last 200), with the target in effect when it started.
+// GetVariantProgression returns one point per finished workout with a set of
+// the variant (the last 200), with the target in effect when it started. ctx
+// cancels the work, db is the database and userID is the signed-in user.
+// variantID names the variant; ErrNotFound when it isn't theirs.
 func GetVariantProgression(ctx context.Context, db *sql.DB, userID, variantID int64) (VariantProgression, error) {
 	v, err := GetVariant(ctx, db, userID, variantID)
 	if err != nil {
@@ -130,7 +135,9 @@ func GetVariantProgression(ctx context.Context, db *sql.DB, userID, variantID in
 }
 
 // firstSetSteps returns, per finished workout, the segment weights of the
-// variant's first logged set there.
+// variant's first logged set there. ctx cancels the work, db is the database
+// and userID is the signed-in user. variantID names the variant. The map's
+// keys are workout ids.
 func firstSetSteps(ctx context.Context, db *sql.DB, userID, variantID int64) (map[int64][]int64, error) {
 	rows, err := db.QueryContext(ctx, `SELECT w.id, g.weight
 	   FROM logged_sets l
@@ -171,8 +178,12 @@ type VariantHistoryPage struct {
 	NextCursor *string
 }
 
-// GetVariantHistory lists finished workouts with a set of the variant,
-// newest first, each with that variant's sets.
+// GetVariantHistory returns finished workouts with a set of the variant,
+// newest first, each with that variant's sets. ctx cancels the work, db is the
+// database and userID is the signed-in user. variantID names the variant.
+// cursor is the previous page's NextCursor (nil for the first page) and limit
+// the page size (20 by default, at most 100). It returns ErrNotFound for a
+// variant that isn't theirs, or a validation error for a bad cursor.
 func GetVariantHistory(ctx context.Context, db *sql.DB, userID, variantID int64, cursor *string, limit int) (VariantHistoryPage, error) {
 	if _, err := GetVariant(ctx, db, userID, variantID); err != nil {
 		return VariantHistoryPage{}, err
@@ -274,9 +285,11 @@ type VariantStats struct {
 	Trend                             []TrendPoint
 }
 
-// exerciseOverview builds the overview, per-variation and per-variant stats
-// of an exercise in a fixed number of grouped queries, however many variants
-// it has. today (YYYY-MM-DD) picks this week.
+// exerciseOverview returns the overview, the per-variation stats (by variation
+// id) and the per-variant stats of an exercise in a fixed number of grouped
+// queries, however many variants it has. ctx cancels the work, db is the
+// database and userID is the signed-in user. exerciseID names the exercise and
+// today (YYYY-MM-DD) picks this week.
 func exerciseOverview(ctx context.Context, db *sql.DB, userID, exerciseID int64, today string) (ExerciseOverview, map[int64]*VariationStats, []VariantStats, error) {
 	ov := ExerciseOverview{Weekly: []ExerciseWeek{}}
 	byVar := map[int64]*VariationStats{}

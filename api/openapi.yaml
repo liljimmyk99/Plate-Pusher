@@ -2351,7 +2351,7 @@ paths:
       summary: Undo an import
       description: |
         Deletes, in one transaction, the workouts the import created, then (unless `keep_exercises`) the supersets, variants, variations, aliases and
-        exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts go: the
+        exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts and a routine the import saved go: the
         exercises, variations, variants, supersets and aliases the import created stay as ordinary library items. Only an `imported` import can be
         undone (`409 import_not_undoable`). The body is optional.
       requestBody:
@@ -4883,7 +4883,7 @@ components:
         keep_exercises:
           type: boolean
           default: false
-          description: Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+          description: Delete only the workouts and a routine the import saved, and keep the exercises, variations, variants, supersets and aliases the import created.
     ImportUndoPreview:
       type: object
       description: What an undo removes. The lists name only rows that would really be deleted; they are removed unless the undo keeps exercises.

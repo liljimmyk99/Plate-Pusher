@@ -12,6 +12,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
+// GetExportStatus implements GET /v1/exports/status: it reads when each kind
+// of export was last made. ctx carries the signed-in user. It returns the
+// times, null for never.
 func (s *Server) GetExportStatus(ctx context.Context, _ api.GetExportStatusRequestObject) (api.GetExportStatusResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -31,7 +34,8 @@ func (s *Server) GetExportStatus(ctx context.Context, _ api.GetExportStatusReque
 	return api.GetExportStatus200JSONResponse(out), nil
 }
 
-// exportDates reads the optional from and to query dates.
+// exportDates returns the optional from and to query dates as YYYY-MM-DD, ""
+// when left out, or a 400 when from is after to.
 func exportDates(from, to *api.Date) (string, string, error) {
 	var f, t string
 	if from != nil {
@@ -52,9 +56,10 @@ func exportDates(from, to *api.Date) (string, string, error) {
 var errStream = errors.New("export stream failed")
 
 // streamExport runs write on a pipe so the response streams while the store
-// reads, and records the export once everything was written. A failure
-// mid-stream ends the response with an error (the client sees a truncated
-// download) and logs only the event, never any content.
+// reads, and records the export of this kind for userID once everything was
+// written. A failure mid-stream ends the response with an error (the client
+// sees a truncated download) and logs only the event, never any content. It
+// returns the reading end of the pipe.
 func (s *Server) streamExport(userID int64, kind string, write func(w io.Writer) error) io.Reader {
 	pr, pw := io.Pipe()
 	go func() {
@@ -73,6 +78,10 @@ func (s *Server) streamExport(userID int64, kind string, write func(w io.Writer)
 	return pr
 }
 
+// ExportWorkoutsCsv implements GET /v1/exports/workouts.csv: it streams the
+// workout log as CSV, for an optional date range. ctx carries the signed-in
+// user and req the request. It returns the download, or 400 when from is after
+// to.
 func (s *Server) ExportWorkoutsCsv(ctx context.Context, req api.ExportWorkoutsCsvRequestObject) (api.ExportWorkoutsCsvResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -103,6 +112,9 @@ type backupResponse struct {
 	userID int64
 }
 
+// VisitExportBackupJsonResponse writes the backup to w and records the export.
+// It returns errStream when a read or write fails, after logging only the
+// event.
 func (r backupResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="plate-pusher-backup.json"`)
@@ -118,6 +130,9 @@ func (r backupResponse) VisitExportBackupJsonResponse(w http.ResponseWriter) err
 	return nil
 }
 
+// ExportBackupJson implements GET /v1/exports/backup.json: it streams the
+// user's full backup as JSON. ctx carries the signed-in user. It returns the
+// download.
 func (s *Server) ExportBackupJson(ctx context.Context, _ api.ExportBackupJsonRequestObject) (api.ExportBackupJsonResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {

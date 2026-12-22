@@ -9,6 +9,15 @@ import { expect, test } from "../support/fixtures";
 import { makeExercise, makeGroup, makeVariation } from "../support/library";
 import { Api } from "../support/stack";
 
+/**
+ * Adds an exercise to the open routine with a new straight scheme.
+ * @param page - The page showing the routine editor.
+ * @param exercise - The exercise's name.
+ * @param variation - The variation's name.
+ * @param sets - The number of sets to type.
+ * @param reps - The reps to type.
+ * @param lb - The target weight in pounds to type.
+ */
 async function addNewScheme(page: Page, exercise: string, variation: string, sets: string, reps: string, lb: string) {
   await page.getByRole("button", { name: "Add exercise" }).click();
   const dialog = page.getByRole("dialog", { name: "Add exercise" });
@@ -21,6 +30,13 @@ async function addNewScheme(page: Page, exercise: string, variation: string, set
   await dialog.getByRole("button", { name: `Add ${exercise} · ${variation} · new scheme` }).click();
 }
 
+/**
+ * Creates a routine in the editor and saves it.
+ * @param page - The signed-in page.
+ * @param groupId - The id of the routine group it goes in.
+ * @param name - The routine's name.
+ * @param build - Adds its items.
+ */
 async function newRoutine(page: Page, groupId: string, name: string, build: () => Promise<void>) {
   await page.goto(`/routines/new?group=${groupId}`);
   await page.getByLabel("Routine name").fill(name);
@@ -41,6 +57,11 @@ test("each scheme and each variation is its own variant; changing a scheme switc
     await addNewScheme(page, "Bicep Curl", "Incline bench", "3", "14", "20");
   });
   let variants = (await api.json("GET", `/v1/variants?exercise_id=${curl.id}`)).items;
+  /**
+   * Sums a variant up in one line, to compare lists of them.
+   * @param v - The variant, as the API gives it.
+   * @returns Its variation, scheme and target weight.
+   */
   const key = (v: { shown_variation_name: string; scheme_key: string; target_weight: number }) => `${v.shown_variation_name} ${v.scheme_key} ${v.target_weight}`;
   expect(variants.map(key).sort()).toEqual(["Incline bench 3x14 2000", "Standard 3x14 2500", "Standard 4x10 3000"]);
 

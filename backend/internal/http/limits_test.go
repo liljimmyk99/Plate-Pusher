@@ -21,13 +21,18 @@ type fakeClock struct {
 	t  time.Time
 }
 
+// Now returns the clock's current time.
 func (c *fakeClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+
+// Add moves the clock forward by d.
 func (c *fakeClock) Add(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.t = c.t.Add(d)
 }
 
+// newLimitedAPI returns a test API with the limits l, set up through t, and the
+// fake clock it runs on.
 func newLimitedAPI(t *testing.T, l Limits) (*testAPI, *fakeClock) {
 	clock := &fakeClock{t: time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)}
 	a := newTestAPIWith(t, func(_ *sql.DB, d *Deps) {
@@ -37,7 +42,9 @@ func newLimitedAPI(t *testing.T, l Limits) (*testAPI, *fakeClock) {
 	return a, clock
 }
 
-// send is call with a client IP (as Caddy sets it) and an optional body reader.
+// send is call with a client ip, as Caddy sets it ("" sends none), and a body
+// reader whose length is declared as size. method, path and token are as for
+// call, and it returns the response.
 func (a *testAPI) send(method, path, token, ip string, body io.Reader, size int64) *httptest.ResponseRecorder {
 	a.t.Helper()
 	rec := httptest.NewRecorder()
@@ -71,6 +78,8 @@ func TestOversizedBodyWithoutLengthIs413(t *testing.T) {
 		http.StatusRequestEntityTooLarge, api.ErrorErrorCodeRequestTooLarge)
 }
 
+// wantRateLimited fails t unless rec is a 429 rate_limited error whose
+// Retry-After header is retryAfter.
 func wantRateLimited(t *testing.T, rec *httptest.ResponseRecorder, retryAfter string) {
 	t.Helper()
 	wantError(t, rec, http.StatusTooManyRequests, api.ErrorErrorCodeRateLimited)
@@ -124,7 +133,8 @@ func TestExpensiveRoutesHaveATighterLimit(t *testing.T) {
 		PerUser:   ratelimit.Rule{Rate: 100, Burst: 100},
 		Expensive: ratelimit.Rule{Rate: 0.1, Burst: 2},
 	})
-	// The admin user routes arrive in M4; the limit already applies to them.
+	// notLimited fails the test if rec is a 429. The admin user routes arrive in
+	// M4; the limit already applies to them, so any other status will do.
 	notLimited := func(rec *httptest.ResponseRecorder) {
 		t.Helper()
 		if rec.Code == http.StatusTooManyRequests {
@@ -152,6 +162,7 @@ func TestEditUndoIsNotAnExpensiveRoute(t *testing.T) {
 	}
 }
 
+// wantOK fails t unless rec has status 200.
 func wantOK(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
 	if rec.Code != http.StatusOK {

@@ -18,13 +18,14 @@ var (
 	rePerSetReps = regexp.MustCompile(`^` + countPattern + `(?:x` + countPattern + `){2,}$`)
 )
 
-// ReadPasted reads text pasted into the Import page: a table copied from
-// Notes (tab-separated cells) or a Markdown pipe table, with the usual
-// columns (root AGENTS.md §10, Import format). Any other line is a title: a
-// full date in it dates the rows that follow, like a dated Markdown heading;
-// a date with no year becomes DateHint, the rest of the title RoutineHint, and
-// the paste stays one workout dated at review. In pasted text an Amount of
-// three or more x-separated numbers ("15x12x10") is one drop set.
+// ReadPasted reads text pasted into the Import page: a table copied from Notes
+// (tab-separated cells) or a Markdown pipe table, with the usual columns (root
+// AGENTS.md §10, Import format). Any other line is a title: a full date in it
+// dates the rows that follow, like a dated Markdown heading; a date with no
+// year becomes DateHint, the rest of the title RoutineHint, and the paste
+// stays one workout dated at review. In pasted text an Amount of three or more
+// x-separated numbers ("15x12x10") is one drop set. It returns the table, or
+// ErrEmptyText, ErrNoColumns or ErrTooManyRows.
 func ReadPasted(text string) (Table, error) {
 	t := Table{Format: FormatMarkdown, Pasted: true}
 	text = strings.TrimPrefix(text, "\ufeff")
@@ -113,6 +114,8 @@ func ReadPasted(text string) (Table, error) {
 	return t, nil
 }
 
+// trimTitle returns the title s without the spaces, dashes and colons a
+// removed date leaves around it.
 func trimTitle(s string) string {
 	return strings.TrimSpace(strings.Trim(reSpaces.ReplaceAllString(s, " "), " -–—:"))
 }
@@ -132,9 +135,9 @@ func yearless(title string) (hint, rest string, ok bool) {
 	return fmt.Sprintf("%02d-%02d", mo, d), title[:m[4]] + " " + title[m[7]:], true
 }
 
-// pastedAmount rewrites per-set reps ("15x12x10") as a drop ("15>12>10"),
-// which is what three or more numbers mean in pasted text. Notes in ( ) are
-// kept.
+// pastedAmount returns the Amount a with per-set reps ("15x12x10") rewritten
+// as a drop ("15>12>10"), which is what three or more numbers mean in pasted
+// text. Notes in ( ) are kept.
 func pastedAmount(a string) string {
 	s, _ := extractNotes(a)
 	s = normalizeAmount(s)

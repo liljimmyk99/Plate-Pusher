@@ -19,10 +19,12 @@ import (
 // capped at maxBody.
 const maxUpload int64 = 5 << 20
 
+// errInvalidFile returns a 400 invalid_import_file whose message is msg.
 func errInvalidFile(msg string) error {
 	return &store.RuleError{Status: 400, Code: "invalid_import_file", Message: msg}
 }
 
+// toImportSummary returns the import s as the API sends it.
 func toImportSummary(s store.ImportSummary) api.ImportSummary {
 	return api.ImportSummary{
 		Id: fmtID(s.ID), FileName: s.FileName, Format: api.ImportFormat(s.Format), Status: api.ImportStatus(s.Status),
@@ -32,6 +34,7 @@ func toImportSummary(s store.ImportSummary) api.ImportSummary {
 	}
 }
 
+// toImportMember returns m, one exercise of a parsed row, as the API sends it.
 func toImportMember(m imports.Member) api.ImportMember {
 	// A bare "3xF" leaves tracking to the matched exercise; review shows reps.
 	if m.Tracking == "" {
@@ -60,6 +63,8 @@ func toImportMember(m imports.Member) api.ImportMember {
 	return out
 }
 
+// nonNil returns s, or an empty list when it is nil, so it is sent as [] and
+// not null.
 func nonNil(s []string) []string {
 	if s == nil {
 		return []string{}
@@ -67,6 +72,7 @@ func nonNil(s []string) []string {
 	return s
 }
 
+// toImportRow returns the parsed row p as the API sends it.
 func toImportRow(p imports.Parsed) api.ImportRow {
 	out := api.ImportRow{
 		Line: p.Row.Line, Raw: p.Row.Raw, Edited: p.Edited, Status: api.ImportRowStatus("ok"), Problem: nullable.NewNullNullable[string](),
@@ -98,11 +104,14 @@ func toImportRow(p imports.Parsed) api.ImportRow {
 	return out
 }
 
+// toImportVariation returns the variation v as an import review sends it.
 func toImportVariation(v store.Variation) api.ImportVariation {
 	return api.ImportVariation{Id: fmtID(v.ID), Name: nullableOf(v.Name), DisplayName: v.DisplayName, ExerciseName: v.ExerciseName,
 		ShownVariationName: nullableOf(v.ShownName), Archived: v.Archived, Tracking: api.Tracking(v.Tracking), Load: api.Load(v.Load)}
 }
 
+// toImportExercise returns the matched exercise e as an import review sends
+// it.
 func toImportExercise(e store.ImportExercise) api.ImportExercise {
 	vs := make([]api.ImportVariation, len(e.Variations))
 	for i, v := range e.Variations {
@@ -115,6 +124,8 @@ func toImportExercise(e store.ImportExercise) api.ImportExercise {
 	return out
 }
 
+// toImportName returns n, a name and how it matched, as an import review sends
+// it.
 func toImportName(n store.ImportName) api.ImportName {
 	out := api.ImportName{
 		Name: n.Name, Kind: api.ImportMatchKind(n.Kind), Rows: n.Rows, Exercise: nullable.NewNullNullable[api.ImportExercise](),
@@ -133,6 +144,10 @@ func toImportName(n store.ImportName) api.ImportName {
 	return out
 }
 
+// importReview returns the import id of the user uid with its rows and
+// history, and while it is in review its names matched against the library as
+// it is now. ctx cancels the queries. It returns store.ErrNotFound for an
+// unknown import.
 func (s *Server) importReview(ctx context.Context, uid, id int64) (api.ImportReview, error) {
 	rec, err := store.GetImport(ctx, s.data, uid, id)
 	if err != nil {
@@ -170,6 +185,8 @@ func (s *Server) importReview(ctx context.Context, uid, id int64) (api.ImportRev
 	return out, nil
 }
 
+// DownloadImportTemplate implements GET /v1/imports/template: it makes the
+// spreadsheet template. It returns the .xlsx download.
 func (s *Server) DownloadImportTemplate(_ context.Context, _ api.DownloadImportTemplateRequestObject) (api.DownloadImportTemplateResponseObject, error) {
 	data, err := imports.Template()
 	if err != nil {
@@ -182,6 +199,9 @@ func (s *Server) DownloadImportTemplate(_ context.Context, _ api.DownloadImportT
 	}, nil
 }
 
+// ListImports implements GET /v1/imports: it lists the user's imports. ctx
+// carries the signed-in user. It returns the imports, newest first, without
+// rows.
 func (s *Server) ListImports(ctx context.Context, _ api.ListImportsRequestObject) (api.ListImportsResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -198,6 +218,10 @@ func (s *Server) ListImports(ctx context.Context, _ api.ListImportsRequestObject
 	return api.ListImports200JSONResponse(out), nil
 }
 
+// UploadImport implements POST /v1/imports: it reads an uploaded file or
+// pasted text and stores it for review. Nothing is written to the log. ctx
+// carries the signed-in user and req the request. It returns the review (201),
+// 400 invalid_import_file, or 400 unsupported_format.
 func (s *Server) UploadImport(ctx context.Context, req api.UploadImportRequestObject) (api.UploadImportResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -283,6 +307,9 @@ func (s *Server) UploadImport(ctx context.Context, req api.UploadImportRequestOb
 	return api.UploadImport201JSONResponse(out), nil
 }
 
+// GetImport implements GET /v1/imports/{id}: it reads an import and its
+// review. ctx carries the signed-in user and req the request. It returns the
+// review, or 404.
 func (s *Server) GetImport(ctx context.Context, req api.GetImportRequestObject) (api.GetImportResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -295,6 +322,10 @@ func (s *Server) GetImport(ctx context.Context, req api.GetImportRequestObject) 
 	return api.GetImport200JSONResponse(out), nil
 }
 
+// DeleteImport implements DELETE /v1/imports/{id}: it cancels an import that
+// wasn't imported, or removes an undone one from the list. ctx carries the
+// signed-in user and req the request. It returns 204, 404, or 409
+// import_committed.
 func (s *Server) DeleteImport(ctx context.Context, req api.DeleteImportRequestObject) (api.DeleteImportResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -306,6 +337,10 @@ func (s *Server) DeleteImport(ctx context.Context, req api.DeleteImportRequestOb
 	return api.DeleteImport204Response{}, nil
 }
 
+// CommitImport implements POST /v1/imports/{id}/commit: it imports the
+// reviewed rows with the review's answers. ctx carries the signed-in user and
+// req the request. It returns the import with its counts, 404, or 409
+// import_not_in_review or import_decisions_pending.
 func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestObject) (api.CommitImportResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -341,7 +376,8 @@ func (s *Server) CommitImport(ctx context.Context, req api.CommitImportRequestOb
 	return api.CommitImport200JSONResponse(toImportSummary(sum)), nil
 }
 
-// toResolutions reads import (and share import) answers.
+// toResolutions returns the import (or share import) answers in the request as
+// the store's, or a 400 for a malformed id.
 func toResolutions(in []api.ImportResolution) ([]store.ImportResolution, error) {
 	var out []store.ImportResolution
 	for _, r := range in {
@@ -369,6 +405,10 @@ func toResolutions(in []api.ImportResolution) ([]store.ImportResolution, error) 
 	return out, nil
 }
 
+// UndoImport implements POST /v1/imports/{id}/undo: it undoes an import,
+// keeping the exercises it created when asked to. ctx carries the signed-in
+// user and req the request. It returns the undone import, 404, or 409
+// import_not_undoable.
 func (s *Server) UndoImport(ctx context.Context, req api.UndoImportRequestObject) (api.UndoImportResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -382,6 +422,10 @@ func (s *Server) UndoImport(ctx context.Context, req api.UndoImportRequestObject
 	return api.UndoImport200JSONResponse(toImportSummary(sum)), nil
 }
 
+// GetImportUndoPreview implements GET /v1/imports/{id}/undo-preview: it says
+// what undoing an import would remove. ctx carries the signed-in user and req
+// the request. It returns the counts and names, 404, or 409
+// import_not_undoable.
 func (s *Server) GetImportUndoPreview(ctx context.Context, req api.GetImportUndoPreviewRequestObject) (api.GetImportUndoPreviewResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {

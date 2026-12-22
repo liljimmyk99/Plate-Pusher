@@ -59,6 +59,9 @@ type limiters struct {
 	now                        func() time.Time
 }
 
+// newLimiters returns the rate limiters for the rules in l, with the default
+// sign-in rules where l leaves them out, or nil (no limits) when l is nil. now
+// is the clock.
 func newLimiters(l *Limits, now func() time.Time) *limiters {
 	if l == nil {
 		return nil
@@ -81,8 +84,8 @@ func newLimiters(l *Limits, now func() time.Time) *limiters {
 	}
 }
 
-// bodyLimit is the largest body a request may have: an import upload gets
-// maxUpload, everything else maxBody.
+// bodyLimit returns the largest body the request r may have: an import upload
+// gets maxUpload, everything else maxBody.
 func bodyLimit(r *http.Request) int64 {
 	if r.Method == http.MethodPost && r.URL.Path == "/v1/imports" {
 		return maxUpload
@@ -90,9 +93,11 @@ func bodyLimit(r *http.Request) int64 {
 	return maxBody
 }
 
-// expensiveRoute: adding a user and resetting a password (both hash a
+// expensiveRoute reports whether r is one of the costly requests with their
+// own, stricter limit: adding a user and resetting a password (both hash a
 // password), and the routes that parse or write a whole file: uploading and
-// committing an import, undoing one, previewing and importing a share, and the exports.
+// committing an import, undoing one, previewing and importing a share, and
+// everything under /v1/exports/.
 func expensiveRoute(r *http.Request) bool {
 	p := r.URL.Path
 	switch r.Method {
@@ -107,17 +112,19 @@ func expensiveRoute(r *http.Request) bool {
 	return false
 }
 
-// streamingRoute: responses that can take minutes to write: the exports, and
-// a backup's progress events (which set a write deadline per event).
+// streamingRoute reports whether the response to r can take minutes to write:
+// the exports, and a backup's progress events (which set a write deadline per
+// event).
 func streamingRoute(r *http.Request) bool {
 	p := r.URL.Path
 	return r.Method == http.MethodGet && (strings.HasPrefix(p, "/v1/exports/") && p != "/v1/exports/status" ||
 		strings.HasPrefix(p, "/v1/admin/backups/") && strings.HasSuffix(p, "/events"))
 }
 
-// edge runs before authentication: it sets the connection deadlines for the
-// route, rejects oversized bodies, and applies the per-IP limit (so a flood
-// of bad tokens is refused before any is verified).
+// edge returns next wrapped with the checks that run before authentication: it
+// sets the connection deadlines for the route, rejects oversized bodies, and
+// applies the per-IP limit (so a flood of bad tokens is refused before any is
+// verified). It works on a nil l, without the limit.
 func (l *limiters) edge(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setDeadlines(w, r)
@@ -134,7 +141,8 @@ func (l *limiters) edge(next http.Handler) http.Handler {
 	})
 }
 
-// perUser runs after authentication, keyed by the local user id.
+// perUser returns next wrapped with the per-user limits, which run after
+// authentication, keyed by the local user id. A nil l returns next as it is.
 func (l *limiters) perUser(next http.Handler) http.Handler {
 	if l == nil {
 		return next
@@ -152,7 +160,8 @@ func (l *limiters) perUser(next http.Handler) http.Handler {
 	})
 }
 
-// allow takes a token or answers 429 with Retry-After in whole seconds.
+// allow takes a token for key from lim and returns true, or answers r on w
+// with 429 and Retry-After in whole seconds and returns false.
 func (l *limiters) allow(w http.ResponseWriter, r *http.Request, lim *ratelimit.Limiter, key string) bool {
 	ok, wait := lim.Allow(key, l.now())
 	if ok {
@@ -168,11 +177,11 @@ func (l *limiters) allow(w http.ResponseWriter, r *http.Request, lim *ratelimit.
 	return false
 }
 
-// setDeadlines sets a write deadline per request instead of a server-wide
-// WriteTimeout, which would cut off SSE and downloads. Streaming routes clear
-// both deadlines: the connection may carry a stale one from an earlier request,
-// and an expired read deadline would cancel the request's context. Errors are
-// ignored: test recorders don't support deadlines.
+// setDeadlines sets a write deadline on w for the request r instead of a
+// server-wide WriteTimeout, which would cut off SSE and downloads. Streaming
+// routes clear both deadlines: the connection may carry a stale one from an
+// earlier request, and an expired read deadline would cancel the request's
+// context. Errors are ignored: test recorders don't support deadlines.
 func setDeadlines(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	if streamingRoute(r) {
@@ -183,13 +192,14 @@ func setDeadlines(w http.ResponseWriter, r *http.Request) {
 	_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout))
 }
 
+// writeTooLarge answers 413 request_too_large on w and closes the connection.
 func writeTooLarge(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Connection", "close")
 	writeError(w, http.StatusRequestEntityTooLarge, api.ErrorErrorCodeRequestTooLarge, "The request is too large.")
 }
 
-// isTooLarge reports whether reading the body hit the MaxBytesReader cap
-// (a body sent without Content-Length, or one that lied about it).
+// isTooLarge reports whether err means reading the body hit the MaxBytesReader
+// cap (a body sent without Content-Length, or one that lied about it).
 func isTooLarge(err error) bool {
 	var mbe *http.MaxBytesError
 	return errors.As(err, &mbe)

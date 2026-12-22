@@ -2,7 +2,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ExercisePicker } from "./ExercisePicker";
 import type { PickResult, PickTarget } from "./pick";
 
-/** The picker in a dialog (full height at phone width). */
+/**
+ * The picker in a dialog (full height at phone width).
+ *
+ * @param props - Whether it is open, what is being added to, and `onPicked`.
+ * @returns The dialog.
+ */
 export function AddExerciseDialog({
   open,
   onOpenChange,

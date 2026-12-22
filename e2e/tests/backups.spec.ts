@@ -6,7 +6,10 @@
 import { expect, signIn, test } from "../support/fixtures";
 import { Api, compose, createAccount } from "../support/stack";
 
-/** Runs `api backup now` in the stack and returns the file it wrote. */
+/**
+ * Runs `api backup now` in the stack. Throws when its output isn't as expected.
+ * @returns The path of the file it wrote and its size in bytes.
+ */
 function backupNow(): { path: string; size: number } {
   const out = compose("exec", "-T", "api", "/api", "backup", "now");
   const m = /wrote (\/backups\/plate-pusher-\d{8}T\d{6}Z-manual\.db) \((\d+) bytes\)/.exec(out);
@@ -46,7 +49,10 @@ test("`api backup now` writes a snapshot and Status shows it", async ({ page }) 
   await expect(status).toContainText(/Last backup\s*\w{3} \d{1,2} · [\d.]+ (B|KB|MB)/);
 });
 
-/** The file names in the API's backup folder, via the dbtool container. */
+/**
+ * Lists the API's backup folder, via the dbtool container.
+ * @returns The file names.
+ */
 function listBackups(): string[] {
   const out = compose("run", "--rm", "-T", "dbtool", "node", "-e",
     `console.log(JSON.stringify(require("node:fs").readdirSync("/backups")))`);

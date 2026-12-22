@@ -19,6 +19,11 @@ const dropPrompt: TargetPrompt = {
   current_weight: null, logged_weight: null, current_seconds: null, logged_seconds: null, current_steps: [12000, 10000], logged_steps: [13000, 11000],
 };
 
+/**
+ * Renders the workout screen with a straight and a drop entry that have target prompts, and a third
+ * entry not started.
+ * @returns What `renderApp` returns, plus `server`, the in-memory workout server.
+ */
 function setup() {
   const server = workoutServer(
     workout({

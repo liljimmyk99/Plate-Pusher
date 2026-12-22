@@ -17,6 +17,11 @@
  */
 import { useLayoutEffect } from "react";
 
+/**
+ * Whether the browser supports constructed stylesheets.
+ *
+ * @returns True when it does.
+ */
 export function canAdopt(): boolean {
   return (
     typeof document !== "undefined" &&
@@ -29,7 +34,13 @@ export function canAdopt(): boolean {
 /** One sheet per distinct CSS text, kept while anything still uses it. */
 const shared = new Map<string, { sheet: CSSStyleSheet; users: number }>();
 
-/** Adopts `css` once, however many callers ask for it; the returned function releases this caller's use. */
+/**
+ * Adopts `css` once, however many callers ask for it; the returned function releases this caller's
+ * use.
+ *
+ * @param css - The CSS text.
+ * @returns The release function; calling it again does nothing.
+ */
 export function adoptCss(css: string): () => void {
   if (!css || !canAdopt()) return () => {};
   let entry = shared.get(css);
@@ -52,12 +63,21 @@ export function adoptCss(css: string): () => void {
   };
 }
 
-/** For CSS a package adds once at import time and never removes (Sonner's `__insertCSS`). */
+/**
+ * For CSS a package adds once at import time and never removes (Sonner's `__insertCSS`).
+ *
+ * @param css - The CSS text.
+ */
 export function insertCss(css: string): void {
   adoptCss(css);
 }
 
-/** Stands in for a `<style dangerouslySetInnerHTML>` element: same CSS, adopted while mounted. */
+/**
+ * Stands in for a `<style dangerouslySetInnerHTML>` element: same CSS, adopted while mounted.
+ *
+ * @param props - The props of the `<style>` element it replaces.
+ * @returns Nothing to render.
+ */
 export function CspStyle(props: { dangerouslySetInnerHTML?: { __html?: unknown }; nonce?: string }): null {
   const html = props.dangerouslySetInnerHTML?.__html;
   const css = typeof html === "string" ? html : "";

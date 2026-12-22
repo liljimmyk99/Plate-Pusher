@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// jsonCall sends body (marshalled unless it is a string) and decodes a 2xx
-// answer into out (nil skips decoding). Any other status fails the test.
+// jsonCall sends body (marshalled unless it is a string; nil sends none) to path
+// with method, and token as the bearer. It decodes the answer into out (nil
+// skips decoding). Any status other than wantStatus fails the test.
 func (a *testAPI) jsonCall(method, path, token string, body any, wantStatus int, out any) {
 	a.t.Helper()
 	var s string
@@ -32,6 +33,7 @@ func (a *testAPI) jsonCall(method, path, token string, body any, wantStatus int,
 	}
 }
 
+// jsonOf returns v as JSON text. A value that can't be encoded fails t.
 func jsonOf(t *testing.T, v any) string {
 	t.Helper()
 	raw, err := json.Marshal(v)

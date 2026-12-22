@@ -40,10 +40,10 @@ type PR struct {
 	Previous           int64
 }
 
-// prCandidatesSQL is each workout's best per scope, kind (and weight, for
-// most_reps). It takes the user id once per UNION branch (six times).
-// Only weight × reps segments with at least one rep, or done to failure with
-// the count not recorded (those count for heaviest only).
+// prCandidatesSQL returns the SQL for each workout's best per scope, kind (and
+// weight, for most_reps). It takes the user id once per UNION branch (six
+// times). Only weight × reps segments with at least one rep, or done to
+// failure with the count not recorded (those count for heaviest only).
 func prCandidatesSQL() string {
 	facts := `(SELECT * FROM (` + segFactsSQL + `) WHERE tracking = 'weight_reps' AND (reps >= 1 OR (reps IS NULL AND to_failure = 1)))`
 	best := `CASE WHEN MIN(load) = 'assisted' THEN MIN(weight) ELSE MAX(weight) END`
@@ -68,9 +68,9 @@ func prCandidatesSQL() string {
 	  FROM ` + facts + ` WHERE reps IS NOT NULL GROUP BY variation_id, workout_id, weight`
 }
 
-// prEventsSQL selects every PR event, with names, filtered by where (on the
-// columns workout_id, exercise_id, variation_id, variant_id, scope). It takes the user id
-// six times, then where's arguments.
+// prEventsSQL returns the SQL selecting every PR event, with names, filtered
+// by where (on the columns workout_id, exercise_id, variation_id, variant_id,
+// scope). It takes the user id six times, then where's arguments.
 func prEventsSQL(where string) string {
 	return `WITH cand AS (` + prCandidatesSQL() + `),
 	ev AS (
@@ -100,7 +100,9 @@ func prEventsSQL(where string) string {
 	          CASE ev.kind WHEN 'heaviest' THEN 0 WHEN 'best_e1rm' THEN 1 ELSE 2 END, ev.weight_key DESC`
 }
 
-// listPRs runs prEventsSQL with a filter and an optional limit (0: none).
+// listPRs returns the PRs prEventsSQL finds, newest first. ctx cancels the
+// query, q is the database or a transaction, and userID is the owner. where is
+// its filter, args are where's arguments, and limit caps the rows (0: none).
 func listPRs(ctx context.Context, q queryer, userID int64, where string, limit int, args ...any) ([]PR, error) {
 	query := prEventsSQL(where)
 	all := []any{userID, userID, userID, userID, userID, userID}
@@ -129,7 +131,8 @@ func listPRs(ctx context.Context, q queryer, userID int64, where string, limit i
 	return out, rows.Err()
 }
 
-// RecentPRs lists the newest PRs (at most limit, 1–100; default 20).
+// RecentPRs returns the newest PRs (at most limit, 1–100; default 20). ctx
+// cancels the work, db is the database and userID is the signed-in user.
 func RecentPRs(ctx context.Context, db *sql.DB, userID int64, limit int) ([]PR, error) {
 	if limit <= 0 {
 		limit = 20
@@ -140,12 +143,16 @@ func RecentPRs(ctx context.Context, db *sql.DB, userID int64, limit int) ([]PR, 
 	return listPRs(ctx, db, userID, "1 = 1", limit)
 }
 
-// WorkoutPRs lists the PRs set in one workout, variation-wide ones first.
+// WorkoutPRs returns the PRs set in the workout workoutID, variation-wide ones
+// first. ctx cancels the query, q is the database or a transaction, and userID
+// is the owner.
 func WorkoutPRs(ctx context.Context, q queryer, userID, workoutID int64) ([]PR, error) {
 	return listPRs(ctx, q, userID, "ev.workout_id = ?", 0, workoutID)
 }
 
-// prCounts counts the PRs of each of the given workouts.
+// prCounts returns how many PRs each of the workouts in workoutIDs has, by
+// workout id; those with none are missing. ctx cancels the query, q is the
+// database or a transaction, and userID is the owner.
 func prCounts(ctx context.Context, q queryer, userID int64, workoutIDs []int64) (map[int64]int64, error) {
 	out := map[int64]int64{}
 	if len(workoutIDs) == 0 {
@@ -165,8 +172,10 @@ func prCounts(ctx context.Context, q queryer, userID int64, workoutIDs []int64) 
 	return out, nil
 }
 
-// variationPRs lists the 10 most recent PRs of each variation of an
-// exercise (both scopes), newest first, in one query.
+// variationPRs returns the 10 most recent PRs of each variation of the
+// exercise exerciseID (both scopes), newest first, by variation id, in one
+// query. ctx cancels the query, q is the database or a transaction, and userID
+// is the owner.
 func variationPRs(ctx context.Context, q queryer, userID, exerciseID int64) (map[int64][]PR, error) {
 	all, err := listPRs(ctx, q, userID, "ev.exercise_id = ?", 0, exerciseID)
 	if err != nil {

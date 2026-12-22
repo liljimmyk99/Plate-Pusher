@@ -1,6 +1,11 @@
 import { Button } from "@/components/ui/button";
 
-/** How many rows are picked, and what can be done with them. The text is a polite live region. */
+/**
+ * How many rows are picked, and what can be done with them. The text is a polite live region.
+ *
+ * @param props - The counts, what to announce, and a callback per button.
+ * @returns The bar.
+ */
 export function SelectionBar({
   count,
   hidden,

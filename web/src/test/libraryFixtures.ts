@@ -11,15 +11,23 @@ export const groups: MuscleGroup[] = ["Legs", "Chest", "Back", "Shoulders", "Arm
   deprecated: false,
   exercise_count: 0,
 }));
+
+/**
+ * Finds a seeded muscle group.
+ * @param name - The group's name.
+ * @returns Its id.
+ */
 export const gid = (name: string) => groups.find((g) => g.name === name)!.id;
 
 type VariationInput = Partial<Variation> & { id: string; name: string | null };
 
 /**
- * An exercise. `tracking` and `load` set its variations' fields, `notes` the
- * first variation's (where the M7 shim reads the old exercise notes), and
- * `muscle_group_ids` defaults to Arms. A variation named "Standard" is the
- * hidden one in name fields, as the server's M7 shim does.
+ * Builds an exercise. A variation named "Standard" is the hidden one in name fields, as the
+ * server's M7 shim does.
+ * @param over - The fields to set. `tracking` and `load` set its variations' fields, `notes` the
+ *   first variation's (where the M7 shim reads the old exercise notes), and `muscle_group_ids`
+ *   defaults to Arms.
+ * @returns The exercise, with one Standard variation unless others are given.
  */
 export function exercise(
   over: Omit<Partial<Exercise>, "variations"> & { name: string; variations?: VariationInput[] } & Partial<Pick<Variation, "tracking" | "load" | "notes">>,
@@ -56,6 +64,13 @@ export function exercise(
   };
 }
 
+/**
+ * Builds a variant: 3 × 10 @ 50 unless told otherwise.
+ * @param e - Its exercise.
+ * @param over - The fields to set; `variation_id` picks one of the exercise's variations (default:
+ *   the first).
+ * @returns The variant.
+ */
 export function variant(e: Exercise, over: Partial<Variant> = {}): Variant {
   const variation = e.variations.find((v) => v.id === over.variation_id) ?? e.variations[0];
   return {
@@ -83,6 +98,13 @@ export function variant(e: Exercise, over: Partial<Variant> = {}): Variant {
   };
 }
 
+/**
+ * Builds a superset.
+ * @param id - The superset's id.
+ * @param members - Its members' variants, in order.
+ * @param over - The fields to set.
+ * @returns The superset.
+ */
 export function superset(id: string, members: Variant[], over: Partial<Superset> = {}): Superset {
   return {
     id,
@@ -95,6 +117,11 @@ export function superset(id: string, members: Variant[], over: Partial<Superset>
   };
 }
 
+/**
+ * Builds a routine with one item and no group.
+ * @param over - Its id and name, and any other fields to set.
+ * @returns The routine.
+ */
 export function routine(over: Partial<Routine> & { id: string; name: string }): Routine {
   return {
     group_id: null,
@@ -109,6 +136,13 @@ export function routine(over: Partial<Routine> & { id: string; name: string }): 
   };
 }
 
+/**
+ * Builds a routine group.
+ * @param id - The group's id.
+ * @param name - The group's name.
+ * @param sort_order - Its place in the list.
+ * @returns The group.
+ */
 export const routineGroup = (id: string, name: string, sort_order = 1): RoutineGroup => ({ id, name, sort_order });
 
 type LegacyOverview = Omit<ExercisePageData["overview"], "this_week"> & {
@@ -116,7 +150,12 @@ type LegacyOverview = Omit<ExercisePageData["overview"], "this_week"> & {
   prs: ExercisePageData["variations"][number]["prs"];
 };
 
-/** An exercise page from the variants and the whole exercise's est. 1RM and PRs (put on its first variation). */
+/**
+ * Builds an exercise page, sharing the variants out among the exercise's variations.
+ * @param p - The page's parts, with the whole exercise's est. 1RM and PRs in `overview` (put on its
+ *   first variation).
+ * @returns The page.
+ */
 export function exercisePage(p: Omit<ExercisePageData, "overview" | "variations"> & { variants: Variant[]; overview: LegacyOverview }): ExercisePageData {
   const { e1rm_series, prs, ...overview } = p.overview;
   return {
@@ -139,7 +178,12 @@ export function exercisePage(p: Omit<ExercisePageData, "overview" | "variations"
   };
 }
 
-/** An import review's view of an exercise and its variations. */
+/**
+ * Builds an import review's view of a variation.
+ * @param e - Its exercise.
+ * @param v - The variation; no name or "Standard" makes it the hidden one.
+ * @returns The review's variation.
+ */
 export function importVariation(e: Pick<Exercise, "name">, v: { id: string; name: string | null; archived?: boolean }): ImportVariation {
   const hidden = !v.name || v.name === "Standard";
   return {
@@ -154,6 +198,11 @@ export function importVariation(e: Pick<Exercise, "name">, v: { id: string; name
   };
 }
 
+/**
+ * Builds an import review's view of an exercise and its variations.
+ * @param e - The exercise.
+ * @returns The review's exercise, with its variation chosen when it has only one.
+ */
 export function importRef(e: Exercise): ImportExercise {
   const variations = e.variations.map((v) => importVariation(e, v));
   return { id: e.id, name: e.name, archived: false, variation: variations.length === 1 ? variations[0] : null, variations };

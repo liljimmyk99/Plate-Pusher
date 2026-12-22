@@ -39,17 +39,19 @@ type NameMatch struct {
 	Similar []ExerciseRef
 }
 
-// displayKeys are the ways a variation's display name can be written: "Bicep
-// Curl · Seated", "Bicep Curl Seated" and "Seated Bicep Curl".
+// displayKeys returns the ways the display name of an exercise and variation
+// can be written: "Bicep Curl · Seated", "Bicep Curl Seated" and "Seated Bicep
+// Curl".
 func displayKeys(exercise, variation string) []string {
 	return []string{exercise + " · " + variation, exercise + " " + variation, variation + " " + exercise}
 }
 
 // MatchNames matches each name against the user's exercise names, display
 // names (both word orders) and aliases (case-insensitively), then by
-// similarity (backend/AGENTS.md "Imports"). Results are in the order of
-// names. Archived exercises and variations match too, so an import never
-// creates a duplicate of one.
+// similarity (backend/AGENTS.md "Imports"). Results are in the order of names.
+// Archived exercises and variations match too, so an import never creates a
+// duplicate of one. ctx cancels the query, q is the database or a transaction,
+// and userID is the owner. It returns one match per name.
 func MatchNames(ctx context.Context, q queryer, userID int64, names []string) ([]NameMatch, error) {
 	type entry struct {
 		ref   ExerciseRef
@@ -156,9 +158,12 @@ func MatchNames(ctx context.Context, q queryer, userID int64, names []string) ([
 // with the variation it means (nil for the exercise alone), so later imports
 // match it. The variation must be one of the exercise's: the table's
 // variation_id has no composite key, so this is the check. It does nothing
-// when the text already is the exercise's name or one of its aliases
-// (created is false), and refuses text that names or is an alias of a
-// different exercise.
+// when the text already is the exercise's name or one of its aliases (created
+// is false), and refuses text that names or is an alias of a different
+// exercise. ctx cancels the work, tx is the caller's transaction and userID is
+// the owner. exerciseID is the exercise. variationID is the variation it
+// stands for, or nil for the exercise as a whole. It returns true when a new
+// alias was saved.
 func addAliasTx(ctx context.Context, tx *sql.Tx, userID, exerciseID int64, variationID *int64, alias string) (created bool, err error) {
 	alias = strings.TrimSpace(alias)
 	if alias == "" || len([]rune(alias)) > 80 {

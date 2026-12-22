@@ -14,6 +14,12 @@ const legsB = routine({ id: "rb", name: "Legs B", group_id: "rg1", sort_order: 2
 const loose = routine({ id: "rl", name: "Loose", group_id: null });
 const legsADetail = { ...legsA, items: [{ id: "i1", position: 1, variant: vSquat, superset: null }, { id: "i2", position: 2, variant: null, superset: ss }] };
 
+/**
+ * Renders the app over a fake API with three routines, two groups and two exercises.
+ * @param path - The path to open.
+ * @param routes - Extra or replacement routes.
+ * @returns What `renderApp` returns.
+ */
 function render(path: string, routes: Record<string, unknown> = {}) {
   return renderApp({
     path,

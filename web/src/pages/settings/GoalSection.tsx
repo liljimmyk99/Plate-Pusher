@@ -6,7 +6,11 @@ import { SectionCard } from "@/components/SectionCard";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
-/** Weekly workout goal (1–7), saved on the server as it changes, with a 7-day bar. */
+/**
+ * Weekly workout goal (1–7), saved on the server as it changes, with a 7-day bar.
+ *
+ * @returns The section.
+ */
 export function GoalSection() {
   const settings = useSettings();
   const save = useSetWeeklyGoal();

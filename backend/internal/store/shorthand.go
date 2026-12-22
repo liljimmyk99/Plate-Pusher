@@ -8,13 +8,17 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
+// shorthandErr returns 400 invalid_shorthand, saying what the issue is.
 func shorthandErr(issue string) error {
 	return &RuleError{Status: 400, Code: "invalid_shorthand", Message: "Can't read that shorthand: " + issue + ".", Field: "shorthand", Issue: issue}
 }
 
 // ExpandShorthand parses shorthand and logs its sets on an isolated entry in
 // one transaction. With a client id, set i is saved as "<client>-i"; a retry
-// saves nothing and reports created false.
+// saves nothing and reports created false. ctx cancels the work, db is the
+// database, and userID, workoutID and entryID name the entry. input is the
+// shorthand and clientID the optional client id. It returns the updated entry
+// and whether sets were created, or 400 invalid_shorthand.
 func ExpandShorthand(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, input string, clientID *string) (Entry, bool, error) {
 	if clientID != nil && (len(*clientID) < 1 || len(*clientID) > 56) {
 		return Entry{}, false, invalid("client_id", "must be 1 to 56 characters")

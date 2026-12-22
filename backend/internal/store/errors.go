@@ -19,8 +19,10 @@ type ValidationError struct {
 	Issue string
 }
 
+// Error returns the field and what is wrong with it.
 func (e *ValidationError) Error() string { return e.Field + " " + e.Issue }
 
+// invalid returns a ValidationError saying what issue the request's field has.
 func invalid(field, issue string) error { return &ValidationError{Field: field, Issue: issue} }
 
 // sqliteCode returns the extended SQLite result code of err, or 0.
@@ -48,17 +50,25 @@ type RuleError struct {
 // ErrorDetail is one field-level detail of an error body.
 type ErrorDetail struct{ Field, Issue string }
 
+// Error returns the rule's code.
 func (e *RuleError) Error() string { return e.Code }
 
-func conflict(code, message string) error { return &RuleError{Status: 409, Code: code, Message: message} }
+// conflict returns a 409 RuleError with this code and message.
+func conflict(code, message string) error {
+	return &RuleError{Status: 409, Code: code, Message: message}
+}
 
-func badRequest(code, message string) error { return &RuleError{Status: 400, Code: code, Message: message} }
+// badRequest returns a 400 RuleError with this code and message.
+func badRequest(code, message string) error {
+	return &RuleError{Status: 400, Code: code, Message: message}
+}
 
-// isUniqueViolation reports a UNIQUE or PRIMARY KEY constraint failure.
+// isUniqueViolation reports whether err is a UNIQUE or PRIMARY KEY constraint
+// failure.
 func isUniqueViolation(err error) bool {
 	c := sqliteCode(err)
 	return c == 2067 || c == 1555 // SQLITE_CONSTRAINT_UNIQUE, SQLITE_CONSTRAINT_PRIMARYKEY
 }
 
-// isFKViolation reports a FOREIGN KEY constraint failure.
+// isFKViolation reports whether err is a FOREIGN KEY constraint failure.
 func isFKViolation(err error) bool { return sqliteCode(err) == 787 }

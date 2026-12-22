@@ -10,13 +10,21 @@ import { shareFileName } from "@/lib/share";
 
 export const exportStatusKey = ["exports", "status"] as const;
 
-/** When each export was last made. */
+/**
+ * When each export was last made.
+ *
+ * @returns The query.
+ */
 export function useExportStatus() {
   const api = useApi();
   return useQuery({ queryKey: exportStatusKey, queryFn: ({ signal }) => unwrap(api.GET("/v1/exports/status", { signal })) });
 }
 
-/** Downloads the workout log CSV for an optional date range (YYYY-MM-DD, inclusive). */
+/**
+ * Downloads the workout log CSV for an optional date range (YYYY-MM-DD, inclusive).
+ *
+ * @returns The mutation; it takes the range, either end of which may be left out.
+ */
 export function useExportWorkoutsCsv() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -34,7 +42,11 @@ export function useExportWorkoutsCsv() {
   });
 }
 
-/** Downloads the full JSON backup. */
+/**
+ * Downloads the full JSON backup.
+ *
+ * @returns The mutation; it takes nothing.
+ */
 export function useExportBackupJson() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -47,7 +59,11 @@ export function useExportBackupJson() {
   });
 }
 
-/** Downloads every exercise as a share file, which imports on the Import tab. */
+/**
+ * Downloads every exercise as a share file, which imports on the Import tab.
+ *
+ * @returns The mutation; it takes nothing.
+ */
 export function useExportLibraryShare() {
   const api = useApi();
   return useMutation({

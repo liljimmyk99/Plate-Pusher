@@ -8,17 +8,40 @@ import { makeExercise } from "../support/library";
 import { Api } from "../support/stack";
 import { xlsx } from "../support/xlsx";
 
+/**
+ * Builds a Markdown log with the six import columns.
+ * @param rows - Each row's cells, separated by ` | `.
+ * @returns The file's bytes.
+ */
 const md = (rows: string[]) =>
   Buffer.from(["| Date | Routine | Name | Amount | Weight | Notes |", "|---|---|---|---|---|---|", ...rows.map((r) => `| ${r} |`)].join("\n") + "\n");
 
+/**
+ * Uploads a file on the Import tab and waits for its review.
+ * @param page - The signed-in page.
+ * @param name - The file's name.
+ * @param buffer - The file's bytes.
+ * @param mimeType - The file's MIME type.
+ */
 const upload = async (page: Page, name: string, buffer: Buffer, mimeType = "text/plain") => {
   await page.goto("/import");
   await page.getByLabel("Choose a file to import").setInputFiles({ name, mimeType, buffer });
   await expect(heading(page)).toHaveText("Review import");
 };
 
+/**
+ * Finds the button that imports the reviewed workouts.
+ * @param page - The page showing the review.
+ * @returns A locator for the button.
+ */
 const importButton = (page: Page) => page.getByRole("button", { name: /^Import \d+ workouts?$/ });
 
+/**
+ * Chooses the muscle group of a new exercise in the review.
+ * @param page - The page showing the review.
+ * @param name - The exercise's name in the file.
+ * @param group - The muscle group's name.
+ */
 async function chooseGroup(page: Page, name: string, group: string) {
   await page.getByRole("listitem", { name, exact: true }).getByRole("button", { name: group, exact: true }).click();
 }

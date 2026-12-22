@@ -10,9 +10,13 @@ import { ApiError, errorMessage, fieldErrors } from "../api";
 import { useSession } from "./context";
 
 /**
- * The Change password form, shared by the forced full-page screen and the
- * account-menu dialog: current, new and repeat fields with a live checklist.
- * `secondary` is the Cancel or Sign out button, placed beside the submit button.
+ * The Change password form, shared by the forced full-page screen and the account-menu dialog:
+ * current, new and repeat fields with a live checklist. `secondary` is the Cancel or Sign out
+ * button, placed beside the submit button.
+ *
+ * @param props - The current field's label, the `secondary` button, and `onChanged`, called once
+ *   the password has changed.
+ * @returns The form.
  */
 export function ChangePasswordForm({
   currentLabel,
@@ -35,6 +39,12 @@ export function ChangePasswordForm({
   const checks = newPasswordRules({ next, current, repeat });
   const ready = current !== "" && checks.every((c) => c.ok);
 
+  /**
+   * Changes the password, or shows the failure on its field (wrong current password, weak new one)
+   * or above the form.
+   *
+   * @param e - The form's submit event.
+   */
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready || busy) return;
@@ -56,6 +66,17 @@ export function ChangePasswordForm({
     }
   }
 
+  /**
+   * One of the three password fields.
+   *
+   * @param key - Which field it is; New password gets the show/hide toggle.
+   * @param label - The field's label.
+   * @param value - Its text.
+   * @param set - Stores its new text.
+   * @param autoComplete - The browser's autofill hint.
+   * @param error - The message under the field, if any.
+   * @returns The labelled field.
+   */
   const input = (
     key: "current" | "next" | "repeat",
     label: string,

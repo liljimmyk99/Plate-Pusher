@@ -18,6 +18,8 @@ type groupsFixture struct {
 	standing, seated int64
 }
 
+// newGroupsFixture returns the fixture on a new database with one user. A setup
+// error fails t.
 func newGroupsFixture(t *testing.T) groupsFixture {
 	t.Helper()
 	f := groupsFixture{ctx: context.Background(), h: newTestDBHandle(t)}
@@ -33,7 +35,8 @@ func newGroupsFixture(t *testing.T) groupsFixture {
 	return f
 }
 
-// variationsLogged lists the variation of every logged set of an import.
+// variationsLogged returns the variation id of every logged set of the import
+// importID, in log order. A query error fails t.
 func (f groupsFixture) variationsLogged(t *testing.T, importID int64) []int64 {
 	t.Helper()
 	rows, err := f.h.db.Query(`SELECT v.variation_id FROM logged_sets s JOIN workout_entries e ON e.id = s.entry_id
@@ -117,6 +120,9 @@ func TestAliasWithAVariationMatchesTheNextImport(t *testing.T) {
 func TestImportNewVariationNamesTheUnnamedOne(t *testing.T) {
 	f := newGroupsFixture(t)
 	rec := upload(t, f.h, f.u, "| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Row | 3x8 | 5 pound assist |\n| 2025-03-14 | Chin Up | 3x8 | 10 pound assist |\n")
+	// res returns the answers for this file: Row is the existing exercise with a
+	// variation "Machine", its unnamed variation taking the name existing, and
+	// Chin Up is new in Back and Arms.
 	res := func(existing string) []ImportResolution {
 		return []ImportResolution{
 			{Name: "Row", Action: ResolveSame, VariationName: "Machine", ExistingVariationName: existing},

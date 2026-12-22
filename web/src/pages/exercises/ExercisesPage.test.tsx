@@ -7,6 +7,11 @@ const press = exercise({ name: "Overhead Press", muscle_group_ids: [gid("Shoulde
 const squat = exercise({ name: "Squat", muscle_group_ids: [gid("Legs")] });
 const oldOne = exercise({ name: "Old Curl", archived: true });
 
+/**
+ * Renders the Exercises page over a fake API.
+ * @param path - The path to open.
+ * @returns What `renderApp` returns.
+ */
 function render(path = "/exercises") {
   return renderApp({
     path,
@@ -132,6 +137,10 @@ describe("Merge exercises", () => {
   });
   const plank = exercise({ name: "Plank", tracking: "duration", load: "bodyweight", variations: [{ id: "p-std", name: null }] });
 
+  /**
+   * Renders the Exercises page with exercises that can be merged.
+   * @returns What `renderApp` returns.
+   */
   function renderMerge() {
     return renderApp({
       path: "/exercises",
@@ -144,6 +153,11 @@ describe("Merge exercises", () => {
     });
   }
 
+  /**
+   * Starts selecting exercises to merge and ticks some.
+   * @param user - The userEvent instance.
+   * @param names - The exercises' names.
+   */
   async function pick(user: Awaited<ReturnType<typeof renderMerge>>["user"], ...names: string[]) {
     await user.click(await screen.findByRole("button", { name: "Select to merge" }));
     // An exercise is listed under each of its muscle groups; select its first row.

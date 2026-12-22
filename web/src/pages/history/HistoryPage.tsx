@@ -20,6 +20,12 @@ import { StackedLabel } from "@/components/FormField";
 
 const ALL = "__all__";
 
+/**
+ * The date range and routine filters, with Clear once one is set.
+ *
+ * @param props - The filter and `onChange`.
+ * @returns The controls.
+ */
 function Filters({ filter, onChange }: { filter: HistoryFilter; onChange: (f: HistoryFilter) => void }) {
   const routines = useRoutines().data ?? [];
   const id = useId();
@@ -61,6 +67,13 @@ function Filters({ filter, onChange }: { filter: HistoryFilter; onChange: (f: Hi
   );
 }
 
+/**
+ * One workout in the list. It is a real link, so it can open in a new tab; `onSelect` takes over a
+ * plain click.
+ *
+ * @param props - The workout, its link, whether it is selected, and `onSelect` on a wide screen.
+ * @returns The row.
+ */
 function Row({ w, selected, href, onSelect }: { w: WorkoutListItem; selected: boolean; href: string; onSelect?: () => void }) {
   const name = w.routine_name ?? "Empty workout";
   const meta = [
@@ -102,10 +115,11 @@ function Row({ w, selected, href, onSelect }: { w: WorkoutListItem; selected: bo
 }
 
 /**
- * History (use case 10): finished workouts by week (Monday to Sunday), each
- * week with its goal progress, filtered by date range and routine ("Empty
- * workouts" too), paged with "Load older workouts". On desktop the selected
- * workout shows beside the list; on a phone each row opens it.
+ * History (use case 10): finished workouts by week (Monday to Sunday), each week with its goal
+ * progress, filtered by date range and routine ("Empty workouts" too), paged with "Load older
+ * workouts". On desktop the selected workout shows beside the list; on a phone each row opens it.
+ *
+ * @returns The page.
  */
 export function HistoryPage() {
   const [filter, setFilter] = useState<HistoryFilter>({});
@@ -189,7 +203,11 @@ export function HistoryPage() {
   );
 }
 
-/** A workout from History on its own page (phone, or a shared link). */
+/**
+ * A workout from History on its own page (phone, or a shared link).
+ *
+ * @returns The page.
+ */
 export function HistoryDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();

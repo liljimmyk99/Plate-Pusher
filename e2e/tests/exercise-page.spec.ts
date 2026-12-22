@@ -9,6 +9,13 @@ import { drop, makeExercise, makeRoutine, makeSuperset, makeVariant, makeVariati
 import { Api } from "../support/stack";
 import { addDays, browserToday, finishWorkout, logSet, loggedWorkout, reps, startWorkout } from "../support/workouts";
 
+/**
+ * Creates a Curl with two variations, a superset, three routines and five finished workouts over
+ * the last three weeks.
+ * @param api - The user's API client.
+ * @param today - The browser's local date, YYYY-MM-DD.
+ * @returns The Curl exercise and its three isolated variants.
+ */
 async function arrange(api: Api, today: string) {
   const curl = await makeExercise(api, "Curl", "Arms");
   const push = await makeExercise(api, "Pushdown", "Arms");

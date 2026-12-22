@@ -7,8 +7,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
 
-// newRoutineWithVariant creates an exercise, a 3 × 10 @ 95 variant and a
-// routine using it.
+// newRoutineWithVariant creates in a, as the user of tok, an exercise called
+// name, a 3 × 10 @ 95 variant and a routine "<name> day" using it. It returns
+// the variant and the routine. t only marks it as a helper.
 func newRoutineWithVariant(t *testing.T, a *testAPI, tok, name string) (api.Variant, api.RoutineDetail) {
 	t.Helper()
 	e := newExercise(t, a, tok, name, nil)

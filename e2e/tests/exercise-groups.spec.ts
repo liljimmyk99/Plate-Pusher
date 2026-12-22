@@ -68,6 +68,10 @@ test("archiving down to one variation hides its name; restoring brings it back",
   await makeVariation(api, curl.id, "Incline", "Standing");
   const v = await makeVariant(api, curl.variations[0].id, straight(3, 10, 30));
   const routine = await makeRoutine(api, "Arms A", [{ variant_id: v.id }]);
+  /**
+   * Gets the variant's display name, as the API gives it now.
+   * @returns The name.
+   */
   const shown = async () => (await api.json("GET", `/v1/variants/${v.id}`)).display_name;
   expect(await shown()).toBe("Hammer Curl · Standing");
 

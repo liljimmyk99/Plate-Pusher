@@ -66,6 +66,11 @@ describe("sets to failure", () => {
   const timed = { tracking: "weight_reps" } as const;
 
   it("saves a blank count as failure, and a typed one with the mark", () => {
+    /**
+     * Builds a pending set row at 135 lb, marked to failure.
+     * @param amount - The count typed in the row, "" for none.
+     * @returns The row.
+     */
     const row = (amount: string) => ({ key: "r", status: "pending" as const, segments: [{ weight: "135", amount, failure: true }] });
     expect(rowToSegments(row(""), timed)).toEqual([{ weight: 13500, to_failure: true }]);
     expect(rowToSegments(row("8"), timed)).toEqual([{ weight: 13500, reps: 8, to_failure: true }]);

@@ -14,15 +14,22 @@ import { UndoImportDialog } from "../import/UndoImportDialog";
 const RECENT = 5;
 
 /**
- * Settings → Data → Import: the most recent imports with Undo import (the
- * Import page's own confirm, from the undo preview) and a link to Import.
- * A table on desktop, a list on a phone.
+ * Settings → Data → Import: the most recent imports with Undo import (the Import page's own
+ * confirm, from the undo preview) and a link to Import. A table on desktop, a list on a phone.
+ *
+ * @returns The section.
  */
 export function RecentImportsSection() {
   const imports = useImports();
   const mobile = useIsMobile();
   const [confirm, setConfirm] = useState<ImportSummary | null>(null);
   const list = imports.data?.slice(0, RECENT) ?? [];
+  /**
+   * An import's Undo button, which asks first.
+   *
+   * @param i - The import.
+   * @returns The button, or false when there is nothing to undo.
+   */
   const undo = (i: ImportSummary) =>
     i.status === "imported" && (
       <Button size={mobile ? "default" : "sm"} variant="ghost" className={mobile ? "h-12" : undefined} aria-label={`Undo import ${i.file_name}`} onClick={() => setConfirm(i)}>
@@ -92,4 +99,10 @@ export function RecentImportsSection() {
   );
 }
 
+/**
+ * A count of workouts in words.
+ *
+ * @param n - The count.
+ * @returns The text, e.g. "2 workouts".
+ */
 const workouts = (n: number) => `${n} ${n === 1 ? "workout" : "workouts"}`;

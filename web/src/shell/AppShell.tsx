@@ -7,9 +7,11 @@ import { SETTINGS_PATH } from "./navigation";
 import { TabBar } from "./TabBar";
 
 /**
- * The frame every signed-in screen lives in: fluid main content with the
- * floating dock, or the tab bar below 768px. `data-app-shell` turns on the
- * clearance that keeps them off the content (index.css).
+ * The frame every signed-in screen lives in: fluid main content with the floating dock, or the tab
+ * bar below 768px. `data-app-shell` turns on the clearance that keeps them off the content
+ * (index.css).
+ *
+ * @returns The frame around the current route.
  */
 export function AppShell() {
   const mobile = useIsMobile();
@@ -42,9 +44,11 @@ export function AppShell() {
 }
 
 /**
- * After moving to another page, focus its heading so keyboard and screen
- * reader users land on the new content. Not on first load, nor when the
- * navigation asked the page to focus something itself ("/" to Search).
+ * After moving to another page, focus its heading so keyboard and screen reader users land on the
+ * new content. Not on first load, nor when the navigation asked the page to focus something itself
+ * ("/" to Search).
+ *
+ * @returns The ref to put on the main element.
  */
 function useMainFocusOnNavigation() {
   const { pathname, state } = useLocation();
@@ -66,6 +70,11 @@ function useMainFocusOnNavigation() {
 function useSettingsShortcut() {
   const navigate = useNavigate();
   useEffect(() => {
+    /**
+     * Opens Settings on ⌘, or Ctrl+, and ignores every other key.
+     *
+     * @param event - The key press.
+     */
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "," || event.altKey || event.shiftKey) return;
       if (!(event.metaKey || event.ctrlKey)) return;
@@ -77,7 +86,12 @@ function useSettingsShortcut() {
   }, [navigate]);
 }
 
-/** Typing in a field, or with a dialog or menu open: keys belong there. */
+/**
+ * Typing in a field, or with a dialog or menu open: keys belong there.
+ *
+ * @param target - What the key press went to.
+ * @returns True when a page shortcut must not act.
+ */
 function typingOrModal(target: EventTarget | null): boolean {
   const el = target instanceof Element ? target : null;
   if (el?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return true;
@@ -88,6 +102,11 @@ function typingOrModal(target: EventTarget | null): boolean {
 function useSearchShortcut() {
   const navigate = useNavigate();
   useEffect(() => {
+    /**
+     * Focuses the search box, opening Search first when it isn't on the page.
+     *
+     * @param event - The key press.
+     */
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
       if (typingOrModal(event.target)) return;

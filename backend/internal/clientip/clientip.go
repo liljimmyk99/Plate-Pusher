@@ -8,9 +8,10 @@ import (
 	"strings"
 )
 
-// From returns the address Caddy appended to X-Forwarded-For (the rightmost
-// entry). Caddy replaces the header for untrusted clients, and the API port is
-// never published, so only Caddy can set it. Without it, the peer address.
+// From returns the client address of r: the one Caddy appended to
+// X-Forwarded-For (the rightmost entry). Caddy replaces the header for
+// untrusted clients, and the API port is published on 127.0.0.1
+// only, so no other machine can set it. Without it, the peer address.
 func From(r *http.Request) string {
 	if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
 		last := xff[len(xff)-1]

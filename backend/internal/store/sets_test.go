@@ -10,12 +10,23 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
-func reps(w, r int64) Segment  { return Segment{Weight: w, Reps: &r} }
-func secs(s int64) Segment     { return Segment{Seconds: &s} }
-func str(s string) *string     { return &s }
-func segs(s ...Segment) NewSet { return NewSet{Segments: s} }
-func ptr64(v int64) *int64     { return &v }
+// reps returns a segment of r reps at weight w (hundredths of a pound).
+func reps(w, r int64) Segment { return Segment{Weight: w, Reps: &r} }
 
+// secs returns a timed segment of s seconds.
+func secs(s int64) Segment { return Segment{Seconds: &s} }
+
+// str returns a pointer to s.
+func str(s string) *string { return &s }
+
+// segs returns a new set made of the segments s.
+func segs(s ...Segment) NewSet { return NewSet{Segments: s} }
+
+// ptr64 returns a pointer to v.
+func ptr64(v int64) *int64 { return &v }
+
+// log logs the set n on the entry at index entry of w and returns that entry. An
+// error fails t.
 func (f *workoutFixture) log(t *testing.T, w Workout, entry int, n NewSet) Entry {
 	t.Helper()
 	e, _, err := LogSet(f.ctx, f.h.db, f.u, w.ID, w.Entries[entry].ID, n)
@@ -108,6 +119,8 @@ func TestLogSetValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// try logs the set n on the entry at index entry of the workout and returns
+	// only the error.
 	try := func(entry int, n NewSet) error {
 		_, _, err := LogSet(f.ctx, f.h.db, f.u, w.ID, w.Entries[entry].ID, n)
 		return err
@@ -133,7 +146,8 @@ func TestLogSetValidation(t *testing.T) {
 	}
 }
 
-// snapshotLog returns every logged set and segment as text.
+// snapshotLog returns every logged set and segment in h as text. An error fails
+// t.
 func snapshotLog(t *testing.T, h *testDBHandle) string {
 	t.Helper()
 	rows, err := h.db.Query(`SELECT s.id, s.entry_id, s.variant_id, s.set_number, coalesce(s.round_number, 0), s.updated_at,
@@ -170,6 +184,7 @@ func TestPlanChangesNeverTouchLoggedSets(t *testing.T) {
 		t.Fatal("nothing logged")
 	}
 	g := groupIDs(t, f.h, f.u)
+	// steps fails the test if err, the result of one plan change, isn't nil.
 	steps := func(err error) {
 		t.Helper()
 		if err != nil {

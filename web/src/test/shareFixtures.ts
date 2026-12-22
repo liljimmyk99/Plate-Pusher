@@ -2,11 +2,21 @@ import type { Schemas } from "../api";
 
 type ShareFile = Schemas["ShareFile"];
 
+/**
+ * Builds a shared variant: 3 × 10 @ 135.
+ * @param ref - Its name within the share.
+ * @param over - The fields to set.
+ * @returns The variant.
+ */
 const v = (ref: string, over: Partial<Schemas["ShareVariant"]> = {}): Schemas["ShareVariant"] => ({
   ref, style: "straight", sets: 3, reps: 10, steps: [], to_failure: false, target_weight: 13500, target_seconds: null, ...over,
 });
 
-/** A routine share: a straight variant, a drop variant and a superset. */
+/**
+ * Builds a version 1 routine share with a straight variant and a drop variant.
+ * @param over - The fields to set.
+ * @returns The share.
+ */
 export function routineShare(over: Partial<ShareFile> = {}): ShareFile {
   return {
     format: "plate-pusher-share",
@@ -44,6 +54,10 @@ export function routineShare(over: Partial<ShareFile> = {}): ShareFile {
   };
 }
 
+/**
+ * Builds a version 1 share of a finished workout with one entry of three sets.
+ * @returns The share.
+ */
 export function workoutShare(): ShareFile {
   const r = routineShare();
   return {
@@ -64,7 +78,11 @@ export function workoutShare(): ShareFile {
   };
 }
 
-/** The same share with every weight left out. */
+/**
+ * Copies a share with every target weight left out.
+ * @param s - The share.
+ * @returns The copy.
+ */
 export function withoutWeights(s: ShareFile): ShareFile {
   const c = structuredClone(s);
   c.includes_weights = false;
@@ -75,7 +93,11 @@ export function withoutWeights(s: ShareFile): ShareFile {
   return c;
 }
 
-/** The routine share as a version 2 file: groups on the exercise, tracking, load and notes per variation, the only variation unnamed. */
+/**
+ * Builds the routine share as a version 2 file: groups on the exercise, tracking, load and notes
+ * per variation, the only variation unnamed.
+ * @returns The share.
+ */
 export function routineShareV2(): ShareFile {
   const r = routineShare();
   return {
@@ -96,7 +118,10 @@ export function routineShareV2(): ShareFile {
   };
 }
 
-/** A library share: Bench Press with two variations, Cable Fly with its only, unnamed one. */
+/**
+ * Builds a library share: Bench Press with two variations, Cable Fly with its only, unnamed one.
+ * @returns The share.
+ */
 export function libraryShare(): ShareFile {
   const r = routineShareV2();
   const [bench, fly] = r.exercises;

@@ -2,10 +2,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 /**
- * A one-of-N segmented choice (Bars / Donut, Amount / Count) on ToggleGroup
- * type="single" (#170, #177): a radiogroup named by `label`. The V2 look is a
- * muted track with the chosen option on the card fill. Items stay 44px (our
- * touch target). Clicking the chosen option again keeps it chosen.
+ * A one-of-N segmented choice (Bars / Donut, Amount / Count) on ToggleGroup type="single" (#170,
+ * #177): a radiogroup named by `label`. The V2 look is a muted track with the chosen option on the
+ * card fill. Items stay 44px (our touch target). Clicking the chosen option again keeps it chosen.
+ *
+ * @param props - The name, the options, the chosen value and `onChange`.
+ * @returns The control.
  */
 export function Segmented<T extends string>({
   label,

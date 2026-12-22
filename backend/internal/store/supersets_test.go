@@ -8,6 +8,7 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
+// spec returns a superset member described by the variant spec s.
 func spec(s VariantSpec) MemberInput { return MemberInput{Spec: &s} }
 
 func TestSupersetSameExerciseTwiceAndDropMember(t *testing.T) {
@@ -108,6 +109,8 @@ func TestSupersetTenancy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// nf fails the test unless err is ErrNotFound; what names the operation in
+	// the message.
 	nf := func(what string, err error) {
 		t.Helper()
 		if !errors.Is(err, ErrNotFound) {

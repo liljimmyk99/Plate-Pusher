@@ -1,7 +1,12 @@
 import type { ImportMember } from "@/api";
 import { formatDuration, formatWeight, type LoadType } from "./weight";
 
-/** How a member's weights are read: assistance, added weight, or the weight lifted. */
+/**
+ * How a member's weights are read: assistance, added weight, or the weight lifted.
+ *
+ * @param m - The parsed member of a row.
+ * @returns The load type to format its weights with.
+ */
 function loadOf(m: ImportMember): LoadType {
   if (m.assisted) return "assisted";
   if (m.bodyweight || m.blank_weight) return "bodyweight";
@@ -9,15 +14,32 @@ function loadOf(m: ImportMember): LoadType {
 }
 
 /**
- * What the parser made of a row's Amount and Weight, in words:
- * `3 × 10 @ 135`, `3 sets: 15, 12, 12 @ 85`, `3 × 60s`, `12 @ 40 → 10 @ 30 → 8 @ 20`,
- * `3 × Failure @ 135`, `3 sets: 12, 10, 8 (failure)`.
+ * What the parser made of a row's Amount and Weight, in words: `3 × 10 @ 135`, `3 sets: 15, 12, 12
+ * @ 85`, `3 × 60s`, `12 @ 40 → 10 @ 30 → 8 @ 20`, `3 × Failure @ 135`, `3 sets: 12, 10, 8
+ * (failure)`.
+ *
+ * @param m - The parsed member of a row.
+ * @returns The description, or an empty string when it has no sets.
  */
 export function describeMember(m: ImportMember): string {
   const load = loadOf(m);
+  /**
+   * One weight in words.
+   *
+   * @param hundredths - The weight.
+   * @returns The label, or "no weight" when the cell was blank.
+   */
   const w = (hundredths: number) => (m.blank_weight ? "no weight" : formatWeight(hundredths, load));
   const sets = m.sets;
   if (sets.length === 0) return "";
+  /**
+   * One set's count in words, or how it reached failure.
+   *
+   * @param n - The count, if one was given.
+   * @param failure - Whether the set went to failure.
+   * @param text - How to write the number; plain digits by default.
+   * @returns The label.
+   */
   const count = (n: number | null | undefined, failure: boolean | undefined, text: (n: number) => string = String) =>
     failure ? (n == null ? "Failure" : `${text(n)} (failure)`) : text(n ?? 0);
   if (m.style === "drop") {

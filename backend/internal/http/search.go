@@ -9,8 +9,10 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
-// Search answers one search over exercises, routines and workouts. q is user
-// content: it is never logged.
+// Search implements GET /v1/search: it searches exercises, routines and
+// workouts at once. The query is user content and is never logged. ctx carries
+// the signed-in user and req the request. It returns the results, or 400 for a
+// blank or too long query.
 func (s *Server) Search(ctx context.Context, req api.SearchRequestObject) (api.SearchResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -37,6 +39,7 @@ func (s *Server) Search(ctx context.Context, req api.SearchRequestObject) (api.S
 	return api.Search200JSONResponse(toSearchResults(found)), nil
 }
 
+// toSearchResults returns the results r as the API sends them.
 func toSearchResults(r store.SearchResults) api.SearchResults {
 	out := api.SearchResults{
 		Exercises:    make([]api.SearchExercise, len(r.Exercises)),

@@ -11,8 +11,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/imports"
 )
 
-// snapshot dumps every table an import can touch, so a test can prove undo
-// leaves the database as it was.
+// snapshot returns every row of every table in db that an import can touch as
+// text, so a test can prove undo leaves the database as it was. An error fails
+// t.
 func snapshot(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	var b strings.Builder
@@ -40,6 +41,8 @@ func snapshot(t *testing.T, db *sql.DB) string {
 	return b.String()
 }
 
+// upload stores the Markdown log md as an import of the user u in h and returns
+// it. An error fails t.
 func upload(t *testing.T, h *testDBHandle, u int64, md string) ImportStored {
 	t.Helper()
 	tbl, err := imports.ReadMarkdown([]byte(md))
@@ -53,6 +56,8 @@ func upload(t *testing.T, h *testDBHandle, u int64, md string) ImportStored {
 	return rec
 }
 
+// nameByName returns the entry of names for the file's name. It fails t when
+// there is none.
 func nameByName(t *testing.T, names []ImportName, name string) ImportName {
 	t.Helper()
 	for _, n := range names {
@@ -84,6 +89,9 @@ type importFixture struct {
 	curlID        int64
 }
 
+// newImportFixture returns a new database with one user and four exercises:
+// Bench Press, with a 3 × 10 variant that has its own target, Pull Up
+// (bodyweight), Bicep Curl and Tricep Pushdown. A setup error fails t.
 func newImportFixture(t *testing.T) importFixture {
 	t.Helper()
 	ctx := context.Background()
@@ -101,6 +109,8 @@ func newImportFixture(t *testing.T) importFixture {
 	return importFixture{h: h, u: u, g: g, bench: bench, pullup: pull}
 }
 
+// allResolutions returns an answer for every name in the test file, using the
+// exercises and groups of f: Bench-Press is Bench Press and the rest are new.
 func allResolutions(f importFixture) []ImportResolution {
 	return []ImportResolution{
 		{Name: "Bench-Press", Action: ResolveSame, ExerciseID: &f.bench.ID},
@@ -391,6 +401,7 @@ func TestMapToExistingExerciseAndVariation(t *testing.T) {
 	}
 }
 
+// asRuleDetails returns the details of err when it is a RuleError, else nil.
 func asRuleDetails(err error) []ErrorDetail {
 	if re, ok := err.(*RuleError); ok {
 		return re.Details
@@ -435,6 +446,7 @@ func TestUndoPreviewListsExactlyWhatUndoDeletes(t *testing.T) {
 	if len(pv.Variations) != 0 {
 		t.Fatalf("variations = %v", pv.Variations)
 	}
+	// hasVariant reports whether the undo preview lists the variant want.
 	hasVariant := func(want string) bool {
 		for _, v := range pv.Variants {
 			if v == want {
@@ -485,6 +497,8 @@ func TestUndoCanKeepTheExercises(t *testing.T) {
 	if _, err := CommitImport(ctx, f.h.db, f.u, rec.ID, ImportCommit{Resolutions: allResolutions(f)}); err != nil {
 		t.Fatal(err)
 	}
+	// count returns as n the single number that q selects for the fixture's
+	// user.
 	count := func(q string) (n int) { f.h.db.QueryRow(q, f.u).Scan(&n); return }
 	exercises := count(`SELECT count(*) FROM exercises WHERE user_id = ?`)
 	variants := count(`SELECT count(*) FROM variants WHERE user_id = ?`)
@@ -529,6 +543,8 @@ const routineFile = `| Date | Routine | Name | Amount | Weight |
 | 2025-03-22 | Legs | Bench Press | 3x10 | 135 |
 `
 
+// routineResolutions returns the answer that makes Cable Fly a new exercise in
+// the Chest group of f.
 func routineResolutions(f importFixture) []ImportResolution {
 	return []ImportResolution{{Name: "Cable Fly", Action: ResolveNew, MuscleGroupIDs: []int64{f.g["Chest"]}}}
 }
@@ -612,6 +628,8 @@ func TestSavingARoutineFromAnotherWorkoutAndExistingNames(t *testing.T) {
 	}
 }
 
+// snapshotRoutine returns the name, modified date and item count of the routine
+// id in db as one string. t is unused.
 func snapshotRoutine(t *testing.T, db *sql.DB, id int64) string {
 	var name, updated string
 	var items int
@@ -619,6 +637,7 @@ func snapshotRoutine(t *testing.T, db *sql.DB, id int64) string {
 	return fmt.Sprint(name, updated, items)
 }
 
+// mustRoutines returns the routines of the user u in db. An error fails t.
 func mustRoutines(t *testing.T, db *sql.DB, u int64) []Routine {
 	rs, err := ListRoutines(context.Background(), db, u)
 	if err != nil {

@@ -8,9 +8,20 @@ import type { DragData } from "@/components/sortable/InsertContext";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+/**
+ * An exercise's variations that aren't archived.
+ *
+ * @param e - The exercise.
+ * @returns The variations.
+ */
 const activeVariations = (e: Exercise) => e.variations.filter((v) => !v.archived);
 
-/** An exercise with one variation is a plain exercise: no count (web/AGENTS.md). */
+/**
+ * An exercise with one variation is a plain exercise: no count (web/AGENTS.md).
+ *
+ * @param props - The exercise.
+ * @returns The count, or nothing.
+ */
 function VariationCount({ exercise }: { exercise: Exercise }) {
   const n = activeVariations(exercise).length;
   return n > 1 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{n} variations</span>;
@@ -19,7 +30,13 @@ function VariationCount({ exercise }: { exercise: Exercise }) {
 const rowClass =
   "flex min-h-12 items-center justify-between gap-2 rounded-lg bg-muted px-3 text-left text-sm font-medium transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none";
 
-/** Drags into a routine by mouse, or by its grip on a touch screen (the rest scrolls). A click or Enter works too, so no keyboard drag. */
+/**
+ * Drags into a routine by mouse, or by its grip on a touch screen (the rest scrolls). A click or
+ * Enter works too, so no keyboard drag.
+ *
+ * @param props - The draggable's id, the name shown while dragging, and any button props.
+ * @returns The row.
+ */
 function DragRow({ id, name, className, children, ...props }: { id: string; name: string } & ComponentProps<"button">) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, data: { kind: "exercise", name } satisfies DragData });
   return (
@@ -39,8 +56,11 @@ function DragRow({ id, name, className, children, ...props }: { id: string; name
 }
 
 /**
- * One exercise in the panel. With several variations, a click opens them and each drags or picks on its own;
- * dragging the exercise itself asks which one.
+ * One exercise in the panel. With several variations, a click opens them and each drags or picks on
+ * its own; dragging the exercise itself asks which one.
+ *
+ * @param props - The exercise, the muscle group it is listed under, and `onPick`.
+ * @returns The row, and its variations while open.
  */
 function DraggableExercise({ exercise, groupId, onPick }: { exercise: Exercise; groupId: string; onPick: OnPick }) {
   const [open, setOpen] = useState(false);
@@ -70,7 +90,13 @@ function DraggableExercise({ exercise, groupId, onPick }: { exercise: Exercise; 
 
 type OnPick = (e: Exercise, variationId?: string) => void;
 
-/** The exercise library to pick from: search, muscle-group chips and the list. `draggable` rows need a `DragArea` around them. */
+/**
+ * The exercise library to pick from: search, muscle-group chips and the list. `draggable` rows need
+ * a `DragArea` around them.
+ *
+ * @param props - The search text, `onPick`, and whether the rows drag.
+ * @returns The search box, chips and list.
+ */
 export function ExerciseList({
   query,
   onQuery,
