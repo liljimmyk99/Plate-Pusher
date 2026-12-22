@@ -35,7 +35,7 @@ test("the account menu shows who is signed in and opens Settings", async ({ page
 
   await menu.getByRole("menuitem", { name: "Settings" }).click();
   await expect(heading(page)).toHaveText("Settings");
-  await expect(page.getByRole("region", { name: "Change password" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Password & sign-in" })).toBeVisible();
 });
 
 test("members never see Admin, and typing its address shows Page not found", async ({ signedIn: page }) => {
@@ -54,7 +54,7 @@ test("admins see Admin in the account menu", async ({ page }) => {
   await profileButton(page).click();
   await expect(page.getByRole("menu", { name: "Account" }).getByRole("menuitem")).toHaveText(["Settings", /^Admin/, "Sign out"]);
   await page.getByRole("menuitem", { name: /^Admin/ }).click();
-  await expect(heading(page)).toHaveText("Admin");
+  await expect(page).toHaveURL(/\/settings\/admin$/);
   await expect(profileButton(page)).toHaveAttribute("data-active-page", "true");
 
   await profileButton(page).click();
@@ -96,6 +96,7 @@ test("an admin's More screen lists Admin @phone", async ({ page }) => {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "More" }).click();
   await page.getByRole("main").getByRole("link", { name: /^Admin/ }).click();
   await expect(heading(page)).toHaveText("Admin");
+  await expect(page).toHaveURL(/\/settings\/admin$/);
 });
 
 test("the Start sheet starts a routine, and the centre button then reads Resume @phone", async ({ signedIn: page, account }) => {

@@ -21,7 +21,10 @@ const SCREENS: { path: string; title: string }[] = [
   { path: "/analytics", title: "Analytics" },
   { path: "/import", title: "Import" },
   { path: "/settings", title: "Settings" },
-  { path: "/admin", title: "Admin" },
+  { path: "/settings/admin", title: "Settings" },
+  { path: "/settings/data", title: "Settings" },
+  { path: "/settings/shortcuts", title: "Settings" },
+  { path: "/settings/server", title: "Settings" },
 ];
 
 /**

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ShortcutsHost } from "../shortcuts/ShortcutsHost";
 import { Dock } from "./Dock";
-import { SETTINGS_PATH } from "./navigation";
 import { TabBar } from "./TabBar";
 
 /**
@@ -16,8 +16,6 @@ import { TabBar } from "./TabBar";
 export function AppShell() {
   const mobile = useIsMobile();
   const mainRef = useMainFocusOnNavigation();
-  useSettingsShortcut();
-  useSearchShortcut();
   const toastOffset = { bottom: "var(--nav-clearance)" };
 
   return (
@@ -38,6 +36,7 @@ export function AppShell() {
         <Outlet />
       </main>
       {mobile ? <TabBar /> : <Dock />}
+      <ShortcutsHost />
       <Toaster offset={toastOffset} mobileOffset={toastOffset} />
     </div>
   );
@@ -64,58 +63,4 @@ function useMainFocusOnNavigation() {
   }, [pathname, state]);
 
   return mainRef;
-}
-
-/** ⌘, (Ctrl+, elsewhere) opens Settings, as the account menu advertises. */
-function useSettingsShortcut() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    /**
-     * Opens Settings on ⌘, or Ctrl+, and ignores every other key.
-     *
-     * @param event - The key press.
-     */
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "," || event.altKey || event.shiftKey) return;
-      if (!(event.metaKey || event.ctrlKey)) return;
-      event.preventDefault();
-      navigate(SETTINGS_PATH);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate]);
-}
-
-/**
- * Typing in a field, or with a dialog or menu open: keys belong there.
- *
- * @param target - What the key press went to.
- * @returns True when a page shortcut must not act.
- */
-function typingOrModal(target: EventTarget | null): boolean {
-  const el = target instanceof Element ? target : null;
-  if (el?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return true;
-  return document.querySelector("[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']") !== null;
-}
-
-/** "/" jumps to Search with the box focused (use case 20). */
-function useSearchShortcut() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    /**
-     * Focuses the search box, opening Search first when it isn't on the page.
-     *
-     * @param event - The key press.
-     */
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (typingOrModal(event.target)) return;
-      event.preventDefault();
-      const box = document.getElementById("search-q");
-      if (box) box.focus();
-      else navigate("/search", { state: { focus: true } });
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate]);
 }

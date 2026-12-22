@@ -12,7 +12,8 @@ export const WORKOUT_PATH = "/workout";
 
 /** Pages reached from the avatar menu or More rather than the dock. */
 export const SETTINGS_PATH = "/settings";
-export const ADMIN_PATH = "/admin";
+/** Admin is a Settings tab; the old `/admin` redirects here. */
+export const ADMIN_PATH = `${SETTINGS_PATH}/admin`;
 
 const today: NavItem = { path: TODAY_PATH, label: "Today", Icon: House };
 const routines: NavItem = { path: "/routines", label: "Routines", Icon: ListChecks };

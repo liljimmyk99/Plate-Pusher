@@ -196,6 +196,14 @@ func (Unimplemented) GetMe(context.Context, GetMeRequestObject) (GetMeResponseOb
 	return nil, ErrNotImplemented
 }
 
+func (Unimplemented) UpdateMe(context.Context, UpdateMeRequestObject) (UpdateMeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unimplemented) DeleteAllData(context.Context, DeleteAllDataRequestObject) (DeleteAllDataResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unimplemented) ListMuscleGroups(context.Context, ListMuscleGroupsRequestObject) (ListMuscleGroupsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

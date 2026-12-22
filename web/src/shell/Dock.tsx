@@ -4,6 +4,20 @@ import { useMe } from "../api";
 import { displayName } from "./me";
 import { ADMIN_PATH, DOCK_ITEMS, SETTINGS_PATH, TODAY_PATH } from "./navigation";
 import { AccountMenuContent, UserAvatar } from "./ProfileMenu";
+import { isApplePlatform } from "./platform";
+import { useShortcutsEnabled } from "../shortcuts/enabled";
+import { displayKey, SHORTCUTS } from "../shortcuts/registry";
+
+/** The shortcut each dock screen advertises in its tooltip. */
+const HINTS: Record<string, string> = {
+  "/": "go-today",
+  "/routines": "go-routines",
+  "/exercises": "go-exercises",
+  "/history": "go-history",
+  "/search": "search",
+  "/analytics": "go-analytics",
+  "/import": "go-import",
+};
 
 const item =
   "flex h-14 min-w-[72px] flex-col items-center justify-center gap-1 rounded-[14px] px-2.5 text-[11px] font-medium text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:[&>svg]:text-primary";
@@ -15,6 +29,18 @@ const item =
  */
 export function Dock() {
   const name = displayName(useMe().data);
+  const shortcuts = useShortcutsEnabled();
+  /**
+   * A dock link's tooltip.
+   *
+   * @param path - The screen.
+   * @param label - Its name.
+   * @returns The name with its key, or nothing when single keys are off.
+   */
+  const hint = (path: string, label: string) => {
+    const key = SHORTCUTS.find((s) => s.id === HINTS[path])?.keys[0];
+    return shortcuts && key ? `${label} (${displayKey(key, isApplePlatform())})` : undefined;
+  };
   const onSettings = useMatch({ path: SETTINGS_PATH, end: false }) !== null;
   const onAdmin = useMatch({ path: ADMIN_PATH, end: false }) !== null;
 
@@ -25,7 +51,7 @@ export function Dock() {
         <nav aria-label="Main" className="flex gap-1">
           {DOCK_ITEMS.map(({ path, label, Icon }) => (
             // NavLink sets aria-current; Today is "/", which must match exactly.
-            <NavLink key={path} to={path} end={path === TODAY_PATH} className={item}>
+            <NavLink key={path} to={path} end={path === TODAY_PATH} title={hint(path, label)} className={item}>
               <Icon aria-hidden="true" className="size-5" />
               {label}
             </NavLink>

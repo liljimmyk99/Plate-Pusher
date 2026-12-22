@@ -1,265 +1,179 @@
-import { ChevronLeft, ChevronRight, Database, History, List, SlidersHorizontal, User, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
-import { SectionLabel } from "@/components/SectionLabel";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { ACCENTS, savedAccent } from "@/theme/accent";
-import { useMe, useMuscleGroups, useSettings } from "../../api";
-import { useSession } from "../../auth";
+import { useMe, useSessions } from "../../api";
 import { displayName, isAdmin } from "../../shell/me";
 import { SETTINGS_PATH } from "../../shell/navigation";
+import { NotFoundPage } from "../NotFoundPage";
 import { Page } from "../Page";
-import { AccentSection } from "./AccentSection";
-import { AccountSection, ProfileAvatar } from "./AccountSection";
-import { ExportSection } from "./ExportSection";
-import { GoalSection } from "./GoalSection";
-import { LoggingSection } from "./LoggingSection";
-import { MuscleGroupsSection } from "./MuscleGroupsSection";
-import { RecentImportsSection } from "./RecentImportsSection";
-import { BackupHealthBadge, BackupHealthValue, BackupsSection } from "./backups/BackupsSection";
+import { BackupHealthBadge } from "./backups/BackupsSection";
+import { SectionContent } from "./SectionContent";
+import { PHONE_GROUPS, SETTINGS_SECTIONS, settingsPath, type SectionId, type SettingsSection } from "./sections";
 
-type SectionId = "account" | "preferences" | "muscle-groups" | "data" | "backups";
-
-const SECTIONS: Record<SectionId, { label: string; Icon: LucideIcon; render: () => ReactNode }> = {
-  account: { label: "Account", Icon: User, /** Renders the Account section. @returns The section. */ render: () => <AccountSection /> },
-  preferences: {
-    label: "Preferences",
-    Icon: SlidersHorizontal,
-    /**
-     * Renders the Preferences section.
-     *
-     * @returns Its cards.
-     */
-    render: () => (
-      <>
-        <GoalSection />
-        <AccentSection />
-        <LoggingSection />
-        <p className="m-0 mx-1 text-meta text-muted-foreground">Plate Pusher is always dark, so there is no theme setting.</p>
-      </>
-    ),
-  },
-  "muscle-groups": { label: "Muscle groups", Icon: List, /** Renders the Muscle groups section. @returns The section. */ render: () => <MuscleGroupsSection /> },
-  data: {
-    label: "Data",
-    Icon: Database,
-    /**
-     * Renders the Data section.
-     *
-     * @returns Its cards.
-     */
-    render: () => (
-      <>
-        <ExportSection />
-        <RecentImportsSection />
-      </>
-    ),
-  },
-  backups: {
-    label: "Backups",
-    Icon: History,
-    /**
-     * Renders the Backups section.
-     *
-     * @returns The section.
-     */
-    render: () => <BackupsSection />,
-  },
-};
-
-const USER_SECTIONS: SectionId[] = ["account", "preferences", "muscle-groups", "data"];
-/**
- * A section's address.
- *
- * @param id - The section.
- * @returns The path.
- */
-const sectionPath = (id: SectionId) => `${SETTINGS_PATH}/${id}`;
+const DESCRIPTION = "Your account, how Plate Pusher works for you, and the lists behind your workouts.";
 
 /**
- * Active muscle groups, for the menu's count (shares the Muscle groups section's query).
+ * Settings (root §6, use case 15; web/AGENTS.md "Settings"). Desktop: tabs above one section at a
+ * time (`/settings/<section>`). Phone: `/settings` is a grouped list and each section opens on its
+ * own screen with a way back.
  *
- * @returns The count, or undefined until it has loaded.
- */
-function useActiveGroupCount() {
-  const groups = useMuscleGroups(true).data;
-  return groups?.filter((g) => !g.deprecated).length;
-}
-
-/**
- * Settings (root §6, use case 15; web/AGENTS.md "Settings"): one route per section,
- * `/settings/<section>`. On desktop a section menu sits beside the section and `/settings` opens
- * Account; on a phone `/settings` is a grouped list and each section opens on its own screen with a
- * back button. Backups is for admins; anyone else sent there lands on Account.
- *
- * @returns The page, or a redirect to Account for an unknown section.
+ * @returns The page. An unknown section, or an admin one for a member, is "Page not found".
  */
 export function SettingsPage() {
-  const { section } = useParams();
+  const { section: sectionId } = useParams();
   const mobile = useIsMobile();
   const admin = isAdmin(useMe().data);
+  const section = SETTINGS_SECTIONS.find((s) => s.id === sectionId && (admin || !s.adminOnly));
 
-  if (section === undefined && mobile) return <PhoneList admin={admin} />;
-  const id = section as SectionId | undefined;
-  if (!id || !(id in SECTIONS) || (id === "backups" && !admin)) return <Navigate to={sectionPath("account")} replace />;
-  const { label, render } = SECTIONS[id];
+  if (sectionId !== undefined && !section) return <NotFoundPage />;
+  if (!section) {
+    if (!mobile) return <Navigate to={settingsPath("account")} replace />;
+    return (
+      <Page title="Settings" description={DESCRIPTION}>
+        <PhoneList admin={admin} />
+      </Page>
+    );
+  }
+
+  const panel = (
+    <div className="flex max-w-[760px] min-w-0 flex-col gap-4">
+      <SectionContent id={section.id} />
+    </div>
+  );
 
   if (mobile) {
     return (
-      <div className="flex min-w-0 flex-col gap-4">
-        <Button asChild variant="link" className="-ml-2 self-start px-2 text-base no-underline">
-          <Link to={SETTINGS_PATH}>
-            <ChevronLeft aria-hidden="true" />
-            Settings
-          </Link>
-        </Button>
-        <Page title={label}>{render()}</Page>
-      </div>
+      <Page title={section.label}>
+        <Link to={SETTINGS_PATH} className="-mt-3 inline-flex min-h-11 w-fit items-center gap-1 text-sm font-semibold text-link no-underline">
+          <ChevronLeft aria-hidden="true" className="size-4" />
+          All settings
+        </Link>
+        {panel}
+      </Page>
     );
   }
 
   return (
-    <Page title="Settings" description="Your account and how Plate Pusher works for you. Server-wide controls live in Admin.">
-      <div className="flex flex-wrap items-start gap-8">
-        <SectionMenu admin={admin} />
-        <div className="flex max-w-[760px] min-w-0 flex-[999_1_520px] flex-col gap-4">{render()}</div>
+    <Page title="Settings" description={DESCRIPTION}>
+      <div className="flex flex-col gap-6">
+        <DesktopNav current={section.id} admin={admin} />
+        {panel}
       </div>
     </Page>
   );
 }
 
-const menuLink =
-  "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground [&>svg]:size-4";
+const tab =
+  "-mb-px flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground no-underline hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
 
 /**
- * The desktop section menu. Links keep focus on themselves (the page heading doesn't take it).
+ * The desktop tabs: one per section, with the server this browser talks to on the right. Links keep
+ * focus on themselves (the page heading doesn't take it).
  *
- * @param props - Whether to show the admins' group.
- * @returns The menu.
+ * @param props - The current section, and whether to show the admin tabs.
+ * @returns The navigation.
  */
-function SectionMenu({ admin }: { admin: boolean }) {
-  const groupCount = useActiveGroupCount();
-  /**
-   * One link of the menu.
-   *
-   * @param id - The section.
-   * @param extra - What to show after its name.
-   * @returns The link.
-   */
-  const item = (id: SectionId, extra?: ReactNode) => {
-    const { label, Icon } = SECTIONS[id];
-    return (
-      <NavLink key={id} to={sectionPath(id)} state={{ focus: true }} className={menuLink}>
-        <Icon aria-hidden="true" />
-        <span className="flex-1">{label}</span>{" "}
-        {extra}
-      </NavLink>
-    );
-  };
+function DesktopNav({ current, admin }: { current: SectionId; admin: boolean }) {
   return (
-    <nav aria-label="Settings sections" className="flex max-w-60 flex-[1_1_210px] flex-col gap-0.5">
-      {USER_SECTIONS.map((id) =>
-        item(id, id === "muscle-groups" && groupCount !== undefined ? <Badge variant="outline">{groupCount}</Badge> : undefined),
-      )}
-      {admin && (
-        <>
-          <SectionLabel as="p" className="m-0 mx-3 mt-4 mb-1.5 border-t border-sidebar-border pt-3.5">
-            Server · admins only
-          </SectionLabel>
-          {item("backups", <BackupHealthBadge />)}
-        </>
-      )}
-      <p className="m-0 mx-3 mt-3.5 text-xs text-muted-foreground">
-        Cards tagged “This device” are saved in this browser. Everything else follows your account.
-      </p>
+    <nav aria-label="Settings sections" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border">
+      <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+        {SETTINGS_SECTIONS.filter((s) => s.id !== "server" && (admin || !s.adminOnly)).map(({ id, label }) => (
+          <li key={id}>
+            <NavLink to={settingsPath(id)} state={{ focus: true }} className={tab}>
+              {label}
+              {id === "backups" && (
+                <>
+                  {" "}
+                  <BackupHealthBadge />
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <NavLink
+        to={settingsPath("server")}
+        state={{ focus: true }}
+        className={cn(tab, "border-b-0 text-meta", current === "server" && "font-semibold")}
+      >
+        Server · {window.location.host}
+      </NavLink>
     </nav>
   );
 }
 
-const rowLink =
-  "flex min-h-14 items-center gap-3 px-4 font-medium text-foreground no-underline hover:bg-accent [&+&]:border-t [&+&]:border-border";
-const groupBox = "flex flex-col overflow-hidden rounded-xl border border-border bg-card";
-
 /**
- * A phone row: the section's name, a short summary and a chevron.
+ * The phone's first row: who is signed in and on how many devices.
  *
- * @param props - The section, and its summary.
- * @returns The row.
+ * @returns The link to Account.
  */
-function Row({ id, value }: { id: SectionId; value?: ReactNode }) {
+function ProfileRow() {
+  const name = displayName(useMe().data);
+  const count = useSessions().data?.length;
   return (
-    <Link to={sectionPath(id)} className={rowLink}>
-      <span className="flex-1">{SECTIONS[id].label}</span>{" "}
-      {value && <span className="text-meta text-muted-foreground tabular-nums">{value}</span>}
-      <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+    <Link
+      to={settingsPath("account")}
+      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-foreground no-underline hover:bg-accent"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[15px] font-semibold">{name}</span>{" "}
+        <span className="text-meta text-muted-foreground">
+          {count === undefined ? "Signed in" : `${count} ${count === 1 ? "device" : "devices"}`}
+        </span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
     </Link>
   );
 }
 
 /**
- * The saved accent colour's name.
+ * The phone's section list, grouped.
  *
- * @returns The name, "Custom" for a hex.
- */
-const accentLabel = () => {
-  const a = savedAccent();
-  return a in ACCENTS ? a[0].toUpperCase() + a.slice(1) : "Custom";
-};
-
-/**
- * `/settings` on a phone: profile card, sections, the admin group and Sign out.
- *
- * @param props - Whether to show the admins' group.
- * @returns The page.
+ * @param props - Whether to show the admin group.
+ * @returns The navigation.
  */
 function PhoneList({ admin }: { admin: boolean }) {
-  const me = useMe().data;
-  const session = useSession();
-  const goal = useSettings().data?.weekly_goal;
-  const groupCount = useActiveGroupCount();
-  const name = displayName(me);
-
   return (
-    <Page title="Settings">
-      <div className="flex flex-col gap-4">
-        <Link to={sectionPath("account")} className={cn(groupBox, rowLink, "min-h-18 flex-row")}>
-          <ProfileAvatar name={name} className="size-11 text-lg" />
-          <span className="flex flex-1 flex-col">
-            <span className="font-semibold">{name}</span>
-            <span className="text-meta text-muted-foreground">Account · password, devices</span>
-          </span>
-          <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-        </Link>
+    <nav aria-label="Settings sections" className="flex flex-col gap-5">
+      <ProfileRow />
+      {PHONE_GROUPS.filter((g) => admin || g !== "Admin").map((group) => {
+        const headingId = `settings-group-${group.replaceAll(/\W+/g, "-").toLowerCase()}`;
+        return (
+          <div key={group} className="flex flex-col gap-2">
+            <h2 id={headingId} className="m-0 px-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+              {group}
+            </h2>
+            <ul aria-labelledby={headingId} className="m-0 flex list-none flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0">
+              {SETTINGS_SECTIONS.filter((s) => s.group === group && (admin || !s.adminOnly)).map((s) => (
+                <PhoneRow key={s.id} section={s} />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
-        <div className={groupBox}>
-          <Row id="preferences" value={[goal !== undefined && `Goal ${goal}`, accentLabel()].filter(Boolean).join(" · ")} />
-          <Row id="muscle-groups" value={groupCount !== undefined ? `${groupCount} active` : undefined} />
-          <Row id="data" value="Export, imports" />
-        </div>
-
-        {admin && (
-          <>
-            <SectionLabel as="h2" className="m-0 mx-1">
-              Server · admins only
-            </SectionLabel>
-            <div className={groupBox}>
-              <Row id="backups" value={<BackupHealthValue />} />
-            </div>
-          </>
-        )}
-
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-2 h-12 text-danger-alert-foreground"
-          onClick={() => void session.signOut().catch(() => {})}
-        >
-          Sign out
-        </Button>
-      </div>
-    </Page>
+/**
+ * One row of the phone list: icon, name, hint and chevron.
+ *
+ * @param props - The section.
+ * @returns The row.
+ */
+function PhoneRow({ section: { id, label, hint, Icon } }: { section: SettingsSection }) {
+  return (
+    <li>
+      <Link to={settingsPath(id)} className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-foreground no-underline hover:bg-accent">
+        <Icon aria-hidden="true" className="size-[18px] flex-none text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] font-semibold">{label}</span>{" "}
+          <span className="truncate text-meta text-muted-foreground">{hint}</span>
+        </span>
+        {id === "backups" && <BackupHealthBadge />}
+        <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
+      </Link>
+    </li>
   );
 }
