@@ -78,6 +78,17 @@ function useReturnFocus({
   }
 }
 
+/**
+ * App-wide rule: Esc during a keyboard drag puts the row back (components/sortable)
+ * and leaves the dialog or sheet around it open.
+ */
+function keepOpenWhileDragging(onEscapeKeyDown?: (event: KeyboardEvent) => void) {
+  return (event: KeyboardEvent) => {
+    if (document.querySelector("[data-dragging]")) event.preventDefault()
+    onEscapeKeyDown?.(event)
+  }
+}
+
 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return <DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn(overlayClass, className)} {...props} />
 }
@@ -88,6 +99,7 @@ function DialogContent({
   showCloseButton = true,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -102,6 +114,7 @@ function DialogContent({
         className={cn(contentClass, showCloseButton && "[&>[data-slot=dialog-header]]:pr-10", className)}
         {...props}
         {...returnFocus}
+        onEscapeKeyDown={keepOpenWhileDragging(onEscapeKeyDown)}
       >
         {children}
         {showCloseButton && (
@@ -159,5 +172,6 @@ export {
   DialogTrigger,
   contentClass as dialogContentClass,
   overlayClass as dialogOverlayClass,
+  keepOpenWhileDragging,
   useReturnFocus,
 }

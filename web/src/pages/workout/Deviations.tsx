@@ -1,11 +1,10 @@
-import { ArrowDown, ArrowUp, EllipsisVertical, MoreHorizontal } from "lucide-react";
+import { EllipsisVertical, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import {
   errorMessage,
   useAddEntry,
   useEntryAction,
   useRemoveEntry,
-  useReorderEntries,
   type Workout,
   type WorkoutEntry,
 } from "@/api";
@@ -20,7 +19,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { entryName } from "@/lib/logging";
 import { toast } from "@/lib/toast";
@@ -126,30 +124,36 @@ export type AddMode = "exercise" | "superset" | null;
 
 /**
  * The workout menu: Add exercise, Add superset (reuse one or build one),
- * Reorder, and any extra items (Discard). Added entries are ad hoc: the
+ * Reorder (opens All entries), and any extra items (Discard). Added entries are ad hoc: the
  * routine never changes.
  */
-export function WorkoutMenu({ workout, onAdd, extra }: { workout: Workout; onAdd: (mode: AddMode) => void; extra?: React.ReactNode }) {
-  const [reorderOpen, setReorderOpen] = useState(false);
+export function WorkoutMenu({
+  workout,
+  onAdd,
+  onReorder,
+  extra,
+}: {
+  workout: Workout;
+  onAdd: (mode: AddMode) => void;
+  onReorder: () => void;
+  extra?: React.ReactNode;
+}) {
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="bg-card" aria-label="Workout menu">
-            <MoreHorizontal aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => onAdd("exercise")}>Add exercise</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onAdd("superset")}>Add superset</DropdownMenuItem>
-          <DropdownMenuItem disabled={workout.entries.length < 2} onSelect={() => setReorderOpen(true)}>
-            Reorder
-          </DropdownMenuItem>
-          {extra}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {reorderOpen && <ReorderSheet workout={workout} onClose={() => setReorderOpen(false)} />}
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="bg-card" aria-label="Workout menu">
+          <MoreHorizontal aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onSelect={() => onAdd("exercise")}>Add exercise</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAdd("superset")}>Add superset</DropdownMenuItem>
+        <DropdownMenuItem disabled={workout.entries.length < 2} onSelect={onReorder}>
+          Reorder
+        </DropdownMenuItem>
+        {extra}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -184,55 +188,5 @@ export function AddEntryDialogs({
         onDone={(s) => add.mutate({ workoutId: workout.id, body: { superset_id: s.id } }, added)}
       />
     </>
-  );
-}
-
-/** Reorder the entries with Move up / Move down, then save. */
-function ReorderSheet({ workout, onClose }: { workout: Workout; onClose: () => void }) {
-  const [order, setOrder] = useState(workout.entries);
-  const reorder = useReorderEntries();
-  const move = (i: number, d: -1 | 1) =>
-    setOrder((o) => {
-      const next = o.slice();
-      [next[i], next[i + d]] = [next[i + d], next[i]];
-      return next;
-    });
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="bottom" className="mx-auto max-h-[85dvh] max-w-xl overflow-y-auto sm:rounded-t-xl sm:border-x">
-        <SheetHeader>
-          <SheetTitle>Reorder</SheetTitle>
-          <SheetDescription>Changes this workout only; the routine keeps its order</SheetDescription>
-        </SheetHeader>
-        <ol aria-label="Order" className="m-0 flex list-none flex-col gap-2 px-4 py-0">
-          {order.map((e, i) => (
-            <li key={e.id} className="flex min-h-14 items-center gap-2 rounded-xl border bg-card px-3">
-              <span className="min-w-0 flex-1 font-semibold">{entryName(e)}</span>
-              <Button variant="ghost" size="icon" aria-label={`Move ${entryName(e)} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                <ArrowUp aria-hidden />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Move ${entryName(e)} down`}
-                disabled={i === order.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                <ArrowDown aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ol>
-        <SheetFooter>
-          <Button
-            className="h-12"
-            disabled={reorder.isPending}
-            onClick={() => reorder.mutate({ workoutId: workout.id, ids: order.map((e) => e.id) }, { onSuccess: onClose, onError: fail })}
-          >
-            Save order
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
   );
 }

@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { DragOverlay, useDndContext } from "@dnd-kit/core";
+import { Plus, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   errorMessage,
@@ -10,6 +11,7 @@ import {
   useRoutine,
   useRoutineGroups,
   useRoutines,
+  type Exercise,
   type RoutineDetail,
   type RoutineGroup,
   type Routine,
@@ -20,7 +22,12 @@ import { ErrorAlert, LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
 import { TargetEditor } from "@/components/library/TargetEditor";
 import { AddExerciseDialog } from "@/components/picker/AddExerciseDialog";
+import { ExerciseList } from "@/components/picker/ExerciseList";
 import { VariationPicker } from "@/components/picker/VariationPicker";
+import { SectionLabel } from "@/components/SectionLabel";
+import { dataOf } from "@/components/sortable/InsertContext";
+import { DragArea, DropZone, MoveMenu, SortableRow, SortableRows, type Drop } from "@/components/sortable/Sortable";
+import { inOrder, insertId, moveId } from "@/components/sortable/order";
 import { AddSupersetDialog } from "@/components/superset/AddSupersetDialog";
 import {
   AlertDialog,
@@ -38,6 +45,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useIsWide } from "@/hooks/use-mobile";
 import { supersetName } from "@/lib/library";
 import { memberLetter, styleLabel, variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
@@ -120,105 +128,131 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
 
   const canSave = name.trim() !== "" && items.length > 0;
   const replace = (i: number, it: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...it } : x)));
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...items];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    setItems(next);
+  const keys = items.map((it) => it.key);
+  const move = (id: string, overId: string) => setItems(inOrder(items, moveId(keys, id, overId), (it) => it.key));
+
+  // An exercise from the library panel, waiting for its variation and scheme. Without `overId` it goes last.
+  const wide = useIsWide();
+  const [placing, setPlacing] = useState<{ exerciseId: string; overId: string | null; after: boolean } | null>(null);
+  const insert = (variant: Variant) => {
+    const it = keyed({ variant });
+    setItems(inOrder([...items, it], insertId(keys, it.key, placing!.overId, placing!.after), (x) => x.key));
+  };
+  const onDrop = (d: Drop) => {
+    if (d.sameList) return d.id !== d.overId && move(d.id, d.overId);
+    setPlacing({ exerciseId: d.id.split(":")[1], overId: d.overId, after: d.after });
   };
   return (
     <Page title={routine ? routine.name : "New routine"}>
       <Link to={routine ? `/routines?selected=${routine.id}` : "/routines"} className="-mt-4 text-sm text-link">
         ‹ Routines
       </Link>
-      <form
-        aria-label={routine ? "Edit routine" : "New routine"}
-        className="flex max-w-3xl flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSave)
-            save.mutate(undefined, {
-              onSuccess: (r) => {
-                toast(routine ? "Routine saved" : "Routine created");
-                navigate(`/routines?selected=${r.id}`);
-              },
-            });
-        }}
-      >
-        <StackedLabel>
-          Routine name
-          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-14 font-heading text-2xl font-semibold text-foreground" />
-        </StackedLabel>
-        <GroupSelect groups={groups} value={group} onChange={setGroup} />
-        {!routine && group === null && <p className="-mt-2 m-0 text-meta text-muted-foreground">No group picked yet · optional, defaults to No group</p>}
-        {routine && <p className="m-0 text-meta text-muted-foreground">{routineDates(routine)}</p>}
+      <DragArea onDrop={onDrop}>
+        <div className="flex items-start gap-6">
+          <form
+            aria-label={routine ? "Edit routine" : "New routine"}
+            className="flex max-w-3xl min-w-0 flex-1 flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canSave)
+                save.mutate(undefined, {
+                  onSuccess: (r) => {
+                    toast(routine ? "Routine saved" : "Routine created");
+                    navigate(`/routines?selected=${r.id}`);
+                  },
+                });
+            }}
+          >
+            <StackedLabel>
+              Routine name
+              <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-14 font-heading text-2xl font-semibold text-foreground" />
+            </StackedLabel>
+            <GroupSelect groups={groups} value={group} onChange={setGroup} />
+            {!routine && group === null && <p className="-mt-2 m-0 text-meta text-muted-foreground">No group picked yet · optional, defaults to No group</p>}
+            {routine && <p className="m-0 text-meta text-muted-foreground">{routineDates(routine)}</p>}
 
-        {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-planned-border p-6 text-center">
-            <p className="m-0 font-semibold">No exercises yet</p>
-            <p className="m-0 text-sm text-muted-foreground">Add an exercise or a superset to start this routine. You can reorder them later.</p>
-          </div>
-        ) : (
-          <ol className="m-0 flex list-none flex-col gap-3 p-0">
-            {items.map((it, i) => (
-              <li key={it.key}>
-                <ItemCard
-                  item={it}
-                  index={i}
-                  count={items.length}
-                  routineId={routine?.id}
-                  onMove={(d) => move(i, d)}
-                  onRemove={() => setItems(items.filter((_, j) => j !== i))}
-                  onChange={(next) => replace(i, next)}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
+            {items.length === 0 ? (
+              <DropZone id="empty" name="the routine" accepts={["exercise"]}>
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-planned-border p-6 text-center">
+                  <p className="m-0 font-semibold">No exercises yet</p>
+                  <p className="m-0 text-sm text-muted-foreground">
+                    {wide
+                      ? "Drag an exercise here from the library, or add one below. You can reorder them later."
+                      : "Add an exercise or a superset to start this routine. You can reorder them later."}
+                  </p>
+                </div>
+              </DropZone>
+            ) : (
+              <SortableRows ids={keys}>
+                <ol className="m-0 flex list-none flex-col gap-3 p-0">
+                  {items.map((it, i) => (
+                    <SortableRow key={it.key} id={it.key} name={itemTitle(it)} kind="item" accepts={["exercise"]}>
+                      {(handle) => (
+                        <ItemCard
+                          item={it}
+                          index={i}
+                          routineId={routine?.id}
+                          handle={handle}
+                          menu={<MoveMenu name={itemTitle(it)} ids={keys} id={it.key} onMove={move} />}
+                          onRemove={() => setItems(items.filter((_, j) => j !== i))}
+                          onChange={(next) => replace(i, next)}
+                        />
+                      )}
+                    </SortableRow>
+                  ))}
+                </ol>
+              </SortableRows>
+            )}
 
-        <div className="flex flex-wrap gap-2.5">
-          <Button type="button" variant="outline" className="h-13 flex-1 border-dashed" onClick={() => setPicking(true)}>
-            <Plus aria-hidden /> Add exercise
-          </Button>
-          <Button type="button" variant="outline" className="h-13 flex-1 border-dashed border-superset-border text-superset-foreground" onClick={() => setAddingSuperset(true)}>
-            <Plus aria-hidden /> Add superset
-          </Button>
+            <div className="flex flex-wrap gap-2.5">
+              <Button type="button" variant="outline" className="h-13 flex-1 border-dashed" onClick={() => setPicking(true)}>
+                <Plus aria-hidden /> Add exercise
+              </Button>
+              <Button type="button" variant="outline" className="h-13 flex-1 border-dashed border-superset-border text-superset-foreground" onClick={() => setAddingSuperset(true)}>
+                <Plus aria-hidden /> Add superset
+              </Button>
+            </div>
+            {!routine && routines.length > 0 && (
+              <CopyFrom
+                routines={routines}
+                onPick={(from) => copy.mutate(from, { onSuccess: (r) => setItems(fromRoutine(r)) })}
+              />
+            )}
+            <StackedLabel>
+              Notes (optional)
+              <Textarea value={notes} rows={2} maxLength={4000} onChange={(e) => setNotes(e.target.value)} />
+            </StackedLabel>
+
+            {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-3">
+              {!canSave && <p className="m-0 mr-auto text-meta text-muted-foreground">Save turns on once there's a name and at least one item</p>}
+              {routine && (
+                <>
+                  <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>
+                    Delete
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setDuplicating(true)}>
+                    Duplicate
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setSharing(true)}>
+                    Share…
+                  </Button>
+                </>
+              )}
+              <Button type="button" variant="ghost" asChild>
+                <Link to="/routines">Cancel</Link>
+              </Button>
+              <Button type="submit" className="h-12" disabled={!canSave || save.isPending}>
+                Save routine
+              </Button>
+            </div>
+          </form>
+          {wide && <LibraryPanel onPick={(e) => setPlacing({ exerciseId: e.id, overId: null, after: false })} />}
         </div>
-        {!routine && routines.length > 0 && (
-          <CopyFrom
-            routines={routines}
-            onPick={(from) => copy.mutate(from, { onSuccess: (r) => setItems(fromRoutine(r)) })}
-          />
-        )}
-        <StackedLabel>
-          Notes (optional)
-          <Textarea value={notes} rows={2} maxLength={4000} onChange={(e) => setNotes(e.target.value)} />
-        </StackedLabel>
+        <DraggedExercise />
+      </DragArea>
 
-        {save.isError && <ErrorAlert>{errorMessage(save.error)}</ErrorAlert>}
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-3">
-          {!canSave && <p className="m-0 mr-auto text-meta text-muted-foreground">Save turns on once there's a name and at least one item</p>}
-          {routine && (
-            <>
-              <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>
-                Delete
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setDuplicating(true)}>
-                Duplicate
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setSharing(true)}>
-                Share…
-              </Button>
-            </>
-          )}
-          <Button type="button" variant="ghost" asChild>
-            <Link to="/routines">Cancel</Link>
-          </Button>
-          <Button type="submit" className="h-12" disabled={!canSave || save.isPending}>
-            Save routine
-          </Button>
-        </div>
-      </form>
-
+      {placing && <PickSchemeDialog title="Add to routine" exerciseId={placing.exerciseId} onClose={() => setPlacing(null)} onPicked={insert} />}
       <AddExerciseDialog open={picking} onOpenChange={setPicking} target="routine" onPicked={(r) => r.kind === "variant" && setItems([...items, keyed({ variant: r.variant })])} />
       <AddSupersetDialog open={addingSuperset} onOpenChange={setAddingSuperset} onDone={(s) => setItems([...items, keyed({ superset: s })])} />
       {routine && (
@@ -270,37 +304,60 @@ function CopyFrom({ routines, onPick }: { routines: Routine[]; onPick: (id: stri
   );
 }
 
+const itemTitle = (it: Item) => (it.variant ? it.variant.display_name : supersetName(it.superset!));
+
+/** The exercise library beside the editor (wide screens): drag one to its place, or click to add it at the end. */
+function LibraryPanel({ onPick }: { onPick: (e: Exercise) => void }) {
+  const [query, setQuery] = useState("");
+  return (
+    <aside aria-label="Exercise library" className="sticky top-4 flex w-80 shrink-0 flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div>
+        <SectionLabel as="h2" className="m-0">Exercise library</SectionLabel>
+        <p className="m-0 text-meta text-muted-foreground">Drag one into place, or click to add it last</p>
+      </div>
+      <ExerciseList draggable query={query} onQuery={setQuery} onPick={onPick} className="max-h-[calc(100dvh-27rem)] min-h-60" />
+    </aside>
+  );
+}
+
+/** What follows the pointer while an exercise leaves the panel (whose scroll box would clip the row itself). */
+function DraggedExercise() {
+  const { active } = useDndContext();
+  const data = active && dataOf(active);
+  return (
+    <DragOverlay dropAnimation={null}>
+      {data?.kind === "exercise" && <div className="flex min-h-12 items-center rounded-lg border border-primary bg-muted px-3 text-sm font-medium shadow-lg">{data.name}</div>}
+    </DragOverlay>
+  );
+}
+
 /** One item: its variation and variant, its shared target and the other routines sharing it. */
 function ItemCard({
   item,
   index,
-  count,
   routineId,
-  onMove,
+  handle,
+  menu,
   onRemove,
   onChange,
 }: {
   item: Item;
   index: number;
-  count: number;
   routineId?: string;
-  onMove: (d: -1 | 1) => void;
+  handle: ReactNode;
+  menu: ReactNode;
   onRemove: () => void;
   onChange: (it: Partial<Item>) => void;
 }) {
-  const title = item.variant ? item.variant.display_name : supersetName(item.superset!);
+  const title = itemTitle(item);
   return (
     <article aria-label={`${index + 1}. ${title}`} className={`flex flex-col gap-3 rounded-2xl border bg-card p-4 ${item.superset ? "border-superset-border" : ""}`}>
       <div className="flex items-center gap-2">
+        <span className="-ml-3">{handle}</span>
         <span className="flex size-6.5 items-center justify-center rounded-full bg-accent text-meta font-semibold text-muted-foreground tabular-nums">{index + 1}</span>
         {item.superset && <Badge variant="superset">Superset</Badge>}
         <span className="min-w-0 flex-1 text-lg font-semibold">{title}</span>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => onMove(-1)}>
-          <ArrowUp aria-hidden />
-        </Button>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Move ${title} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
-          <ArrowDown aria-hidden />
-        </Button>
+        {menu}
         <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${title}`} onClick={onRemove}>
           <X aria-hidden />
         </Button>
@@ -341,7 +398,7 @@ function VariantRow({ variant, routineId, onChange, letter }: { variant: Variant
       </div>
       {editing && <TargetEditor variant={variant} onDone={() => setEditing(false)} onSaved={onChange} />}
       {others.length > 0 && <span className="text-meta text-info">{`Shared target · also in ${others.join(", ")}`}</span>}
-      {changing && <ChangeSchemeDialog variant={variant} onClose={() => setChanging(false)} onPicked={onChange} />}
+      {changing && <PickSchemeDialog title={`Change ${variant.display_name}`} exerciseId={variant.exercise_id} onClose={() => setChanging(false)} onPicked={onChange} />}
     </div>
   );
 }
@@ -367,14 +424,14 @@ function SupersetRows({ superset, routineId, onChange }: { superset: Superset; r
   );
 }
 
-/** Change an item's scheme: pick another variant of the same exercise (or a new one). */
-function ChangeSchemeDialog({ variant, onClose, onPicked }: { variant: Variant; onClose: () => void; onPicked: (v: Variant) => void }) {
-  const exercise = useExercise(variant.exercise_id);
+/** Pick a variation and scheme of one exercise: to change an item, or place one from the library panel. */
+function PickSchemeDialog({ title, exerciseId, onClose, onPicked }: { title: string; exerciseId: string; onClose: () => void; onPicked: (v: Variant) => void }) {
+  const exercise = useExercise(exerciseId);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{`Change ${variant.display_name}`}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {exercise.data ? (
           <VariationPicker

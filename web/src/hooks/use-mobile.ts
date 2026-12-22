@@ -8,10 +8,23 @@ import * as React from "react"
 const MOBILE_BREAKPOINT = 768
 const QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
 
-function subscribe(onChange: () => void) {
-  const mql = window.matchMedia(QUERY)
+const subscribeTo = (query: string) => (onChange: () => void) => {
+  const mql = window.matchMedia(query)
   mql.addEventListener("change", onChange)
   return () => mql.removeEventListener("change", onChange)
+}
+const subscribe = subscribeTo(QUERY)
+
+/* Tailwind's `lg`: room for a panel beside a form. */
+const WIDE = "(min-width: 1024px)"
+const subscribeWide = subscribeTo(WIDE)
+
+export function useIsWide() {
+  return React.useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE).matches,
+    () => false
+  )
 }
 
 export function useIsMobile() {

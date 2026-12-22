@@ -51,7 +51,7 @@ function render(routes: Record<string, unknown> = {}, path = "/exercises/e-curl"
 }
 
 const row = (name: string) => screen.getByRole("group", { name: `Variation ${name}` });
-const toggleOf = (name: string) => within(row(name)).getAllByRole("button")[0];
+const toggleOf = (name: string) => row(name).querySelector<HTMLElement>("button[aria-expanded]")!;
 
 async function openMenu(user: ReturnType<typeof render>["user"], name: string, item: string) {
   await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
@@ -116,6 +116,7 @@ describe("Exercise page", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit Standing" }));
     expect(await screen.findByRole("menuitem", { name: "Move up" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: "Move to top" })).toHaveAttribute("aria-disabled", "true");
     await user.click(screen.getByRole("menuitem", { name: "Move down" }));
     expect(api.called("PUT", "/v1/exercises/e-curl/variations/order")[0].body).toEqual({ ids: ["inc", "std"] });
 

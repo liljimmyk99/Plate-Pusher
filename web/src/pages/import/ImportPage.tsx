@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { shortDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { detectShare, ShareError } from "@/lib/share";
 import { Page } from "../Page";
 import { ImportSteps } from "./ImportSteps";
@@ -46,6 +47,7 @@ export function ImportPage() {
   const template = useDownloadTemplate();
   const fileInput = useRef<HTMLInputElement>(null);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -67,7 +69,20 @@ export function ImportPage() {
           </Button>
         }
       >
-        <div className="flex flex-col items-start gap-3">
+        <div
+          data-testid="file-drop"
+          className={cn("flex flex-col items-start gap-3 rounded-xl border border-dashed border-planned-border p-4", over && "border-primary bg-primary/5")}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            if (!upload.isPending) void onFile(e.dataTransfer.files[0]);
+          }}
+        >
           <input
             ref={fileInput}
             type="file"
@@ -85,7 +100,7 @@ export function ImportPage() {
             {upload.isPending ? "Reading…" : "Choose a file"}
           </Button>
           <p className="m-0 text-meta text-muted-foreground">
-            Nothing is saved to your log until you review it and press Import. Files are read once and never kept as files.
+            Or drop a file here. Nothing is saved to your log until you review it and press Import. Files are read once and never kept as files.
           </p>
           {shareError && <ErrorAlert>{shareError}</ErrorAlert>}
           {upload.isError && <ErrorAlert>{errorMessage(upload.error)}</ErrorAlert>}

@@ -82,7 +82,8 @@ test("build, reorder, move, duplicate and delete routines with the picker", asyn
   await form.getByRole("button", { name: "Create & add to routine" }).click();
 
   await expect(page.getByRole("article")).toHaveCount(3);
-  await page.getByRole("button", { name: "Move Cable Fly up" }).click();
+  await page.getByRole("button", { name: "Move Cable Fly", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
   await expect(page.getByRole("article").nth(1)).toHaveAccessibleName("2. Cable Fly");
   await expect(save).toBeEnabled();
   await save.click();
@@ -98,7 +99,7 @@ test("build, reorder, move, duplicate and delete routines with the picker", asyn
 
   // Move to Legs, duplicate, delete.
   await page.goto(`/routines/${created.id}`);
-  await page.getByLabel("Group").click();
+  await page.getByRole("combobox", { name: "Group" }).click();
   await page.getByRole("option", { name: "Legs" }).click();
   await page.getByRole("button", { name: "Save routine" }).click();
   await expect(page).toHaveURL(/selected=/);
@@ -151,7 +152,10 @@ test("modified changes on add, remove and reorder, not on rename or a target edi
     expect(now > last).toBe(true);
     last = now;
   };
-  await step(() => page.getByRole("button", { name: "Move Bicep Curl down" }).first().click());
+  await step(async () => {
+    await page.getByRole("button", { name: /^Move Bicep Curl/ }).first().click();
+    await page.getByRole("menuitem", { name: "Move down" }).click();
+  });
   await step(() => page.getByRole("button", { name: "Remove Bicep Curl" }).first().click());
   await step(async () => {
     await page.getByRole("button", { name: "Add exercise" }).click();

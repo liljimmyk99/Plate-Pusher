@@ -1,9 +1,11 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { errorMessage, unanswered, useCurrentWorkout, useDeleteWorkout, useFinishWorkout, type Workout, type WorkoutEntry } from "@/api";
+import { errorMessage, unanswered, useCurrentWorkout, useDeleteWorkout, useFinishWorkout, useReorderEntries, type Workout, type WorkoutEntry } from "@/api";
 import { LoadError } from "@/components/LoadError";
 import { LoadingSection } from "@/components/LoadingSection";
+import { MoveMenu, SortableList, SortableRow } from "@/components/sortable/Sortable";
+import { inOrder, useSavedOrder } from "@/components/sortable/order";
 import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
@@ -117,6 +119,18 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
   const entries = workout.entries;
   const i = Math.min(index, Math.max(entries.length - 1, 0));
   const entry: WorkoutEntry | undefined = entries[i];
+  const reorder = useReorderEntries();
+  const { order, saving, move } = useSavedOrder(workout.entries.map((e) => e.id), (ids, settled) =>
+    reorder.mutate(
+      { workoutId: workout.id, ids },
+      {
+        // The screen shows an entry by its place in the list: stay on the one being logged.
+        onSuccess: () => entry && setIndex(ids.indexOf(entry.id)),
+        onError: (err) => toast.error(errorMessage(err)),
+        onSettled: settled,
+      },
+    ),
+  );
   const doneCount = entries.filter((e) => entryProgress(e).complete).length;
   const pct = entries.length ? Math.round((doneCount / entries.length) * 100) : 0;
   const title = workout.routine_name ?? "Empty workout";
@@ -138,6 +152,7 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         <WorkoutMenu
           workout={workout}
           onAdd={setAddMode}
+          onReorder={() => setListOpen(true)}
           extra={
             <>
               <DropdownMenuSeparator />
@@ -285,36 +300,46 @@ export function WorkoutScreen({ workout }: { workout: Workout }) {
         <SheetContent side="bottom" className="mx-auto max-h-[85dvh] max-w-xl overflow-y-auto sm:rounded-t-xl sm:border-x">
           <SheetHeader>
             <SheetTitle>All entries</SheetTitle>
-            <SheetDescription>{`${doneCount} of ${entries.length} done`}</SheetDescription>
+            <SheetDescription>{`${doneCount} of ${entries.length} done · reordering changes this workout only, not the routine`}</SheetDescription>
           </SheetHeader>
-          <ol aria-label="Entries" className="m-0 flex list-none flex-col gap-2 p-4 pt-0">
-            {entries.map((e, j) => {
-              const p = entryProgress(e);
-              return (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIndex(j);
-                      setListOpen(false);
-                    }}
-                    className={cn(
-                      "flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-3.5 text-left",
-                      j === i && "border-primary",
-                    )}
+          <SortableList ids={order} disabled={saving} onMove={move}>
+            <ol aria-label="Entries" className="m-0 flex list-none flex-col gap-2 p-4 pt-0">
+              {inOrder(entries, order, (e) => e.id).map((e) => {
+                const p = entryProgress(e);
+                return (
+                  <SortableRow
+                    key={e.id}
+                    id={e.id}
+                    name={entryName(e)}
+                    className={cn("flex items-center rounded-xl border bg-card pr-1", e.id === entry?.id && "border-primary")}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{entryName(e)}</span>
-                      <span className="block text-meta text-muted-foreground tabular-nums">
-                        {e.status === "skipped" ? "Skipped" : `${p.logged} of ${p.planned} sets`}
-                      </span>
-                    </span>
-                    {p.complete && e.status !== "skipped" && <Badge>Done</Badge>}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+                    {(handle) => (
+                      <>
+                        {handle}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIndex(entries.indexOf(e));
+                            setListOpen(false);
+                          }}
+                          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 text-left focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{entryName(e)}</span>
+                            <span className="block text-meta text-muted-foreground tabular-nums">
+                              {e.status === "skipped" ? "Skipped" : `${p.logged} of ${p.planned} sets`}
+                            </span>
+                          </span>
+                          {p.complete && e.status !== "skipped" && <Badge>Done</Badge>}
+                        </button>
+                        <MoveMenu name={entryName(e)} ids={order} id={e.id} onMove={move} disabled={saving} />
+                      </>
+                    )}
+                  </SortableRow>
+                );
+              })}
+            </ol>
+          </SortableList>
         </SheetContent>
       </Sheet>
     </Frame>

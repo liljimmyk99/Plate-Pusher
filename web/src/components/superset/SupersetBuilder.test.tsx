@@ -49,7 +49,8 @@ describe("superset builder", () => {
       "A · Curl · Standing",
       "B · Curl · Incline bench",
     ]);
-    await user.click(screen.getByRole("button", { name: "Move B up" }));
+    await user.click(screen.getByRole("button", { name: "Move B" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move up" }));
     await user.type(screen.getByRole("textbox", { name: "Name (optional)" }), "Curl pair");
     await user.click(screen.getByRole("button", { name: "Add superset to routine" }));
     expect(api.called("POST", "/v1/supersets")[0].body).toEqual({
@@ -82,7 +83,8 @@ describe("superset builder", () => {
   it("edits an existing superset's members, keeping them by variant", async () => {
     const { user, api } = render({ "PUT /v1/supersets/:id/members": saved }, saved);
     await screen.findByRole("form", { name: "Edit superset" });
-    await user.click(screen.getByRole("button", { name: "Move A down" }));
+    await user.click(screen.getByRole("button", { name: "Move A" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move to bottom" }));
     await user.click(screen.getByRole("button", { name: "Save superset" }));
     expect(api.called("PUT", "/v1/supersets/s9/members")[0].body).toEqual({ members: [{ variant_id: "b" }, { variant_id: "a" }] });
   });
