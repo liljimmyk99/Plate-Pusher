@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { longDateLabel } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { Page } from "../Page";
+import { useShortcutsEnabled } from "../../shortcuts/enabled";
 
 /** How long typing rests before the search runs. */
 const DEBOUNCE_MS = 250;
@@ -118,15 +119,18 @@ export function SearchPage() {
  * @returns The hint.
  */
 function SearchHint() {
+  const singleKeys = useShortcutsEnabled();
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 text-meta text-muted-foreground">
       <p className="m-0 py-2">
         Every word must match, in any case: “incline curl” finds Curl · Incline bench.
         {/* No keyboard to speak of on a phone. */}
-        <span className="max-md:hidden">
-          {" "}
-          Press <Kbd>/</Kbd> to jump here.
-        </span>
+        {singleKeys && (
+          <span className="max-md:hidden">
+            {" "}
+            Press <Kbd>/</Kbd> to jump here.
+          </span>
+        )}
       </p>
       <ShortcutsPopover />
     </div>
@@ -134,14 +138,15 @@ function SearchHint() {
 }
 
 /**
- * Every app-wide shortcut (the handlers are in shell/AppShell).
+ * Every app-wide shortcut (the handlers are in src/shortcuts).
  *
  * @returns The button and its popover.
  */
 function ShortcutsPopover() {
   const mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+  const singleKeys = useShortcutsEnabled();
   const shortcuts = [
-    { label: "Search", keys: ["/"] },
+    ...(singleKeys ? [{ label: "Search", keys: ["/"] }] : []),
     { label: "Settings", keys: [mod, ","] },
   ];
   return (

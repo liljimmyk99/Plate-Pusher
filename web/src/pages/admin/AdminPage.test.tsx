@@ -17,7 +17,7 @@ const users: AdminUser[] = [
  * @returns What `renderApp` returns.
  */
 function render(routes: Record<string, unknown> = {}, me = admin) {
-  return renderApp({ path: "/admin", me, routes: { "GET /v1/admin/users": { items: users }, ...routes } });
+  return renderApp({ path: "/settings/admin", me, routes: { "GET /v1/admin/users": { items: users }, ...routes } });
 }
 
 describe("Admin · Users", () => {
@@ -96,7 +96,7 @@ describe("Admin · Users", () => {
   });
 
   it("shows members a not-found page and never asks the API", async () => {
-    const { api } = renderApp({ path: "/admin", routes: { "GET /v1/admin/users": { items: users } } });
+    const { api } = renderApp({ path: "/settings/admin", routes: { "GET /v1/admin/users": { items: users } } });
     expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
     expect(api.called("GET", "/v1/admin/users")).toHaveLength(0);
   });
@@ -118,8 +118,7 @@ describe("Admin · Status", () => {
   };
 
   it("shows the server's values, and 'None yet' for the backup", async () => {
-    const { user } = render({ "GET /v1/admin/status": status });
-    await user.click(await screen.findByRole("tab", { name: "Status" }));
+    render({ "GET /v1/admin/status": status });
     const dl = await screen.findByLabelText("Server status");
     expect(within(dl).getByText("0.4.0+abc123")).toBeInTheDocument();
     expect(within(dl).getByText(/3h 5m \(since Nov 28\)/)).toBeInTheDocument();
@@ -135,7 +134,6 @@ describe("Admin · Status", () => {
         return { ...status, uptime_seconds: calls * 60, last_backup: { at: "2026-11-30T12:00:00.000Z", size_bytes: 2048 } };
       },
     });
-    await user.click(await screen.findByRole("tab", { name: "Status" }));
     const dl = await screen.findByLabelText("Server status");
     expect(within(dl).getByText("Nov 30 · 2.0 KB")).toBeInTheDocument();
     expect(within(dl).getByText(/^1m/)).toBeInTheDocument();
@@ -144,8 +142,7 @@ describe("Admin · Status", () => {
   });
 
   it("says when backups are off", async () => {
-    const { user } = render({ "GET /v1/admin/status": { ...status, backups_enabled: false } });
-    await user.click(await screen.findByRole("tab", { name: "Status" }));
+    render({ "GET /v1/admin/status": { ...status, backups_enabled: false } });
     const dl = await screen.findByLabelText("Server status");
     expect(within(dl).getByText("Off (no backup folder set)")).toBeInTheDocument();
   });

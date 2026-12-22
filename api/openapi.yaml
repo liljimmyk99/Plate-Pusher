@@ -189,6 +189,52 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      summary: Change your display name
+      description: The name is trimmed; null or an empty string clears it. Username and role are set by an admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeUpdate' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /v1/me/data:
+    delete:
+      tags: [me]
+      operationId: deleteAllData
+      summary: Delete all your training data
+      description: |
+        Permanently deletes your workouts and logged sets (including one in progress), routines,
+        supersets, exercises (with variations, variants, targets and aliases) and imports. Your
+        login, sessions, settings, muscle groups and routine groups stay. The body must carry
+        `confirm: "DELETE"`; anything else is `400 invalid_request`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteAllDataRequest' }
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeleteAllDataResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
 
   /v1/muscle-groups:
     get:
@@ -2932,6 +2978,25 @@ components:
         onboarded:
           type: boolean
           description: False until the user has chosen a split at first sign-in (M1).
+    MeUpdate:
+      type: object
+      required: [display_name]
+      properties:
+        display_name: { type: [string, 'null'], maxLength: 100 }
+    DeleteAllDataRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm:
+          type: string
+          description: The word the user typed, exactly `DELETE`.
+    DeleteAllDataResult:
+      type: object
+      required: [workouts, routines, exercises]
+      properties:
+        workouts: { type: integer, minimum: 0 }
+        routines: { type: integer, minimum: 0 }
+        exercises: { type: integer, minimum: 0 }
     LoginRequest:
       type: object
       required: [username, password]

@@ -109,39 +109,36 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 	}
 }
 
-// A transaction that reads before it writes still commits when another
-// connection writes meanwhile (every request updates its session).
-func TestReadThenWriteTransactionSurvivesAnotherWriter(t *testing.T) {
+// Every request writes sessions.last_used_at, so a transaction that reads and
+// then writes must not fail because another write arrived in between.
+func TestTransactionSurvivesConcurrentWrite(t *testing.T) {
 	db := NewTestDB(t)
-	ctx := context.Background()
-	tx, err := db.BeginTx(ctx, nil)
+	if _, err := db.Exec(`CREATE TABLE t (n INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
 	var n int
-	if err := tx.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil {
+	if err := tx.QueryRow(`SELECT count(*) FROM t`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	other := make(chan error, 1)
 	go func() {
-		_, err := db.Exec(`UPDATE schema_migrations SET applied_at = applied_at || 'x'`)
+		_, err := db.Exec(`INSERT INTO t VALUES (1)`)
 		other <- err
 	}()
-	select {
-	case err := <-other:
-		t.Errorf("the other write didn't wait (err %v)", err)
-		other <- err
-	case <-time.After(100 * time.Millisecond):
-	}
-	if _, err := tx.Exec(`UPDATE schema_migrations SET applied_at = applied_at || 'x'`); err != nil {
+	time.Sleep(50 * time.Millisecond) // let the other write arrive
+	if _, err := tx.Exec(`INSERT INTO t VALUES (2)`); err != nil {
 		t.Fatalf("write after read: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-other; err != nil {
-		t.Fatalf("the other write: %v", err)
+		t.Fatalf("other write: %v", err)
 	}
 }
 

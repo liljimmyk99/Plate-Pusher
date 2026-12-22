@@ -119,6 +119,8 @@ const (
 	// EventAdminAction is something an admin did. Attributes: action,
 	// user_id and the target's id.
 	EventAdminAction = "admin_action"
+	// EventAccountAction is a user acting on their own account.
+	EventAccountAction = "account_action"
 )
 
 // Reasons for EventAuthFailure.
@@ -143,4 +145,5 @@ const (
 	ActionUserAdded     = "user_added"
 	ActionPasswordReset = "password_reset"
 	ActionBackupStarted = "backup_started"
+	ActionDeleteAllData = "delete_all_data"
 )

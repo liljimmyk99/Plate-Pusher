@@ -48,14 +48,15 @@ function renderApp(auth: FakeAuth, respond: (req: Request) => Response | Promise
 }
 
 /**
- * Opens Settings from the profile menu, which holds the Change password form.
+ * Opens Settings from the profile menu, then the Change password dialog.
  * @param user - The userEvent instance.
  * @returns The Change password section.
  */
 async function openChangePassword(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: /Account menu for/ }));
   await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
-  return screen.findByRole("region", { name: "Change password" });
+  await user.click(await screen.findByRole("button", { name: "Change password" }));
+  return screen.findByRole("dialog", { name: "Change password" });
 }
 
 describe("AuthGate", () => {

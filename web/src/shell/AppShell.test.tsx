@@ -142,12 +142,27 @@ describe('the "/" shortcut', () => {
     await user.keyboard("{Control>}/{/Control}{Meta>}/{/Meta}{Alt>}/{/Alt}");
     expect(heading()).toHaveTextContent("Settings");
 
-    await user.type(screen.getByLabelText("Current password"), "/");
+    await user.type(screen.getByLabelText("Display name"), "/");
     expect(heading()).toHaveTextContent("Settings");
 
     await openProfileMenu(user);
     await user.keyboard("/");
     expect(screen.queryByRole("searchbox", { hidden: true })).not.toBeInTheDocument();
+  });
+});
+
+describe("keyboard shortcuts", () => {
+  it("goes to screens with two keys, and opens the list with ?", async () => {
+    const { user } = renderShell();
+    await user.keyboard("gs");
+    expect(heading()).toHaveTextContent("Search");
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("?");
+    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+    // Nothing moves behind the open dialog.
+    await user.keyboard("gr");
+    await user.keyboard("{Escape}");
+    expect(heading()).toHaveTextContent("Search");
   });
 });
 
@@ -213,7 +228,7 @@ describe("phone width", () => {
 
   it("offers Admin on More to admins", () => {
     renderShell({ me: admin, path: "/more" });
-    expect(screen.getByRole("link", { name: /^Admin/ })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: /^Admin/ })).toHaveAttribute("href", "/settings/admin");
   });
 });
 
@@ -238,7 +253,8 @@ describe("account menu", () => {
     expect(within(menu).getByText("@alex · Admin")).toBeInTheDocument();
 
     await user.click(within(menu).getByRole("menuitem", { name: /^Admin/ }));
-    expect(heading()).toHaveTextContent("Admin");
+    expect(heading()).toHaveTextContent("Settings");
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
@@ -253,7 +269,7 @@ describe("account menu", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Settings" }));
     expect(heading()).toHaveTextContent("Settings");
     expect(profileButton()).toHaveAttribute("data-active-page", "true");
-    expect(screen.getByRole("region", { name: "Change password" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Password & sign-in" })).toBeInTheDocument();
 
     await user.click(within(nav()).getByRole("link", { name: "Import" }));
     expect(heading()).toHaveTextContent("Import");

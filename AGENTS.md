@@ -105,7 +105,7 @@ Rules:
   - **Straight:** compares the working weight (the heaviest weight across the entry's sets, the least assistance for an assisted exercise, or the longest duration) with the target load; Update sets the target to it.
   - **Drop:** compares the first logged set's step weights with the target step weights; Update replaces the target weights.
 - Any logged set can still have several segments, so an unplanned drop on a straight-set day is logged as it happened. It counts as a straight entry for prompts (its first segment is the working weight).
-- **Exercises, variations, variants and supersets with logged sets can never be deleted**, only archived. Archived ones are hidden from pickers but kept in history and analytics. Unused ones can be deleted.
+- **Exercises, variations, variants and supersets with logged sets can never be deleted**, only archived (the one exception is the user's own **Delete all data**, use case 15). Archived ones are hidden from pickers but kept in history and analytics. Unused ones can be deleted.
 - **Muscle groups in use are deprecated, not deleted.** A muscle group used by any exercise or variation can't be deleted, only deprecated (and restored). Unused groups can be deleted. Deprecating a group never changes an exercise, a variation, a logged set or past analytics.
 - **Muscle-group credit is full.** A logged set counts toward **every** effective muscle group of its variation: a pullover set adds its reps and volume to Chest, Shoulders and Back, and trains all three for streaks. Overall totals count each set once, so per-group numbers can add up to more than the total.
 - **Routines can be deleted** at any time; their workouts keep the routine name they were logged under.
@@ -153,7 +153,7 @@ Rules:
       - **Skip** leaves rows out of the import (they drop out of the names to answer and the counts); **Restore** puts them back. **Revert to file** restores the uploaded cells and clears Edited, keeping the skipped mark.
       - **Undo / Redo:** each action is one step, listed in a history sheet. Redo brings back only the step just undone, and a new action drops it. An import keeps up to 100 steps and 200,000 row snapshots, and the history is deleted when it is imported or cancelled.
       - Only an import still in review can be changed. Nothing is written to the log, and the file itself is never changed.
-13. **Admin panel** (admins only): users (add, reset password) and status (version, uptime, database size, last backup). Backups are managed in Settings → Backups (admins only; use case 15), and Status links there.
+13. **Admin panel** (admins only; the Settings → Admin tab, `/settings/admin`): users (add, reset password) and status (version, uptime, database size, last backup). Backups are managed in Settings → Backups (admins only; use case 15), and Status links there.
 14. **First sign-in: choose a split.** Before anything else, ask which split the person follows and create an empty **routine group** for each day of it, which they can rename, delete or fill with routines later. Also ask for the weekly workout goal.
     - **Body-part split:** Legs, Chest, Back, Shoulders, Arms
     - **Push / Pull / Legs:** Push, Pull, Legs
@@ -161,10 +161,10 @@ Rules:
     - **Full body:** Full Body A, Full Body B
     - **Custom:** no groups; build your own
     The choice only seeds groups; it is not stored or enforced afterwards. Skipping it is the same as Custom.
-15. **Settings** (#184), in sections, in this order. Design: the settings canvas "Plate Pusher — settings redesign" (https://claude.ai/artifact/ELdkpKhxPaXdauUDtN1J78).
+15. **Settings** (#184), in sections, in this order. Design: the settings canvas "Plate Pusher — settings redesign" (https://claude.ai/artifact/ELdkpKhxPaXdauUDtN1J78). Its layout and Admin have since changed to match Penny Pincher's current Settings (see **Layout**); where they differ, this file wins.
     - **Account:**
-      - Profile: display name, @username and role. Read-only.
-      - Change password.
+      - Profile: display name (editable), @username and role (read-only).
+      - Change password, in a dialog.
       - Signed-in devices: list your sessions (device label, signed in, last active, with "This device" on the current one), sign one out, or sign out everywhere else.
       - Sign out.
     - **Preferences:**
@@ -172,14 +172,17 @@ Rules:
       - Accent colour: Orange (default), Blue, Green, Red, or a custom hex. Marked "This device".
       - Logging: weight step for the − / + controls (1, 2.5, 5 or 10 lb; default 5), and keep the screen awake during a workout (on by default). Marked "This device".
     - **Muscle groups:** add, rename, reorder, deprecate and restore; delete unused ones.
-    - **Data:** export data (use case 17), and the most recent imports, each with **Undo import**, plus a link to Import (use case 12).
-    - **Backups** (admins only), under a **Server · admins only** group in the section menu:
+    - **Data:** export data (use case 17), and the most recent imports, each with **Undo import**, plus a link to Import (use case 12). A **Danger zone** has **Delete all data**, confirmed by typing DELETE: workouts (one in progress included), routines, supersets, exercises and imports go; login, settings, muscle groups and routine groups stay.
+    - **Keyboard shortcuts:** an on/off switch for single keys (this browser) and the searchable list (use case 23).
+    - **Server:** the address, Connected / Unreachable, Test connection, and the web and API versions.
+    - **Admin** (admins only): the admin panel (use case 13).
+    - **Backups** (admins only):
       - Status: on, behind (the newest snapshot is over a day old), or off. Last backup, next nightly, and the backup folder's path on the Mac mini.
       - A list of snapshots: time, file, nightly or manual, size, each with its `scp` line.
       - **Back up now**, with live progress (step, bytes done of total, elapsed time). When it finishes, it shows the file's path on the Mac mini and a ready `scp` command, each with a copy button.
       - Restore stays a command on the Mac mini (`scripts/restore.sh`). There is no restore button.
-    - **Layout:** on desktop, a section menu beside the section; on a phone, a grouped list that opens each section on its own screen. Members never see the Server group.
-    - **Confirm dialogs:** destructive actions (delete a muscle group, deprecate, sign out devices, undo an import) ask first, in a dialog that says what happens.
+    - **Layout:** on desktop, tabs above the section (Account, Preferences, Keyboard shortcuts, Muscle groups, Data, Admin, Backups) with **Server** on the right; on a phone, the profile row and a grouped list (You, Your lists, Data & server, Admin) that opens each section on its own screen. Members never see Admin or Backups, and get "Page not found" at their addresses.
+    - **Confirm dialogs:** destructive actions (delete a muscle group, deprecate, sign out devices, undo an import, delete all data) ask first, in a dialog that says what happens.
     Accent, weight step and screen-awake are per-device preferences kept in the browser; everything else is stored on the server.
 16. **Exercise page: every variation, every variant and its trend.** Opening an exercise shows every way it is done:
     - The exercise's **muscle groups** at the top.
@@ -227,6 +230,7 @@ Rules:
     - **Phone:** a bottom tab bar with **Today, Routines, Start/Resume** (centre), **History, More**. **More** is a screen listing Exercises, Search, Analytics, Import, Settings and Admin (admins only), with Sign out in its own box below.
     - The centre button reads **Resume** and opens the workout in progress, or reads **Start** and opens the **Start a workout** sheet: the same grouped list as Today (use case 18) with Start Empty Workout.
     - The workout screen and finish summary stay full-screen, with no dock or tab bar.
+23. **Keyboard shortcuts** (2.7.0, as in Penny Pincher): `g t` Today, `g r` Routines, `g e` Exercises, `g h` History, `g a` Analytics, `g i` Import, `g ,` or ⌘/Ctrl+, Settings, `/` or `g s` Search, `n` new routine, `?` the list, ⌘/Ctrl+K command palette, ⌘/Ctrl+Enter save the open dialog, Esc close. Single keys are ignored while typing, behind a dialog, and when turned off in Settings. Not on the full-screen workout page.
 
 ## 7. Scope
 
@@ -300,10 +304,10 @@ Rules:
   - First admin via `api user add --role admin`; `api user set-password` resets from the command line.
   - **Tailscale is the network layer only.** The API never trusts `Tailscale-User-*` headers; Funnel stays off.
   - MFA, idle sign-out, email and self-service reset are out of v1.
-- **SQLite** (decided 2026-11-26): WAL mode, `modernc.org/sqlite` (pure Go, no CGO), per-connection pragmas in the DSN (`foreign_keys(1)`, `busy_timeout(5000)`, `synchronous(NORMAL)`, `journal_mode(WAL)`) and write transactions that take the lock when they begin (`_txlock=immediate`, 2026-12-22), a small in-house migration runner on `embed.FS` that runs on API startup and as a `migrate` subcommand (same as Penny Pincher). Keep SQL plain so a later move to Postgres stays possible.
+- **SQLite** (decided 2026-11-26): WAL mode, `modernc.org/sqlite` (pure Go, no CGO), per-connection pragmas in the DSN (`foreign_keys(1)`, `busy_timeout(5000)`, `synchronous(NORMAL)`, `journal_mode(WAL)`), `_txlock=immediate` so a transaction that reads then writes can't fail on a concurrent write (2.7.0), a small in-house migration runner on `embed.FS` that runs on API startup and as a `migrate` subcommand (same as Penny Pincher). Keep SQL plain so a later move to Postgres stays possible.
 - **Web UI: shadcn/ui** on Tailwind CSS v4, `new-york` style, components owned in `web/src/components/ui/` (same as Penny Pincher).
 - **Visual design: "Forge"** (decided 2026-11-26), per the design canvas (§1): a near-black, blue-tinted dark theme; **orange is the action colour** (main buttons, Done, progress, streaks, PRs) and **blue is information** (targets, the target prompt, charts, links, focus rings). Headings Space Grotesk, body Inter, shorthand and numbers in code JetBrains Mono. Tokens are in `web/AGENTS.md`. **Dark only:** there is no light theme and no theme setting (decided 2026-11-26).
-- **Navigation** (decided 2026-12-15, 2.0.0, replacing the sidebar of 2026-11-26): a floating dock on desktop and a bottom tab bar on phones, as in Penny Pincher's redesign (§6, use case 22). Search is in the dock and on More. **Settings and Admin live in the avatar menu** (desktop) and on More (phone). The desktop dock has no Start or Resume button; desktop starts and resumes from Today.
+- **Navigation** (decided 2026-12-15, 2.0.0, replacing the sidebar of 2026-11-26): a floating dock on desktop and a bottom tab bar on phones, as in Penny Pincher's redesign (§6, use case 22). Search is in the dock and on More. **Settings and Admin live in the avatar menu** (desktop) and on More (phone); since 2.7.0 Admin is a Settings tab. The desktop dock has no Start or Resume button; desktop starts and resumes from Today.
 - **Accent colour** (decided 2026-11-26): Orange (default), Blue, Green, Red or a custom hex, saved **per device in localStorage**. It drives `--primary` and `--chart-1`; button text switches to black or white for contrast. Red moves destructive actions to an outlined style, and Blue moves the info colour to teal, so roles stay distinct.
 - **Drag and drop** (decided 2026-12-22): every list whose order matters reorders by a drag handle, with a mouse, by touch or from the keyboard (Space, arrows, Space; Esc puts it back): routine groups, routines, routine items, superset members, workout entries, variations, muscle groups and the merge dialog. Each row's ⋯ menu also has Move to top, Move up, Move down and Move to bottom, so dragging is never required (WCAG 2.2, 2.5.7). It uses `@dnd-kit/core` and `@dnd-kit/sortable`, because native HTML drag doesn't work by touch. Drop-set steps and logged sets don't drag. The design canvas still shows arrows; this wins.
 - **Charts are hand-built** React/SVG components on the design tokens, no charting library (same as Penny Pincher). Revisit only if line charts prove painful, and record the change here.
@@ -337,6 +341,7 @@ Rules:
   - `api backup now` and `scripts/restore.sh` still work. Restore (stop the API, swap in a snapshot, start) stays a command on the Mac mini and is tested in M5. The admin panel's Status shows the last backup's time and size.
   - Earlier state, built in M5 (2026-12-03): snapshots at 03:00 UTC (and at start when the newest is over a day old) into `BACKUP_DIR` (`/backups`, a host folder named by `BACKUP_HOST_DIR` on the server), named by UTC time; `api backup now` takes one by hand; Status reports `backups_enabled` and the newest snapshot. There were no backup controls in the app.
 - **Settings sections** (decided 2026-12-14, #184): Settings follows Penny Pincher's redesign (#247 there): a section menu beside the section on desktop, and on a phone a grouped list that opens each section on its own screen. Sections are Account, Preferences, Muscle groups, Data, and, for admins only, Backups under "Server · admins only". Per-device preferences carry a "This device" tag. Design: the settings canvas "Plate Pusher — settings redesign" (https://claude.ai/artifact/ELdkpKhxPaXdauUDtN1J78). Still dark only, with no theme setting (§6, use case 15).
+- **Settings parity with Penny Pincher** (decided 2026-12-22, 2.7.0, replacing the section menu of #184): tabs on desktop, an icon list on phones, Admin inside Settings, an editable display name, a Server section, keyboard shortcuts and Delete all data. Not copied: Penny Pincher's Save button on Preferences (ours saves as you change it) and its transaction-row keys.
 - **Superset variants are separate** from isolated variants, and get the same update prompt (decided 2026-11-26).
 - **Variants by scheme** (decided 2026-11-26): each rep scheme of an exercise (3 × 14, 4 × 10, …) is its own variant with its own target load and trend, and the exercise page shows them all (use case 16). Logged sets belong to the variant they were done as.
 - **Load types** (decided 2026-11-26; per variation since 2026-12-17): `weighted`, `bodyweight` (added weight) and `assisted` (assistance weight, less is better); weights are never negative; body weight is never recorded.
