@@ -161,7 +161,8 @@ test("Data: undo a recent import, after a confirm that says what it deletes", as
   expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(1);
 
   await row.getByRole("button", { name: "Undo import log.md" }).click();
-  await confirm.getByRole("button", { name: "Undo import" }).click();
+  // The import created a variant, so this is the button's label once the preview has loaded.
+  await confirm.getByRole("button", { name: "Undo and remove exercises" }).click();
   await expect(confirm).toBeHidden();
   await expect(row).toContainText("Undone");
   await expect(row.getByRole("button", { name: "Undo import log.md" })).toHaveCount(0);
