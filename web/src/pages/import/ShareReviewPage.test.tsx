@@ -87,6 +87,26 @@ describe("share review", () => {
     ]);
   });
 
+  it("asks for the unnamed variation's name when a new name is matched to any exercise in the library", async () => {
+    const squat = exercise({ name: "Back Squat", variations: [{ id: "sq1", name: null }] });
+    const share = routineShareV2();
+    share.exercises = [{ ...share.exercises[0], name: "Quirky Lift" }];
+    const r = review({
+      names: [{ ...review().names[1], name: "Quirky Lift" }],
+      variants: [{ ...review().variants[0], exercise: "Quirky Lift", status: "new", own_target: null }],
+    });
+    const { api, user } = renderApp({ path: { pathname: "/import/share", state: { share } }, routes: { ...routes(r), "GET /v1/exercises": { items: [squat] } } });
+    await user.click(await screen.findByRole("combobox", { name: "Match Quirky Lift to an existing exercise" }));
+    await user.click(await screen.findByRole("option", { name: "Back Squat" }));
+    const importBtn = screen.getByRole("button", { name: "Import" });
+    expect(importBtn).toBeDisabled();
+    await user.type(screen.getByLabelText("Name for Back Squat's current variation"), "High bar");
+    await user.click(importBtn);
+    await waitFor(() => expect(api.called("POST", "/v1/shares/import")).toHaveLength(1));
+    const body = api.called("POST", "/v1/shares/import")[0].body as Schemas["ShareImportRequest"];
+    expect(body.resolutions).toEqual([{ name: "Quirky Lift", action: "same", exercise_id: squat.id, existing_variation_name: "High bar" }]);
+  });
+
   it("leaves out unchecked variations and exercises of a library share", async () => {
     const mine = importRef(exercise({ name: "Bench Press", variations: [{ id: "bv1", name: "Flat" }] }));
     const r = review({

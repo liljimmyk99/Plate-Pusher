@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import {
   ApiError,
   errorMessage,
+  useExercises,
   useImportShare,
   useMuscleGroups,
   usePreviewShare,
@@ -193,7 +194,9 @@ function ShareForm({ share, review }: { share: ShareFile; review: ShareReview })
   const stepCount = (ref: string) => shareVariant(share, ref)?.v.steps.length || 1;
   const targetsPending = targetRows.filter((v) => !targetsFor(v.ref, stepCount(v.ref)));
 
-  const allExercises = useMemo(() => review.names.flatMap((n) => (n.exercise ? [n.exercise] : n.similar)), [review.names]);
+  // The whole library too: a new name can be matched to any exercise, not only the ones review suggests.
+  const library = useExercises().data;
+  const allExercises = useMemo(() => [...review.names.flatMap((n) => (n.exercise ? [n.exercise] : n.similar)), ...(library ?? [])], [review.names, library]);
   // Only the picks that are still a variation of the exercise the name resolves to: its answer can change after.
   const picked = mapRows(share, names, choices, allExercises, skipped).filter((r) => r.own.some((v) => v.id === varMap[r.key]));
   const picks = Object.fromEntries(picked.map((r) => [r.key, varMap[r.key]!]));
