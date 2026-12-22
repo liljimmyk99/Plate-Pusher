@@ -25,6 +25,11 @@ test("an exercise, variation, variant and superset with logged sets can't be del
   await finishWorkout(api, w.id);
   await api.json("PUT", `/v1/routines/${r.id}/items`, { items: [] });
 
+  /**
+   * Tries to delete something.
+   * @param path - The path to delete.
+   * @returns "deleted", or the error code of a 409 refusal (undefined for any other error).
+   */
   const code = async (path: string) => {
     try {
       await api.json("DELETE", path);

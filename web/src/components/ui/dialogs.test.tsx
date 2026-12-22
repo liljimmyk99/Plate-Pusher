@@ -24,6 +24,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+/**
+ * Shows a dialog opened by its own trigger.
+ * @param props - `showCloseButton`, passed on to the dialog's content.
+ * @returns The trigger and dialog.
+ */
 function EditExample({ showCloseButton }: { showCloseButton?: boolean }) {
   return (
     <Dialog>
@@ -73,6 +78,10 @@ describe("Dialog", () => {
   });
 
   it("returns focus to the button that opened it from state, with no DialogTrigger", async () => {
+    /**
+     * Shows a dialog opened from state by a plain button, without a trigger.
+     * @returns The button, and the dialog while it is open.
+     */
     function FromState() {
       const [open, setOpen] = useState(false);
       return (
@@ -102,6 +111,10 @@ describe("Dialog", () => {
   });
 
   it("leaves focus alone when another dialog opens in its place", async () => {
+    /**
+     * Shows a dialog whose button closes it and opens an alert dialog.
+     * @returns The opening button and both dialogs.
+     */
     function Handoff() {
       const [step, setStep] = useState<"none" | "apply" | "reset">("none");
       return (
@@ -156,6 +169,10 @@ describe("Dialog", () => {
   });
 
   it("follows a controlled open state", () => {
+    /**
+     * Shows a controlled dialog that starts open.
+     * @returns The dialog.
+     */
     function Controlled() {
       const [open, setOpen] = useState(true);
       return (
@@ -172,6 +189,11 @@ describe("Dialog", () => {
   });
 });
 
+/**
+ * Shows an alert dialog that confirms a deletion.
+ * @param props - `onConfirm`, called when the deletion is confirmed.
+ * @returns The trigger and dialog.
+ */
 function DeleteExample({ onConfirm = () => {} }: { onConfirm?: () => void }) {
   return (
     <AlertDialog>

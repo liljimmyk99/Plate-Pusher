@@ -45,12 +45,16 @@ type HistoryPage struct {
 	NextCursor *string
 }
 
-// weekStartSQL is the Monday on or before a YYYY-MM-DD date expression.
+// weekStartSQL returns the SQL for the Monday on or before d, itself a SQL
+// expression for a YYYY-MM-DD date.
 func weekStartSQL(d string) string {
 	return `date(` + d + `, '-' || ((CAST(strftime('%w', ` + d + `) AS INTEGER) + 6) % 7) || ' days')`
 }
 
-// ListWorkouts returns finished workouts, newest first, and their weeks.
+// ListWorkouts returns one page of the user's finished workouts, newest first,
+// and the weeks they fall in. ctx cancels the work, db is the database and
+// userID is the signed-in user. f holds the date range, routine, cursor and
+// page size (20 by default, at most 100). A bad filter is a validation error.
 func ListWorkouts(ctx context.Context, db *sql.DB, userID int64, f HistoryFilter) (HistoryPage, error) {
 	where := []string{"w.user_id = ?", "w.finished_at IS NOT NULL"}
 	args := []any{userID}
@@ -169,7 +173,10 @@ func ListWorkouts(ctx context.Context, db *sql.DB, userID int64, f HistoryFilter
 }
 
 // UpdateWorkout changes a workout's date or notes. It never touches a target
-// load, a routine or a logged set.
+// load, a routine or a logged set. ctx cancels the work, db is the database,
+// userID is the signed-in user and id is the workout. date is nil to keep it;
+// notes are only written when notesSet, and nil then clears them. It returns
+// the updated workout, or ErrNotFound when it isn't one of the user's.
 func UpdateWorkout(ctx context.Context, db *sql.DB, userID, id int64, date *string, notesSet bool, notes *string) (Workout, error) {
 	var sets []string
 	var args []any

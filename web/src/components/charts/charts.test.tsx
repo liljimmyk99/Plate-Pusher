@@ -83,6 +83,11 @@ describe("LineChart", () => {
   });
 
   test("an unfinished last point is dashed and named in the legend, and left out when there is none", () => {
+    /**
+     * Builds a three-week line chart whose last week is unfinished.
+     * @param values - The value of each week, null for none.
+     * @returns The chart.
+     */
     const line = (values: (number | null)[]) => (
       <LineChart title="Volume" labels={["a", "b", "c"]} series={[{ key: "v", label: "Volume", color: 1, values }]} formatValue={String} partialLast="This week so far" />
     );

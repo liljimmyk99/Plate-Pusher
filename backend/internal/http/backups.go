@@ -18,6 +18,7 @@ import (
 // middleware has already refused members (403 admin_required). Paths and the
 // SSH host appear only in these admin responses, never in logs.
 
+// optStr returns s as a pointer, nil when it is empty.
 func optStr(s string) *string {
 	if s == "" {
 		return nil
@@ -25,6 +26,8 @@ func optStr(s string) *string {
 	return &s
 }
 
+// toBackupRun returns the backup st as the API sends it, with null for what
+// isn't known yet.
 func toBackupRun(st backup.State) api.BackupRun {
 	out := api.BackupRun{
 		Id: st.ID, Kind: api.BackupRunKind(st.Kind), Status: api.BackupRunStatus(st.Status), StartedAt: &st.StartedAt,
@@ -55,6 +58,9 @@ func toBackupRun(st backup.State) api.BackupRun {
 	return out
 }
 
+// ListAdminBackups implements GET /v1/admin/backups: it lists the snapshots
+// and any backup running now, with the folder and the next nightly run. It
+// returns the list, with enabled false when backups are off.
 func (s *Server) ListAdminBackups(_ context.Context, _ api.ListAdminBackupsRequestObject) (api.ListAdminBackupsResponseObject, error) {
 	set := s.backups.Settings()
 	out := api.BackupList{
@@ -82,6 +88,9 @@ func (s *Server) ListAdminBackups(_ context.Context, _ api.ListAdminBackupsReque
 	return api.ListAdminBackups200JSONResponse(out), nil
 }
 
+// StartAdminBackup implements POST /v1/admin/backups: it starts a manual
+// backup in the background. ctx carries the signed-in user. It returns the
+// running backup (202), 409 backups_off, or 409 backup_running.
 func (s *Server) StartAdminBackup(ctx context.Context, _ api.StartAdminBackupRequestObject) (api.StartAdminBackupResponseObject, error) {
 	st, err := s.backups.Start(backup.KindManual)
 	switch {
@@ -96,6 +105,9 @@ func (s *Server) StartAdminBackup(ctx context.Context, _ api.StartAdminBackupReq
 	return api.StartAdminBackup202JSONResponse(toBackupRun(st)), nil
 }
 
+// StreamAdminBackupEvents implements GET /v1/admin/backups/{id}/events: it
+// follows a backup as Server-Sent Events. ctx carries the signed-in user and
+// req the request. It returns the stream, or 404 for an unknown backup.
 func (s *Server) StreamAdminBackupEvents(ctx context.Context, req api.StreamAdminBackupEventsRequestObject) (api.StreamAdminBackupEventsResponseObject, error) {
 	now, updates, finished, cancel, ok := s.backups.Subscribe(req.Id)
 	if !ok {
@@ -117,6 +129,9 @@ type backupEvents struct {
 	cancel   func()
 }
 
+// VisitStreamAdminBackupEventsResponse writes the event stream to w: a
+// progress event per update, then one finished event. It returns when the
+// backup finishes or the client goes away, with errStream when a write fails.
 func (e backupEvents) VisitStreamAdminBackupEventsResponse(w http.ResponseWriter) error {
 	defer e.cancel()
 	rc := http.NewResponseController(w)

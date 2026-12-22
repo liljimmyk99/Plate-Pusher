@@ -5,8 +5,18 @@
  */
 import { crc32 } from "node:zlib";
 
+/**
+ * Escapes text for XML.
+ * @param s - The text.
+ * @returns The text with `&`, `<` and `>` escaped.
+ */
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/**
+ * Names a spreadsheet column.
+ * @param i - The column's index, from 0.
+ * @returns Its letters: A, B, … Z, AA, ….
+ */
 function colName(i: number): string {
   let n = i + 1;
   let s = "";
@@ -17,6 +27,11 @@ function colName(i: number): string {
   return s;
 }
 
+/**
+ * Writes the worksheet's XML. Empty cells are left out.
+ * @param rows - The rows of cell text.
+ * @returns The XML document.
+ */
 function sheetXml(rows: string[][]): string {
   const body = rows
     .map(
@@ -29,6 +44,11 @@ function sheetXml(rows: string[][]): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
 }
 
+/**
+ * Lists the parts of a one-sheet workbook.
+ * @param rows - The sheet's rows of cell text.
+ * @returns Each part's path in the archive and its XML.
+ */
 const FILES = (rows: string[][]): [string, string][] => [
   [
     "[Content_Types].xml",
@@ -49,7 +69,11 @@ const FILES = (rows: string[][]): [string, string][] => [
   ["xl/worksheets/sheet1.xml", sheetXml(rows)],
 ];
 
-/** An .xlsx file whose first sheet holds `rows` (the first row is the header). */
+/**
+ * Builds an .xlsx file: an uncompressed zip whose first sheet holds `rows`.
+ * @param rows - The rows of cell text; the first is the header.
+ * @returns The file's bytes.
+ */
 export function xlsx(rows: string[][]): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];

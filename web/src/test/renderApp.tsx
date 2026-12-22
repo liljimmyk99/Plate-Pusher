@@ -11,8 +11,11 @@ import { fakeAuth, testMe } from "./fakeAuth";
 import { fakeApi, type FakeHandler } from "./fakeApi";
 
 /**
- * Renders the signed-in app at `path` (or `ui` in place of the routes) over a
- * fake API. Returns the fake (for `called`) and a userEvent instance.
+ * Renders the signed-in app over a fake API.
+ * @param props - `path`, the path to open; `routes`, the fake API's routes; `me`, the signed-in
+ *   user; and `ui`, shown in place of the app's routes.
+ * @returns The fake API (for `called`), a userEvent instance, the query client and Testing
+ *   Library's result.
  */
 export function renderApp({
   path = "/",

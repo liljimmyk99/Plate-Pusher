@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// groupIDs returns the user's seeded groups by name.
+// groupIDs returns the ids of the muscle groups of userID in h by name,
+// deprecated ones included. An error fails t.
 func groupIDs(t *testing.T, h *testDBHandle, userID int64) map[string]int64 {
 	t.Helper()
 	gs, err := ListMuscleGroups(context.Background(), h.db, userID, true)
@@ -21,6 +22,8 @@ func groupIDs(t *testing.T, h *testDBHandle, userID int64) map[string]int64 {
 	return out
 }
 
+// mustExercise creates the exercise n for userID in h and returns it. An error
+// fails t.
 func mustExercise(t *testing.T, h *testDBHandle, userID int64, n NewExercise) Exercise {
 	t.Helper()
 	e, err := CreateExercise(context.Background(), h.db, userID, n)
@@ -208,6 +211,7 @@ func TestListExercisesFilters(t *testing.T) {
 	if _, err := SetExerciseArchived(ctx, h.db, u, curl.ID, true); err != nil {
 		t.Fatal(err)
 	}
+	// names returns the names of the exercises the filter f lists, in order.
 	names := func(f ExerciseFilter) []string {
 		es, err := ListExercises(ctx, h.db, u, f)
 		if err != nil {
@@ -251,6 +255,7 @@ func TestUpdateExercise(t *testing.T) {
 	wantRule(t, err, "exercise_exists")
 }
 
+// ptr returns a pointer to v.
 func ptr[T any](v T) *T { return &v }
 
 func TestDeleteExerciseRules(t *testing.T) {
@@ -320,6 +325,8 @@ func TestExerciseAndVariationTenancy(t *testing.T) {
 	other := addTestUser(t, ctx, h, "two")
 	og := groupIDs(t, h, other)
 	theirs := mustExercise(t, h, other, NewExercise{Name: "Theirs", GroupIDs: []int64{og["Arms"]}})
+	// nf fails the test unless err is ErrNotFound; what names the operation in
+	// the message.
 	nf := func(what string, err error) {
 		t.Helper()
 		if !errors.Is(err, ErrNotFound) {

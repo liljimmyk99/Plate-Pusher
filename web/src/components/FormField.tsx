@@ -10,14 +10,18 @@ export interface FieldControlProps {
 }
 
 /**
- * A labelled form control with an optional hint and error (#169). The control
- * gets the id the label points at, `aria-invalid` when there is an error, and
- * `aria-describedby` naming the hint, the error and any `describedBy` ids (an
- * alert above the form, say). Feed `error` from `fieldErrors(err)[field]`.
+ * A labelled form control with an optional hint and error (#169). The control gets the id the label
+ * points at, `aria-invalid` when there is an error, and `aria-describedby` naming the hint, the
+ * error and any `describedBy` ids (an alert above the form, say). Feed `error` from
+ * `fieldErrors(err)[field]`.
  *
  *   <FormField label="Note" error={errors.note}>
  *     {(control) => <Input {...control} value={note} onChange={…} />}
  *   </FormField>
+ *
+ * @param props - The label, hint and error, and `children`, which renders the control from the
+ *   props it is given.
+ * @returns The field.
  */
 export function FormField({
   label,
@@ -56,9 +60,11 @@ export function FormField({
 }
 
 /**
- * A label that wraps its control, styled like FormField's label. For controls
- * sized or laid out inline (a date beside a date), where Field's full width
- * would not fit.
+ * A label that wraps its control, styled like FormField's label. For controls sized or laid out
+ * inline (a date beside a date), where Field's full width would not fit.
+ *
+ * @param props - Any `<label>` props, with the text and the control as `children`.
+ * @returns The label.
  */
 export function StackedLabel({ className, ...props }: ComponentProps<"label">) {
   return <label className={cn("flex flex-col gap-1.5 text-meta font-medium text-muted-foreground", className)} {...props} />;

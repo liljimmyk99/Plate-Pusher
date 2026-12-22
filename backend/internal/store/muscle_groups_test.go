@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+// addTestUser adds a member called name to dbh, using ctx, and returns the new
+// user's id. An error fails t.
 func addTestUser(t *testing.T, ctx context.Context, dbh *testDBHandle, name string) int64 {
 	t.Helper()
 	id, err := AddUser(ctx, dbh.db, NewUser{Username: name, PasswordHash: "h", Role: RoleMember})
@@ -15,6 +17,7 @@ func addTestUser(t *testing.T, ctx context.Context, dbh *testDBHandle, name stri
 	return id
 }
 
+// wantRule fails t unless err is a RuleError with this code.
 func wantRule(t *testing.T, err error, code string) {
 	t.Helper()
 	var re *RuleError
@@ -23,6 +26,7 @@ func wantRule(t *testing.T, err error, code string) {
 	}
 }
 
+// wantInvalid fails t unless err is a ValidationError.
 func wantInvalid(t *testing.T, err error) {
 	t.Helper()
 	var ve *ValidationError

@@ -26,7 +26,11 @@ import { shortDate } from "@/lib/dates";
 import { newPasswordRules } from "@/lib/password";
 import { toast } from "@/lib/toast";
 
-/** Admin → Users: every account, Add user and Reset password. */
+/**
+ * Admin → Users: every account, Add user and Reset password.
+ *
+ * @returns The tab.
+ */
 export function UsersTab() {
   const users = useAdminUsers();
   const [adding, setAdding] = useState(false);
@@ -75,7 +79,12 @@ export function UsersTab() {
   );
 }
 
-/** The password field with its live checklist and Generate button, shared by both dialogs. */
+/**
+ * The password field with its live checklist and Generate button, shared by both dialogs.
+ *
+ * @param props - The label, the password and `onChange`, and the error, if any.
+ * @returns The fields.
+ */
 function NewPasswordFields({
   label,
   value,
@@ -116,6 +125,12 @@ function NewPasswordFields({
   );
 }
 
+/**
+ * The switch that makes the person choose their own password at next sign-in.
+ *
+ * @param props - Whether it is on, and `onChange`.
+ * @returns The switch.
+ */
 function MustChange({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-center gap-3 text-sm">
@@ -125,6 +140,12 @@ function MustChange({ checked, onChange }: { checked: boolean; onChange: (v: boo
   );
 }
 
+/**
+ * The Add user dialog.
+ *
+ * @param props - `onClose`, called when it is closed or the user is added.
+ * @returns The dialog.
+ */
 function AddUserDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateAdminUser();
   const [username, setUsername] = useState("");
@@ -135,6 +156,11 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
   const errors = create.error instanceof ApiError ? fieldErrors(create.error) : {};
   const ready = username.trim() !== "" && newPasswordRules({ next: password }).every((r) => r.ok);
 
+  /**
+   * Creates the user, then says so and closes.
+   *
+   * @param e - The form's submit event.
+   */
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready || create.isPending) return;
@@ -194,6 +220,12 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * The Reset password dialog.
+ *
+ * @param props - The user, and `onClose`, called when it is closed or the password is reset.
+ * @returns The dialog.
+ */
 function ResetPasswordDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
   const reset = useResetAdminUserPassword();
   const [password, setPassword] = useState("");
@@ -201,6 +233,11 @@ function ResetPasswordDialog({ user, onClose }: { user: AdminUser; onClose: () =
   const ready = newPasswordRules({ next: password }).every((r) => r.ok);
   const errors = reset.error instanceof ApiError ? fieldErrors(reset.error) : {};
 
+  /**
+   * Sets the password, then says so and closes.
+   *
+   * @param e - The form's submit event.
+   */
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready || reset.isPending) return;

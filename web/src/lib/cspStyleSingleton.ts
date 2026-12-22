@@ -14,6 +14,11 @@
  */
 import { useEffect } from "react";
 
+/**
+ * Whether the browser supports constructed stylesheets.
+ *
+ * @returns True when it does.
+ */
 function canAdopt(): boolean {
   return (
     typeof document !== "undefined" &&
@@ -23,10 +28,20 @@ function canAdopt(): boolean {
   );
 }
 
+/**
+ * A stylesheet shared by every instance that adds it, counted so the last one out removes it.
+ *
+ * @returns The sheet's `add` and `remove`.
+ */
 export function stylesheetSingleton() {
   let counter = 0;
   let sheet: CSSStyleSheet | null = null;
   return {
+    /**
+     * Counts one more user, and adopts the CSS for the first.
+     *
+     * @param style - The CSS text; only the first user's is used.
+     */
     add(style: string) {
       if (counter === 0 && canAdopt()) {
         sheet = new CSSStyleSheet();
@@ -35,6 +50,7 @@ export function stylesheetSingleton() {
       }
       counter++;
     },
+    /** Counts one user fewer, and drops the CSS after the last. */
     remove() {
       counter--;
       if (counter === 0 && sheet) {
@@ -46,8 +62,19 @@ export function stylesheetSingleton() {
   };
 }
 
+/**
+ * Builds a hook around one shared stylesheet.
+ *
+ * @returns The hook.
+ */
 export function styleHookSingleton() {
   const sheet = stylesheetSingleton();
+  /**
+   * Adds the CSS while the component is mounted.
+   *
+   * @param styles - The CSS text.
+   * @param isDynamic - Whether to follow later changes to `styles`.
+   */
   return function useStyle(styles: string, isDynamic?: boolean) {
     useEffect(
       () => {
@@ -61,8 +88,19 @@ export function styleHookSingleton() {
   };
 }
 
+/**
+ * Builds a component around one shared stylesheet, the package's main export.
+ *
+ * @returns The component.
+ */
 export function styleSingleton() {
   const useStyle = styleHookSingleton();
+  /**
+   * Adds its CSS while mounted.
+   *
+   * @param props - The CSS as `styles`, and `dynamic` to follow its later changes.
+   * @returns Nothing to render.
+   */
   return function Sheet({ styles, dynamic }: { styles: string; dynamic?: boolean }) {
     useStyle(styles, dynamic);
     return null;

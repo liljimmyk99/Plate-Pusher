@@ -13,9 +13,12 @@ type Tracking = Variation["tracking"];
 const TRACKING_LABELS: Record<Tracking, string> = { weight_reps: "Weight × reps", duration: "Duration" };
 
 /**
- * Edit a variation (use cases 2 and 16): rename, tracking and load (locked,
- * with the reason, once it has variants or logged sets), extra muscle groups
- * and how-to notes. Only changed fields are sent.
+ * Edit a variation (use cases 2 and 16): rename, tracking and load (locked, with the reason, once
+ * it has variants or logged sets), extra muscle groups and how-to notes. Only changed fields are
+ * sent.
+ *
+ * @param props - The variation and its exercise, and whether it is open.
+ * @returns The dialog.
  */
 export function VariationDetailsDialog({
   exercise,
@@ -35,6 +38,12 @@ export function VariationDetailsDialog({
   );
 }
 
+/**
+ * The dialog's form.
+ *
+ * @param props - The variation, its exercise, and `onDone`, called once it is saved.
+ * @returns The form.
+ */
 function Body({ exercise, variation, onDone }: { exercise: Exercise; variation: Variation; onDone: () => void }) {
   const groups = useMuscleGroups(true).data ?? [];
   const variants = (useVariants(exercise.id, true).data ?? []).filter((v) => v.variation_id === variation.id);

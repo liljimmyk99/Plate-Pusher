@@ -10,8 +10,11 @@ export interface MergeRow {
 }
 
 /**
- * Each source's variations, named after the source: an unnamed variation
- * becomes the source's name, any other "Source · Variation" (use case 19).
+ * Each source's variations, named after the source: an unnamed variation becomes the source's name,
+ * any other "Source · Variation" (use case 19).
+ *
+ * @param sources - The exercises being merged.
+ * @returns A row for each of their variations.
  */
 export function mergeRows(sources: Exercise[]): MergeRow[] {
   return sources.flatMap((e) =>
@@ -24,7 +27,13 @@ export function mergeRows(sources: Exercise[]): MergeRow[] {
   );
 }
 
-/** Each source's muscle groups the new exercise lacks: they become extras on its variations. */
+/**
+ * Each source's muscle groups the new exercise lacks: they become extras on its variations.
+ *
+ * @param sources - The exercises being merged.
+ * @param chosen - The new exercise's muscle group ids.
+ * @returns The missing group ids by source, only for sources that have any.
+ */
 export function extraGroups(sources: Exercise[], chosen: string[]): { source: string; groups: string[] }[] {
   return sources
     .map((e) => ({ source: e.name, groups: e.muscle_group_ids.filter((g) => !chosen.includes(g)) }))

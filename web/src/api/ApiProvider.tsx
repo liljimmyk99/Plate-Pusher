@@ -12,7 +12,12 @@ type Props = {
   queryClient?: QueryClient;
 };
 
-/** Provides the typed API client and the TanStack Query cache to the app. */
+/**
+ * Provides the typed API client and the TanStack Query cache to the app.
+ *
+ * @param props - See `Props`.
+ * @returns The two context providers around `children`.
+ */
 export function ApiProvider({ children, client, queryClient }: Props) {
   const [cache] = useState(() => queryClient ?? createQueryClient());
   return (

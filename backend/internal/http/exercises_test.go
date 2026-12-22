@@ -6,7 +6,8 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
 
-// firstGroup returns the id of the user's first muscle group.
+// firstGroup returns the id of the first muscle group in a of the user signed in
+// with tok. t only marks it as a helper.
 func firstGroup(t *testing.T, a *testAPI, tok string) string {
 	t.Helper()
 	var list api.MuscleGroupList

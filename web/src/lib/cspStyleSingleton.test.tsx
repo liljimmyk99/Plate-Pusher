@@ -8,11 +8,19 @@ import { styleSingleton } from "./cspStyleSingleton";
  */
 class FakeSheet {
   css = "";
+  /**
+   * Replaces the sheet's text, as a constructed stylesheet would.
+   * @param css - The new text.
+   */
   replaceSync(css: string) {
     this.css = css;
   }
 }
 
+/**
+ * Lists the stylesheets adopted by the document.
+ * @returns The fake sheets.
+ */
 const adopted = () => (document as unknown as { adoptedStyleSheets: FakeSheet[] }).adoptedStyleSheets;
 
 beforeEach(() => {

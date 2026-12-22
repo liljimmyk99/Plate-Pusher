@@ -13,6 +13,8 @@ import (
 
 var sensitive = []string{"token", "authorization", "cookie", "password", "secret", "username", "user_agent", "weight", "reps", "note", "exercise", "alias", "name"}
 
+// isSensitive reports whether an attribute's key contains one of the sensitive
+// words, ignoring case.
 func isSensitive(key string) bool {
 	k := strings.ToLower(key)
 	for _, s := range sensitive {
@@ -25,6 +27,8 @@ func isSensitive(key string) bool {
 
 type redactHandler struct{ slog.Handler }
 
+// Handle writes the record r with its sensitive attributes blanked. ctx is
+// passed on; it returns the wrapped handler's error.
 func (h redactHandler) Handle(ctx context.Context, r slog.Record) error {
 	nr := slog.NewRecord(r.Time, r.Level, r.Message, r.PC)
 	r.Attrs(func(a slog.Attr) bool {
@@ -34,6 +38,8 @@ func (h redactHandler) Handle(ctx context.Context, r slog.Record) error {
 	return h.Handler.Handle(ctx, nr)
 }
 
+// WithAttrs returns a handler that adds the attributes as to every line,
+// blanked where sensitive.
 func (h redactHandler) WithAttrs(as []slog.Attr) slog.Handler {
 	out := make([]slog.Attr, len(as))
 	for i, a := range as {
@@ -42,10 +48,13 @@ func (h redactHandler) WithAttrs(as []slog.Attr) slog.Handler {
 	return redactHandler{h.Handler.WithAttrs(out)}
 }
 
+// WithGroup returns a redacting handler that puts later attributes in the
+// group n.
 func (h redactHandler) WithGroup(n string) slog.Handler { return redactHandler{h.Handler.WithGroup(n)} }
 
-// redact blanks a sensitive attribute, and looks inside groups (slog.Group
-// and LogValuers that resolve to one) so nesting can't hide a value.
+// redact returns a, blanked if its key is sensitive. It looks inside groups
+// (slog.Group and LogValuers that resolve to one) so nesting can't hide a
+// value.
 func redact(a slog.Attr) slog.Attr {
 	if isSensitive(a.Key) {
 		return slog.String(a.Key, "[redacted]")
@@ -62,16 +71,18 @@ func redact(a slog.Attr) slog.Attr {
 	return slog.Attr{Key: a.Key, Value: slog.GroupValue(out...)}
 }
 
-// ServerErrorLog is the http.Server's ErrorLog. The standard library writes
-// free text there (a panic's value, a client's TLS error), which no key-based
-// redaction can check, so the text is dropped: each line is logged as
-// "http server error" with only its kind.
+// ServerErrorLog returns the http.Server's ErrorLog, writing to l. The
+// standard library writes free text there (a panic's value, a client's TLS
+// error), which no key-based redaction can check, so the text is dropped: each
+// line is logged as "http server error" with only its kind.
 func ServerErrorLog(l *slog.Logger) *log.Logger {
 	return log.New(serverErrorWriter{l}, "", 0)
 }
 
 type serverErrorWriter struct{ l *slog.Logger }
 
+// Write logs the kind of the error line p and drops its text. It returns
+// len(p) and never an error.
 func (w serverErrorWriter) Write(p []byte) (int, error) {
 	kind := "other"
 	switch s := string(p); {
@@ -88,7 +99,8 @@ func (w serverErrorWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// New returns a JSON logger at the given level (debug|info|warn|error).
+// New returns a redacting JSON logger that writes to w at the given level
+// (debug|info|warn|error; anything else means info).
 func New(w io.Writer, level string) *slog.Logger {
 	var l slog.Level
 	_ = l.UnmarshalText([]byte(level))

@@ -15,7 +15,12 @@ import { ErrorAlert } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-/** New exercise (no `exercise`) or Edit exercise. Calls `onSaved` with the result. */
+/**
+ * New exercise (no `exercise`) or Edit exercise. Calls `onSaved` with the result.
+ *
+ * @param props - Whether it is open, the exercise to edit, if any, and `onSaved`.
+ * @returns The dialog.
+ */
 export function ExerciseDialog({
   open,
   onOpenChange,
@@ -36,6 +41,12 @@ export function ExerciseDialog({
   );
 }
 
+/**
+ * The dialog's form, mounted only while it is open so it starts fresh.
+ *
+ * @param props - The exercise to edit, if any, and `onDone` with the saved one.
+ * @returns The form.
+ */
 function ExerciseDialogBody({ exercise, onDone }: { exercise?: Exercise; onDone: (e: Exercise) => void }) {
   const groups = useMuscleGroups(true).data ?? [];
   const [initial] = useState<ExerciseValues>(() => (exercise ? valuesOf(exercise) : emptyExercise));

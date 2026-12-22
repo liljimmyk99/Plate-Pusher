@@ -39,6 +39,9 @@ type sseEvent struct {
 	run  api.BackupRun
 }
 
+// readEvent reads one Server-Sent Event from r, up to its blank line. It returns
+// the event, and false when the stream ended first. Data that isn't a backup run
+// fails t.
 func readEvent(t *testing.T, r *bufio.Reader) (sseEvent, bool) {
 	t.Helper()
 	var ev sseEvent
@@ -61,6 +64,9 @@ func readEvent(t *testing.T, r *bufio.Reader) (sseEvent, bool) {
 	}
 }
 
+// openEvents opens the event stream of the backup run id on srv as the admin and
+// returns a reader over it. The stream is closed when t ends, and an answer that
+// isn't an event stream fails t.
 func openEvents(t *testing.T, srv *httptest.Server, id string) *bufio.Reader {
 	t.Helper()
 	req, _ := http.NewRequest("GET", srv.URL+"/v1/admin/backups/"+id+"/events", nil)

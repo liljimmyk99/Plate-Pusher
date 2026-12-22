@@ -26,10 +26,13 @@ import { LOAD_LABELS } from "@/lib/weight";
 const OWN = "own";
 
 /**
- * Move or merge a variation (use case 19): pick an exercise, then either keep
- * it as its own variation there or merge it into one of that exercise's; then
- * a warning that it can't be undone before anything changes. Afterwards the
- * destination opens. An exercise's only variation takes the exercise with it.
+ * Move or merge a variation (use case 19): pick an exercise, then either keep it as its own
+ * variation there or merge it into one of that exercise's; then a warning that it can't be undone
+ * before anything changes. Afterwards the destination opens. An exercise's only variation takes the
+ * exercise with it.
+ *
+ * @param props - The variation and its exercise, and whether it is open.
+ * @returns The dialog, or nothing while closed.
  */
 export function MoveVariationDialog({
   exercise,
@@ -45,6 +48,12 @@ export function MoveVariationDialog({
   return open ? <MoveBody exercise={exercise} variation={variation} onClose={() => onOpenChange(false)} /> : null;
 }
 
+/**
+ * The move form and its confirmation, mounted only while open so they start fresh.
+ *
+ * @param props - The variation, its exercise and `onClose`.
+ * @returns The two dialogs.
+ */
 function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variation: Variation; onClose: () => void }) {
   const id = useId();
   const navigate = useNavigate();
@@ -69,11 +78,24 @@ function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variat
 
   const mine = useVariants(exercise.id, true);
   const theirs = useVariants(into ? destId! : undefined, true);
+  /**
+   * A variation's variants outside supersets.
+   *
+   * @param vs - The exercise's variants, once loaded.
+   * @param variationId - The variation's id.
+   * @returns Its isolated variants.
+   */
   const isolated = (vs: typeof mine.data, variationId: string) => (vs ?? []).filter((v) => v.variation_id === variationId && v.superset_id === null);
   const combined = into
     ? isolated(theirs.data, into.id).filter((b) => isolated(mine.data, variation.id).some((a) => a.style === b.style && a.scheme_key === b.scheme_key))
     : [];
 
+  /**
+   * Muscle groups by name.
+   *
+   * @param ids - The groups' ids.
+   * @returns The names, separated by commas.
+   */
   const groupNames = (ids: string[]) => ids.map((g) => groups.find((x) => x.id === g)?.name ?? "").join(", ");
   // The old exercise's groups the variation would stop counting toward.
   const has = [...(into?.effective_muscle_group_ids ?? dest?.muscle_group_ids ?? []), ...variation.extra_muscle_group_ids];
@@ -100,6 +122,13 @@ function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variat
   });
   const errors = fieldErrors(move.error);
 
+  /**
+   * Whether two names are the same to the API, which ignores case and outer spaces.
+   *
+   * @param a - One name.
+   * @param b - The other.
+   * @returns True when they match.
+   */
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const problem = !dest
     ? "Choose an exercise."
@@ -113,6 +142,11 @@ function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variat
             ? `${dest.name} already has a variation with this name.`
             : null;
 
+  /**
+   * Picks the destination exercise and resets the answers that depended on the last one.
+   *
+   * @param e - The exercise, or null to choose again.
+   */
   const choose = (e: Exercise | null) => {
     setDestId(e?.id ?? null);
     setTarget(null);
@@ -120,6 +154,12 @@ function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variat
     const v = e?.variations.find((x) => x.name === null);
     setExisting(v ? suggestVariationName(e!, v) : "");
   };
+  /**
+   * Whether this variation can't be merged into another, because their load or tracking differ.
+   *
+   * @param v - The other variation.
+   * @returns True when they can't be merged.
+   */
   const mismatch = (v: Variation) => v.load !== variation.load || v.tracking !== variation.tracking;
   const intoName = (dest?.id === exercise.id ? into?.name : into?.display_name) ?? "";
 
@@ -247,8 +287,20 @@ function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variat
   );
 }
 
+/**
+ * How a variation is measured, for the reason it can't be merged.
+ *
+ * @param v - The variation.
+ * @returns E.g. "weighted, weight × reps".
+ */
 const loadText = (v: Variation) => `${LOAD_LABELS[v.load].toLowerCase()}, ${v.tracking === "duration" ? "timed" : "weight × reps"}`;
 
+/**
+ * One answer to "what happens to it there", as a radio button.
+ *
+ * @param props - Whether it is chosen, its text, and whether it is allowed.
+ * @returns The option.
+ */
 function Option({ checked, onSelect, title, meta, disabled }: { checked: boolean; onSelect: () => void; title: string; meta?: string; disabled?: boolean }) {
   return (
     <button

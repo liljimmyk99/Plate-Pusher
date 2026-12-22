@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// logWithout is the log snapshot with each set's variant id replaced through
-// repl, so a merge can be checked to change nothing else.
+// logWithout returns the log snapshot with each set's variant id replaced
+// through repl (old id to new id), so a merge can be checked to change nothing
+// else.
 func logWithout(snapshot string, repl map[int64]int64) string {
 	lines := strings.Split(snapshot, "\n")
 	for i, l := range lines {
@@ -28,6 +29,8 @@ func logWithout(snapshot string, repl map[int64]int64) string {
 	return strings.Join(lines, "\n")
 }
 
+// move moves or merges the variation id as in asks and returns the exercise it
+// ends up on. An error fails t.
 func (f *mergeFixture) move(t *testing.T, id int64, in MoveInput) Exercise {
 	t.Helper()
 	e, err := MoveVariation(f.ctx, f.h.db, f.u, id, in)
@@ -37,6 +40,8 @@ func (f *mergeFixture) move(t *testing.T, id int64, in MoveInput) Exercise {
 	return e
 }
 
+// match returns how the import matching reads name against the fixture user's
+// library. An error fails t.
 func (f *mergeFixture) match(t *testing.T, name string) NameMatch {
 	t.Helper()
 	ms, err := MatchNames(f.ctx, f.h.db, f.u, []string{name})
@@ -46,6 +51,8 @@ func (f *mergeFixture) match(t *testing.T, name string) NameMatch {
 	return ms[0]
 }
 
+// findVariation returns the variation id of the exercise e. It fails t when e
+// doesn't have it.
 func findVariation(t *testing.T, e Exercise, id int64) Variation {
 	t.Helper()
 	for _, v := range e.Variations {
@@ -219,6 +226,8 @@ func TestMoveDetachesFromImports(t *testing.T) {
 func TestMoveVariationRefusals(t *testing.T) {
 	f := newMergeFixture(t)
 	hid, dips := f.hammer.Variations[0].ID, f.dips.VariationID
+	// move moves or merges the variation id as in asks, on behalf of user, and
+	// returns only the error.
 	move := func(user, id int64, in MoveInput) error {
 		_, err := MoveVariation(f.ctx, f.h.db, user, id, in)
 		return err
@@ -254,6 +263,8 @@ func TestMoveVariationRefusals(t *testing.T) {
 	}
 }
 
+// mustNotes sets the how-to notes of the variation id, owned by the user of f,
+// to notes. An error fails t.
 func mustNotes(t *testing.T, f *mergeFixture, id int64, notes string) {
 	t.Helper()
 	if _, err := UpdateVariation(f.ctx, f.h.db, f.u, id, VariationPatch{NotesSet: true, Notes: &notes}); err != nil {
@@ -261,6 +272,8 @@ func mustNotes(t *testing.T, f *mergeFixture, id int64, notes string) {
 	}
 }
 
+// assertForeignKeys fails t if any row in the database of f breaks a foreign
+// key.
 func assertForeignKeys(t *testing.T, f *mergeFixture) {
 	t.Helper()
 	rows, err := f.h.db.Query(`PRAGMA foreign_key_check`)

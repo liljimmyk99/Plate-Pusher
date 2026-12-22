@@ -1,15 +1,39 @@
 import { createApiAuth } from "./api";
 
+/**
+ * Creates an in-memory stand-in for `localStorage`.
+ * @param initial - The items it starts with.
+ * @returns The storage methods, and `data`, the map behind them.
+ */
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
   return {
+    /**
+     * Reads an item.
+     * @param k - The item's key.
+     * @returns Its value, or null.
+     */
     getItem: (k: string) => data.get(k) ?? null,
+    /**
+     * Stores an item.
+     * @param k - The item's key.
+     * @param v - The value to store.
+     */
     setItem: (k: string, v: string) => void data.set(k, v),
+    /**
+     * Removes an item.
+     * @param k - The item's key.
+     */
     removeItem: (k: string) => void data.delete(k),
     data,
   };
 }
 
+/**
+ * Builds the answer to a successful sign-in.
+ * @param token - The session token to give.
+ * @returns The response.
+ */
 const login = (token: string) =>
   Response.json({
     token,
@@ -18,6 +42,12 @@ const login = (token: string) =>
     user: { id: "1", username: "sam", email: null, display_name: null, role: "member", must_change_password: false },
   });
 
+/**
+ * Creates the auth service over a fake fetch and storage.
+ * @param responses - The answers to give, in order; then every request gets a 204.
+ * @param stored - The items already in storage.
+ * @returns The service, its storage and the requests it sent.
+ */
 function setup(responses: Response[], stored: Record<string, string> = {}) {
   const storage = memoryStorage(stored);
   const requests: Request[] = [];

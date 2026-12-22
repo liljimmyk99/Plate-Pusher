@@ -19,9 +19,10 @@ const SPLITS: readonly { value: Split; name: string; groups: string[] }[] = [
 ];
 
 /**
- * First sign-in (use case 14): choose a split, which creates an empty
- * routine group per day of it, and the weekly goal. One screen; Skip is
- * Custom with the default goal.
+ * First sign-in (use case 14): choose a split, which creates an empty routine group per day of it,
+ * and the weekly goal. One screen; Skip is Custom with the default goal.
+ *
+ * @returns The page.
  */
 export function OnboardingScreen() {
   const api = useApi();

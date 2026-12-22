@@ -29,6 +29,7 @@ type ShorthandError struct {
 	Issue string
 }
 
+// Error returns the problem with its position.
 func (e *ShorthandError) Error() string { return fmt.Sprintf("at position %d: %s", e.Pos, e.Issue) }
 
 // Expanded is what shorthand expands into: sets, each with its segments.
@@ -47,12 +48,14 @@ type scanner struct {
 	pos int
 }
 
+// ws skips spaces and tabs.
 func (sc *scanner) ws() {
 	for sc.pos < len(sc.s) && (sc.s[sc.pos] == ' ' || sc.s[sc.pos] == '\t') {
 		sc.pos++
 	}
 }
 
+// peek returns the next character without consuming it, or 0 at the end.
 func (sc *scanner) peek() rune {
 	if sc.pos >= len(sc.s) {
 		return 0
@@ -60,10 +63,13 @@ func (sc *scanner) peek() rune {
 	return sc.s[sc.pos]
 }
 
+// fail returns an error with this issue at the current position (counted from
+// 1).
 func (sc *scanner) fail(issue string) *ShorthandError {
 	return &ShorthandError{Pos: sc.pos + 1, Issue: issue}
 }
 
+// eat skips spaces and consumes r if it is next. It reports whether it was.
 func (sc *scanner) eat(r rune) bool {
 	sc.ws()
 	if sc.peek() == r {
@@ -73,6 +79,8 @@ func (sc *scanner) eat(r rune) bool {
 	return false
 }
 
+// word skips spaces and consumes the text w if it is next. It reports whether
+// it was.
 func (sc *scanner) word(w string) bool {
 	sc.ws()
 	rs := []rune(w)
@@ -83,9 +91,12 @@ func (sc *scanner) word(w string) bool {
 	return true
 }
 
+// isDigit reports whether r is an ASCII digit.
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
 
-// integer reads a whole number of at most 6 digits.
+// integer reads a whole number of at most 6 digits. what names the number in
+// errors. It returns the number, or an error when there is none or it is too
+// long.
 func (sc *scanner) integer(what string) (int64, *ShorthandError) {
 	sc.ws()
 	start := sc.pos
@@ -103,8 +114,8 @@ func (sc *scanner) integer(what string) (int64, *ShorthandError) {
 	return n, nil
 }
 
-// weight reads a number with up to two decimals, and an optional unit, as
-// hundredths of a pound.
+// weight reads a number with up to two decimals, and an optional unit. It
+// returns hundredths of a pound, or an error at the bad character.
 func (sc *scanner) weight() (int64, *ShorthandError) {
 	whole, err := sc.integer("a weight")
 	if err != nil {
@@ -134,6 +145,8 @@ func (sc *scanner) weight() (int64, *ShorthandError) {
 	return w, nil
 }
 
+// end returns nil when only spaces are left, otherwise an error at the first
+// unexpected character.
 func (sc *scanner) end() *ShorthandError {
 	sc.ws()
 	if sc.pos < len(sc.s) {
@@ -149,11 +162,15 @@ type count struct {
 	fail bool
 }
 
-// failure eats a word for "to failure".
+// failure consumes a word for "to failure" if one is next. It reports whether
+// it was.
 func (sc *scanner) failure() bool {
 	return sc.word("failure") || sc.word("amrap") || sc.word("max") || sc.word("f")
 }
 
+// count reads reps or seconds: a number, a word for failure, or both ("8F").
+// what names the number in errors. It returns the count, or an error when
+// neither is there.
 func (sc *scanner) count(what string) (count, *ShorthandError) {
 	if sc.failure() {
 		return count{fail: true}, nil
@@ -165,6 +182,8 @@ func (sc *scanner) count(what string) (count, *ShorthandError) {
 	return count{n: n, has: true, fail: sc.failure()}, nil
 }
 
+// repsSeg returns one segment of c reps (none for an uncounted failure) at
+// weight, in hundredths of a pound.
 func repsSeg(c count, weight int64) Seg {
 	s := Seg{Weight: weight, ToFailure: c.fail}
 	if c.has {
@@ -174,7 +193,8 @@ func repsSeg(c count, weight int64) Seg {
 	return s
 }
 
-// ParseShorthand expands shorthand into sets.
+// ParseShorthand expands input, one line of shorthand, into sets. It returns
+// them, or an error with the position of the first problem.
 func ParseShorthand(input string) (Expanded, *ShorthandError) {
 	sc := &scanner{s: []rune(strings.ToLower(input))}
 	sc.ws()
@@ -217,7 +237,9 @@ func ParseShorthand(input string) (Expanded, *ShorthandError) {
 	}
 }
 
-// setsTail parses what follows "N x": "R @W", "R BW[+W]" or "Ds [@W]".
+// setsTail parses what follows "N x": "R @W", "R BW[+W]" or "Ds [@W]". n is
+// the number of sets already read. It returns that many equal sets, or an
+// error.
 func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
 	if n < 1 || n > MaxSets {
 		return Expanded{}, &ShorthandError{Pos: 1, Issue: "sets must be between 1 and 99"}
@@ -272,8 +294,9 @@ func (sc *scanner) setsTail(n int64) (Expanded, *ShorthandError) {
 	return out, sc.end()
 }
 
-// dropTail parses what follows "R @": "W" (one set), then "> R@W" steps or
-// "> W" steps with the same reps.
+// dropTail parses what follows "R @": "W" (one set), then "> R@W" steps or ">
+// W" steps with the same reps. reps is the count already read. It returns one
+// set with a segment per step, or an error.
 func (sc *scanner) dropTail(reps count) (Expanded, *ShorthandError) {
 	w, err := sc.weight()
 	if err != nil {

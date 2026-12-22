@@ -1891,7 +1891,7 @@ export interface paths {
         /**
          * Undo an import
          * @description Deletes, in one transaction, the workouts the import created, then (unless `keep_exercises`) the supersets, variants, variations, aliases and
-         *     exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts go: the
+         *     exercises it created that nothing else uses, leaving the database as it was before the import. With `keep_exercises` only the workouts and a routine the import saved go: the
          *     exercises, variations, variants, supersets and aliases the import created stay as ordinary library items. Only an `imported` import can be
          *     undone (`409 import_not_undoable`). The body is optional.
          */
@@ -3578,7 +3578,7 @@ export interface components {
         };
         ImportUndo: {
             /**
-             * @description Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+             * @description Delete only the workouts and a routine the import saved, and keep the exercises, variations, variants, supersets and aliases the import created.
              * @default false
              */
             keep_exercises: boolean;

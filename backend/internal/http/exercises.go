@@ -7,6 +7,7 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
+// toVariation returns the variation v as the API sends it.
 func toVariation(v store.Variation) api.Variation {
 	return api.Variation{
 		Id: fmtID(v.ID), ExerciseId: fmtID(v.ExerciseID), Name: nullableOf(v.Name),
@@ -16,7 +17,8 @@ func toVariation(v store.Variation) api.Variation {
 	}
 }
 
-// optIDs parses an optional list of ids (nil stays nil).
+// optIDs returns the row ids that ids, an optional list from the request,
+// stand for, nil when it wasn't sent; a malformed one is a 400 on field.
 func optIDs(field string, ids *[]string) ([]int64, error) {
 	if ids == nil {
 		return nil, nil
@@ -24,6 +26,7 @@ func optIDs(field string, ids *[]string) ([]int64, error) {
 	return parseIDs(field, *ids)
 }
 
+// toExercise returns the exercise e as the API sends it.
 func toExercise(e store.Exercise) api.Exercise {
 	vs := make([]api.Variation, len(e.Variations))
 	for i, v := range e.Variations {
@@ -36,6 +39,9 @@ func toExercise(e store.Exercise) api.Exercise {
 	}
 }
 
+// ListExercises implements GET /v1/exercises: it lists the exercises, filtered
+// by text, muscle group and archived state. ctx carries the signed-in user and
+// req the request. It returns the exercises, by name.
 func (s *Server) ListExercises(ctx context.Context, req api.ListExercisesRequestObject) (api.ListExercisesResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -59,6 +65,9 @@ func (s *Server) ListExercises(ctx context.Context, req api.ListExercisesRequest
 	return api.ListExercises200JSONResponse(out), nil
 }
 
+// CreateExercise implements POST /v1/exercises: it adds an exercise with its
+// first variation. ctx carries the signed-in user and req the request. It
+// returns the exercise (201), 400, or 409 exercise_exists.
 func (s *Server) CreateExercise(ctx context.Context, req api.CreateExerciseRequestObject) (api.CreateExerciseResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -75,6 +84,8 @@ func (s *Server) CreateExercise(ctx context.Context, req api.CreateExerciseReque
 	return api.CreateExercise201JSONResponse(toExercise(e)), nil
 }
 
+// newExerciseFrom returns the request body b as the store's new exercise, or a
+// 400 for a malformed id.
 func newExerciseFrom(b api.ExerciseCreate) (store.NewExercise, error) {
 	groups, err := parseIDs("muscle_group_ids", b.MuscleGroupIds)
 	if err != nil {
@@ -92,6 +103,9 @@ func newExerciseFrom(b api.ExerciseCreate) (store.NewExercise, error) {
 	return n, err
 }
 
+// GetExercise implements GET /v1/exercises/{id}: it reads one exercise. ctx
+// carries the signed-in user and req the request. It returns the exercise, or
+// 404.
 func (s *Server) GetExercise(ctx context.Context, req api.GetExerciseRequestObject) (api.GetExerciseResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -104,6 +118,9 @@ func (s *Server) GetExercise(ctx context.Context, req api.GetExerciseRequestObje
 	return api.GetExercise200JSONResponse(toExercise(e)), nil
 }
 
+// UpdateExercise implements PATCH /v1/exercises/{id}: it renames an exercise
+// or changes its muscle groups. ctx carries the signed-in user and req the
+// request. It returns the updated exercise, 404, or 409 exercise_exists.
 func (s *Server) UpdateExercise(ctx context.Context, req api.UpdateExerciseRequestObject) (api.UpdateExerciseResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -125,6 +142,9 @@ func (s *Server) UpdateExercise(ctx context.Context, req api.UpdateExerciseReque
 	return api.UpdateExercise200JSONResponse(toExercise(e)), nil
 }
 
+// DeleteExercise implements DELETE /v1/exercises/{id}: it deletes an unused
+// exercise. ctx carries the signed-in user and req the request. It returns
+// 204, 404, or 409 exercise_has_history or exercise_in_use.
 func (s *Server) DeleteExercise(ctx context.Context, req api.DeleteExerciseRequestObject) (api.DeleteExerciseResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -136,6 +156,9 @@ func (s *Server) DeleteExercise(ctx context.Context, req api.DeleteExerciseReque
 	return api.DeleteExercise204Response{}, nil
 }
 
+// ArchiveExercise implements POST /v1/exercises/{id}/archive: it archives an
+// exercise. ctx carries the signed-in user and req the request. It returns the
+// updated exercise, or 404.
 func (s *Server) ArchiveExercise(ctx context.Context, req api.ArchiveExerciseRequestObject) (api.ArchiveExerciseResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -148,6 +171,9 @@ func (s *Server) ArchiveExercise(ctx context.Context, req api.ArchiveExerciseReq
 	return api.ArchiveExercise200JSONResponse(toExercise(e)), nil
 }
 
+// UnarchiveExercise implements POST /v1/exercises/{id}/unarchive: it
+// unarchives an exercise. ctx carries the signed-in user and req the request.
+// It returns the updated exercise, or 404.
 func (s *Server) UnarchiveExercise(ctx context.Context, req api.UnarchiveExerciseRequestObject) (api.UnarchiveExerciseResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -160,6 +186,9 @@ func (s *Server) UnarchiveExercise(ctx context.Context, req api.UnarchiveExercis
 	return api.UnarchiveExercise200JSONResponse(toExercise(e)), nil
 }
 
+// CreateVariation implements POST /v1/exercises/{id}/variations: it adds a
+// variation to an exercise. ctx carries the signed-in user and req the
+// request. It returns the variation (201), 404, or 409 variation_exists.
 func (s *Server) CreateVariation(ctx context.Context, req api.CreateVariationRequestObject) (api.CreateVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -186,6 +215,9 @@ func (s *Server) CreateVariation(ctx context.Context, req api.CreateVariationReq
 	return api.CreateVariation201JSONResponse(toVariation(v)), nil
 }
 
+// ReorderVariations implements PUT /v1/exercises/{id}/variations/order: it
+// puts an exercise's variations in a new order. ctx carries the signed-in user
+// and req the request. It returns 204, 400 for an incomplete list, or 404.
 func (s *Server) ReorderVariations(ctx context.Context, req api.ReorderVariationsRequestObject) (api.ReorderVariationsResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -201,6 +233,10 @@ func (s *Server) ReorderVariations(ctx context.Context, req api.ReorderVariation
 	return api.ReorderVariations204Response{}, nil
 }
 
+// UpdateVariation implements PATCH /v1/variations/{id}: it changes a
+// variation's name, tracking, load, notes or extra muscle groups. ctx carries
+// the signed-in user and req the request. It returns the updated variation,
+// 404, or 409 variation_exists, tracking_locked or load_locked.
 func (s *Server) UpdateVariation(ctx context.Context, req api.UpdateVariationRequestObject) (api.UpdateVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -243,6 +279,10 @@ func (s *Server) UpdateVariation(ctx context.Context, req api.UpdateVariationReq
 	return api.UpdateVariation200JSONResponse(toVariation(v)), nil
 }
 
+// MergeExercises implements POST /v1/exercises/merge: it merges two or three
+// exercises into a new one. ctx carries the signed-in user and req the
+// request. It returns the new exercise (201), 400, 404, or 409
+// exercise_exists.
 func (s *Server) MergeExercises(ctx context.Context, req api.MergeExercisesRequestObject) (api.MergeExercisesResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -270,6 +310,10 @@ func (s *Server) MergeExercises(ctx context.Context, req api.MergeExercisesReque
 	return api.MergeExercises201JSONResponse(toExercise(e)), nil
 }
 
+// MoveVariation implements POST /v1/variations/{id}/move: it moves a variation
+// to another exercise, or merges it into another variation. ctx carries the
+// signed-in user and req the request. It returns the exercise it is now on,
+// 404, or 409 when a merge isn't possible.
 func (s *Server) MoveVariation(ctx context.Context, req api.MoveVariationRequestObject) (api.MoveVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -296,6 +340,9 @@ func (s *Server) MoveVariation(ctx context.Context, req api.MoveVariationRequest
 	return api.MoveVariation200JSONResponse(toExercise(e)), nil
 }
 
+// DeleteVariation implements DELETE /v1/variations/{id}: it deletes an unused
+// variation. ctx carries the signed-in user and req the request. It returns
+// 204, 404, or 409 last_variation, variation_has_history or variation_in_use.
 func (s *Server) DeleteVariation(ctx context.Context, req api.DeleteVariationRequestObject) (api.DeleteVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -307,6 +354,9 @@ func (s *Server) DeleteVariation(ctx context.Context, req api.DeleteVariationReq
 	return api.DeleteVariation204Response{}, nil
 }
 
+// ArchiveVariation implements POST /v1/variations/{id}/archive: it archives a
+// variation. ctx carries the signed-in user and req the request. It returns
+// the updated variation, or 404.
 func (s *Server) ArchiveVariation(ctx context.Context, req api.ArchiveVariationRequestObject) (api.ArchiveVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -319,6 +369,9 @@ func (s *Server) ArchiveVariation(ctx context.Context, req api.ArchiveVariationR
 	return api.ArchiveVariation200JSONResponse(toVariation(v)), nil
 }
 
+// UnarchiveVariation implements POST /v1/variations/{id}/unarchive: it
+// unarchives a variation. ctx carries the signed-in user and req the request.
+// It returns the updated variation, or 404.
 func (s *Server) UnarchiveVariation(ctx context.Context, req api.UnarchiveVariationRequestObject) (api.UnarchiveVariationResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -331,6 +384,9 @@ func (s *Server) UnarchiveVariation(ctx context.Context, req api.UnarchiveVariat
 	return api.UnarchiveVariation200JSONResponse(toVariation(v)), nil
 }
 
+// GetExercisePage implements GET /v1/exercises/{id}/page: it reads everything
+// the exercise page shows. ctx carries the signed-in user and req the request.
+// It returns the page, or 404.
 func (s *Server) GetExercisePage(ctx context.Context, req api.GetExercisePageRequestObject) (api.GetExercisePageResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {

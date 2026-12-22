@@ -9,6 +9,11 @@ type Review = Schemas["ShareReview"];
 const bench = exercise({ name: "Bench Press" });
 const ref = importRef({ ...bench, variations: [{ ...bench.variations[0], id: "bv1" }] });
 
+/**
+ * Builds the review of a shared routine: a known exercise and a new one.
+ * @param over - The fields to set.
+ * @returns The review.
+ */
 const review = (over: Partial<Review> = {}): Review => ({
   kind: "routine", name: "Push A", includes_weights: true,
   counts: { exercises: 2, variants: 2, supersets: 0, items: 2 },
@@ -25,6 +30,11 @@ const review = (over: Partial<Review> = {}): Review => ({
   ...over,
 });
 
+/**
+ * Fakes the API for reviewing and importing a share.
+ * @param r - The review to answer the preview with.
+ * @returns The routes.
+ */
 const routes = (r: Review) => ({
   "GET /v1/muscle-groups": { items: groups },
   "GET /v1/routine-groups": { items: [] },

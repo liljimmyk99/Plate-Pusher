@@ -8,7 +8,13 @@ import { ageSession, Api, createAccount, login, newPassword, newUsername } from 
 
 const SIGN_IN = { level: 1, name: "Sign in" } as const;
 
-/** Fills the Change password form and submits it. */
+/**
+ * Fills the Change password form and submits it.
+ * @param page - The page showing the form.
+ * @param currentLabel - The label of the current password's field.
+ * @param current - The current password.
+ * @param next - The new password, typed twice.
+ */
 async function changePassword(page: Page, currentLabel: string, current: string, next: string) {
   await page.getByLabel(currentLabel).fill(current);
   await page.getByLabel("New password", { exact: true }).fill(next);

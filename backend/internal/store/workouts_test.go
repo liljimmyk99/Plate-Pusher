@@ -14,6 +14,8 @@ type workoutFixture struct {
 	ctx     context.Context
 }
 
+// newWorkoutFixture returns the variant fixture with two variants, a superset
+// and a routine "Arms A" holding all three. A setup error fails t.
 func newWorkoutFixture(t *testing.T) *workoutFixture {
 	t.Helper()
 	f := &workoutFixture{variantFixture: newVariantFixture(t), ctx: context.Background()}
@@ -28,6 +30,8 @@ func newWorkoutFixture(t *testing.T) *workoutFixture {
 	return f
 }
 
+// start starts a workout on date, from the fixture's routine or empty when
+// routine is false, and returns it. An error fails t.
 func (f *workoutFixture) start(t *testing.T, routine bool, date string) Workout {
 	t.Helper()
 	var rid *int64
@@ -41,7 +45,8 @@ func (f *workoutFixture) start(t *testing.T, routine bool, date string) Workout 
 	return w
 }
 
-// rawSet logs a one-segment set with SQL (the set API arrives in #29).
+// rawSet logs set number n of variantID on entryID with SQL, as one segment of
+// reps at weight (the set API arrives in #29). An error fails t.
 func (f *workoutFixture) rawSet(t *testing.T, entryID, variantID, n, weight, reps int64) {
 	t.Helper()
 	res, err := f.h.db.Exec(`INSERT INTO logged_sets (user_id, entry_id, variant_id, set_number) VALUES (?, ?, ?, ?)`, f.u, entryID, variantID, n)

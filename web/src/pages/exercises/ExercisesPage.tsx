@@ -18,15 +18,22 @@ import { SectionLabel } from "@/components/SectionLabel";
 
 const MAX_MERGE = 3;
 
-/** The exercise's groups plus every unarchived variation's extras. */
+/**
+ * The exercise's groups plus every unarchived variation's extras.
+ *
+ * @param e - The exercise.
+ * @returns The muscle groups' ids.
+ */
 const effectiveGroups = (e: Exercise) =>
   new Set([...e.muscle_group_ids, ...e.variations.filter((v) => !v.archived).flatMap((v) => v.effective_muscle_group_ids)]);
 
 /**
- * The exercise library (use case 2): an exercise is listed under each of its
- * effective muscle groups (its own plus its variations' extras, "also …" naming
- * the others), with a search over exercise and variation names, a
- * muscle-group filter on effective groups, and an archived filter. Select mode picks 2–3 exercises to merge (use case 19).
+ * The exercise library (use case 2): an exercise is listed under each of its effective muscle
+ * groups (its own plus its variations' extras, "also …" naming the others), with a search over
+ * exercise and variation names, a muscle-group filter on effective groups, and an archived filter.
+ * Select mode picks 2–3 exercises to merge (use case 19).
+ *
+ * @returns The page.
  */
 export function ExercisesPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -64,8 +71,14 @@ export function ExercisesPage() {
 
   const total = exercises.data?.length ?? 0;
   const chosen = selected.map((id) => exercises.data?.find((e) => e.id === id)).filter((e) => e !== undefined);
+  /**
+   * Selects an exercise to merge, or deselects it. A fourth is ignored.
+   *
+   * @param id - The exercise's id.
+   */
   const toggle = (id: string) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < MAX_MERGE ? [...s, id] : s));
+  /** Leaves select mode and forgets the selection. */
   const stopSelecting = () => {
     setSelecting(false);
     setSelected([]);

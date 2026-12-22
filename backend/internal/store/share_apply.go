@@ -44,11 +44,14 @@ type shareImporter struct {
 	superIDs map[string]int64
 }
 
-// ImportShare copies a share file into the caller's library in one
-// transaction and records it as an import with format 'share', so undo works
-// like for any import. It never writes a workout: a workout share only
-// becomes a routine (save_as_routine), with each new variant's target taken
-// from the logged working weight.
+// ImportShare copies a share file into the caller's library in one transaction
+// and records it as an import with format 'share', so undo works like for any
+// import. It never writes a workout: a workout share only becomes a routine
+// (save_as_routine), with each new variant's target taken from the logged
+// working weight. ctx cancels the work, db is the database, uid is the caller,
+// and in holds the file and the review's answers. It returns what was created,
+// 400 invalid_share, or a 409 *_pending error listing the questions still to
+// answer.
 func ImportShare(ctx context.Context, db *sql.DB, uid int64, in ShareImportInput) (ShareImportResult, error) {
 	f := &in.Share
 	if err := ValidateShare(f); err != nil {
@@ -91,7 +94,9 @@ func ImportShare(ctx context.Context, db *sql.DB, uid int64, in ShareImportInput
 
 // skipShareVariations drops the skipped variations from the file before the
 // import reads it, and any exercise left with none, so nothing later asks
-// about them. Answers aimed at dropped variants are dropped with them.
+// about them. Answers aimed at dropped variants are dropped with them. in is
+// the import, changed in place. It returns a validation error when a skipped
+// variation isn't in the file or nothing would be left.
 func skipShareVariations(in *ShareImportInput) error {
 	if len(in.SkipVariations) == 0 {
 		return nil
@@ -145,6 +150,9 @@ func skipShareVariations(in *ShareImportInput) error {
 	return nil
 }
 
+// run applies the whole file: it reads the answers, refuses if any question is
+// still open, then writes the exercises, variants, supersets and routine. It
+// returns what was created, or the first error.
 func (s *shareImporter) run() (ShareImportResult, error) {
 	var out ShareImportResult
 	f := s.f
@@ -247,6 +255,9 @@ func (s *shareImporter) run() (ShareImportResult, error) {
 	return out, nil
 }
 
+// readAnswers checks the review's group and target answers and indexes them by
+// group name and variant ref. It returns a validation error for one that
+// doesn't fit the file.
 func (s *shareImporter) readAnswers() error {
 	for _, a := range s.in.Groups {
 		s.answers[lc(a.Name)] = a
@@ -279,10 +290,10 @@ func (s *shareImporter) readAnswers() error {
 	return nil
 }
 
-// shareDerived reads each variant's target from a workout share: the logged
-// working weight (§5 target prompts), the longest duration, or the first
-// full drop's step weights. It is empty for other kinds and for a file
-// without weights.
+// shareDerived returns each variant's target read from the workout share f, by
+// ref: the logged working weight (§5 target prompts), the longest duration, or
+// the first full drop's step weights. pos describes the variant behind each
+// ref. It is empty for other kinds and for a file without weights.
 func shareDerived(f *ShareFile, pos map[string]shareVarPos) map[string]ShareTargetAnswer {
 	out := map[string]ShareTargetAnswer{}
 	if f.Workout == nil || !f.IncludesWeights {
@@ -328,8 +339,8 @@ func shareDerived(f *ShareFile, pos map[string]shareVarPos) map[string]ShareTarg
 	return out
 }
 
-// gid finds the caller's muscle group for a name in the file: their own of
-// that name, the one they picked, or one created now.
+// gid returns the id of the caller's muscle group for a name in the file:
+// their own of that name, the one they picked, or one created now.
 func (s *shareImporter) gid(name string) (int64, error) {
 	k := lc(name)
 	if g := s.groups[k]; g != nil {
@@ -369,6 +380,8 @@ func (s *shareImporter) gid(name string) (int64, error) {
 	return id, nil
 }
 
+// gids returns the ids of the caller's muscle groups for names, as gid finds
+// them.
 func (s *shareImporter) gids(names []string) ([]int64, error) {
 	out := []int64{}
 	for _, n := range names {
@@ -381,8 +394,9 @@ func (s *shareImporter) gids(names []string) ([]int64, error) {
 	return out, nil
 }
 
-// variationExtras gives a variation the file's extra groups. A deprecated
-// group the caller already has is kept, as for an exercise's groups.
+// variationExtras gives the variation id the extra groups of va, its variation
+// in the file. A deprecated group the caller already has is kept, as for an
+// exercise's groups. It returns the first error.
 func (s *shareImporter) variationExtras(id int64, va ShareVariation) error {
 	ids, err := s.gids(va.ExtraGroups)
 	if err != nil || len(ids) == 0 {
@@ -394,8 +408,9 @@ func (s *shareImporter) variationExtras(id int64, va ShareVariation) error {
 	return writeExtras(s.ctx, s.tx, s.uid, id, ids)
 }
 
-// newVariation adds a file variation to an exercise. Naming the caller's
-// unnamed only variation follows CreateVariation: existing names it.
+// newVariation adds va, a variation in the file, to the exercise exerciseID
+// and returns its id. Naming the caller's unnamed only variation follows
+// CreateVariation: existing names it. record remembers it for undo.
 func (s *shareImporter) newVariation(exerciseID int64, va ShareVariation, existing string, record bool) (int64, error) {
 	if va.Name == nil {
 		return 0, errVariationNameRequired
@@ -413,8 +428,10 @@ func (s *shareImporter) newVariation(exerciseID int64, va ShareVariation, existi
 	return id, s.variationExtras(id, va)
 }
 
-// exercise settles one exercise of the file: the caller's own (matched or
-// answered "same"), or a new one; then each of its variations.
+// exercise settles e, one exercise of the file: the caller's own (matched or
+// answered "same"), or a new one; then each of its variations. n is how its
+// name matched and r the caller's answer. It returns the exercise's id and its
+// variations' ids, or an error when the answer doesn't fit.
 func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResolution) (shareExercise, error) {
 	var x shareExercise
 	matched := n.Kind == MatchExact || n.Kind == MatchAlias
@@ -526,9 +543,9 @@ func (s *shareImporter) exercise(e ShareExercise, n ImportName, r ImportResoluti
 	return x, nil
 }
 
-// fill gives a variant its target load: the caller's answer, else what the
-// workout logged, else the file's. missing is true when a weight is still
-// absent.
+// fill returns the variant at p with its target load: the caller's answer,
+// else what the workout logged, else the file's. missing is true when a weight
+// is still absent.
 func (s *shareImporter) fill(p shareVarPos) (v ShareVariant, missing bool) {
 	v = p.variant
 	v.Steps = append([]ShareStep(nil), p.variant.Steps...)
@@ -566,8 +583,9 @@ func (s *shareImporter) fill(p shareVarPos) (v ShareVariant, missing bool) {
 	return v, missing
 }
 
-// plan builds the variant's scheme and key for a variation. A weight still
-// missing is stood in for by 0 (the variant must then already exist).
+// plan returns the scheme and key of the variant at p, and whether a weight is
+// still missing. That weight is stood in for by 0 (the variant must then
+// already exist). path is the variant's place in the file, for errors.
 func (s *shareImporter) plan(path string, p shareVarPos) (domain.Scheme, string, bool, error) {
 	v, missing := s.fill(p)
 	zero := int64(0)
@@ -583,8 +601,10 @@ func (s *shareImporter) plan(path string, p shareVarPos) (domain.Scheme, string,
 	return sc, key, missing, err
 }
 
-// variant gets or creates one isolated variant. An existing variant keeps the
-// caller's own target.
+// variant gets or creates the isolated variant at p on the variation
+// variationID. An existing variant keeps the caller's own target. path is its
+// place in the file, for errors. It returns the variant's id and whether it
+// existed; one that still needs a weight is added to s.pending with id 0.
 func (s *shareImporter) variant(path string, p shareVarPos, variationID int64) (int64, bool, error) {
 	sc, key, missing, err := s.plan(path, p)
 	if err != nil {
@@ -612,8 +632,11 @@ func (s *shareImporter) variant(path string, p shareVarPos, variationID int64) (
 	return id, existed, nil
 }
 
-// superset finds the caller's superset with the same members, or creates it
-// with the file's variants (their targets, or the logged working weights).
+// superset finds the caller's superset with the same members as ss, or creates
+// it with the file's variants (their targets, or the logged working weights).
+// path is its place in the file, for errors, and exs holds the settled
+// exercises. When it is new and a weight is missing, its members are added to
+// s.pending instead. It returns the first error.
 func (s *shareImporter) superset(path string, ss ShareSuperset, exs []shareExercise) error {
 	plans := make([]memberPlan, len(ss.Members))
 	anyMissing := false
@@ -669,7 +692,8 @@ func (s *shareImporter) superset(path string, ss ShareSuperset, exs []shareExerc
 	return nil
 }
 
-// routine saves the file's routine, or a workout share's entries as one.
+// routine saves the file's routine, or a workout share's entries as one, and
+// returns its id.
 func (s *shareImporter) routine() (int64, error) {
 	var refs []string
 	var notes *string

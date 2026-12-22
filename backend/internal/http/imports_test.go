@@ -12,7 +12,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/imports"
 )
 
-// upload posts a file as multipart/form-data.
+// upload posts data as a multipart/form-data file called filename to
+// /v1/imports, with token as the bearer ("" sends none), and returns the
+// response.
 func (a *testAPI) upload(token, filename string, data []byte) *httptest.ResponseRecorder {
 	a.t.Helper()
 	var buf bytes.Buffer
@@ -178,6 +180,8 @@ func TestImportCSVAndTemplate(t *testing.T) {
 func TestUndoPreviewAndKeepExercisesOverHTTP(t *testing.T) {
 	a := newTestAPI(t)
 	g := firstGroup(t, a, tokMember)
+	// commit uploads a one-row log as the member, imports it with Cable Fly as a
+	// new exercise, and returns the import's id.
 	commit := func() string {
 		rec := a.upload(tokMember, "log.md", []byte("| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Cable Fly | 3x12 | 30 |\n"))
 		var rv api.ImportReview
@@ -217,6 +221,8 @@ func TestUndoPreviewAndKeepExercisesOverHTTP(t *testing.T) {
 func TestImportSavesARoutineOverHTTP(t *testing.T) {
 	a := newTestAPI(t)
 	g := firstGroup(t, a, tokMember)
+	// up uploads a one-row log as the member and returns its review, without
+	// importing it.
 	up := func() api.ImportReview {
 		rec := a.upload(tokMember, "log.md", []byte("| Date | Name | Amount | Weight |\n|---|---|---|---|\n| 2025-03-14 | Cable Fly | 3x12 | 30 |\n"))
 		var rv api.ImportReview
@@ -250,7 +256,9 @@ func TestImportSavesARoutineOverHTTP(t *testing.T) {
 	// Another user's routine group can't be used (tenancy): covered by the 400 above.
 }
 
-// uploadForm posts multipart fields: "file" parts carry a file name, others are plain fields.
+// uploadForm posts fields to /v1/imports as multipart/form-data with token as
+// the bearer, and returns the response. The field "file" is sent as a file
+// called log.md, the others as plain fields.
 func (a *testAPI) uploadForm(token string, fields map[string]string) *httptest.ResponseRecorder {
 	a.t.Helper()
 	var buf bytes.Buffer
@@ -406,7 +414,8 @@ func TestImportRowEditPastedOverHTTP(t *testing.T) {
 	}
 }
 
-// editRow sets cells on one row and reads the review back into rv.
+// editRow sets the cells in changes on row line of the import id in a, as the
+// member, and reads the review back into rv.
 func editRow(a *testAPI, id string, line int, changes map[string]any, rv *api.ImportReview) {
 	a.t.Helper()
 	var res api.ImportRowsResult

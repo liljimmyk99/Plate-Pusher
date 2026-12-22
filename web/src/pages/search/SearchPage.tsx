@@ -19,7 +19,11 @@ import { Page } from "../Page";
 /** How long typing rests before the search runs. */
 const DEBOUNCE_MS = 250;
 
-/** Global search (use case 20). The text is kept in `?q=`. */
+/**
+ * Global search (use case 20). The text is kept in `?q=`.
+ *
+ * @returns The page.
+ */
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -108,7 +112,11 @@ export function SearchPage() {
   );
 }
 
-/** How matching works and the "/" key, with every shortcut a click away. */
+/**
+ * How matching works and the "/" key, with every shortcut a click away.
+ *
+ * @returns The hint.
+ */
 function SearchHint() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 text-meta text-muted-foreground">
@@ -125,7 +133,11 @@ function SearchHint() {
   );
 }
 
-/** Every app-wide shortcut (the handlers are in shell/AppShell). */
+/**
+ * Every app-wide shortcut (the handlers are in shell/AppShell).
+ *
+ * @returns The button and its popover.
+ */
 function ShortcutsPopover() {
   const mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
   const shortcuts = [
@@ -159,6 +171,13 @@ function ShortcutsPopover() {
   );
 }
 
+/**
+ * What was found: exercises, routines and workouts, each in its own section.
+ *
+ * @param props - The search text, the first page (which holds every exercise and routine), the
+ *   workouts loaded so far, how many there are in all, and what goes below them.
+ * @returns The sections, or a line saying nothing matches.
+ */
 function Results({
   q,
   first,
@@ -209,6 +228,12 @@ function Results({
   );
 }
 
+/**
+ * One kind of result, with its count.
+ *
+ * @param props - The title, the count, the rows as `children`, and what goes `after` them.
+ * @returns The section.
+ */
 function Section({ title, count, children, after }: { title: string; count: number; children: ReactNode; after?: ReactNode }) {
   return (
     <SectionCard title={`${title} (${count})`} flush>
@@ -225,6 +250,13 @@ function Section({ title, count, children, after }: { title: string; count: numb
 const row =
   "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2 text-inherit no-underline outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
 
+/**
+ * One result as a link.
+ *
+ * @param props - Where it goes, its title and detail, what it includes when found through its
+ *   contents, and whether it is archived.
+ * @returns The link.
+ */
 function ResultLink({
   to,
   title,
@@ -250,6 +282,12 @@ function ResultLink({
   );
 }
 
+/**
+ * An exercise, with its matching variations under it.
+ *
+ * @param props - The exercise.
+ * @returns The list item.
+ */
 function ExerciseResult({ exercise }: { exercise: SearchExercise }) {
   return (
     <li>

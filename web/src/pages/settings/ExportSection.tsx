@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StackedLabel } from "@/components/FormField";
 
-/** "Last exported Nov 28", or "Never exported". */
+/**
+ * "Last exported Nov 28, 7:15 PM", or "Never exported".
+ *
+ * @param at - When it was, if ever.
+ * @returns The text.
+ */
 function lastLine(at: string | null | undefined): string {
   if (!at) return "Never exported";
   const d = new Date(at);
@@ -18,7 +23,12 @@ function lastLine(at: string | null | undefined): string {
 
 const box = "flex flex-col gap-3 rounded-xl border bg-muted p-4";
 
-/** Export data (use case 17): the workout log as CSV for a date range, every exercise as a share file, and the full JSON backup. */
+/**
+ * Export data (use case 17): the workout log as CSV for a date range, every exercise as a share
+ * file, and the full JSON backup.
+ *
+ * @returns The section.
+ */
 export function ExportSection() {
   const status = useExportStatus();
   const csv = useExportWorkoutsCsv();

@@ -8,7 +8,10 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
-// CompleteOnboarding implements POST /v1/onboarding.
+// CompleteOnboarding implements POST /v1/onboarding: it creates the chosen
+// split's routine groups and sets the weekly goal (3 when left out). ctx
+// carries the signed-in user and req the request. It returns the user, now
+// onboarded, 400, or 409 already_onboarded.
 func (s *Server) CompleteOnboarding(ctx context.Context, req api.CompleteOnboardingRequestObject) (api.CompleteOnboardingResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {

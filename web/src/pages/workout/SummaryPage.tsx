@@ -12,9 +12,11 @@ import { TargetPromptCard } from "./TargetPromptCard";
 import { SectionLabel } from "@/components/SectionLabel";
 
 /**
- * The finish summary (use cases 6, 9, 11): totals with volume, the PRs this
- * workout set, then every target prompt not answered during the workout,
- * each with Update / Keep. It survives a reload (the summary is fetched).
+ * The finish summary (use cases 6, 9, 11): totals with volume, the PRs this workout set, then every
+ * target prompt not answered during the workout, each with Update / Keep. It survives a reload (the
+ * summary is fetched).
+ *
+ * @returns The page.
  */
 export function SummaryPage() {
   const { id = "" } = useParams();

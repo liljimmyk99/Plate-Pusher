@@ -30,6 +30,12 @@ import { SectionLabel } from "@/components/SectionLabel";
 /** How many weeks the charts cover, ending with this one. */
 const WEEKS = 12;
 
+/**
+ * One number with its label and an optional line under it.
+ *
+ * @param props - The label, the value and the line.
+ * @returns The tile.
+ */
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string | null }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1 rounded-xl border bg-card p-4">
@@ -40,13 +46,31 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
   );
 }
 
+/**
+ * A number of weeks in words.
+ *
+ * @param n - The number.
+ * @returns "1 week", "3 weeks".
+ */
 const weeksLabel = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
-/** The four tiles: streak, this week, volume and reps against the 4-week average. */
+/**
+ * The four tiles: streak, this week, volume and reps against the 4-week average.
+ *
+ * @param props - Frequency and streaks, and the weekly totals.
+ * @returns The tiles.
+ */
 function Tiles({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
   const weeks = weekly.weeks;
   const cur = weeks.at(-1);
   const prior = weeks.slice(-5, -1);
+  /**
+   * How this week compares with the weeks before it.
+   *
+   * @param v - This week's value.
+   * @param avg - The earlier weeks' average.
+   * @returns The line under the tile.
+   */
   const vsAvg = (v: number, avg: number) => {
     // An empty week so far would read as "−100%".
     if (!cur?.workouts) return "No workouts yet this week";
@@ -68,9 +92,12 @@ function Tiles({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
 }
 
 /**
- * This week: the total volume (each set once) first, then volume by muscle
- * group, where a set counts in full toward every group of its variation, so
- * the bars overlap; then each group's weekly streak.
+ * This week: the total volume (each set once) first, then volume by muscle group, where a set
+ * counts in full toward every group of its variation, so the bars overlap; then each group's weekly
+ * streak.
+ *
+ * @param props - Frequency and streaks, and the weekly totals.
+ * @returns The section.
  */
 function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalytics }) {
   const week = weekly.weeks.at(-1);
@@ -112,6 +139,11 @@ function MuscleGroups({ freq, weekly }: { freq: Frequency; weekly: WeeklyAnalyti
 type Mode = "e1rm" | "working";
 const PREF = "analyticsChart";
 
+/**
+ * The exercise and measure last charted on this device.
+ *
+ * @returns The saved choice; estimated 1RM, with no exercise, when there is none.
+ */
 function loadChartPref(): { exerciseId?: string; mode: Mode } {
   const p = readPrefs()[PREF] as { exerciseId?: unknown; mode?: unknown } | undefined;
   return {
@@ -121,10 +153,11 @@ function loadChartPref(): { exerciseId?: string; mode: Mode } {
 }
 
 /**
- * Progression of one variation: its best estimated 1RM per workout across its
- * variants (never across variations), or one variant's working weight with
- * its target as a step line. The last exercise and measure are remembered on
- * this device.
+ * Progression of one variation: its best estimated 1RM per workout across its variants (never
+ * across variations), or one variant's working weight with its target as a step line. The last
+ * exercise and measure are remembered on this device.
+ *
+ * @returns The section.
  */
 function Progression() {
   const exercises = useExercises();
@@ -139,6 +172,11 @@ function Progression() {
   const done = (row?.variants ?? []).filter((v) => page.data?.variant_stats.some((s) => s.variant_id === v.id));
   const chosen = done.find((v) => v.id === variantId) ?? done[0];
   const prog = useVariantProgression(pref.mode === "working" ? chosen?.id : undefined);
+  /**
+   * Changes the exercise or measure, and remembers it on this device.
+   *
+   * @param next - What to change.
+   */
   const update = (next: Partial<{ exerciseId: string; mode: Mode }>) => {
     const p = { ...pref, ...next };
     setPref(p);
@@ -280,9 +318,11 @@ function Progression() {
 }
 
 /**
- * Analytics (use case 11), desktop-first and stacking on a phone: tiles, then
- * weekly volume and reps beside workouts per week and this week's muscle
- * groups, then the progression chart beside recent PRs.
+ * Analytics (use case 11), desktop-first and stacking on a phone: tiles, then weekly volume and
+ * reps beside workouts per week and this week's muscle groups, then the progression chart beside
+ * recent PRs.
+ *
+ * @returns The page.
  */
 export function AnalyticsPage() {
   const today = localToday();
@@ -293,7 +333,13 @@ export function AnalyticsPage() {
   const failed = weekly.isError ? weekly : freq.isError ? freq : null;
   // With nothing logged in the range, the weekly lines say "No data yet" instead of sitting on zero.
   const trained = (weekly.data?.weeks ?? []).some((w) => w.sets > 0);
-  // A week with nothing logged yet isn't a drop to zero, so its point is left out.
+  /**
+   * One value per week for a chart. A current week with nothing logged yet isn't a drop to zero, so
+   * its point is left out.
+   *
+   * @param measure - Picks the value from a week's totals.
+   * @returns The values, with null for a current week that has nothing logged yet.
+   */
   const soFar = (measure: (w: WeeklyAnalytics["weeks"][number]) => number) =>
     (weekly.data?.weeks ?? []).map((w, i, all) => (i === all.length - 1 && w.sets === 0 ? null : measure(w)));
   return (

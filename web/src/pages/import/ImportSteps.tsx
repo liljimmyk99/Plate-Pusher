@@ -9,7 +9,12 @@ const STEPS = [
 
 export type ImportStep = (typeof STEPS)[number]["id"];
 
-/** Upload → Review → Import: where the user is in an import. */
+/**
+ * Upload → Review → Import: where the user is in an import.
+ *
+ * @param props - The step the user is on.
+ * @returns The list of steps.
+ */
 export function ImportSteps({ step }: { step: ImportStep }) {
   const at = STEPS.findIndex((s) => s.id === step);
   return (

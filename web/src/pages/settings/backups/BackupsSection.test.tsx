@@ -6,6 +6,13 @@ import { testMe } from "@/test/fakeAuth";
 const admin: Schemas["Me"] = { ...testMe, role: "admin", onboarded: true };
 const NOW = Date.parse("2026-12-14T19:15:00Z");
 
+/**
+ * Builds a finished backup.
+ * @param ts - The UTC time in its file name.
+ * @param kind - Whether it was started by hand or nightly.
+ * @param extra - The fields to set.
+ * @returns The backup.
+ */
 const snap = (ts: string, kind: "manual" | "nightly", extra: Partial<BackupRun> = {}): BackupRun => {
   const file = `plate-pusher-${ts}${kind === "manual" ? "-manual" : ""}.db`;
   return {
@@ -42,6 +49,11 @@ const running: BackupRun = {
   bytes_total: 10 * 1024 * 1024,
 };
 
+/**
+ * Builds the list of backups: turned on, with one nightly snapshot.
+ * @param extra - The fields to set.
+ * @returns The list.
+ */
 const list = (extra: Partial<BackupList> = {}): BackupList => ({
   enabled: true,
   folder: "/backups",
@@ -52,18 +64,40 @@ const list = (extra: Partial<BackupList> = {}): BackupList => ({
   ...extra,
 });
 
-/** A Server-Sent Events body the test writes to. */
+/**
+ * Creates a Server-Sent Events body the test writes to.
+ * @returns `response`, `send` and `close`, to answer with the stream, write to it and end it.
+ */
 function sse() {
   const enc = new TextEncoder();
   let ctrl!: ReadableStreamDefaultController<Uint8Array>;
   const body = new ReadableStream<Uint8Array>({ start: (c) => void (ctrl = c) });
   return {
+    /**
+     * Answers a request with the stream.
+     * @returns The response.
+     */
     response: () => new Response(body, { headers: { "Content-Type": "text/event-stream" } }),
+    /**
+     * Sends one event.
+     * @param event - The event's name.
+     * @param run - The backup's state, sent as its data.
+     * @returns What `act` returns.
+     */
     send: (event: string, run: BackupRun) => act(() => ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(run)}\n\n`))),
+    /**
+     * Ends the stream.
+     * @returns What `act` returns.
+     */
     close: () => act(() => ctrl.close()),
   };
 }
 
+/**
+ * Renders Settings → Backups as an admin over a fake API.
+ * @param routes - The backup routes.
+ * @returns What `renderApp` returns.
+ */
 function render(routes: Record<string, unknown>) {
   return renderApp({ path: "/settings/backups", me: admin, routes: { "GET /v1/muscle-groups": { items: [] }, ...routes } });
 }

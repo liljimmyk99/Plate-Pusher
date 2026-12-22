@@ -21,7 +21,11 @@ import { WorkoutPage } from "./pages/workout/WorkoutPage";
 import { AppShell } from "./shell/AppShell";
 import { ADMIN_PATH, MORE_PATH, SETTINGS_PATH } from "./shell/navigation";
 
-/** The signed-in app (AuthGate has already loaded `/v1/me`). */
+/**
+ * The signed-in app (AuthGate has already loaded `/v1/me`).
+ *
+ * @returns The router with every route in it.
+ */
 export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -42,7 +46,11 @@ const SCREENS: Record<string, ReactNode> = {
   [MORE_PATH]: <MorePage />,
 };
 
-/** Every route, inside the app shell. Tests render this in a MemoryRouter. */
+/**
+ * Every route, inside the app shell. Tests render this in a MemoryRouter.
+ *
+ * @returns The route table.
+ */
 export function AppRoutes() {
   return (
     <Routes>

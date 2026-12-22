@@ -15,6 +15,12 @@ const centreIcon = (
   </span>
 );
 
+/**
+ * One link in the tab bar.
+ *
+ * @param props - The screen's path, label and icon.
+ * @returns The link.
+ */
 function Tab({ path, label, Icon }: NavItem) {
   return (
     <NavLink to={path} end={path === TODAY_PATH} className={tab}>
@@ -24,7 +30,11 @@ function Tab({ path, label, Icon }: NavItem) {
   );
 }
 
-/** The phone navigation (below 768px), with Start (the Start sheet) or Resume raised in the middle. */
+/**
+ * The phone navigation (below 768px), with Start (the Start sheet) or Resume raised in the middle.
+ *
+ * @returns The tab bar.
+ */
 export function TabBar() {
   const { pathname } = useLocation();
   const resume = Boolean(useCurrentWorkout().data);

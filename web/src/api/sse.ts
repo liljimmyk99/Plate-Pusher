@@ -2,9 +2,12 @@
 export type ServerEvent = { event: string; data: string };
 
 /**
- * Reads a `text/event-stream` body (fetch + a stream reader, because
- * `EventSource` can't send the bearer token). Yields each event once its blank
- * line arrives; comments (`:`) and events without data are skipped.
+ * Reads a `text/event-stream` body (fetch + a stream reader, because `EventSource` can't send the
+ * bearer token). Yields each event once its blank line arrives; comments (`:`) and events without
+ * data are skipped.
+ *
+ * @param body - The response's body.
+ * @returns The events, as they arrive.
  */
 export async function* readServerEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ServerEvent> {
   const reader = body.getReader();

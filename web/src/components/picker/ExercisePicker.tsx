@@ -8,9 +8,11 @@ import type { PickResult, PickTarget } from "./pick";
 import { VariationPicker } from "./VariationPicker";
 
 /**
- * Add exercise: search, muscle-group chips and the library; choosing an
- * exercise opens the VariationPicker. "Can't find it? + New exercise"
- * creates one with its first scheme.
+ * Add exercise: search, muscle-group chips and the library; choosing an exercise opens the
+ * VariationPicker. "Can't find it? + New exercise" creates one with its first scheme.
+ *
+ * @param props - What is being added to, and `onPicked`.
+ * @returns The step the person is on.
  */
 export function ExercisePicker({ target, onPicked }: { target: PickTarget; onPicked: (r: PickResult) => void }) {
   const exercises = useExercises();

@@ -77,6 +77,8 @@ const pastedFileName = "Pasted text"
 
 const importCols = `id, file_name, format, status, created_at, workouts, entries, sets, problem_rows, exercises_created, aliases_created, routines_created, skipped_rows`
 
+// scanImportSummary returns the import read from sc, a row selecting
+// importCols.
 func scanImportSummary(sc interface{ Scan(...any) error }) (ImportSummary, error) {
 	var s ImportSummary
 	err := sc.Scan(&s.ID, &s.FileName, &s.Format, &s.Status, &s.CreatedAt, &s.Workouts, &s.Entries, &s.Sets,
@@ -84,8 +86,9 @@ func scanImportSummary(sc interface{ Scan(...any) error }) (ImportSummary, error
 	return s, err
 }
 
-// cleanFileName keeps only the base name, trimmed and capped. It is shown to
-// the user and never logged.
+// cleanFileName returns the base name of name, trimmed and capped at 120
+// characters ("import" when nothing is left). It is shown to the user and
+// never logged.
 func cleanFileName(name string) string {
 	n := strings.TrimSpace(filepath.Base(strings.ReplaceAll(name, `\`, "/")))
 	if n == "" || n == "." || n == "/" {
@@ -97,7 +100,10 @@ func cleanFileName(name string) string {
 	return n
 }
 
-// CreateImport stores a parsed file in review. Nothing is written to the log.
+// CreateImport stores tbl, the rows read from a file called fileName, as an
+// import in review. Nothing is written to the log. ctx cancels the work, db is
+// the database and userID is the signed-in user. It returns the stored import
+// with its rows parsed.
 func CreateImport(ctx context.Context, db *sql.DB, userID int64, fileName string, tbl imports.Table) (ImportStored, error) {
 	rows := imports.ParseRows(tbl.Rows)
 	payload, err := json.Marshal(importPayload{Rows: rows, DateHint: tbl.DateHint, RoutineHint: tbl.RoutineHint, Pasted: tbl.Pasted})
@@ -114,7 +120,9 @@ func CreateImport(ctx context.Context, db *sql.DB, userID int64, fileName string
 	return GetImport(ctx, db, userID, id)
 }
 
-// GetImport returns one of the user's imports with its rows.
+// GetImport returns the user's import with this id and its rows, or
+// ErrNotFound. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner.
 func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, error) {
 	var payload sql.NullString
 	var hasDates bool
@@ -140,7 +148,9 @@ func GetImport(ctx context.Context, q queryer, userID, id int64) (ImportStored, 
 	return out, nil
 }
 
-// ListImports returns the user's imports, newest first.
+// ListImports returns the user's newest 200 imports, newest first, without
+// their rows. ctx cancels the work, db is the database and userID is the
+// signed-in user.
 func ListImports(ctx context.Context, db *sql.DB, userID int64) ([]ImportSummary, error) {
 	rows, err := db.QueryContext(ctx, `SELECT `+importCols+` FROM imports WHERE user_id = ? ORDER BY id DESC LIMIT 200`, userID)
 	if err != nil {
@@ -159,7 +169,9 @@ func ListImports(ctx context.Context, db *sql.DB, userID int64) ([]ImportSummary
 }
 
 // DeleteImport cancels a review or removes an undone import. A committed
-// import must be undone first.
+// import must be undone first. ctx cancels the work, db is the database,
+// userID is the signed-in user and id is the import. It returns ErrNotFound or
+// 409 import_committed.
 func DeleteImport(ctx context.Context, db *sql.DB, userID, id int64) error {
 	rec, err := GetImport(ctx, db, userID, id)
 	if err != nil {
@@ -183,7 +195,7 @@ type ImportExercise struct {
 	Variations []Variation
 }
 
-// target is the variation rows go to unless the answer picks another: the
+// target returns the variation rows go to unless the answer picks another: the
 // one the name picked, else the first that isn't archived.
 func (e ImportExercise) target() Variation {
 	if e.Variation != nil {
@@ -197,7 +209,8 @@ func (e ImportExercise) target() Variation {
 	return e.Variations[0]
 }
 
-// pick is the exercise as matched through ref.
+// pick returns the exercise as matched through ref, with the variation ref
+// names (or the only one) picked.
 func (e ImportExercise) pick(ref ExerciseRef) ImportExercise {
 	e.ExerciseRef = ref
 	e.Variation = nil
@@ -222,6 +235,7 @@ type ImportName struct {
 	Warnings []string
 }
 
+// nameKey returns s trimmed and in lowercase, the form names are looked up by.
 func nameKey(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 // nameUse is what the rows say about one name.
@@ -234,8 +248,8 @@ type nameUse struct {
 	assisted bool
 }
 
-// namesInRows lists the distinct names of the readable rows that aren't
-// skipped, in file order.
+// namesInRows returns the distinct names of the readable rows that aren't
+// skipped, in file order, with how each is used.
 func namesInRows(rows []imports.Parsed) []*nameUse {
 	idx := map[string]*nameUse{}
 	var order []*nameUse
@@ -265,6 +279,7 @@ func namesInRows(rows []imports.Parsed) []*nameUse {
 	return order
 }
 
+// tracking returns the tracking type the name's rows call for.
 func (u *nameUse) tracking() string {
 	if u.duration {
 		return TrackingDuration
@@ -272,6 +287,8 @@ func (u *nameUse) tracking() string {
 	return TrackingWeightReps
 }
 
+// load returns the load type the name's rows call for; assistance wins over
+// bodyweight.
 func (u *nameUse) load() string {
 	switch {
 	case u.assisted:
@@ -282,8 +299,10 @@ func (u *nameUse) load() string {
 	return LoadWeighted
 }
 
-// exerciseInfos loads the exercises with their variations, by id. Use pick
-// to set the variation a name chose.
+// exerciseInfos returns the user's exercises with these ids and their
+// variations, by exercise id. Use pick to set the variation a name chose. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (map[int64]ImportExercise, error) {
 	out := map[int64]ImportExercise{}
 	if len(ids) == 0 {
@@ -323,7 +342,8 @@ func exerciseInfos(ctx context.Context, q queryer, userID int64, ids []int64) (m
 	return out, nil
 }
 
-// warningsFor compares the rows with the variation they would go to.
+// warningsFor compares u, how the rows use a name, with the variation of e
+// they would go to. It returns the Warn* codes that apply.
 func warningsFor(u *nameUse, e ImportExercise) []string {
 	w := []string{}
 	v := e.target()
@@ -341,7 +361,8 @@ func warningsFor(u *nameUse, e ImportExercise) []string {
 }
 
 // ImportNames matches every distinct name of the rows against the library as
-// it is now.
+// it is now. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner. It returns one ImportName per name, in file order.
 func ImportNames(ctx context.Context, q queryer, userID int64, rows []imports.Parsed) ([]ImportName, error) {
 	uses := namesInRows(rows)
 	names := make([]string, len(uses))
@@ -425,6 +446,10 @@ type importTarget struct {
 	load        string
 }
 
+// recordCreated remembers that the import importID created the row refID of
+// this kind ("exercise", "variant", …), so undo can remove it. ctx cancels the
+// work, tx is the caller's transaction and userID is the owner. It returns the
+// write's error.
 func recordCreated(ctx context.Context, tx *sql.Tx, importID, userID int64, kind string, refID int64) error {
 	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO import_created (import_id, user_id, kind, ref_id) VALUES (?, ?, ?, ?)`,
 		importID, userID, kind, refID)
@@ -433,7 +458,10 @@ func recordCreated(ctx context.Context, tx *sql.Tx, importID, userID int64, kind
 
 // CommitImport writes the reviewed file to the log in one transaction, each
 // workout tagged with the import so undo can remove it. It never changes an
-// existing exercise, variant or target load.
+// existing exercise, variant or target load. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the import, and c holds the
+// review's answers. It returns the import's counts, 409 import_not_in_review,
+// or 409 import_decisions_pending listing the unanswered names.
 func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCommit) (ImportSummary, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -557,7 +585,11 @@ func CommitImport(ctx context.Context, db *sql.DB, userID, id int64, c ImportCom
 }
 
 // resolveName decides which exercise and variation a name's rows go to,
-// creating the exercise, alias and variation the answer asks for.
+// creating the exercise, alias and variation the answer asks for. ctx cancels
+// the work, tx is the caller's transaction and userID is the owner. importID
+// is the import, n the name, r its answer (empty for a plain match) and sum
+// the counts to add to. It returns the target, or an error when the answer
+// doesn't fit.
 func resolveName(ctx context.Context, tx *sql.Tx, userID, importID int64, n ImportName, r ImportResolution, sum *ImportSummary) (importTarget, error) {
 	var t importTarget
 	matched := n.Kind == MatchExact || n.Kind == MatchAlias
@@ -627,9 +659,12 @@ func resolveName(ctx context.Context, tx *sql.Tx, userID, importID int64, n Impo
 	return t, err
 }
 
-// pickVariation chooses the variation: the one asked for by id or name
-// (created if new, naming an unnamed only variation as CreateVariation
-// does), else the one the name matched, else the exercise's first.
+// pickVariation returns the variation a name's rows go to: the one the answer
+// r asks for by id or name (created if new, naming an unnamed only variation
+// as CreateVariation does), else picked, the one the name matched, else the
+// exercise's first. ctx cancels the work, tx is the caller's transaction and
+// userID is the owner. importID is the import, exerciseID the exercise and n
+// the name, whose rows decide a new variation's tracking and load.
 func pickVariation(ctx context.Context, tx *sql.Tx, userID, importID, exerciseID int64, picked *int64, n ImportName, r ImportResolution) (int64, error) {
 	switch {
 	case r.VariationID != nil:
@@ -705,9 +740,9 @@ type memberPlan struct {
 	key  string
 }
 
-// plan checks a member against its exercise and builds the variant spec for
-// the way it was done. A member the exercise can't hold makes the row a
-// problem (ok false).
+// planMember checks the member m against t, the exercise and variation it goes
+// to, and returns the variant spec for the way it was done. A member the
+// exercise can't hold makes the row a problem (the bool is false).
 func planMember(m imports.Member, t importTarget) (memberPlan, bool) {
 	p := memberPlan{m: m, t: t}
 	if m.Tracking != "" && m.Tracking != t.tracking {
@@ -763,6 +798,9 @@ func planMember(m imports.Member, t importTarget) (memberPlan, bool) {
 	return p, true
 }
 
+// workoutFor returns the import's workout for this date and routine, creating
+// it the first time. An empty routine means none; one the user has by that
+// name is linked. The workout is stored as finished, at noon UTC.
 func (w *importWriter) workoutFor(date, routine string) (*importWorkout, error) {
 	k := date + "\x00" + routine
 	if iw, ok := w.workouts[k]; ok {
@@ -796,7 +834,9 @@ func (w *importWriter) workoutFor(date, routine string) (*importWorkout, error) 
 	return iw, nil
 }
 
-// writeRow logs one parsed row; ok is false when the row can't be logged.
+// writeRow logs the parsed row p as one entry of the workout for date and
+// routine. targets maps each name to its exercise and variation. It returns
+// false when the row can't be logged.
 func (w *importWriter) writeRow(p imports.Parsed, date, routine string, targets map[string]importTarget) (bool, error) {
 	plans := make([]memberPlan, len(p.Members))
 	seen := map[string]bool{}
@@ -903,9 +943,10 @@ func (w *importWriter) writeRow(p imports.Parsed, date, routine string, targets 
 	return true, nil
 }
 
-// saveRoutine saves one imported workout as a routine, or, when a routine of
-// that name exists already, leaves it alone and only links the workouts to
-// it. It returns how many routines it created (0 or 1).
+// saveRoutine saves one imported workout as a routine called name, or, when a
+// routine of that name exists already, leaves it alone and only links the
+// workouts to it. r says which workout and which group. It returns how many
+// routines it created (0 or 1).
 func (w *importWriter) saveRoutine(name string, r SaveRoutine) (int64, error) {
 	if len(w.order) == 0 {
 		return 0, invalid("save_routine", "needs at least one imported workout")
@@ -958,8 +999,9 @@ func (w *importWriter) saveRoutine(name string, r SaveRoutine) (int64, error) {
 	return 1, link(id, name)
 }
 
-// findSupersetID is the superset whose members' variation, style and scheme
-// (in order) read as sig, or sql.ErrNoRows.
+// findSupersetID returns the user's superset whose members' variation, style
+// and scheme (in order) read as sig, or sql.ErrNoRows. ctx cancels the query,
+// tx is the database or a transaction, and userID is the owner.
 func findSupersetID(ctx context.Context, tx queryer, userID int64, sig string) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx,
@@ -973,8 +1015,8 @@ func findSupersetID(ctx context.Context, tx queryer, userID int64, sig string) (
 	return id, err
 }
 
-// supersetFor finds the superset with exactly these members (same variation,
-// style and scheme, in order) or creates it.
+// supersetFor returns the superset with exactly the members in plans (same
+// variation, style and scheme, in order), creating it if there is none.
 func (w *importWriter) supersetFor(plans []memberPlan) (supersetTarget, error) {
 	keys := make([]string, len(plans))
 	for i, pl := range plans {
@@ -1070,7 +1112,9 @@ var undoSteps = []undoStep{
 
 // undoTx deletes an import's workouts and, unless keep, the plan rows it
 // created that nothing else uses, and returns what it removed. It marks
-// nothing; the caller commits (undo) or rolls back (preview).
+// nothing; the caller commits (undo) or rolls back (preview). ctx cancels the
+// work, tx is the caller's transaction and userID is the owner. rec is the
+// import.
 func undoTx(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored, keep bool) (UndoPreview, error) {
 	pv := UndoPreview{Workouts: rec.Workouts, Entries: rec.Entries, Sets: rec.Sets}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM workouts WHERE import_id = ? AND user_id = ?`, rec.ID, userID); err != nil {
@@ -1136,6 +1180,9 @@ func undoTx(ctx context.Context, tx *sql.Tx, userID int64, rec ImportStored, kee
 	return pv, err
 }
 
+// importedForUndo returns the user's import with this id if it can be undone;
+// otherwise ErrNotFound or 409 import_not_undoable. ctx cancels the work, tx
+// is the caller's transaction and userID is the owner.
 func importedForUndo(ctx context.Context, tx *sql.Tx, userID, id int64) (ImportStored, error) {
 	rec, err := GetImport(ctx, tx, userID, id)
 	if err != nil {
@@ -1147,9 +1194,11 @@ func importedForUndo(ctx context.Context, tx *sql.Tx, userID, id int64) (ImportS
 	return rec, nil
 }
 
-// PreviewUndo lists what undoing an import (removing the exercises it
-// created) would delete. It runs the real undo and rolls it back, so the list
-// is exactly what the undo removes. It writes nothing.
+// PreviewUndo lists what undoing an import (removing the exercises it created)
+// would delete. It runs the real undo and rolls it back, so the list is
+// exactly what the undo removes. It writes nothing. ctx cancels the work, db
+// is the database, userID is the signed-in user and id is the import. It
+// returns ErrNotFound or 409 import_not_undoable.
 func PreviewUndo(ctx context.Context, db *sql.DB, userID, id int64) (UndoPreview, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1166,7 +1215,9 @@ func PreviewUndo(ctx context.Context, db *sql.DB, userID, id int64) (UndoPreview
 // UndoImport removes an import in one transaction: its workouts always, and,
 // unless keepExercises, the supersets, variants, variations, aliases and
 // exercises it created that nothing else uses. With keepExercises those stay
-// as ordinary library items.
+// as ordinary library items. ctx cancels the work, db is the database, userID
+// is the signed-in user and id is the import. It returns the import, now
+// undone, or ErrNotFound or 409 import_not_undoable.
 func UndoImport(ctx context.Context, db *sql.DB, userID, id int64, keepExercises bool) (ImportSummary, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

@@ -10,13 +10,50 @@ import { filterRows, selectRows, toggleLine, toggleRows, type Selection, type St
 import { SelectionBar } from "./SelectionBar";
 
 const DONE: Record<ImportRowsAction["action"], (rows: string) => string> = {
+  /**
+   * Says rows were skipped.
+   *
+   * @param rows - How many, in words.
+   * @returns The sentence.
+   */
   skip: (rows) => `Skipped ${rows}.`,
+  /**
+   * Says rows were restored.
+   *
+   * @param rows - How many, in words.
+   * @returns The sentence.
+   */
   restore: (rows) => `Restored ${rows}.`,
+  /**
+   * Says rows went back to the file's cells.
+   *
+   * @param rows - How many, in words.
+   * @returns The sentence.
+   */
   revert: (rows) => `Reverted ${rows} to the file.`,
+  /**
+   * Says a step was undone.
+   *
+   * @param rows - How many rows, in words.
+   * @returns The sentence.
+   */
   undo: (rows) => `Undone: ${rows} changed back.`,
+  /**
+   * Says a step was redone.
+   *
+   * @param rows - How many rows, in words.
+   * @returns The sentence.
+   */
   redo: (rows) => `Redone: ${rows} changed again.`,
 };
 
+/**
+ * What a row action did, for the live region.
+ *
+ * @param action - The action.
+ * @param res - The server's answer.
+ * @returns The announcement, with how many rows still have a problem.
+ */
 function outcome(action: ImportRowsAction["action"], res: ImportRowsResult): string {
   if (res.changed === 0) return "No rows needed changing.";
   const n = res.still_with_problems;
@@ -24,7 +61,12 @@ function outcome(action: ImportRowsAction["action"], res: ImportRowsResult): str
   return DONE[action](`${res.changed} row${res.changed === 1 ? "" : "s"}`) + problems;
 }
 
-/** The review's rows: filter, search, select, edit, skip, revert, and undo. */
+/**
+ * The review's rows: filter, search, select, edit, skip, revert, and undo.
+ *
+ * @param props - The import's review.
+ * @returns The section.
+ */
 export function RowsSection({ review }: { review: ImportReview }) {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
@@ -37,15 +79,30 @@ export function RowsSection({ review }: { review: ImportReview }) {
   const shownSelected = shown.filter((r) => selection.has(r.line)).length;
   const editRows = editing ? review.rows.filter((r) => editing.includes(r.line)) : [];
 
+  /**
+   * Changes the selection, and clears the last announcement, which was about the old one.
+   *
+   * @param next - The new selection.
+   */
   function select(next: Selection) {
     setSelection(next);
     setAnnouncement("");
   }
 
+  /**
+   * Runs a row action and announces what it did.
+   *
+   * @param v - The action.
+   */
   function run(v: ImportRowsAction) {
     setAnnouncement(""); // so the same message twice is announced twice
     rowsAction.mutate(v, { onSuccess: (res) => setAnnouncement(outcome(v.action, res)) });
   }
+  /**
+   * Runs an action on the selected rows.
+   *
+   * @param action - The action.
+   */
   const runSelected = (action: "skip" | "restore" | "revert") => run({ action, lines: [...selection] });
 
   return (

@@ -10,6 +10,12 @@ const users: AdminUser[] = [
   { id: "2", username: "newbie", display_name: null, role: "member", must_change_password: true, created_at: "2026-11-20T00:00:00.000Z", last_active: null },
 ];
 
+/**
+ * Renders the admin panel over a fake API.
+ * @param routes - Extra or replacement routes.
+ * @param me - The signed-in user.
+ * @returns What `renderApp` returns.
+ */
 function render(routes: Record<string, unknown> = {}, me = admin) {
   return renderApp({ path: "/admin", me, routes: { "GET /v1/admin/users": { items: users }, ...routes } });
 }

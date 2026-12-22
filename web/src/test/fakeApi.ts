@@ -6,6 +6,14 @@
 export type FakeRequest = { method: string; path: string; params: Record<string, string>; query: URLSearchParams; body: unknown };
 export type FakeHandler = (req: FakeRequest) => unknown;
 
+/**
+ * Creates a fake fetch that answers from a table of routes. A route's value is its JSON body, a
+ * `[status, body]` pair, a Response, undefined for 204, or a function of the request returning one
+ * of these. Requests with no route get a 404 and aren't recorded.
+ * @param routes - Each answer by "METHOD /path", where `:name` matches one part of the path. The
+ *   first match wins.
+ * @returns The fetch, the requests it answered (`calls`) and a filter over them (`called`).
+ */
 export function fakeApi(routes: Record<string, FakeHandler | unknown>) {
   const calls: FakeRequest[] = [];
   const compiled = Object.entries(routes).map(([key, handler]) => {
@@ -37,6 +45,12 @@ export function fakeApi(routes: Record<string, FakeHandler | unknown>) {
     }
     return Response.json({ error: { code: "not_found", message: `No fake for ${input.method} ${url.pathname}` } }, { status: 404 });
   });
+  /**
+   * Finds the requests made to a route.
+   * @param method - The HTTP method.
+   * @param path - The exact path, or a pattern for it.
+   * @returns The matching requests, in order.
+   */
   const called = (method: string, path: string | RegExp) =>
     calls.filter((c) => c.method === method && (typeof path === "string" ? c.path === path : path.test(c.path)));
   return { fetch: fetch as unknown as typeof globalThis.fetch, calls, called };

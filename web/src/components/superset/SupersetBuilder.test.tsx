@@ -14,6 +14,12 @@ const curl = exercise({
 const push = exercise({ name: "Pushdown" });
 const saved = superset("s9", [variant(curl, { id: "a" }), variant(curl, { id: "b", variation_id: "inc" })]);
 
+/**
+ * Renders the open superset dialog over a fake API.
+ * @param routes - Extra or replacement routes.
+ * @param edit - The superset to edit; left out to create one.
+ * @returns What `renderApp` returns, plus `done`, the supersets passed to `onDone`.
+ */
 function render(routes: Record<string, unknown> = {}, edit?: Superset) {
   const done: Superset[] = [];
   const r = renderApp({
@@ -30,6 +36,13 @@ function render(routes: Record<string, unknown> = {}, edit?: Superset) {
   return { ...r, done };
 }
 
+/**
+ * Adds a member with a new scheme. The exercise must be Curl, whose name is in the last button.
+ * @param user - The userEvent instance.
+ * @param name - Matches the exercise's button.
+ * @param variation - The variation's name.
+ * @param weight - The target weight in pounds to type.
+ */
 async function addMember(user: ReturnType<typeof render>["user"], name: RegExp, variation: string, weight: string) {
   await user.click(await screen.findByRole("button", { name: "Add member" }));
   await user.click(await screen.findByRole("button", { name }));

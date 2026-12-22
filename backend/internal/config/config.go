@@ -50,7 +50,9 @@ var sshHost = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-
 // Version is overridden at build time: -ldflags "-X .../internal/config.Version=...".
 var Version = "dev"
 
-// Load reads configuration using getenv (typically os.Getenv).
+// Load reads configuration using getenv (typically os.Getenv). It returns the
+// settings with defaults filled in, or an error naming the first invalid
+// variable.
 func Load(getenv func(string) string) (Config, error) {
 	c := Config{Port: 8080, DBPath: "/data/plate-pusher.db", LogLevel: "info", Version: Version}
 	if v := getenv("PORT"); v != "" {
@@ -105,6 +107,9 @@ func Load(getenv func(string) string) (Config, error) {
 	return c, nil
 }
 
+// parseRule reads v, a rate limit written "requests-per-second/burst" such as
+// "20/40". It returns the rule, or an error when a part is missing or not
+// above 0.
 func parseRule(v string) (ratelimit.Rule, error) {
 	rate, burst, ok := strings.Cut(v, "/")
 	if !ok {

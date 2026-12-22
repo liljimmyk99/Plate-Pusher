@@ -6,6 +6,10 @@ import type { FakeRequest } from "@/test/fakeApi";
 import { decodeShareLine } from "@/lib/share";
 import { COPIED, ShareDialog } from "./ShareDialog";
 
+/**
+ * Renders the open share dialog for a routine, with a fake clipboard.
+ * @returns What `renderApp` returns, plus `writeText`, the clipboard spy.
+ */
 function setup() {
   const writeText = vi.fn().mockResolvedValue(undefined);
   const ui = renderApp({

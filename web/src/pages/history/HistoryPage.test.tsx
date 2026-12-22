@@ -13,6 +13,11 @@ const ca = variant(curl, { id: "ca" });
 const cb = variant(row, { id: "cb" });
 const ss = superset("ss", [ca, cb]);
 
+/**
+ * Builds a finished Push workout for the history list.
+ * @param over - Its id, date and week, and any other fields to set.
+ * @returns The list item.
+ */
 const item = (over: Partial<WorkoutListItem> & { id: string; date: string; week_start: string }): WorkoutListItem => ({
   routine_id: "r1",
   routine_name: "Push",
@@ -38,6 +43,11 @@ const past = workout({
   ],
 });
 
+/**
+ * Renders History over a fake API with two weeks of workouts.
+ * @param path - The path to open.
+ * @returns What `renderApp` returns.
+ */
 function setup(path = "/history") {
   return renderApp({
     path,

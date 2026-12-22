@@ -8,11 +8,14 @@ import type { ExerciseValues } from "./exerciseValues";
 import { MuscleGroupPicker } from "./MuscleGroupPicker";
 
 /**
- * The fields of New exercise and Edit exercise (web/AGENTS.md "New
- * exercise"): name, equal muscle groups, then the only variation's tracking,
- * load with a hint, and how-to notes. `trackingLocked` disables tracking once
- * variants exist; `withVariation={false}` hides the variation's fields (an
+ * The fields of New exercise and Edit exercise (web/AGENTS.md "New exercise"): name, equal muscle
+ * groups, then the only variation's tracking, load with a hint, and how-to notes. `trackingLocked`
+ * disables tracking once variants exist; `withVariation={false}` hides the variation's fields (an
  * exercise with several variations edits those on each variation).
+ *
+ * @param props - The values and `onChange`, the muscle groups, the errors by field, and what to
+ *   lock or hide.
+ * @returns The fields, for a form around them.
  */
 export function ExerciseFields({
   value,
@@ -29,6 +32,12 @@ export function ExerciseFields({
   trackingLocked?: boolean;
   withVariation?: boolean;
 }) {
+  /**
+   * Changes one field.
+   *
+   * @param k - The field.
+   * @param v - Its new value.
+   */
   const set = <K extends keyof ExerciseValues>(k: K, v: ExerciseValues[K]) => onChange({ ...value, [k]: v });
   return (
     <div className="flex flex-col gap-5">

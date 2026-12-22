@@ -10,11 +10,14 @@ import { SetRows } from "./SetRows";
 import type { Drafts } from "./useDrafts";
 
 /**
- * A superset logged round by round (use case 6; the canvas's superset
- * screen): a round progress bar, then each member stacked (A, B, …) with
- * its target and one set for this round. A drop-set member shows its steps
- * inside the round and Done logs the whole drop. Once every member is
- * logged the next round opens; extra rounds can be added.
+ * A superset logged round by round (use case 6; the canvas's superset screen): a round progress
+ * bar, then each member stacked (A, B, …) with its target and one set for this round. A drop-set
+ * member shows its steps inside the round and Done logs the whole drop. Once every member is logged
+ * the next round opens; extra rounds can be added.
+ *
+ * @param props - The entry, the draft rows of each member in each round, the weight step, and the
+ *   entry's menu.
+ * @returns The superset.
  */
 export function SupersetView({
   entry,

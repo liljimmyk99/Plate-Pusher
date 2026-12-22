@@ -5,7 +5,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const NONE = "__none__";
 
-/** The Group field: a routine group or No group. */
+/**
+ * The Group field: a routine group or No group.
+ *
+ * @param props - The groups, the chosen one's id (null for No group) and `onChange`.
+ * @returns The field.
+ */
 export function GroupSelect({ groups, value, onChange }: { groups: RoutineGroup[]; value: string | null; onChange: (id: string | null) => void }) {
   const id = useId();
   return (

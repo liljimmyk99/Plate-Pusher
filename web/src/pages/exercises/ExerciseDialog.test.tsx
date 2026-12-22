@@ -3,6 +3,11 @@ import { renderApp } from "../../test/renderApp";
 import { exercise, gid, groups } from "../../test/libraryFixtures";
 import { ExerciseDialog } from "./ExerciseDialog";
 
+/**
+ * Renders the open Edit exercise dialog over a fake API.
+ * @param e - The exercise to edit.
+ * @returns What `renderApp` returns.
+ */
 function renderEdit(e: ReturnType<typeof exercise>) {
   return renderApp({
     ui: <ExerciseDialog open onOpenChange={() => {}} exercise={e} />,

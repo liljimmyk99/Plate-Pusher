@@ -20,6 +20,8 @@ func TestPragmas(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer conn.Close()
+		// check reports a test error unless the connection's pragma has the
+		// value want.
 		check := func(pragma string, want any) {
 			var got any
 			if err := conn.QueryRowContext(context.Background(), "PRAGMA "+pragma).Scan(&got); err != nil {
@@ -49,6 +51,8 @@ func TestMigrateFromZeroAndIdempotent(t *testing.T) {
 	}
 }
 
+// openEmpty returns a database with no migrations applied, in a temporary folder
+// of t. It is closed when the test ends, and an error fails t.
 func openEmpty(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := Open(filepath.Join(t.TempDir(), "m.db"))

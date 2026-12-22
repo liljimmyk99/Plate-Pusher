@@ -14,10 +14,13 @@ export interface ApiAuthOptions {
 }
 
 /**
- * The real AuthService: calls `/v1/auth/*` and keeps the session token in
- * `localStorage` (30-day session, web/AGENTS.md). Only this file touches the token.
- * It uses its own plain client, because `auth/login` is sent without a token and
- * a wrong current password (401 `invalid_credentials`) must not sign anyone out.
+ * The real AuthService: calls `/v1/auth/*` and keeps the session token in `localStorage` (30-day
+ * session, web/AGENTS.md). Only this file touches the token. It uses its own plain client, because
+ * `auth/login` is sent without a token and a wrong current password (401 `invalid_credentials`)
+ * must not sign anyone out.
+ *
+ * @param opts - The API's base URL, and stand-ins for `fetch` and storage.
+ * @returns The auth service.
  */
 export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
   const client = createClient<paths>({
@@ -27,6 +30,11 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
   });
   const storage = opts.storage ?? safeLocalStorage();
 
+  /**
+   * Reads the stored token.
+   *
+   * @returns The token, or null when there is none or storage is blocked.
+   */
   const read = () => {
     try {
       return storage?.getItem(STORAGE_KEY) ?? null;
@@ -34,6 +42,11 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
       return null;
     }
   };
+  /**
+   * Stores the token, or removes it.
+   *
+   * @param token - The new token, or null to forget it.
+   */
   const write = (token: string | null) => {
     try {
       if (token) storage?.setItem(STORAGE_KEY, token);
@@ -42,8 +55,19 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
       // Storage blocked: the session lasts until the page closes.
     }
   };
+  /**
+   * The header that authenticates a request.
+   *
+   * @returns The bearer header, with the stored token.
+   */
   const bearer = () => ({ Authorization: `Bearer ${read() ?? ""}` });
 
+  /**
+   * Runs a request and turns any failure into an ApiError.
+   *
+   * @param run - Starts the request.
+   * @returns The response's data.
+   */
   async function call<T>(
     run: () => Promise<{ data?: T; error?: unknown; response: Response }>,
   ): Promise<T> {
@@ -62,6 +86,13 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
 
   return {
     getToken: read,
+    /**
+     * Signs in and stores the new session's token.
+     *
+     * @param username - The username.
+     * @param password - The password.
+     * @returns The sign-in result, with the token and whether the password must change.
+     */
     async signIn(username, password) {
       const result: LoginResult = await call(() =>
         client.POST("/v1/auth/login", { body: { username, password } }),
@@ -69,6 +100,13 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
       write(result.token);
       return result;
     },
+    /**
+     * Changes the password. The server revokes the old session, so the new token it answers with is
+     * stored.
+     *
+     * @param currentPassword - The password being replaced.
+     * @param newPassword - The new password.
+     */
     async changePassword(currentPassword, newPassword) {
       const result = await call(() =>
         client.POST("/v1/auth/password", {
@@ -78,6 +116,7 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
       );
       write(result.token);
     },
+    /** Forgets the token here first, then revokes the session on the server if it can be reached. */
     async signOut() {
       const token = read();
       write(null);
@@ -88,10 +127,16 @@ export function createApiAuth(opts: ApiAuthOptions = {}): AuthService {
         // Signed out here either way; the session expires on the server.
       }
     },
+    /** Forgets the stored token without telling the server. */
     clearToken: () => write(null),
   };
 }
 
+/**
+ * `localStorage`, which throws on access in browsers that block storage.
+ *
+ * @returns The storage, or undefined when it is blocked.
+ */
 function safeLocalStorage(): ApiAuthOptions["storage"] {
   try {
     return window.localStorage;
@@ -100,7 +145,11 @@ function safeLocalStorage(): ApiAuthOptions["storage"] {
   }
 }
 
-/** This page's origin plus the path the app is served under (no trailing slash). */
+/**
+ * This page's origin plus the path the app is served under (no trailing slash).
+ *
+ * @returns The base URL for API calls.
+ */
 function appOrigin(): string {
   return window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
 }

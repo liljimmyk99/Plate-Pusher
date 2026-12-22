@@ -8,10 +8,17 @@ import (
 
 const oldTS = "2020-01-01T00:00:00.000Z"
 
-func item(v Variant) ItemInput    { return ItemInput{VariantID: &v.ID} }
-func ssItem(s Superset) ItemInput { return ItemInput{SupersetID: &s.ID} }
-func id64(id int64) *int64        { return &id }
+// item returns a routine item holding the variant v.
+func item(v Variant) ItemInput { return ItemInput{VariantID: &v.ID} }
 
+// ssItem returns a routine item holding the superset s.
+func ssItem(s Superset) ItemInput { return ItemInput{SupersetID: &s.ID} }
+
+// id64 returns a pointer to id.
+func id64(id int64) *int64 { return &id }
+
+// mustRoutine creates the routine n for userID in h and returns it. An error
+// fails t.
 func mustRoutine(t *testing.T, h *testDBHandle, userID int64, n NewRoutine) RoutineDetail {
 	t.Helper()
 	r, err := CreateRoutine(context.Background(), h.db, userID, n)
@@ -63,11 +70,16 @@ func TestRoutineUpdatedAtFollowsItemsOnly(t *testing.T) {
 		t.Fatalf("created = %+v", r.Routine)
 	}
 	g, _ := CreateRoutineGroup(ctx, f.h.db, f.u, "Arms")
+	// reset sets the routine's updated_at back to oldTS.
 	reset := func() { mustExec(t, f.h.db, `UPDATE routines SET updated_at = ? WHERE id = ?`, oldTS, r.ID) }
+	// updated reports whether the routine's updated_at has moved on from oldTS.
 	updated := func() bool {
 		got, _ := GetRoutine(ctx, f.h.db, f.u, r.ID)
 		return got.UpdatedAt != oldTS
 	}
+	// check resets updated_at, runs op and fails the test if op fails or if
+	// whether updated_at changed isn't want. what names the operation in the
+	// messages.
 	check := func(what string, want bool, op func() error) {
 		t.Helper()
 		reset()
@@ -151,6 +163,8 @@ func TestSuggestedRoutine(t *testing.T) {
 	mustRoutine(t, f.h, f.u, NewRoutine{Name: "Empty", GroupID: &g1.ID})
 	loose := mustRoutine(t, f.h, f.u, NewRoutine{Name: "Loose", Items: []ItemInput{item(v)}})
 	pull := mustRoutine(t, f.h, f.u, NewRoutine{Name: "Pull A", GroupID: &g2.ID, Items: []ItemInput{item(v)}})
+	// suggested returns the name of the routine marked Suggested, or "" when
+	// none is. It fails the test when more than one is.
 	suggested := func() string {
 		rs, err := ListRoutines(ctx, f.h.db, f.u)
 		if err != nil {
@@ -189,6 +203,8 @@ func TestRoutineTenancy(t *testing.T) {
 	g, _ := CreateRoutineGroup(ctx, f.h.db, f.u, "Mine")
 	r := mustRoutine(t, f.h, f.u, NewRoutine{Name: "Mine", GroupID: &g.ID, Items: []ItemInput{item(v)}})
 	o := f.other
+	// nf fails the test unless err is ErrNotFound; what names the operation in
+	// the message.
 	nf := func(what string, err error) {
 		t.Helper()
 		if !errors.Is(err, ErrNotFound) {

@@ -22,25 +22,45 @@ export interface Choice {
 
 export type Choices = Record<string, Choice>;
 
-/** A name needs an answer when it is similar or new (exact and alias matches don't). */
+/**
+ * A name needs an answer when it is similar or new (exact and alias matches don't).
+ *
+ * @param n - The name in the file.
+ * @returns Whether review asks about it.
+ */
 export function needsAnswer(n: ImportName): boolean {
   return n.kind === "similar" || n.kind === "new";
 }
 
-/** Whether the choice is complete: `same` knows its exercise, `new` at least one muscle group. */
+/**
+ * Whether the choice is complete: `same` knows its exercise, `new` at least one muscle group.
+ *
+ * @param c - The answer so far, if any.
+ * @returns Whether it can be sent.
+ */
 export function isAnswered(c: Choice | undefined): boolean {
   if (!c?.action) return false;
   return c.action === "same" ? Boolean(c.exerciseId) : Boolean(c.muscleGroupIds?.length);
 }
 
-/** The names still to decide, similar ones first (they are the review questions). */
+/**
+ * The names still to decide, in the file's order.
+ *
+ * @param names - The names in the file.
+ * @param choices - The answers so far.
+ * @returns The names without a complete answer.
+ */
 export function pendingNames(names: ImportName[], choices: Choices): ImportName[] {
   return names.filter((n) => needsAnswer(n) && !isAnswered(choices[n.name]));
 }
 
 /**
- * The names whose "New variation…" is chosen but not named yet, or whose
- * exercise's unnamed variation still needs a name (they block Import).
+ * The names whose "New variation…" is chosen but not named yet, or whose exercise's unnamed
+ * variation still needs a name (they block Import).
+ *
+ * @param names - The names in the file.
+ * @param choices - The answers so far.
+ * @returns Those names.
  */
 export function unnamedVariations(names: ImportName[], choices: Choices): ImportName[] {
   return names.filter((n) => {
@@ -51,7 +71,13 @@ export function unnamedVariations(names: ImportName[], choices: Choices): Import
   });
 }
 
-/** The variation part of a `same` resolution: a new name (naming the unnamed one too), or an existing id. */
+/**
+ * The variation part of a `same` resolution: a new name (naming the unnamed one too), or an
+ * existing id.
+ *
+ * @param c - The answer.
+ * @returns The fields to add, none when no variation was chosen.
+ */
 function variationOf(c: Choice): Pick<ImportResolution, "variation_id" | "variation_name" | "existing_variation_name"> {
   if (c.variationName !== undefined && c.variationName.trim() !== "") {
     const existing = c.namesExisting ? c.existingVariationName?.trim() : undefined;
@@ -60,7 +86,12 @@ function variationOf(c: Choice): Pick<ImportResolution, "variation_id" | "variat
   return c.variationId ? { variation_id: c.variationId } : {};
 }
 
-/** What a file will create, for the summary and the Import button. */
+/**
+ * What a file will create, for the summary and the Import button.
+ *
+ * @param review - The import's review.
+ * @returns The counts; only rows that are ready count as workouts and sets.
+ */
 export function previewCounts(review: ImportReview) {
   const ok = review.rows.filter((r) => r.status === "ok");
   const workouts = review.needs_date
@@ -86,7 +117,13 @@ export interface SaveRoutineChoice {
   from?: { date: string; routine: string };
 }
 
-/** The workouts a file will create, in file order (date and the label they were imported under). */
+/**
+ * The workouts a file will create, in file order (date and the label they were imported under).
+ * Empty when review asks for the date: the file is one workout then.
+ *
+ * @param review - The import's review.
+ * @returns Each workout once.
+ */
 export function workoutsOf(review: ImportReview): { date: string; routine: string }[] {
   if (review.needs_date) return [];
   const seen = new Set<string>();
@@ -102,7 +139,13 @@ export function workoutsOf(review: ImportReview): { date: string; routine: strin
   return out;
 }
 
-/** The resolutions for the answers given (shared by the import review and the share review). */
+/**
+ * The resolutions for the answers given (shared by the import review and the share review).
+ *
+ * @param names - The names in the file.
+ * @param choices - The answers so far.
+ * @returns The resolutions; unanswered names are left out.
+ */
 export function buildResolutions(names: ImportName[], choices: Choices): ImportResolution[] {
   const resolutions: ImportResolution[] = [];
   for (const n of names) {
@@ -123,7 +166,15 @@ export function buildResolutions(names: ImportName[], choices: Choices): ImportR
   return resolutions;
 }
 
-/** The commit body for the answers given. */
+/**
+ * The commit body for the answers given.
+ *
+ * @param review - The import's review.
+ * @param choices - The answers so far.
+ * @param file - The date and routine typed for a file without dates.
+ * @param saveRoutine - The routine to save too, if asked.
+ * @returns The request body.
+ */
 export function buildCommit(
   review: ImportReview,
   choices: Choices,

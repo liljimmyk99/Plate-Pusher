@@ -9,7 +9,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 
 const ACTION: Record<ImportEditAction, string> = { edit: "Edit", skip: "Skip", restore: "Restore", revert: "Revert to file" };
 
-/** Undo and Redo, and a side sheet listing the steps. Redo is enabled only right after an undo. */
+/**
+ * Undo and Redo, and a side sheet listing the steps. Redo is enabled only right after an undo.
+ *
+ * @param props - The import, whether undo and redo are possible, and their callbacks.
+ * @returns The buttons and the sheet.
+ */
 export function HistoryControls({
   importId,
   history,
@@ -53,6 +58,12 @@ export function HistoryControls({
   );
 }
 
+/**
+ * The history sheet's list, fetched while the sheet is open.
+ *
+ * @param props - The import, and whether the sheet is open.
+ * @returns The list.
+ */
 function Steps({ importId, open }: { importId: string; open: boolean }) {
   const edits = useImportEdits(importId, open);
   if (edits.isPending) return <LoadingSection label="history" />;

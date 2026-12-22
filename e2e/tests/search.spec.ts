@@ -8,14 +8,27 @@ import { makeExercise, makeRoutine, makeVariant, makeVariation, straight } from 
 import { Api } from "../support/stack";
 import { loggedWorkout, reps } from "../support/workouts";
 
+/**
+ * Finds the search box.
+ * @param page - The page showing Search.
+ * @returns A locator for the box.
+ */
 const box = (page: Page) => page.getByRole("searchbox", { name: "Search exercises, routines and workouts" });
-/** One of the three result sections, whatever its count. */
+
+/**
+ * Finds one of the three result sections, whatever its count.
+ * @param page - The page showing Search.
+ * @param title - The section's title.
+ * @returns A locator for the section.
+ */
 const results = (page: Page, title: "Exercises" | "Routines" | "Workouts") =>
   page.getByRole("region", { name: new RegExp(`^${title} \\(\\d+\\)$`) });
 
 /**
- * Curl with a logged Incline bench variation and an archived Preacher one, in
- * a routine and a finished workout whose own names say neither.
+ * Creates Curl with a logged Incline bench variation and an archived Preacher one, in a routine and
+ * a finished workout whose own names say neither, plus an unrelated Squat.
+ * @param api - The user's API client.
+ * @returns The exercise, its two added variations, the routine and the workout's id.
  */
 async function arrange(api: Api) {
   const curl = await makeExercise(api, "Curl");

@@ -46,6 +46,11 @@ try {
 }
 console.log(`Sign in at ${process.env.SEED_SIGN_IN_URL || BASE_URL} with ${account.username} / ${account.password} (local test account).`);
 
+/**
+ * Fills an account with sample data: exercises, supersets, routines and eight weeks of finished
+ * workouts. It chooses the Push / Pull / Legs split first if the account hasn't been onboarded.
+ * @param api - The API client of the account to fill.
+ */
 async function seed(api: Api) {
   const me = await api.json<{ onboarded: boolean }>("GET", "/v1/me");
   if (!me.onboarded) await api.json("POST", "/v1/onboarding", { split: "push_pull_legs", weekly_goal: 3 });
@@ -113,6 +118,11 @@ async function seed(api: Api) {
 
   // Eight weeks of finished workouts (Push, Pull, Legs on alternate days),
   // each time a little heavier (less assistance), so trends and PRs show (M3).
+  /**
+   * Finds a local calendar date in the past.
+   * @param offset - How many days ago.
+   * @returns The date as YYYY-MM-DD.
+   */
   const day = (offset: number) => {
     const d = new Date();
     d.setDate(d.getDate() - offset);
@@ -129,6 +139,13 @@ async function seed(api: Api) {
     for (const e of w.entries) {
       if (!e.variant) continue;
       const v = e.variant;
+      /**
+       * Moves a weight on for the routine's `k`th repeat: up, or down to no less than 0 on an
+       * assisted variant.
+       * @param weight - The planned weight, in hundredths of a pound.
+       * @param step - The change per repeat, in hundredths of a pound.
+       * @returns The weight to log.
+       */
       const bump = (weight: number, step: number) => (v.load === "assisted" ? Math.max(0, weight - step * k) : weight + step * k);
       for (let n = 0; n < v.sets; n++) {
         const segments = v.style === "drop"

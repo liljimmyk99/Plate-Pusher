@@ -5,7 +5,9 @@ import (
 	"testing"
 )
 
-// finished logs one set on the first entry and finishes the workout.
+// finished starts a workout on date, from the fixture's routine or empty when
+// routine is false, and finishes it. With the routine it logs one set on the
+// first entry. It returns the finished workout; an error fails t.
 func (f *workoutFixture) finished(t *testing.T, routine bool, date string) Workout {
 	t.Helper()
 	w := f.start(t, routine, date)
@@ -112,6 +114,8 @@ func TestEditAndDeletePastWorkout(t *testing.T) {
 func TestSuggestedFollowsFinishedWorkouts(t *testing.T) {
 	f := newWorkoutFixture(t)
 	other := mustRoutine(t, f.h, f.u, NewRoutine{Name: "Arms B", Items: []ItemInput{item(f.v2)}})
+	// suggested returns the id of the routine marked Suggested, or 0 when none
+	// is.
 	suggested := func() int64 {
 		t.Helper()
 		rs, err := ListRoutines(f.ctx, f.h.db, f.u)

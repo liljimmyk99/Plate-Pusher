@@ -10,6 +10,7 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
+// int64p returns p as a pointer to int64, nil when it is nil.
 func int64p(p *int) *int64 {
 	if p == nil {
 		return nil
@@ -18,6 +19,8 @@ func int64p(p *int) *int64 {
 	return &v
 }
 
+// nullableInt returns p as an int response field that is always present: the
+// value, or JSON null.
 func nullableInt(p *int64) nullable.Nullable[int] {
 	if p == nil {
 		return nullable.NewNullNullable[int]()
@@ -25,6 +28,7 @@ func nullableInt(p *int64) nullable.Nullable[int] {
 	return nullable.NewNullableWithValue(int(*p))
 }
 
+// toVariant returns the variant v as the API sends it.
 func toVariant(v store.Variant) api.Variant {
 	steps := make([]api.VariantStep, len(v.Steps))
 	for i, s := range v.Steps {
@@ -50,7 +54,8 @@ func toVariant(v store.Variant) api.Variant {
 	}
 }
 
-// variantSpecFrom turns a request scheme into the store's spec.
+// variantSpecFrom returns the request scheme b as the store's spec, or a 400
+// for a malformed variation id.
 func variantSpecFrom(b api.VariantScheme) (store.VariantSpec, error) {
 	ids, err := parseIDs("variation_id", []string{b.VariationId})
 	if err != nil {
@@ -73,6 +78,9 @@ func variantSpecFrom(b api.VariantScheme) (store.VariantSpec, error) {
 	return spec, nil
 }
 
+// ListVariants implements GET /v1/variants: it lists an exercise's variants,
+// archived ones only when asked for. ctx carries the signed-in user and req
+// the request. It returns the variants, or 404.
 func (s *Server) ListVariants(ctx context.Context, req api.ListVariantsRequestObject) (api.ListVariantsResponseObject, error) {
 	uid, ex, err := userAndID(ctx, req.Params.ExerciseId)
 	if err != nil {
@@ -89,6 +97,9 @@ func (s *Server) ListVariants(ctx context.Context, req api.ListVariantsRequestOb
 	return api.ListVariants200JSONResponse(out), nil
 }
 
+// CreateVariant implements POST /v1/variants: it adds an isolated variant. ctx
+// carries the signed-in user and req the request. It returns the variant
+// (201), 400, or 409 variant_exists with the variant that has this scheme.
 func (s *Server) CreateVariant(ctx context.Context, req api.CreateVariantRequestObject) (api.CreateVariantResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -112,6 +123,8 @@ func (s *Server) CreateVariant(ctx context.Context, req api.CreateVariantRequest
 	return api.CreateVariant201JSONResponse(toVariant(v)), nil
 }
 
+// GetVariant implements GET /v1/variants/{id}: it reads a variant. ctx carries
+// the signed-in user and req the request. It returns the variant, or 404.
 func (s *Server) GetVariant(ctx context.Context, req api.GetVariantRequestObject) (api.GetVariantResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -124,6 +137,9 @@ func (s *Server) GetVariant(ctx context.Context, req api.GetVariantRequestObject
 	return api.GetVariant200JSONResponse(toVariant(v)), nil
 }
 
+// UpdateVariantTarget implements PATCH /v1/variants/{id}: it changes a
+// variant's target load. ctx carries the signed-in user and req the request.
+// It returns the updated variant, 400, or 404.
 func (s *Server) UpdateVariantTarget(ctx context.Context, req api.UpdateVariantTargetRequestObject) (api.UpdateVariantTargetResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -140,6 +156,9 @@ func (s *Server) UpdateVariantTarget(ctx context.Context, req api.UpdateVariantT
 	return api.UpdateVariantTarget200JSONResponse(toVariant(v)), nil
 }
 
+// DeleteVariant implements DELETE /v1/variants/{id}: it deletes an unused
+// variant. ctx carries the signed-in user and req the request. It returns 204,
+// 404, or 409 variant_has_history or variant_in_use.
 func (s *Server) DeleteVariant(ctx context.Context, req api.DeleteVariantRequestObject) (api.DeleteVariantResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -151,6 +170,9 @@ func (s *Server) DeleteVariant(ctx context.Context, req api.DeleteVariantRequest
 	return api.DeleteVariant204Response{}, nil
 }
 
+// ArchiveVariant implements POST /v1/variants/{id}/archive: it archives a
+// variant. ctx carries the signed-in user and req the request. It returns the
+// updated variant, or 404.
 func (s *Server) ArchiveVariant(ctx context.Context, req api.ArchiveVariantRequestObject) (api.ArchiveVariantResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -163,6 +185,9 @@ func (s *Server) ArchiveVariant(ctx context.Context, req api.ArchiveVariantReque
 	return api.ArchiveVariant200JSONResponse(toVariant(v)), nil
 }
 
+// UnarchiveVariant implements POST /v1/variants/{id}/unarchive: it unarchives
+// a variant. ctx carries the signed-in user and req the request. It returns
+// the updated variant, or 404.
 func (s *Server) UnarchiveVariant(ctx context.Context, req api.UnarchiveVariantRequestObject) (api.UnarchiveVariantResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {

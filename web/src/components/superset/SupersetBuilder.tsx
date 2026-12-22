@@ -19,17 +19,36 @@ type Member = { key: string } & (
 );
 
 let nextKey = 0;
+/**
+ * A key for a new member row, unique on this page.
+ *
+ * @returns The key.
+ */
 const newKey = () => `m${nextKey++}`;
 
+/**
+ * A member's display name.
+ *
+ * @param m - The member.
+ * @returns The name.
+ */
 const memberTitle = (m: Member) =>
   m.kind === "existing" ? m.variant.display_name : m.displayName;
+/**
+ * A member's scheme and target.
+ *
+ * @param m - The member.
+ * @returns The label.
+ */
 const memberScheme = (m: Member) => (m.kind === "existing" ? variantLabel(m.variant) : m.label);
 
 /**
- * Add superset (use case 3): reuse an existing superset in one tap, or build
- * one from two or more members (any exercises, the same one twice with
- * different variations too), each chosen with the variation picker, in
- * order. With `superset`, edits that superset's name and members instead.
+ * Add superset (use case 3): reuse an existing superset in one tap, or build one from two or more
+ * members (any exercises, the same one twice with different variations too), each chosen with the
+ * variation picker, in order. With `superset`, edits that superset's name and members instead.
+ *
+ * @param props - The superset to edit, if any, and `onDone` with the one chosen or saved.
+ * @returns The builder.
  */
 export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onDone: (s: Superset) => void }) {
   const existing = useSupersets().data ?? [];
@@ -46,6 +65,12 @@ export function SupersetBuilder({ superset, onDone }: { superset?: Superset; onD
   });
 
   const keys = members.map((m) => m.key);
+  /**
+   * Moves a member to another's place.
+   *
+   * @param id - The member's key.
+   * @param overId - The key of the member whose place it takes.
+   */
   const move = (id: string, overId: string) => setMembers(inOrder(members, moveId(keys, id, overId), (m) => m.key));
   const reusable = superset ? [] : existing;
   return (

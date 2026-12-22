@@ -8,6 +8,8 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/imports"
 )
 
+// rowsOf returns the stored rows of the import id of the user in f. An error
+// fails t.
 func rowsOf(t *testing.T, f importFixture, id int64) []imports.Parsed {
 	t.Helper()
 	rec, err := GetImport(context.Background(), f.h.db, f.u, id)
@@ -17,6 +19,8 @@ func rowsOf(t *testing.T, f importFixture, id int64) []imports.Parsed {
 	return rec.Rows
 }
 
+// count returns the single number that query, run with args on the database of
+// f, selects. An error fails t.
 func count(t *testing.T, f importFixture, query string, args ...any) int {
 	t.Helper()
 	var n int
@@ -173,6 +177,8 @@ func TestSkippedRowsLeaveNamesAndCommit(t *testing.T) {
 	wantRule(t, err, "import_not_in_review")
 }
 
+// errOf returns err and drops the result, so an edit call can be checked in one
+// expression.
 func errOf(_ EditResult, err error) error { return err }
 
 func TestUndoAndRedo(t *testing.T) {
@@ -180,6 +186,7 @@ func TestUndoAndRedo(t *testing.T) {
 	f := newImportFixture(t)
 	rec := upload(t, f.h, f.u, importFile)
 	line := []int{rec.Rows[0].Row.Line}
+	// weight returns the Weight cell of the import's first row, as stored now.
 	weight := func() string { return rowsOf(t, f, rec.ID)[0].Row.Weight }
 
 	wantInvalid(t, errOf(UndoImportEdit(ctx, f.h.db, f.u, rec.ID)))
@@ -245,6 +252,8 @@ func TestHistoryLimits(t *testing.T) {
 	for _, p := range rec.Rows {
 		lines = append(lines, p.Row.Line)
 	}
+	// history fails the test unless the import has want edit steps and its
+	// trimmed flag equals trimmed.
 	history := func(want int, trimmed bool) {
 		t.Helper()
 		h, err := ImportEdits(ctx, f.h.db, f.u, rec.ID)
@@ -252,6 +261,8 @@ func TestHistoryLimits(t *testing.T) {
 			t.Fatalf("history = %+v %v", h, err)
 		}
 	}
+	// act skips the first n rows of the import in one step, or restores them
+	// when skip is false.
 	act := func(n int, skip bool) {
 		t.Helper()
 		run := RestoreImportRows

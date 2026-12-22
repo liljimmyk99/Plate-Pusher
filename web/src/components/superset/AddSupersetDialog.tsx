@@ -2,7 +2,12 @@ import type { Superset } from "@/api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SupersetBuilder } from "./SupersetBuilder";
 
-/** Add superset (or Edit superset with `superset`) in a dialog. */
+/**
+ * Add superset (or Edit superset with `superset`) in a dialog.
+ *
+ * @param props - Whether it is open, the superset to edit, if any, and `onDone` with the result.
+ * @returns The dialog.
+ */
 export function AddSupersetDialog({
   open,
   onOpenChange,

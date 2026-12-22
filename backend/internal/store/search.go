@@ -47,13 +47,15 @@ type SearchResults struct {
 	WorkoutTotal int
 }
 
-// fold makes text comparable ignoring case in any script; going through upper
-// case also joins letters with two lower forms (σ and ς).
+// fold returns s in a form comparable ignoring case in any script; going
+// through upper case also joins letters with two lower forms (σ and ς).
 func fold(s string) string { return strings.ToLower(strings.ToUpper(s)) }
 
-// foldAll joins fields so that a word can't match across two of them.
+// foldAll returns fields folded and joined so that a word can't match across
+// two of them.
 func foldAll(fields ...string) string { return fold(strings.Join(fields, "\n")) }
 
+// deref returns the text p points at, or "" when it is nil.
 func deref(p *string) string {
 	if p == nil {
 		return ""
@@ -75,9 +77,10 @@ func missing(text string, words []string) []string {
 // itemExercise is one "exercise · variation" inside a routine or workout.
 type itemExercise struct{ label, text string }
 
-// matchItem reports whether an item's own text and its contents together hold
-// every word. matchedIn is nil when own holds them all; otherwise it is the
-// first exercise holding a word own lacks, else the first holding any word.
+// matchItem reports whether an item's own text, its extra texts and its
+// contents together hold every one of words. matchedIn is nil when own holds
+// them all, or when no exercise holds any; otherwise it is the first exercise
+// holding a word own lacks, else the first holding any word.
 func matchItem(own string, extra []string, contents []itemExercise, words []string) (matchedIn *string, ok bool) {
 	lacking := missing(own, words)
 	if len(lacking) == 0 {
@@ -103,7 +106,10 @@ func matchItem(own string, extra []string, contents []itemExercise, words []stri
 
 // Search finds the user's exercises, routines and finished workouts that hold
 // every white-space separated word of query, ignoring case. Matching is done
-// here rather than in SQL, whose lower() only knows ASCII.
+// here rather than in SQL, whose lower() only knows ASCII. ctx cancels the
+// work, db is the database and userID is the signed-in user. workoutsOffset
+// skips that many workouts, for the next page. It returns the matches, or a
+// validation error for a blank query.
 func Search(ctx context.Context, db *sql.DB, userID int64, query string, workoutsOffset int) (SearchResults, error) {
 	out := SearchResults{Exercises: []SearchExercise{}, Routines: []SearchRoutine{}, Workouts: []SearchWorkout{}}
 	words := strings.Fields(fold(query))
@@ -149,7 +155,9 @@ func Search(ctx context.Context, db *sql.DB, userID int64, query string, workout
 	return out, nil
 }
 
-// searchAliases returns the user's exercise aliases by exercise.
+// searchAliases returns the user's exercise aliases by exercise id. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func searchAliases(ctx context.Context, q queryer, userID int64) (map[int64][]string, error) {
 	rows, err := q.QueryContext(ctx, `SELECT exercise_id, alias FROM exercise_aliases WHERE user_id = ?`, userID)
 	if err != nil {
@@ -168,8 +176,10 @@ func searchAliases(ctx context.Context, q queryer, userID int64) (map[int64][]st
 	return out, rows.Err()
 }
 
-// contentsBy reads rows of (owner id, variation id, superset name) into each
-// owner's exercises, in row order, and superset names.
+// contentsBy runs query with args, reading rows of (owner id, variation id,
+// superset name). It returns each owner's exercises, in row order, and folded
+// superset names, both by owner id. ctx cancels the query, q is the database
+// or a transaction, and names holds each variation's name.
 func contentsBy(ctx context.Context, q queryer, names map[int64]itemExercise, query string, args ...any) (map[int64][]itemExercise, map[int64][]string, error) {
 	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -191,6 +201,9 @@ func contentsBy(ctx context.Context, q queryer, names map[int64]itemExercise, qu
 	return contents, supersets, rows.Err()
 }
 
+// searchRoutines returns the routines holding every one of words, by name. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner. names holds each variation's name.
 func searchRoutines(ctx context.Context, q queryer, userID int64, words []string, names map[int64]itemExercise) ([]SearchRoutine, error) {
 	routines, err := loadRoutines(ctx, q, userID, "")
 	if err != nil {
@@ -231,7 +244,9 @@ func searchRoutines(ctx context.Context, q queryer, userID int64, words []string
 	return out, nil
 }
 
-// searchWorkouts returns every matching finished workout, newest first.
+// searchWorkouts returns every finished workout holding every one of words,
+// newest first. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner. names holds each variation's name.
 func searchWorkouts(ctx context.Context, q queryer, userID int64, words []string, names map[int64]itemExercise) ([]SearchWorkout, error) {
 	// What was logged, not what was planned: skipped entries and swapped-out
 	// variants have no part in it.

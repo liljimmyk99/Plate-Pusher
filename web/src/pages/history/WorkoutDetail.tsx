@@ -38,9 +38,20 @@ import { memberLetter, variantLabel } from "@/lib/scheme";
 import { toast } from "@/lib/toast";
 import { StackedLabel } from "@/components/FormField";
 
+/**
+ * Shows a failed change as a toast.
+ *
+ * @param err - What the change failed with.
+ * @returns The toast's id.
+ */
 const fail = (err: unknown) => toast.error(errorMessage(err));
 
-/** A superset's sets as rounds: "A 30 × 12 · B 12@60 > 10@50". */
+/**
+ * A superset's sets as rounds: "A 30 × 12 · B 12@60 > 10@50".
+ *
+ * @param e - The superset entry.
+ * @returns Each round's number and text, in order.
+ */
 function roundsOf(e: WorkoutEntry): { round: number; text: string }[] {
   const members = e.superset?.members ?? [];
   const rounds = [...new Set(e.sets.map((s) => s.round_number ?? s.set_number))].sort((a, b) => a - b);
@@ -56,7 +67,12 @@ function roundsOf(e: WorkoutEntry): { round: number; text: string }[] {
   }));
 }
 
-/** Edits one logged set's segments in place (history edit). Never changes a target. */
+/**
+ * Edits one logged set's segments in place (history edit). Never changes a target.
+ *
+ * @param props - The set, its entry and workout, and the variant it was done as.
+ * @returns The row of fields.
+ */
 function SetEditor({ workoutId, entry, set, variant }: { workoutId: string; entry: WorkoutEntry; set: LoggedSet; variant: Variant }) {
   const [segs, setSegs] = useState<DraftSegment[]>(() => setToSegments(set));
   const [problem, setProblem] = useState<string | null>(null);
@@ -64,6 +80,7 @@ function SetEditor({ workoutId, entry, set, variant }: { workoutId: string; entr
   const remove = useDeleteSet();
   const timed = variant.tracking === "duration";
   const label = `${variant.display_name} set ${set.round_number ?? set.set_number}`;
+  /** Saves the set, or says what is wrong with it. */
   const save = () => {
     const out = rowToSegments({ key: set.id, status: "pending", segments: segs }, variant);
     if (typeof out === "string") return setProblem(out);
@@ -118,6 +135,12 @@ function SetEditor({ workoutId, entry, set, variant }: { workoutId: string; entr
   );
 }
 
+/**
+ * One entry: what it was, what was planned and its sets, or their fields while editing.
+ *
+ * @param props - The workout, the entry, and whether it is being edited.
+ * @returns The entry.
+ */
 function EntryBlock({ workout, entry, editing }: { workout: Workout; entry: WorkoutEntry; editing: boolean }) {
   const logSet = useLogSet();
   const v = entry.variant;
@@ -176,7 +199,12 @@ function EntryBlock({ workout, entry, editing }: { workout: Workout; entry: Work
   );
 }
 
-/** Date and notes, edited together. */
+/**
+ * Date and notes, edited together.
+ *
+ * @param props - The workout, and `onDone` to leave editing.
+ * @returns The fields.
+ */
 function WorkoutFields({ workout, onDone }: { workout: Workout; onDone: () => void }) {
   const [date, setDate] = useState(workout.date);
   const [notes, setNotes] = useState(workout.notes ?? "");
@@ -205,11 +233,13 @@ function WorkoutFields({ workout, onDone }: { workout: Workout; onDone: () => vo
 }
 
 /**
- * One past workout with every set (use case 10): date, time and duration,
- * sets and entries, each entry's planned target and logged sets (drops as
- * 12@140 > 10@120, superset rounds as A … · B …), skipped and swapped
- * entries labelled. Edit fixes sets, date and notes without touching any
+ * One past workout with every set (use case 10): date, time and duration, sets and entries, each
+ * entry's planned target and logged sets (drops as 12@140 > 10@120, superset rounds as A … · B …),
+ * skipped and swapped entries labelled. Edit fixes sets, date and notes without touching any
  * target; Delete removes it after confirming.
+ *
+ * @param props - The workout's id, and `onDeleted`, called once it is gone.
+ * @returns The workout.
  */
 export function WorkoutDetail({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const workout = useWorkout(id);

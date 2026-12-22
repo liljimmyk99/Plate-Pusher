@@ -29,6 +29,8 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
+// main runs the command and exits with status 1, printing the error to stderr,
+// when it fails.
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -36,6 +38,9 @@ func main() {
 	}
 }
 
+// run loads the configuration and dispatches the subcommand named in os.Args
+// (none means serve). It returns the subcommand's error, or one for an invalid
+// setting or unknown command.
 func run() error {
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
@@ -71,6 +76,11 @@ func run() error {
 	return fmt.Errorf("unknown command %q (want serve, migrate, healthcheck, user or backup)", cmd)
 }
 
+// serve migrates the database, then runs the API, the session sweep and the
+// nightly backups until SIGINT or SIGTERM, with 10 seconds to finish open
+// requests. cfg holds the runtime settings and log gets the server's own
+// lines. It returns nil after a clean shutdown, or the error that stopped it
+// from starting or listening.
 func serve(cfg config.Config, log *slog.Logger) error {
 	db, err := store.Open(cfg.DBPath)
 	if err != nil {
@@ -118,13 +128,17 @@ func serve(cfg config.Config, log *slog.Logger) error {
 	return nil
 }
 
+// backupSettings returns the backup service's settings, taken from cfg.
 func backupSettings(cfg config.Config) backup.Settings {
 	return backup.Settings{Dir: cfg.BackupDir, HostDir: cfg.BackupHostDir, SSHHost: cfg.BackupSSHHost, GroupGID: cfg.BackupGroupGID}
 }
 
 // backupNow is `api backup now`: one manual snapshot into BACKUP_DIR, then the
 // usual pruning to the newest 14. Safe while the server runs (WAL). It runs in
-// its own process, so it doesn't see a backup the server is running.
+// its own process, so it doesn't see a backup the server is running. cfg names
+// the database and backup folder, and args must be exactly "now". It prints
+// the file written, and returns an error for wrong arguments, when backups are
+// off or when the backup fails.
 func backupNow(cfg config.Config, args []string) error {
 	if len(args) != 1 || args[0] != "now" {
 		return errors.New("usage: api backup now")
@@ -149,7 +163,8 @@ func backupNow(cfg config.Config, args []string) error {
 }
 
 // healthcheck probes the local /healthz; used by the container HEALTHCHECK
-// because the distroless image has no wget or curl.
+// because the distroless image has no wget or curl. port is the API's own
+// port. It returns nil on a 200, otherwise an error.
 func healthcheck(port int) error {
 	c := http.Client{Timeout: 3 * time.Second}
 	resp, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/healthz", port))
@@ -163,9 +178,9 @@ func healthcheck(port int) error {
 	return nil
 }
 
-// limits are the default rate limits, with any RATE_LIMIT_* overrides applied
-// only in test mode (APP_TEST_MODE=1), so a production server can't have its
-// limits loosened by its environment (docs/security.md).
+// limits returns the default rate limits, with any RATE_LIMIT_* overrides in
+// cfg applied only in test mode (APP_TEST_MODE=1), so a production server
+// can't have its limits loosened by its environment (docs/security.md).
 func limits(cfg config.Config) *apihttp.Limits {
 	l := apihttp.DefaultLimits
 	if !cfg.TestMode {
@@ -183,8 +198,10 @@ func limits(cfg config.Config) *apihttp.Limits {
 	return &l
 }
 
-// sweepSessions deletes sessions past their 30-day life. Lookups already refuse
-// them; this only keeps the table small.
+// sweepSessions deletes sessions past their 30-day life. Lookups already
+// refuse them; this only keeps the table small. It runs at once and then at
+// each interval of every, until ctx is done; sessions is the store to clean
+// and log gets the type of any error.
 func sweepSessions(ctx context.Context, sessions store.Sessions, every time.Duration, log *slog.Logger) {
 	t := time.NewTicker(every)
 	defer t.Stop()

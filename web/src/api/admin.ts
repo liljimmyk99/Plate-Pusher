@@ -14,6 +14,11 @@ export type BackupRun = Schemas["BackupRun"];
 
 export const adminUsersKey = ["admin", "users"] as const;
 
+/**
+ * Every user account.
+ *
+ * @returns The query; its data is the list of users.
+ */
 export function useAdminUsers() {
   const api = useApi();
   return useQuery({
@@ -22,6 +27,11 @@ export function useAdminUsers() {
   });
 }
 
+/**
+ * Creates a user, then refreshes the list.
+ *
+ * @returns The mutation; it takes the new user's fields.
+ */
 export function useCreateAdminUser() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -31,6 +41,11 @@ export function useCreateAdminUser() {
   });
 }
 
+/**
+ * Sets a user's password, optionally making them choose their own at next sign-in.
+ *
+ * @returns The mutation; it takes the user's id, the password and `must_change_password`.
+ */
 export function useResetAdminUserPassword() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -48,7 +63,11 @@ export function useResetAdminUserPassword() {
 
 export const adminStatusKey = ["admin", "status"] as const;
 
-/** The running server's version, uptime, database size and last backup. */
+/**
+ * The running server's version, uptime, database size and last backup.
+ *
+ * @returns The query.
+ */
 export function useAdminStatus() {
   const api = useApi();
   return useQuery({
@@ -59,7 +78,14 @@ export function useAdminStatus() {
 
 export const adminBackupsKey = ["admin", "backups"] as const;
 
-/** Backups: on or off, the folders, the run in progress, the next nightly and the snapshots (newest first). */
+/**
+ * Backups: on or off, the folders, the run in progress, the next nightly and the snapshots (newest
+ * first).
+ *
+ * @param refetchInterval - How often to refetch, in milliseconds, or a function of the query that
+ *   decides; never by default.
+ * @returns The query.
+ */
 export function useAdminBackups(refetchInterval?: number | ((q: { state: { data?: BackupList; dataUpdatedAt: number } }) => number | false)) {
   const api = useApi();
   return useQuery({
@@ -69,7 +95,11 @@ export function useAdminBackups(refetchInterval?: number | ((q: { state: { data?
   });
 }
 
-/** Back up now. The answer is the running backup; follow it with `useBackupEvents`. */
+/**
+ * Back up now. The answer is the running backup; follow it with `useBackupEvents`.
+ *
+ * @returns The mutation; it takes nothing.
+ */
 export function useStartBackup() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -88,11 +118,14 @@ export function useStartBackup() {
 export const BACKUP_POLL_MS = 3000;
 
 /**
- * Follows backup `id` live from `GET /v1/admin/backups/{id}/events` (Server-Sent
- * Events, read with fetch so the bearer token goes along). Until the first event
- * it shows the run from the list. If the stream drops before `finished`, it
- * checks the list every few seconds until the run isn't running: then the run is
- * its snapshot, or `lost` (it failed, or the server restarted) when there's none.
+ * Follows backup `id` live from `GET /v1/admin/backups/{id}/events` (Server-Sent Events, read with
+ * fetch so the bearer token goes along). Until the first event it shows the run from the list. If
+ * the stream drops before `finished`, it checks the list every few seconds until the run isn't
+ * running: then the run is its snapshot, or `lost` (it failed, or the server restarted) when
+ * there's none.
+ *
+ * @param id - The backup to follow, or undefined for none.
+ * @returns The latest state of the run, if known, and whether it was lost.
  */
 export function useBackupEvents(id: string | undefined): { run?: BackupRun; lost: boolean } {
   const api = useApi();

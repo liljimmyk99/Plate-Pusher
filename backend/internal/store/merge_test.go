@@ -20,6 +20,8 @@ type mergeFixture struct {
 	logged  string
 }
 
+// newMergeFixture returns the fixture with a snapshot of its log, taken before
+// any merge. A setup error fails t.
 func newMergeFixture(t *testing.T) *mergeFixture {
 	t.Helper()
 	f := &mergeFixture{analyticsFixture: newAnalyticsFixture(t)}
@@ -35,6 +37,8 @@ func newMergeFixture(t *testing.T) *mergeFixture {
 	return f
 }
 
+// input returns a merge of Curl and Hammer Curl into a new exercise called name,
+// in Arms, keeping all three variations.
 func (f *mergeFixture) input(name string) MergeInput {
 	return MergeInput{
 		Name: name, GroupIDs: []int64{f.g["Arms"]}, SourceIDs: []int64{f.curl.ID, f.hammer.ID},
@@ -202,6 +206,7 @@ func TestMergeUnnamedAndNamedWithDifferentLoads(t *testing.T) {
 	}
 }
 
+// mergeErr runs the merge in as the user of f and returns only its error.
 func mergeErr(f *mergeFixture, in MergeInput) error {
 	_, err := MergeExercises(f.ctx, f.h.db, f.u, in)
 	return err

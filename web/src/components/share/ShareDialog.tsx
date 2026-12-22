@@ -13,9 +13,12 @@ import { toast } from "@/lib/toast";
 export const COPIED = "Copied. Send it in Messages or Notes; they paste it on their Import tab.";
 
 /**
- * Share a routine, an exercise or a finished workout (use case 21). The share
- * is a read-only GET; Text (default) copies a readable message ending in one
- * `pp-share:` line, File downloads the JSON. Phones can use the share sheet.
+ * Share a routine, an exercise or a finished workout (use case 21). The share is a read-only GET;
+ * Text (default) copies a readable message ending in one `pp-share:` line, File downloads the JSON.
+ * Phones can use the share sheet.
+ *
+ * @param props - What to share, and whether it is open.
+ * @returns The dialog.
  */
 export function ShareDialog({ kind, id, open, onOpenChange }: { kind: ShareKind; id: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [weights, setWeights] = useState(true);
@@ -55,6 +58,12 @@ export function ShareDialog({ kind, id, open, onOpenChange }: { kind: ShareKind;
   );
 }
 
+/**
+ * The dialog's preview and buttons, once the share is built.
+ *
+ * @param props - The share, whether it goes as text or a file, and `onDone` to close the dialog.
+ * @returns The dialog's body.
+ */
 function ShareBody({ share, mode, onDone }: { share: ShareFile; mode: "text" | "file"; onDone: () => void }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
@@ -64,8 +73,14 @@ function ShareBody({ share, mode, onDone }: { share: ShareFile; mode: "text" | "
       live = false;
     };
   }, [share]);
+  /**
+   * The share as a JSON file.
+   *
+   * @returns The file.
+   */
   const file = () => new File([JSON.stringify(share, null, 2)], shareFileName(share), { type: "application/json" });
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  /** Copies the message, and says so in a toast. */
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text ?? "");
@@ -74,6 +89,10 @@ function ShareBody({ share, mode, onDone }: { share: ShareFile; mode: "text" | "
       toast.error("Couldn't copy. Select the text and copy it by hand.");
     }
   };
+  /**
+   * Opens the system share sheet with the file, or with the message where files can't be shared.
+   * Closing the sheet isn't an error.
+   */
   const system = async () => {
     try {
       const f = file();

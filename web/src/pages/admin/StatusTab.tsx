@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button";
 import { shortDate } from "@/lib/dates";
 import { formatBytes, formatUptime } from "@/lib/status";
 
-/** Admin → Status: the running server's version, uptime, database size and last backup. */
+/**
+ * Admin → Status: the running server's version, uptime, database size and last backup.
+ *
+ * @returns The tab.
+ */
 export function StatusTab() {
   const status = useAdminStatus();
   const s = status.data;

@@ -11,6 +11,7 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
+// p64 returns the number p points to as text, or "nil".
 func p64(p *int64) string {
 	if p == nil {
 		return "nil"
@@ -204,6 +205,8 @@ type countingDriver struct {
 	n *atomic.Int64
 }
 
+// Open opens a connection to the DSN name with the wrapped driver, and returns
+// it wrapped so its statements are counted, or the driver's error.
 func (d countingDriver) Open(name string) (driver.Conn, error) {
 	c, err := d.Driver.Open(name)
 	if err != nil {
@@ -217,6 +220,8 @@ type countingConn struct {
 	n *atomic.Int64
 }
 
+// Prepare counts one statement, then prepares q on the wrapped connection and
+// returns its result.
 func (c countingConn) Prepare(q string) (driver.Stmt, error) {
 	c.n.Add(1)
 	return c.Conn.Prepare(q)
@@ -231,6 +236,8 @@ func TestExercisePageQueryCountIsFlat(t *testing.T) {
 	var n atomic.Int64
 	db := sql.OpenDB(driverConnector{countingDriver{f.h.db.Driver(), &n}, "file:" + path})
 	t.Cleanup(func() { db.Close() })
+	// count loads the exercise page once and returns how many statements it
+	// prepared.
 	count := func() int64 {
 		t.Helper()
 		n.Store(0)
@@ -256,5 +263,9 @@ type driverConnector struct {
 	dsn string
 }
 
+// Connect ignores its context and returns a new connection to the connector's
+// DSN, or the driver's error.
 func (c driverConnector) Connect(context.Context) (driver.Conn, error) { return c.d.Open(c.dsn) }
-func (c driverConnector) Driver() driver.Driver                        { return c.d }
+
+// Driver returns the connector's driver.
+func (c driverConnector) Driver() driver.Driver { return c.d }

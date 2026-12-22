@@ -35,11 +35,13 @@ const MaxSessionAge = 30 * 24 * time.Hour
 
 // Middleware authenticates every request except GET /healthz and POST
 // /v1/auth/login. Identity comes only from the bearer token: Tailscale-User-*
-// and any other identity headers are ignored (root AGENTS.md §10). It it looks up the bearer token (401 unauthenticated, or 401
-// session_expired), puts the Identity on the context, requires the admin role
-// under /v1/admin/ (403 admin_required), and while the user must choose a new
-// password allows only changing it, signing out and GET /v1/me (403
-// password_change_required). Every refusal is logged as a security event.
+// and any other identity headers are ignored (root AGENTS.md §10). It looks up
+// the bearer token in sessions (401 unauthenticated, or 401 session_expired),
+// puts the Identity on the context, requires the admin role under /v1/admin/
+// (403 admin_required), and while the user must choose a new password allows
+// only changing it, signing out and GET /v1/me (403 password_change_required).
+// Every refusal is logged as a security event. It returns the wrapper to put
+// around the next handler.
 func Middleware(sessions SessionLookup) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +85,9 @@ func Middleware(sessions SessionLookup) func(http.Handler) http.Handler {
 	}
 }
 
+// allowedWhileChangingPassword reports whether r is one of the few requests a
+// user who must choose a new password may make: change it, sign out or read
+// /v1/me.
 func allowedWhileChangingPassword(r *http.Request) bool {
 	switch {
 	case r.Method == http.MethodPost && (r.URL.Path == "/v1/auth/password" || r.URL.Path == "/v1/auth/logout"):
@@ -93,13 +98,17 @@ func allowedWhileChangingPassword(r *http.Request) bool {
 	return false
 }
 
-// LogFailure writes one security-event line for a refused request. It logs
-// the path without its query string (which can carry workout data) and never the
-// token, username or password.
+// LogFailure writes one security-event line for a refused request. It logs the
+// path without its query string (which can carry workout data) and never the
+// token, username or password. r is the refused request, reason a
+// logging.Reason* value, status the HTTP status answered, and attrs extra
+// key-value pairs such as the user id.
 func LogFailure(r *http.Request, reason string, status int, attrs ...any) {
 	logFailure(r, reason, status, attrs...)
 }
 
+// logFailure is LogFailure for this package: r, reason, status and attrs mean
+// the same there.
 func logFailure(r *http.Request, reason string, status int, attrs ...any) {
 	base := []any{
 		"event", logging.EventAuthFailure,
@@ -112,6 +121,8 @@ func logFailure(r *http.Request, reason string, status int, attrs ...any) {
 	slog.Warn("auth failure", append(base, attrs...)...)
 }
 
+// bearer returns the token in r's Authorization header; the bool is false when
+// the header is missing or isn't a bearer token.
 func bearer(r *http.Request) (string, bool) {
 	h := r.Header.Get("Authorization")
 	const p = "bearer "
@@ -121,6 +132,8 @@ func bearer(r *http.Request) (string, bool) {
 	return strings.TrimSpace(h[len(p):]), true
 }
 
+// writeErr answers w with status and the API's standard error body, made of
+// code and the message msg.
 func writeErr(w http.ResponseWriter, status int, code api.ErrorErrorCode, msg string) {
 	var e api.Error
 	e.Error.Code = code

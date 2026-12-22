@@ -6,8 +6,19 @@ import { toast } from "@/lib/toast";
 import { SectionLabel } from "@/components/SectionLabel";
 
 
-/** One variant's difference: "Update target to 140?" or the drop steps side by side. */
+/**
+ * One variant's difference: "Update target to 140?" or the drop steps side by side.
+ *
+ * @param props - The prompt, whether to name the variant, and its load type.
+ * @returns The question.
+ */
 function PromptBody({ p, named, load }: { p: TargetPrompt; named: boolean; load: LoadType }) {
+  /**
+   * A weight in words, for this load type.
+   *
+   * @param n - The weight in hundredths of a pound; none counts as 0.
+   * @returns The text.
+   */
   const w = (n: number | null | undefined) => formatWeight(n ?? 0, load);
   const who = named ? `${p.display_name}: ` : "";
   if (p.style === "drop") {
@@ -45,22 +56,43 @@ function PromptBody({ p, named, load }: { p: TargetPrompt; named: boolean; load:
   return <p className="m-0 font-semibold">{`${who}Update target to ${w(p.logged_weight)}?`}</p>;
 }
 
-/** "Keep 135" for one straight prompt; "Keep" otherwise. */
+/**
+ * "Keep 135" for one straight prompt; "Keep" otherwise.
+ *
+ * @param prompts - The entry's prompts.
+ * @param entry - The entry.
+ * @returns The button's text.
+ */
 function keepLabel(prompts: TargetPrompt[], entry: WorkoutEntry) {
   const [p] = prompts;
+  /**
+   * A weight in words, for the prompted variant's load type.
+   *
+   * @param n - The weight in hundredths of a pound; none counts as 0.
+   * @returns The text.
+   */
   const w = (n: number | null) => formatWeight(n ?? 0, entryLoad(entry, p.variant_id));
   if (prompts.length !== 1 || p.style === "drop") return "Keep";
   return p.current_seconds != null ? `Keep ${formatDuration(p.current_seconds)}` : `Keep ${w(p.current_weight)}`;
 }
 
 /**
- * The target prompt (use case 9): what was lifted differs from the target
- * load, so Update or Keep it. Inline, never a blocking dialog. The answer
- * only changes the target; the logged weights are kept either way.
+ * The target prompt (use case 9): what was lifted differs from the target load, so Update or Keep
+ * it. Inline, never a blocking dialog. The answer only changes the target; the logged weights are
+ * kept either way.
+ *
+ * @param props - The workout's id, the entry, and the text above the question (the entry's name
+ *   by default).
+ * @returns The card.
  */
 export function TargetPromptCard({ workoutId, entry, eyebrow }: { workoutId: string; entry: WorkoutEntry; eyebrow?: string }) {
   const decide = useDecideTarget();
   const prompts = entry.target_prompts;
+  /**
+   * Sends the answer, for all of the entry's prompts at once.
+   *
+   * @param decision - Whether to update the target or keep it.
+   */
   const answer = (decision: "update" | "keep") =>
     decide.mutate(
       { workoutId, entryId: entry.id, decision },

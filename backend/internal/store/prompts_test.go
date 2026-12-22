@@ -6,6 +6,8 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
+// target returns the variant id as stored now, with its target load. An error
+// fails t.
 func (f *workoutFixture) target(t *testing.T, id int64) Variant {
 	t.Helper()
 	v, err := GetVariant(f.ctx, f.h.db, f.u, id)

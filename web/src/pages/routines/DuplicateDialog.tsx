@@ -8,7 +8,12 @@ import { Input } from "@/components/ui/input";
 import { GroupSelect } from "./GroupSelect";
 import { StackedLabel } from "@/components/FormField";
 
-/** Duplicate a routine: a new name and group; items are copied with fresh dates. */
+/**
+ * Duplicate a routine: a new name and group; items are copied with fresh dates.
+ *
+ * @param props - The routine to copy, the groups to choose from, and the dialog's open state.
+ * @returns The dialog.
+ */
 export function DuplicateDialog({
   routine,
   groups,

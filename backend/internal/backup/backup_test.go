@@ -16,7 +16,8 @@ import (
 
 var t0 = time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC)
 
-// newDB is a migrated database with one generic user.
+// newDB returns a migrated database with one generic user, in a temporary folder
+// of t. It is closed when the test ends, and any error fails t.
 func newDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "app.db"))

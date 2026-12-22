@@ -6,8 +6,10 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
 
-// finishedWorkout starts a routine, logs the given segments as one set on its
-// first entry and finishes it.
+// finishedWorkout starts the routine routineID on date as the user of tok, logs
+// segs as one set on its first entry (no segs logs nothing) and finishes it. It
+// returns the finish summary; any refusal from a fails the test. t only marks it
+// as a helper.
 func finishedWorkout(t *testing.T, a *testAPI, tok, routineID, date string, segs ...map[string]any) api.WorkoutSummary {
 	t.Helper()
 	var w api.Workout
@@ -20,6 +22,8 @@ func finishedWorkout(t *testing.T, a *testAPI, tok, routineID, date string, segs
 	return sum
 }
 
+// seg returns the request body of one segment: reps at weight (hundredths of a
+// pound).
 func seg(weight, reps int) map[string]any { return map[string]any{"weight": weight, "reps": reps} }
 
 func TestWeeklyAnalyticsAPI(t *testing.T) {

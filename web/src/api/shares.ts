@@ -17,7 +17,15 @@ export type ShareReview = Schemas["ShareReview"];
 export type ShareImportRequest = Schemas["ShareImportRequest"];
 export type ShareImportResult = Schemas["ShareImportResult"];
 
-/** The share file for a routine, exercise or finished workout. Read-only. */
+/**
+ * The share file for a routine, exercise or finished workout. Read-only.
+ *
+ * @param kind - What is being shared.
+ * @param id - Its id.
+ * @param weights - Whether to include weights.
+ * @param enabled - Whether to fetch it yet.
+ * @returns The query.
+ */
 export function useShareFile(kind: ShareKind, id: string, weights: boolean, enabled = true) {
   const api = useApi();
   return useQuery({
@@ -36,7 +44,12 @@ export function useShareFile(kind: ShareKind, id: string, weights: boolean, enab
   });
 }
 
-/** Reads a share against the caller's library. Stateless. */
+/**
+ * Reads a share against the caller's library. Stateless.
+ *
+ * @param share - The share file, as read in the browser.
+ * @returns The query; its data is the review.
+ */
 export function usePreviewShare(share: ShareFile) {
   const api = useApi();
   return useQuery({
@@ -47,6 +60,11 @@ export function usePreviewShare(share: ShareFile) {
   });
 }
 
+/**
+ * Imports a share as a copy, then refreshes imports, the library and analytics.
+ *
+ * @returns The mutation; it takes the share and the answers given in review.
+ */
 export function useImportShare() {
   const api = useApi();
   const queryClient = useQueryClient();

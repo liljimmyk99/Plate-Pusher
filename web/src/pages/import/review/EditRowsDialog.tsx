@@ -21,14 +21,30 @@ const NO_CELLS: Cells = { date: "", routine: "", name: "", amount: "", weight: "
 
 /** Manual Amount with nothing filled in, so switching to it changes nothing. */
 const BLANK_AMOUNT: AmountDraft = { kind: "reps", sets: "", reps: "" };
+/**
+ * The Amount cell a manual entry writes.
+ *
+ * @param d - The entry.
+ * @returns The grammar text, empty while nothing is filled in.
+ */
 const amountCell = (d: AmountDraft) => (d.kind === "reps" && !d.sets && !d.reps && !d.failure ? "" : amountText(d));
+/**
+ * The Weight cell a manual entry writes.
+ *
+ * @param d - The entry.
+ * @returns The grammar text, empty while nothing is filled in.
+ */
 const weightCell = (d: WeightDraft) => (d.load === "weighted" && d.values.every((v) => !v.trim()) ? "" : weightText(d));
 
 /**
- * Changes one row or many during review. Each column is typed as text in the
- * import grammar or, for Name, Amount, Weight and Date, filled in by hand; the
- * server reads each row again. One row is prefilled and only its changed cells
- * are sent. For many rows every field starts empty and only filled ones change.
+ * Changes one row or many during review. Each column is typed as text in the import grammar or, for
+ * Name, Amount, Weight and Date, filled in by hand; the server reads each row again. One row is
+ * prefilled and only its changed cells are sent. For many rows every field starts empty and only
+ * filled ones change.
+ *
+ * @param props - The import, the rows to change, and what to call when it closes or has changed
+ *   them.
+ * @returns The dialog.
  */
 export function EditRowsDialog({
   importId,
@@ -60,21 +76,43 @@ export function EditRowsDialog({
   const [weight, setWeight] = useState<WeightDraft>(() => readWeight(cells.weight) ?? emptyWeight());
   const superset = isSupersetText(cells.name, cells.amount, cells.weight);
   const supersetRows = row ? 0 : rows.filter((r) => r.members.length > 1 || isSupersetText(r.cells.name, r.cells.amount, r.cells.weight)).length;
+  /**
+   * Changes one cell.
+   *
+   * @param k - The column.
+   * @param v - Its new text.
+   */
   const put = (k: keyof Cells, v: string) => setCells((c) => ({ ...c, [k]: v }));
   const label = row ? `line ${row.line}` : "selected rows";
   const keep = row ? "Optional" : "Leave empty to keep";
 
+  /**
+   * Takes a manual Amount, and gives the weight as many values as it has drop steps.
+   *
+   * @param d - The new entry.
+   */
   function setAmountDraft(d: AmountDraft) {
     setAmount(d);
     const w = fitWeight(weight, d);
     setWeight(w);
     setCells((c) => ({ ...c, amount: amountCell(d), weight: modes.weight === "manual" ? weightCell(w) : c.weight }));
   }
+  /**
+   * Takes a manual Weight, with as many values as the amount has drop steps.
+   *
+   * @param d - The new entry.
+   */
   function setWeightDraft(d: WeightDraft) {
     const w = fitWeight(d, modes.amount === "manual" ? amount : readAmount(cells.amount));
     setWeight(w);
     put("weight", weightCell(w));
   }
+  /**
+   * Switches a column between text and manual entry.
+   *
+   * @param field - The column.
+   * @param mode - How to enter it now.
+   */
   function switchMode(field: keyof typeof modes, mode: Mode) {
     setModes((m) => ({ ...m, [field]: mode }));
     if (mode !== "manual") return;
@@ -87,6 +125,12 @@ export function EditRowsDialog({
     }
   }
 
+  /**
+   * What saving would send: one row's changed cells, or the filled fields for many rows, plus the
+   * cleared ones.
+   *
+   * @returns The changes, by column.
+   */
   function changes(): ImportRowChanges {
     const out: ImportRowChanges = {};
     for (const k of FIELDS) {
@@ -100,6 +144,11 @@ export function EditRowsDialog({
   const changed = changes();
   const nothing = Object.keys(changed).length === 0;
 
+  /**
+   * Sends the changes. A single row that still has a problem keeps the dialog open to show it.
+   *
+   * @param e - The form's submit event.
+   */
   function save(e: FormEvent) {
     e.preventDefault();
     if (nothing) {
@@ -126,10 +175,24 @@ export function EditRowsDialog({
     );
   }
 
+  /**
+   * The Text / Manual switch of a column.
+   *
+   * @param field - The column.
+   * @param name - Its label.
+   * @returns The switch, or null where only text works: a superset, or the date of a file without
+   *   dates.
+   */
   const modeToggle = (field: keyof typeof modes, name: string) => {
     if (field === "date" ? needsDate : superset) return null;
     return <Segmented label={`${name} entry for ${label}`} value={modes[field]} options={MODES} onChange={(m) => switchMode(field, m)} />;
   };
+  /**
+   * Whether a column shows its manual controls.
+   *
+   * @param field - The column.
+   * @returns True when manual is chosen and allowed.
+   */
   const manual = (field: keyof typeof modes) => modes[field] === "manual" && (field === "date" ? !needsDate : !superset);
 
   return (
@@ -212,6 +275,13 @@ export function EditRowsDialog({
   );
 }
 
+/**
+ * A column's field, with its name and switch above it.
+ *
+ * @param props - The column's name, which rows it is for, the switch, and the control as
+ *   `children`.
+ * @returns The field.
+ */
 function CellField({ name, line, toggle, children }: { name: string; line: string; toggle?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5" aria-label={`${name} for ${line}`} role="group">
@@ -224,6 +294,12 @@ function CellField({ name, line, toggle, children }: { name: string; line: strin
   );
 }
 
+/**
+ * A checkbox that empties a column, for many rows, where an empty field means "keep".
+ *
+ * @param props - Its text, whether it is checked, and `onChange`.
+ * @returns The checkbox.
+ */
 function ClearBox({ text, checked, disabled, onChange }: { text: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">

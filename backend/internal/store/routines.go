@@ -74,6 +74,9 @@ const lastDoneSQL = `(SELECT max(w.date) FROM workouts w WHERE w.routine_id = r.
 
 // ---- Routine groups ----
 
+// ListRoutineGroups returns the user's routine groups in their order. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func ListRoutineGroups(ctx context.Context, q queryer, userID int64) ([]RoutineGroup, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, name, sort_order FROM routine_groups WHERE user_id = ? ORDER BY sort_order, id`, userID)
 	if err != nil {
@@ -91,6 +94,9 @@ func ListRoutineGroups(ctx context.Context, q queryer, userID int64) ([]RoutineG
 	return out, rows.Err()
 }
 
+// getRoutineGroup returns the user's routine group with this id, or
+// ErrNotFound. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner.
 func getRoutineGroup(ctx context.Context, q queryer, userID, id int64) (RoutineGroup, error) {
 	var g RoutineGroup
 	err := q.QueryRowContext(ctx, `SELECT id, name, sort_order FROM routine_groups WHERE id = ? AND user_id = ?`, id, userID).
@@ -101,7 +107,9 @@ func getRoutineGroup(ctx context.Context, q queryer, userID, id int64) (RoutineG
 	return g, err
 }
 
-// createRoutineGroupTx adds a group at the end of the order.
+// createRoutineGroupTx adds a group called name at the end of the order and
+// returns its id, or 409 routine_group_exists. ctx cancels the query, q is the
+// database or a transaction, and userID is the owner.
 func createRoutineGroupTx(ctx context.Context, q queryer, userID int64, name string) (int64, error) {
 	n, err := cleanName("name", name)
 	if err != nil {
@@ -119,6 +127,9 @@ func createRoutineGroupTx(ctx context.Context, q queryer, userID int64, name str
 	return res.LastInsertId()
 }
 
+// CreateRoutineGroup adds a group called name at the end of the order and
+// returns it, or 409 routine_group_exists. ctx cancels the work, db is the
+// database and userID is the signed-in user.
 func CreateRoutineGroup(ctx context.Context, db *sql.DB, userID int64, name string) (RoutineGroup, error) {
 	id, err := createRoutineGroupTx(ctx, db, userID, name)
 	if err != nil {
@@ -127,6 +138,10 @@ func CreateRoutineGroup(ctx context.Context, db *sql.DB, userID int64, name stri
 	return getRoutineGroup(ctx, db, userID, id)
 }
 
+// RenameRoutineGroup renames a group to name. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the group. It returns the
+// updated group, ErrNotFound when it isn't one of the user's, or 409
+// routine_group_exists.
 func RenameRoutineGroup(ctx context.Context, db *sql.DB, userID, id int64, name string) (RoutineGroup, error) {
 	n, err := cleanName("name", name)
 	if err != nil {
@@ -145,8 +160,10 @@ func RenameRoutineGroup(ctx context.Context, db *sql.DB, userID, id int64, name 
 	return getRoutineGroup(ctx, db, userID, id)
 }
 
-// DeleteRoutineGroup deletes a group; its routines move to No group, after
-// the routines already there, in the same transaction.
+// DeleteRoutineGroup deletes a group; its routines move to No group, after the
+// routines already there, in the same transaction. ctx cancels the work, db is
+// the database, userID is the signed-in user and id is the group. It returns
+// ErrNotFound when it isn't one of the user's.
 func DeleteRoutineGroup(ctx context.Context, db *sql.DB, userID, id int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -168,6 +185,9 @@ func DeleteRoutineGroup(ctx context.Context, db *sql.DB, userID, id int64) error
 	return tx.Commit()
 }
 
+// ReorderRoutineGroups sets the order of the groups; ids must list every group
+// once, or it returns a validation error. ctx cancels the work, db is the
+// database and userID is the signed-in user.
 func ReorderRoutineGroups(ctx context.Context, db *sql.DB, userID int64, ids []int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -190,9 +210,11 @@ const routineSelect = `SELECT r.id, r.name, r.group_id, r.sort_order, r.notes,
 // each group's routine order.
 const routineOrder = ` ORDER BY r.group_id IS NULL, g.sort_order, g.id, r.sort_order, r.id`
 
-// suggestedRoutine picks Today's Suggested routine: among routines with
-// items, the one gone longest without being done, never-done first, ties
-// by the user's order. Computed on read, never stored.
+// suggestedRoutine returns the id of the routine to suggest, or 0 when there
+// is none: among routines with items, the one gone longest without being done,
+// never-done first, ties by the user's order. Computed on read, never stored.
+// ctx cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func suggestedRoutine(ctx context.Context, q queryer, userID int64) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx, `SELECT id FROM (
@@ -206,6 +228,10 @@ func suggestedRoutine(ctx context.Context, q queryer, userID int64) (int64, erro
 	return id, err
 }
 
+// loadRoutines returns the user's routines matching where, in their order,
+// without their items. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner. where is a constant "AND …" clause on
+// r (or empty) and args are its arguments.
 func loadRoutines(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Routine, error) {
 	rows, err := q.QueryContext(ctx, routineSelect+` WHERE r.user_id = ? `+where+routineOrder, append([]any{userID}, args...)...)
 	if err != nil {
@@ -237,12 +263,16 @@ func loadRoutines(ctx context.Context, q queryer, userID int64, where string, ar
 	return out, nil
 }
 
-// ListRoutines returns the user's routines in their order.
+// ListRoutines returns the user's routines in their order, without their
+// items. ctx cancels the work, db is the database and userID is the signed-in
+// user.
 func ListRoutines(ctx context.Context, db *sql.DB, userID int64) ([]Routine, error) {
 	return loadRoutines(ctx, db, userID, "")
 }
 
-// GetRoutine returns a routine with its items, or ErrNotFound.
+// GetRoutine returns the user's routine with this id and its items, or
+// ErrNotFound. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner.
 func GetRoutine(ctx context.Context, q queryer, userID, id int64) (RoutineDetail, error) {
 	rs, err := loadRoutines(ctx, q, userID, `AND r.id = ?`, id)
 	if err != nil {
@@ -316,7 +346,10 @@ func GetRoutine(ctx context.Context, q queryer, userID, id int64) (RoutineDetail
 	return d, nil
 }
 
-// checkGroup reports ErrNotFound-free validation of an optional group id.
+// checkRoutineGroup checks the optional group id of a request: it returns nil
+// when groupID is nil or one of the user's groups, else a validation error,
+// never ErrNotFound. ctx cancels the query, q is the database or a
+// transaction, and userID is the owner.
 func checkRoutineGroup(ctx context.Context, q queryer, userID int64, groupID *int64) error {
 	if groupID == nil {
 		return nil
@@ -329,14 +362,18 @@ func checkRoutineGroup(ctx context.Context, q queryer, userID int64, groupID *in
 	return nil
 }
 
-// nextRoutineOrder is the sort order for a routine added at the end of a group.
+// nextRoutineOrder returns the sort order for a routine added at the end of
+// the group groupID (nil: No group). ctx cancels the query, q is the database
+// or a transaction, and userID is the owner.
 func nextRoutineOrder(ctx context.Context, q queryer, userID int64, groupID *int64) (int64, error) {
 	var n int64
 	err := q.QueryRowContext(ctx, `SELECT coalesce(max(sort_order), 0) + 1 FROM routines WHERE user_id = ? AND group_id IS ?`, userID, groupID).Scan(&n)
 	return n, err
 }
 
-// readItems returns a routine's current items as inputs, in order.
+// readItems returns the current items of the routine routineID as inputs, in
+// order. ctx cancels the query, q is the database or a transaction, and userID
+// is the owner.
 func readItems(ctx context.Context, q queryer, userID, routineID int64) ([]ItemInput, error) {
 	rows, err := q.QueryContext(ctx, `SELECT variant_id, superset_id FROM routine_items WHERE routine_id = ? AND user_id = ? ORDER BY position`, routineID, userID)
 	if err != nil {
@@ -354,6 +391,8 @@ func readItems(ctx context.Context, q queryer, userID, routineID int64) ([]ItemI
 	return out, rows.Err()
 }
 
+// sameItems reports whether the item lists a and b hold the same variants and
+// supersets in the same order.
 func sameItems(a, b []ItemInput) bool {
 	if len(a) != len(b) {
 		return false
@@ -367,7 +406,10 @@ func sameItems(a, b []ItemInput) bool {
 	return true
 }
 
-// writeItems validates and writes a routine's items, replacing any.
+// writeItems validates items and writes them to the routine routineID,
+// replacing any. ctx cancels the work, tx is the caller's transaction and
+// userID is the owner. It returns a validation error for more than 100 items
+// or one that isn't a variant or superset of the user's.
 func writeItems(ctx context.Context, tx *sql.Tx, userID, routineID int64, items []ItemInput) error {
 	if len(items) > 100 {
 		return invalid("items", "are at most 100")
@@ -407,6 +449,8 @@ func writeItems(ctx context.Context, tx *sql.Tx, userID, routineID int64, items 
 	return nil
 }
 
+// cleanRoutineNotes returns the optional notes p trimmed (blank becomes nil),
+// or a validation error over 4000 bytes.
 func cleanRoutineNotes(p *string) (*string, error) {
 	n := optText(p)
 	if n != nil && len(*n) > 4000 {
@@ -415,8 +459,11 @@ func cleanRoutineNotes(p *string) (*string, error) {
 	return n, nil
 }
 
-// CreateRoutine creates a routine at the end of its group, with items or
-// a copy of another routine's items, in one transaction.
+// CreateRoutine creates a routine at the end of its group, with items or a
+// copy of another routine's items, in one transaction. ctx cancels the work,
+// db is the database and userID is the signed-in user. n holds the new
+// routine. It returns the routine, or a validation error for a field that
+// doesn't fit.
 func CreateRoutine(ctx context.Context, db *sql.DB, userID int64, n NewRoutine) (RoutineDetail, error) {
 	name, err := cleanName("name", n.Name)
 	if err != nil {
@@ -455,6 +502,10 @@ func CreateRoutine(ctx context.Context, db *sql.DB, userID int64, n NewRoutine) 
 	return GetRoutine(ctx, db, userID, id)
 }
 
+// insertRoutine adds a routine with these items at the end of the group
+// groupID (nil: No group) and returns its id. ctx cancels the work, tx is the
+// caller's transaction and userID is the owner. name and notes are already
+// cleaned; the items are checked by writeItems.
 func insertRoutine(ctx context.Context, tx *sql.Tx, userID int64, name string, groupID *int64, notes *string, items []ItemInput) (int64, error) {
 	order, err := nextRoutineOrder(ctx, tx, userID, groupID)
 	if err != nil {
@@ -472,7 +523,10 @@ func insertRoutine(ctx context.Context, tx *sql.Tx, userID int64, name string, g
 }
 
 // UpdateRoutine renames, edits notes or moves a routine. It never changes
-// updated_at, which follows the items only.
+// updated_at, which follows the items only. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the routine and p holds the
+// fields to change. It returns the updated routine, or ErrNotFound when it
+// isn't one of the user's.
 func UpdateRoutine(ctx context.Context, db *sql.DB, userID, id int64, p RoutinePatch) (RoutineDetail, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -525,8 +579,10 @@ func UpdateRoutine(ctx context.Context, db *sql.DB, userID, id int64, p RoutineP
 	return GetRoutine(ctx, db, userID, id)
 }
 
-// ReplaceRoutineItems writes a routine's items. updated_at changes only
-// when the list actually changes.
+// ReplaceRoutineItems replaces a routine's items with items. updated_at
+// changes only when the list actually changes. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the routine. It returns the
+// updated routine, or ErrNotFound when it isn't one of the user's.
 func ReplaceRoutineItems(ctx context.Context, db *sql.DB, userID, id int64, items []ItemInput) (RoutineDetail, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -556,8 +612,11 @@ func ReplaceRoutineItems(ctx context.Context, db *sql.DB, userID, id int64, item
 	return GetRoutine(ctx, db, userID, id)
 }
 
-// DuplicateRoutine copies a routine's items under a new name with fresh
-// timestamps, at the end of the group (the same one unless groupSet).
+// DuplicateRoutine copies a routine's items and notes under the new name with
+// fresh timestamps, at the end of a group: groupID (nil: No group) when
+// groupSet, else the same one. ctx cancels the work, db is the database,
+// userID is the signed-in user and id is the routine to copy. It returns the
+// new routine, or ErrNotFound when it isn't one of the user's.
 func DuplicateRoutine(ctx context.Context, db *sql.DB, userID, id int64, name string, groupSet bool, groupID *int64) (RoutineDetail, error) {
 	n, err := cleanName("name", name)
 	if err != nil {
@@ -598,8 +657,10 @@ func DuplicateRoutine(ctx context.Context, db *sql.DB, userID, id int64, name st
 	return GetRoutine(ctx, db, userID, newID)
 }
 
-// DeleteRoutine deletes a routine and its items. Workouts (M2) keep the
-// routine name they were logged under.
+// DeleteRoutine deletes a routine and its items. Workouts keep the routine
+// name they were logged under. ctx cancels the work, db is the database,
+// userID is the signed-in user and id is the routine. It returns ErrNotFound
+// when it isn't one of the user's.
 func DeleteRoutine(ctx context.Context, db *sql.DB, userID, id int64) error {
 	res, err := db.ExecContext(ctx, `DELETE FROM routines WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
@@ -611,7 +672,10 @@ func DeleteRoutine(ctx context.Context, db *sql.DB, userID, id int64) error {
 	return nil
 }
 
-// ReorderRoutines sets the order of the routines in one group (nil: No group).
+// ReorderRoutines sets the order of the routines in the group groupID (nil: No
+// group); ids must list each of them once. ctx cancels the work, db is the
+// database and userID is the signed-in user. It returns ErrNotFound for an
+// unknown group, or a validation error for a bad list.
 func ReorderRoutines(ctx context.Context, db *sql.DB, userID int64, groupID *int64, ids []int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

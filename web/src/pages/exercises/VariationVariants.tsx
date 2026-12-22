@@ -11,7 +11,14 @@ import { SectionLabel } from "@/components/SectionLabel";
 
 const grid = "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]";
 
-/** A card's stats and detail link from the page. */
+/**
+ * A card's stats and detail link from the page.
+ *
+ * @param page - The exercise page's data.
+ * @param variantId - The variant on the card.
+ * @param openId - The variant whose detail is open.
+ * @returns The card's `stats`, `detailHref` and `open` props.
+ */
 function trend(page: ExercisePageData, variantId: string, openId: string | undefined) {
   return {
     stats: page.variant_stats.find((s) => s.variant_id === variantId),
@@ -20,7 +27,12 @@ function trend(page: ExercisePageData, variantId: string, openId: string | undef
   };
 }
 
-/** A variation's isolated variants as cards, then the Add variant tile. */
+/**
+ * A variation's isolated variants as cards, then the Add variant tile.
+ *
+ * @param props - The page's data, the variation, and which variants to show.
+ * @returns The grid of cards.
+ */
 export function VariationVariants({
   page,
   variation,
@@ -46,7 +58,12 @@ export function VariationVariants({
   );
 }
 
-/** The Add variant tile, which opens a New scheme form for the variation. */
+/**
+ * The Add variant tile, which opens a New scheme form for the variation.
+ *
+ * @param props - The variation and its exercise.
+ * @returns The tile, or the form once it is opened.
+ */
 function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Variation }) {
   const name = variation.name ?? exercise.name;
   const [draft, setDraft] = useState<ReturnType<typeof newDraft> | null>(null);
@@ -96,7 +113,12 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
   );
 }
 
-/** In supersets: each superset member of this exercise, titled with the other members. */
+/**
+ * In supersets: each superset member of this exercise, titled with the other members.
+ *
+ * @param props - The page's data and which variants to show.
+ * @returns The cards, or nothing when there are none.
+ */
 VariationVariants.Supersets = function Supersets({ page, showArchived, openId }: { page: ExercisePageData; showArchived: boolean; openId?: string }) {
   const cards = page.supersets
     .filter((s) => showArchived || !s.archived)

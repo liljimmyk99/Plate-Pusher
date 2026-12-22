@@ -17,6 +17,11 @@ export const testMe = {
   onboarded: true,
 } as const;
 
+/**
+ * Builds the result of signing in as the test user.
+ * @param over - The fields to set.
+ * @returns The result.
+ */
 export const testLogin = (over: Partial<LoginResult> = {}): LoginResult => ({
   token: "new-token",
   expires_at: "2026-12-24T00:00:00Z",
@@ -26,9 +31,10 @@ export const testLogin = (over: Partial<LoginResult> = {}): LoginResult => ({
 });
 
 /**
- * An in-memory AuthService. `token` is the stored session ("test-token" means
- * already signed in, null means signed out). Sign-in and password changes store
- * a new token; sign-out and clearToken forget it.
+ * Creates an in-memory AuthService. Sign-in and password changes store a new token; sign-out and
+ * clearToken forget it.
+ * @param token - The stored session: "test-token" means already signed in, null means signed out.
+ * @returns The service, with every method a spy.
  */
 export function fakeAuth(token: string | null = null): FakeAuth {
   let current = token;

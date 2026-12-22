@@ -67,7 +67,9 @@ type WeeklyAnalytics struct {
 	Workouts []WorkoutVolume
 }
 
-// checkRange validates an inclusive from..to date range.
+// checkRange validates an inclusive date range, from and to both as
+// YYYY-MM-DD. It returns nil, or an error naming the bad end: not a date, to
+// before from, or more than 366 weeks apart.
 func checkRange(from, to string) error {
 	if err := validDate("from", from); err != nil {
 		return err
@@ -86,8 +88,8 @@ func checkRange(from, to string) error {
 	return nil
 }
 
-// weeksCTE lists the Monday of every week overlapping a range. Arguments:
-// from, from, to.
+// weeksCTE returns a recursive CTE, wk(ws), listing the Monday of every week
+// overlapping a range. Its SQL arguments are from, from, to.
 func weeksCTE() string {
 	return `wk(ws) AS (SELECT ` + weekStartSQL("?") + ` UNION ALL
 	          SELECT date(ws, '+7 days') FROM wk WHERE date(ws, '+7 days') <= ?)`
@@ -102,8 +104,10 @@ const perWorkoutCTE = `pw AS (
 	 WHERE w.user_id = ? AND w.finished_at IS NOT NULL AND w.date BETWEEN ? AND ?
 	 GROUP BY w.id)`
 
-// Weekly returns reps and volume per week (every week overlapping the
-// range, oldest first) and per workout, for finished workouts dated from..to.
+// Weekly returns reps and volume per week (every week overlapping the range,
+// oldest first) and per workout, for finished workouts dated from..to. ctx
+// cancels the work, db is the database and userID is the signed-in user. A bad
+// range is a validation error.
 func Weekly(ctx context.Context, db *sql.DB, userID int64, from, to string) (WeeklyAnalytics, error) {
 	if err := checkRange(from, to); err != nil {
 		return WeeklyAnalytics{}, err
@@ -177,8 +181,9 @@ func Weekly(ctx context.Context, db *sql.DB, userID int64, from, to string) (Wee
 	return out, rows.Err()
 }
 
-// segmentVolume is what one segment adds to volume (segFactsSQL in Go, for
-// a workout already loaded in memory).
+// segmentVolume returns what the segment g adds to volume, in hundredths of a
+// pound, for a variation with this load: nothing when it is assisted or has no
+// reps. It is segFactsSQL in Go, for a workout already loaded in memory.
 func segmentVolume(load string, g Segment) int64 {
 	if load == LoadAssisted || g.Reps == nil {
 		return 0

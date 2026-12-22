@@ -10,8 +10,11 @@ import { variantLabel } from "@/lib/scheme";
 import type { PickResult, PickTarget } from "./pick";
 
 /**
- * New exercise from the picker: the exercise's fields plus its first scheme,
- * created and added in one step ("Create & add to routine").
+ * New exercise from the picker: the exercise's fields plus its first scheme, created and added in
+ * one step ("Create & add to routine").
+ *
+ * @param props - The name to start with, what is being added to, `onPicked` and `onCancel`.
+ * @returns The form.
  */
 export function NewExerciseForm({
   initialName,

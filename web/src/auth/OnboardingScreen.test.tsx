@@ -5,6 +5,10 @@ import { AuthGate } from "./AuthGate";
 
 const fresh = { ...testMe, onboarded: false };
 
+/**
+ * Renders AuthGate for a user who hasn't chosen a split, over a fake API.
+ * @returns What `renderApp` returns.
+ */
 function render() {
   return renderApp({
     me: fresh,

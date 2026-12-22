@@ -31,7 +31,7 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 
 | Measure | Where |
 |---|---|
-| Every table has `user_id`; every query filters on the authenticated user's id from the verified token, never from the request. Composite foreign keys `(id, user_id)` arrive with the M1 tables. | `backend/internal/store`, `backend/migrations` |
+| Every table has `user_id`; every query filters on the authenticated user's id from the verified token, never from the request. Composite foreign keys `(x_id, user_id)` stop a row from pointing at another user's row. | `backend/internal/store`, `backend/migrations` |
 
 ### Input handling
 
@@ -44,9 +44,10 @@ Plate Pusher holds personal workout data for a handful of admin-created users on
 | **Import review edits:** an edit that would grow an import's stored rows past 16 MB is refused (`400 import_too_large`), and the history keeps at most 100 steps and 200,000 row snapshots. Its undo and redo use the normal per-user limit. | `backend/internal/store/import_edits.go`, `backend/internal/http/limits.go` |
 | **Import review changes:** `POST /v1/imports/{id}/rows/edit`, `/skip`, `/restore`, `/revert`, `GET …/edits` and `POST …/edits/undo`, `/redo` require a session, are scoped to the signed-in user in every query (another user's import is `404`) and work only while the import is in review (`409`). A request names at most 5,000 lines, a cell is at most 500 characters, and the 1 MB body cap applies. **Stored snapshots:** undo keeps the changed rows as they were (cell contents) in `import_edits`, at most 100 steps and 200,000 rows per import; they are deleted when the import is committed or cancelled, and until then are in the nightly backups like the rest of the database. Cell contents are never logged. | `backend/internal/store/import_edits.go`, `backend/internal/http/imports_edit.go`, `backend/migrations/0010_import_edits.sql` |
 | **Exports:** read-only and scoped to the signed-in user in the query; only the kind and time of the last export are stored, never contents. The CSV writer prefixes a text cell that starts with `=`, `+`, `-` or `@` with an apostrophe so a spreadsheet can't run it as a formula. The JSON backup holds no password, hash, token or session and is read in one snapshot; an export that fails after it started aborts the connection so a short file never looks complete. Exports are streamed (no write deadline) and share the per-user "expensive" rate limit. | `backend/internal/imports/export.go`, `backend/internal/store/exports.go`, `backend/internal/http/limits.go` |
-| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. Overridable only through `RATE_LIMIT_*` env vars, and **only in test mode** (`APP_TEST_MODE=1`): the server ignores them otherwise, so a production environment can't loosen them. Only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set test mode; never the root Compose file or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
-| **Share files** (#202): `POST /v1/shares/preview` and `/v1/shares/import` take a JSON share from the user (pasted or uploaded, decoded in the browser). The body is capped at 1 MB and the browser stops decoding a `pp-share:` line at 1 MB of JSON; counts are capped (200 exercises, 500 variants); every field, ref, scheme and weight is validated (`400 invalid_share`); every row is created for the caller only, in one transaction. Share contents are never logged. A share never contains ids, usernames, history or aliases. | `backend/internal/http/shares.go`, `backend/internal/store/shares.go` |
+| **Rate limits:** per client IP before the token is checked, per user after auth; `429 rate_limited` with `Retry-After`. A stricter per-user "expensive" limit covers `POST /v1/admin/users` and `…/{id}/password`, `POST /v1/imports`, `…/{id}/commit` and `…/{id}/undo`, `POST /v1/shares/preview` and `/import`, and every `GET /v1/exports/*`. Overridable only through `RATE_LIMIT_*` env vars, and **only in test mode** (`APP_TEST_MODE=1`): the server ignores them otherwise, so a production environment can't loosen them. Only the e2e stack and the local demo script (`scripts/lib.sh`, for its own `.local/demo.db` API) set test mode; never the root Compose file or the server. | `backend/internal/http/limits.go`, `backend/internal/config` |
+| **Share files** (#202): `POST /v1/shares/preview` and `/v1/shares/import` take a JSON share from the user (pasted or uploaded, decoded in the browser). The body is capped at 1 MB and the browser stops decoding a `pp-share:` line at 1 MB of JSON; counts are capped (200 exercises and 500 variants, or 1,000 and 5,000 for a file of all exercises); every field, ref, scheme and weight is validated (`400 invalid_share`); every row is created for the caller only, in one transaction. Share contents are never logged. A share never contains ids, usernames, history or aliases. | `backend/internal/http/shares.go`, `backend/internal/store/shares.go` |
 | Slow clients: `ReadHeaderTimeout` 5 s, read and idle timeouts 2 min, a 30 s write deadline per response. | `backend/cmd/api/main.go`, `backend/internal/http/limits.go` |
+
 ### Transport and headers
 
 | Measure | Where |
@@ -73,10 +74,10 @@ Policy and setup: `docs/backups.md`.
 |---|---|
 | **What a snapshot holds:** a plain, unencrypted SQLite copy of the whole database, including argon2id password hashes, session token hashes and every user's workout data. Treat every snapshot and copy as private. | `backend/internal/backup` |
 | **Where it sits:** `BACKUP_HOST_DIR` on the Mac mini's encrypted `/srv` volume, next to the database. The folder is owned by the API's user (uid 65532). By default the folder is `0700` and each file `0600`. | `docker-compose.yml`, `docs/backups.md` |
-| **Group read (optional, from #179):** with `BACKUP_GROUP_GID` set, the folder is `0750` (setgid on the host) and files `0640`, owned by a dedicated group (e.g. `platebackup`) that holds **only the owner's SSH user**, so the `scp` line works without `sudo`. No other user or service is put in that group. | `backend/internal/backup`, `docker-compose.yml`, `docs/backups.md` |
-| **Back up now (from #179):** `GET /v1/admin/backups`, `POST /v1/admin/backups` and `GET /v1/admin/backups/{id}/events` require `admin` (`403 admin_required` for members) and share the rate limits of the other admin routes. One run at a time, manual or nightly (`409 backup_running`); `409 backups_off` without `BACKUP_DIR`. It writes only into `BACKUP_DIR`; nothing is uploaded anywhere. | `backend/internal/http`, `backend/internal/backup`, `backend/internal/http/limits.go` |
-| **Paths and host names stay in admin responses (from #179):** the container path, the host path (`BACKUP_HOST_DIR`) and the SSH host name (`BACKUP_SSH_HOST`) appear only in admin backup responses. A failed run's `error_message` is fixed safe text, and logs keep `backup done` / `backup failed` with the size and error type only. The `scp` line is built only from validated settings, with the path quoted for a shell. | `backend/internal/backup`, `backend/internal/http` |
-| **Progress stream (from #179):** the events route is Server-Sent Events on the same origin through the proxy, so the CSP's `connect-src 'self'` already allows it; no CSP change. The proxy must not buffer it (`flush_interval -1` on that route, in the web container's Caddy and at the edge). The handler has its own write deadline and stops when the client disconnects. | `web/Caddyfile`, `deploy/plate-pusher.caddy`, `backend/internal/http` |
+| **Group read (optional):** with `BACKUP_GROUP_GID` set, the folder is `0750` (setgid on the host) and files `0640`, owned by a dedicated group (e.g. `platebackup`) that holds **only the owner's SSH user**, so the `scp` line works without `sudo`. No other user or service is put in that group. | `backend/internal/backup`, `docker-compose.yml`, `docs/backups.md` |
+| **Back up now:** `GET /v1/admin/backups`, `POST /v1/admin/backups` and `GET /v1/admin/backups/{id}/events` require `admin` (`403 admin_required` for members) and share the rate limits of the other admin routes. One run at a time, manual or nightly (`409 backup_running`); `409 backups_off` without `BACKUP_DIR`. It writes only into `BACKUP_DIR`; nothing is uploaded anywhere. | `backend/internal/http`, `backend/internal/backup`, `backend/internal/http/limits.go` |
+| **Paths and host names stay in admin responses:** the container path, the host path (`BACKUP_HOST_DIR`) and the SSH host name (`BACKUP_SSH_HOST`) appear only in admin backup responses. A failed run's `error_message` is fixed safe text, and logs keep `backup done` / `backup failed` with the kind, size and error type only. The `scp` line is built only from validated settings, with the path quoted for a shell. | `backend/internal/backup`, `backend/internal/http` |
+| **Progress stream:** the events route is Server-Sent Events on the same origin through the proxy, so the CSP's `connect-src 'self'` already allows it; no CSP change. The proxy must not buffer it (`flush_interval -1` on that route, in the web container's Caddy and at the edge). The handler has its own write deadline and stops when the client disconnects. | `web/Caddyfile`, `deploy/plate-pusher.caddy`, `backend/internal/http` |
 
 ### Secrets and logging
 
@@ -115,6 +116,7 @@ Every place the API writes a log line, and what it carries. Nothing logs a reque
 | Call site | Line | Fields |
 |---|---|---|
 | `cmd/api/main.go` serve | `listening` | port, version |
+| `cmd/api/main.go` serve | `backups are off: BACKUP_DIR is not set` | none |
 | `cmd/api/main.go` sweepSessions | `session expiry failed` | err_type |
 | `cmd/api/main.go` http.Server ErrorLog | `http server error` | kind (panic, tls_handshake, accept, superfluous_write_header, other) |
 | `internal/auth/middleware.go` | `session lookup failed` | err_type |
@@ -122,6 +124,9 @@ Every place the API writes a log line, and what it carries. Nothing logs a reque
 | `internal/http/server.go` | `handler failed` | err_type |
 | `internal/http/exports.go` | `export failed` | kind, err_type |
 | `internal/http/admin.go` | `admin action` | event, action, user_id, target_id |
+| `internal/backup/service.go` | `backup done` | kind, size_bytes |
+| `internal/backup/service.go` | `backup failed` | kind, err_type |
+| `internal/backup/service.go` | `backup skipped` | kind, reason |
 
 Outside the server log: a startup failure prints its error to stderr (configuration and database errors, no user data). The `api user` CLI prints usernames and password prompts to the admin's own terminal (`docker compose exec`), which isn't the container log.
 

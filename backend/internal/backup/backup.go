@@ -57,14 +57,16 @@ type Snapshot struct {
 	Size int64
 }
 
-// Name is the file name of a nightly snapshot taken at t.
+// Name returns the file name of a nightly snapshot taken at t.
 func Name(t time.Time) string { return prefix + t.UTC().Format(timeLayout) + suffix }
 
-// ManualName is the file name of a manual snapshot taken at t.
+// ManualName returns the file name of a manual snapshot taken at t.
 func ManualName(t time.Time) string {
 	return prefix + t.UTC().Format(timeLayout) + manualSuffix + suffix
 }
 
+// nameFor returns the file name of a snapshot of the given kind (KindManual or
+// KindNightly) taken at t.
 func nameFor(kind string, t time.Time) string {
 	if kind == KindManual {
 		return ManualName(t)
@@ -72,7 +74,8 @@ func nameFor(kind string, t time.Time) string {
 	return Name(t)
 }
 
-// parseName reads a snapshot's time and kind from its file name.
+// parseName returns a snapshot's time and kind, read from its file name; the
+// bool is false when name isn't a snapshot's.
 func parseName(name string) (time.Time, string, bool) {
 	if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, suffix) {
 		return time.Time{}, "", false
@@ -86,9 +89,9 @@ func parseName(name string) (time.Time, string, bool) {
 	return t, kind, err == nil
 }
 
-// modes are the folder and file permissions: group-readable only when a
-// backup group is set (BACKUP_GROUP_GID), so the owner's SSH user can copy
-// snapshots without sudo (docs/security.md).
+// modes returns the folder and file permissions: group-readable only when gid,
+// the backup group (BACKUP_GROUP_GID), is above 0, so the owner's SSH user can
+// copy snapshots without sudo (docs/security.md).
 func modes(gid int) (dir, file os.FileMode) {
 	if gid > 0 {
 		return 0o750, 0o640
@@ -102,7 +105,11 @@ type phaseError struct {
 	err   error
 }
 
+// Error returns the failed step and its cause. It may hold a path, so it is
+// never shown or logged (see safeMessage).
 func (e *phaseError) Error() string { return e.phase + ": " + e.err.Error() }
+
+// Unwrap returns the cause, for errors.Is and errors.As.
 func (e *phaseError) Unwrap() error { return e.err }
 
 // progressFunc reports a step and the bytes written so far of total (0 when
@@ -111,13 +118,19 @@ type progressFunc func(phase string, done, total int64)
 
 // Run writes a nightly snapshot of db into dir, then deletes all but the
 // newest Keep. A failed run removes its temporary file and leaves the older
-// snapshots.
+// snapshots. ctx cancels the copy, and now names the file. It returns the
+// snapshot written.
 func Run(ctx context.Context, db *sql.DB, dir string, now time.Time) (Snapshot, error) {
 	return snapshot(ctx, db, dir, Name(now), 0, 0, nil)
 }
 
 // snapshot is one run: VACUUM INTO a temporary file (polling its size every
 // tick for progress), fsync it, set its mode and group, rename it, then prune.
+// ctx cancels the copy, db is the live database, dir the backup folder and
+// name the file's final name. gid is the group that may read it (0 for none),
+// a tick of 0 turns polling off, and progress may be nil. It returns the
+// snapshot, or a *phaseError naming the step that failed; the temporary file
+// is then removed.
 func snapshot(ctx context.Context, db *sql.DB, dir, name string, gid int, tick time.Duration, progress progressFunc) (Snapshot, error) {
 	if dir == "" {
 		return Snapshot{}, errors.New("backups are off: BACKUP_DIR is not set")
@@ -194,7 +207,9 @@ func snapshot(ctx context.Context, db *sql.DB, dir, name string, gid int, tick t
 }
 
 // save makes the temporary file durable and private (or group-readable), then
-// gives it its final name.
+// gives it its final name. tmp and final are paths in the same folder, gid is
+// the group to give the file to (0 leaves it) and mode its permissions. It
+// returns the first error, leaving tmp in place.
 func save(tmp, final string, gid int, mode os.FileMode) error {
 	f, err := os.Open(tmp)
 	if err != nil {
@@ -219,7 +234,9 @@ func save(tmp, final string, gid int, mode os.FileMode) error {
 }
 
 // groupFolder gives the folder the backup group and mode, keeping a setgid bit
-// the host set (docs/backups.md uses 2750 so new files keep the group).
+// the host set (docs/backups.md uses 2750 so new files keep the group). dir is
+// the backup folder, gid the group and mode the permission bits. It returns an
+// error when the folder can't be read or changed.
 func groupFolder(dir string, gid int, mode os.FileMode) error {
 	st, err := os.Stat(dir)
 	if err != nil {
@@ -257,7 +274,7 @@ func List(dir string) ([]Snapshot, error) {
 	return out, nil
 }
 
-// Latest is the newest snapshot in dir, or nil when there is none.
+// Latest returns the newest snapshot in dir, or nil when there is none.
 func Latest(dir string) (*Snapshot, error) {
 	all, err := List(dir)
 	if err != nil || len(all) == 0 {
@@ -266,6 +283,8 @@ func Latest(dir string) (*Snapshot, error) {
 	return &all[0], nil
 }
 
+// prune deletes all but the newest Keep snapshots in dir. It returns the first
+// error; a file already gone isn't one.
 func prune(dir string) error {
 	all, err := List(dir)
 	if err != nil {
@@ -279,6 +298,8 @@ func prune(dir string) error {
 	return nil
 }
 
+// removeTemps deletes the temporary files earlier, interrupted runs left in
+// dir. Errors are ignored: VACUUM INTO fails if one that matters remains.
 func removeTemps(dir string) {
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
@@ -288,7 +309,7 @@ func removeTemps(dir string) {
 	}
 }
 
-// NextRun is the next time at hour:00 UTC strictly after now.
+// NextRun returns the next time at hour:00 UTC strictly after now.
 func NextRun(now time.Time, hour int) time.Time {
 	now = now.UTC()
 	next := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, time.UTC)

@@ -12,9 +12,12 @@ import {
 } from "@/components/ui/alert-dialog";
 
 /**
- * Confirms archiving a variation. When one unarchived variation would be
- * left, it says that one shows as just the exercise name from now on
- * (before → after) and that restoring brings the name back.
+ * Confirms archiving a variation. When one unarchived variation would be left, it says that one
+ * shows as just the exercise name from now on (before → after) and that restoring brings the name
+ * back.
+ *
+ * @param props - The variation and its exercise, and whether it is open.
+ * @returns The dialog.
  */
 export function ArchiveVariationDialog({
   exercise,

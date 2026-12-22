@@ -7,10 +7,11 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
-// shareScheme turns a file variant into a scheme the app's own rules check
-// (domain.Validate), so a share can't hold a scheme the app can't make. With
-// weights off a placeholder weight stands in, and a weight that is present
-// is an error. It returns the scheme and its key.
+// shareScheme turns v, a variant in the file, into a scheme the app's own
+// rules check (domain.Validate), so a share can't hold a scheme the app can't
+// make. path is its place in the file, for errors, and tracking its
+// variation's tracking type. With weights off a placeholder weight stands in,
+// and a weight that is present is an error. It returns the scheme and its key.
 func shareScheme(path, tracking string, v ShareVariant, weights bool) (domain.Scheme, string, error) {
 	sc := domain.Scheme{Style: v.Style, Sets: v.Sets, Reps: v.Reps, ToFailure: v.ToFailure, TargetSeconds: v.TargetSeconds, TargetWeight: v.TargetWeight}
 	// weight reads a weight that must be there with weights and absent without.
@@ -74,11 +75,13 @@ type shareVarInfo struct {
 	superset       string // the superset ref that holds it, if any
 }
 
-// upgradeShare moves a version 1 file into the version 2 shape, the way
+// upgradeShare moves f, a version 1 file, into the version 2 shape, the way
 // migration 0012 moved the library: the exercise's tracking and load go to
-// every variation, its notes come before each variation's own, its primary
-// and secondary groups become its equal groups, a variation's own groups it
-// lacks become extras, and an only variation named "Standard" loses its name.
+// every variation, its notes come before each variation's own, its primary and
+// secondary groups become its equal groups, a variation's own groups it lacks
+// become extras, and an only variation named "Standard" loses its name. A
+// version 2 file is left alone. It returns 400 invalid_share when a variation
+// has secondary groups but no primary.
 func upgradeShare(f *ShareFile) error {
 	if f.Version != 1 {
 		return nil
@@ -123,9 +126,9 @@ func upgradeShare(f *ShareFile) error {
 	return nil
 }
 
-// ValidateShare checks every field of a share file (400 invalid_share with a
-// field path), after moving a version 1 file into the version 2 shape. It
-// reads nothing but the file.
+// ValidateShare checks every field of the share file f, after moving a version
+// 1 file into the version 2 shape in place. It reads nothing but the file. It
+// returns nil, or 400 invalid_share with a field path.
 func ValidateShare(f *ShareFile) error {
 	if f.Format != ShareFormat {
 		return badShare("format", "must be %s", ShareFormat)
@@ -328,6 +331,9 @@ func ValidateShare(f *ShareFile) error {
 	return nil
 }
 
+// validateShareWorkout checks the workout in f. vars and supersets are the
+// file's variants and supersets by ref, and notes checks a note at a path. It
+// returns nil, or 400 invalid_share with a field path.
 func validateShareWorkout(f *ShareFile, vars map[string]*shareVarInfo, supersets map[string]ShareSuperset, notes func(string, *string) error) error {
 	w := f.Workout
 	if w == nil {

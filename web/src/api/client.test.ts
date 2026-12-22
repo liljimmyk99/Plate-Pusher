@@ -3,6 +3,12 @@ import { ApiError } from "./errors";
 
 const BASE = "http://api.test";
 
+/**
+ * Builds a JSON response.
+ * @param status - The HTTP status.
+ * @param body - The value to send as JSON.
+ * @returns The response.
+ */
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -10,6 +16,12 @@ function json(status: number, body: unknown): Response {
   });
 }
 
+/**
+ * Builds the API's error body.
+ * @param code - The error code.
+ * @param message - The error message.
+ * @returns The body.
+ */
 const errorBody = (code: string, message = "msg") => ({ error: { code, message } });
 
 const me = {
@@ -21,6 +33,12 @@ const me = {
   must_change_password: false,
 };
 
+/**
+ * Creates an API client over a fake fetch.
+ * @param responses - The answers to give, in order; an Error is thrown instead.
+ * @param getToken - Supplies the session token.
+ * @returns The client, the requests it sent, and the fetch, session-error and token spies.
+ */
 function setup(responses: Array<Response | Error>, getToken: TokenGetter = () => "tok-1") {
   const seen: Request[] = [];
   const fetchMock = vi.fn(async (req: Request) => {

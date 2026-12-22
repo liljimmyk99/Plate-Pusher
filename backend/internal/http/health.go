@@ -12,7 +12,9 @@ type Pinger interface {
 	PingContext(ctx context.Context) error
 }
 
-// GetHealth implements GET /healthz.
+// GetHealth implements GET /healthz: it pings the database. ctx cancels the
+// ping, which has 2 seconds. It returns the version and uptime with 200, or
+// with 503 when the database doesn't answer.
 func (s *Server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
 	h := api.Health{
 		Status:        api.HealthStatusOk,

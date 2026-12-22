@@ -15,8 +15,11 @@ var SplitGroups = map[string][]string{
 	"custom":         {},
 }
 
-// Onboard creates the split's routine groups and sets onboarded and the
-// weekly goal in one transaction. A second call is 409 already_onboarded.
+// Onboard creates the split's routine groups and sets onboarded and the weekly
+// goal in one transaction. A second call is 409 already_onboarded. ctx cancels
+// the work, db is the database and userID is the signed-in user. split is a
+// key of SplitGroups and weeklyGoal is 1 to 7; anything else is a validation
+// error. It returns ErrNoUser for an unknown user.
 func Onboard(ctx context.Context, db *sql.DB, userID int64, split string, weeklyGoal int) error {
 	names, ok := SplitGroups[split]
 	if !ok {

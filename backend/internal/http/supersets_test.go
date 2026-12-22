@@ -11,6 +11,8 @@ func TestSupersetsAPI(t *testing.T) {
 	e := newExercise(t, a, tokMember, "Curl", nil)
 	var inc api.Variation
 	a.jsonCall("POST", "/v1/exercises/"+e.Id+"/variations", tokMember, map[string]string{"name": "Incline", "existing_variation_name": "Standard"}, 201, &inc)
+	// member returns the request body of a superset member: 3 straight sets of
+	// reps at 25 lb for the variation with id variation.
 	member := func(variation string, reps int) map[string]any {
 		return map[string]any{"scheme": map[string]any{"variation_id": variation, "style": "straight", "sets": 3, "reps": reps, "target_weight": 2500}}
 	}
@@ -21,6 +23,8 @@ func TestSupersetsAPI(t *testing.T) {
 	}
 	wantError(t, a.call("POST", "/v1/supersets", tokMember, jsonOf(t, map[string]any{"members": []any{member(inc.Id, 12)}})), 400, "superset_too_small")
 	wantError(t, a.call("POST", "/v1/supersets", tokMember, jsonOf(t, map[string]any{"members": []any{member(inc.Id, 12), member(inc.Id, 12)}})), 400, "superset_duplicate_member")
+	// keep returns the request body of a member that keeps the existing variant
+	// id.
 	keep := func(id string) map[string]any { return map[string]any{"variant_id": id} }
 	a.jsonCall("PUT", "/v1/supersets/"+ss.Id+"/members", tokMember, map[string]any{"members": []any{keep(ss.Members[1].Variant.Id), keep(ss.Members[0].Variant.Id)}}, 200, &ss)
 	if ss.Members[0].Variant.ShownVariationName.MustGet() != "Incline" {

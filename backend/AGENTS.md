@@ -9,19 +9,20 @@ Read the root `AGENTS.md` first. This file adds rules specific to the Go API.
 - Standard library `net/http` routing (oapi-codegen's `std-http-server`, same as Penny Pincher; no chi); handlers generated from the spec with `oapi-codegen` (strict server), pinned as a `tool` in `go.mod`
 - Runs in Docker; the SQLite file lives on a mounted volume
 
-## Suggested layout
+## Layout
 
 ```
 cmd/api/            main.go (wiring only); subcommands: serve, migrate, healthcheck, user add|set-password|revoke, backup now
 internal/api/       generated from /api/openapi.yaml (never edit by hand)
 internal/auth/      passwords (argon2id), middleware, identity, device labels
 internal/ratelimit/ token buckets and the sign-in lock-out
+internal/clientip/  the client's IP address, for rate limits and the auth log
 internal/config/    environment settings
 internal/logging/   the redacting JSON logger and security-event names
 internal/backup/    nightly VACUUM INTO snapshots, rotation, latest snapshot
 internal/http/      handlers, routing, errors, request limits
 internal/store/     all SQL; the only package that touches the database
-internal/domain/    core types and rules: shorthand parsing, working weight, 1RM, PRs, name similarity (no HTTP, no SQL)
+internal/domain/    core types and rules: schemes, shorthand parsing, working weight, target prompts, name similarity (no HTTP, no SQL)
 internal/imports/   Markdown, .xlsx and .csv row readers, the shared row parser, and the CSV/JSON export writers (one column definition shared by import and export)
 migrations/         numbered SQL migrations, embedded
 ```
@@ -64,11 +65,11 @@ migrations/         numbered SQL migrations, embedded
 - **Streaks** (in SQL): weeks run Monday to Sunday by workout date. The weekly-goal streak counts consecutive completed weeks with at least `weekly_goal` finished workouts, plus the current week once it meets the goal; an unfinished current week below the goal neither counts nor breaks it. Muscle-group streaks do the same with "at least one logged set whose variation's **effective** groups include that group". A goal change applies to every week (no history of goals in v1).
 - **Migrations:** a new numbered file per change; never edit an applied one. Applied on startup before the server listens; a failure stops the API.
 - **Imports:**
-  - Parsing never writes workouts. Start writes in batches inside transactions, tagging every row with `import_id`; cancel, undo and failure delete them in one transaction. Undo also deletes aliases and exercises that the import created and nothing else uses.
+  - Parsing never writes workouts. Commit (`POST imports/{id}/commit`) writes everything in one transaction, tagging each workout with `import_id`, so a failure leaves nothing. Undo deletes the import's workouts in one transaction. It also deletes aliases and exercises that the import created and nothing else uses.
   - Exercise names match case-insensitively against exercise names, **display names** (in both word orders, "Bicep Curl Seated" and "Seated Bicep Curl") **and aliases**; a display-name or alias match also picks the variation. Remaining names go through **similarity** (`internal/domain`): normalise (lowercase; drop spaces, hyphens and punctuation; expand DB→dumbbell, BB→barbell, KB→kettlebell, OH→overhead), then exact match on the normalised form or a Damerau–Levenshtein distance ≤ 2 (≤ 1 for names under 8 characters). Similar names are review questions; the rest are new exercises.
   - An import can also save one workout as a routine (`save_routine`): its entries become the routine's items in order, via `insertRoutine`; a routine of that name (case-insensitive) is left alone and the workouts only link to it. A routine the import created is recorded in `import_created` and every undo removes it first (it would keep its exercises in use); undo with `keep_exercises` keeps everything else as library items, and `GET imports/{id}/undo-preview` is the real undo rolled back.
   - **Row edits** (`POST imports/{id}/rows/edit`, review only): set the sent cells in the stored payload and read each row again with `imports.ParseEdited` (pasted imports keep their drop rule via the payload's `pasted` flag); the row keeps its line and raw text and is marked edited. An undated import ignores the edited Date. `rows/edit`, `skip`, `restore` and `revert` change many rows in one transaction (`store/import_edits.go`); a skipped row is left out of names and commit; the file's cells are kept in the payload from the first edit. Each action is a step in `import_edits` (the rows as they were, swapped by undo and redo; 100 steps and 200,000 snapshots per import; deleted on commit or cancel).
-  - Start is refused (`409 import_decisions_pending`) until every similar name has an answer. A `same` answer saves the file name as an `exercise_aliases (exercise_id, variation_id, alias)` row in the import's transaction, with the variation when the answer chose one (the store checks it belongs to the exercise). A `variation_name` that adds a second variation to an exercise whose only variation is unnamed needs `existing_variation_name` (`400 variation_name_required`), as when adding a variation.
+  - Commit is refused (`409 import_decisions_pending`) until every similar name has an answer. A `same` answer saves the file name as an `exercise_aliases (exercise_id, variation_id, alias)` row in the import's transaction, with the variation when the answer chose one (the store checks it belongs to the exercise). A `variation_name` that adds a second variation to an exercise whose only variation is unnamed needs `existing_variation_name` (`400 variation_name_required`), as when adding a variation.
   - **Row reader** (`internal/imports`, grammar in root §10): one reader per container (Markdown pipe table, `.xlsx` first sheet, `.csv`) that yields rows of Date? · Routine? · Name · Amount · Weight · Notes? with the raw line; then one shared row parser. Date column or Markdown date headings split workouts; without either the file is one workout dated at review; name cleanup (trailing `:`, `( )` and `[ ]` to notes); Amount `SxR`, per-set reps (`15x12x12`), `SxDs`, drop `R>R>R`, `( )` notes; Weight numbers with optional units, `+` sums including `bar(N)`, `BW`, `BW + N`, `N pound assist` → assistance N, per-set `/` and per-step `>` lists; a ` + ` in the name (outside brackets) makes a superset row, with ` ; ` separating per-member Amount and Weight. Each row keeps its raw line for review. Table-test it with generic rows in the owner's layout.
   - **Pasted text** (`imports.ReadPasted`, the `text` field of `POST imports`): tab-separated or pipe rows, title lines (a full date dates the rows; a yearless `M/D` becomes `date_hint`/`routine_hint`, kept in the payload, and the import stays undated), and `AxBxC` Amounts rewritten to drops `A>B>C` (paste only). The whole word `superset` in a Name and a bare `Bar` (= 0) apply to every format.
   - Weights convert to hundredths exactly (never via float). Use `excelize` for `.xlsx`, with unzip size limits set. Never log file contents.

@@ -46,8 +46,9 @@ func (l *Lockout) Locked(key string, now time.Time) (bool, time.Duration) {
 	return true, e.lockedUntil.Sub(now)
 }
 
-// Fail records a failed attempt. The threshold-th consecutive failure locks the
-// key for the rule's duration and starts the count again.
+// Fail records a failed attempt for key at the time now. The threshold-th
+// consecutive failure locks the key for the rule's duration and starts the
+// count again.
 func (l *Lockout) Fail(key string, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -72,15 +73,15 @@ func (l *Lockout) Reset(key string) {
 	delete(l.entries, key)
 }
 
-// Len is the number of keys held (for tests).
+// Len returns the number of keys held (for tests).
 func (l *Lockout) Len() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.entries)
 }
 
-// sweep drops entries that are unlocked and have been quiet for the lock
-// duration, at most once per that duration. Called with mu held.
+// sweep drops entries that, at the time now, are unlocked and have been quiet
+// for the lock duration, at most once per that duration. Called with mu held.
 func (l *Lockout) sweep(now time.Time) {
 	if now.Sub(l.lastSweep) < l.rule.Duration {
 		return

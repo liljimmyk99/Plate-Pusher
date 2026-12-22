@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input";
 import { formatPounds, parseDuration, parsePounds } from "@/lib/weight";
 
 /**
- * Edits a variant's target load in place: one weight (straight), a time
- * (timed sets) or each step's weight (drop). The change shows in every
- * routine that uses the variant; the scheme never changes.
+ * Edits a variant's target load in place: one weight (straight), a time (timed sets) or each step's
+ * weight (drop). The change shows in every routine that uses the variant; the scheme never changes.
+ *
+ * @param props - The variant, `onDone` to close the editor, and `onSaved` with the saved variant.
+ * @returns The editor.
  */
 export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; onDone: () => void; onSaved?: (v: Variant) => void }) {
   const timed = variant.tracking === "duration";
@@ -21,6 +23,10 @@ export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; o
   const save = useLibMutation((api, body: { target_weight?: number; target_seconds?: number; step_weights?: number[] }) =>
     unwrap(api.PATCH("/v1/variants/{id}", { params: { path: { id: variant.id } }, body })),
   );
+  /**
+   * Saves the target, or says what is wrong with it. An empty weight is 0 (BW, or Unassisted)
+   * unless the exercise is weighted.
+   */
   const submit = () => {
     if (timed) {
       const s = parseDuration(fields[0]);
@@ -34,6 +40,12 @@ export function TargetEditor({ variant, onDone, onSaved }: { variant: Variant; o
       onSuccess: (v) => (onSaved?.(v), onDone()),
     });
   };
+  /**
+   * The accessible name of a field.
+   *
+   * @param i - The field's index: the step, for a drop set.
+   * @returns The name.
+   */
   const label = (i: number) =>
     variant.style === "drop" ? `Target weight, step ${i + 1}` : timed ? "Target seconds" : "Target weight";
   return (

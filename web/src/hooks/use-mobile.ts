@@ -8,6 +8,12 @@ import * as React from "react"
 const MOBILE_BREAKPOINT = 768
 const QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
 
+/**
+ * Builds a media query's `subscribe` function for `useSyncExternalStore`.
+ *
+ * @param query - The media query.
+ * @returns A function that calls back on every change and returns its unsubscribe.
+ */
 const subscribeTo = (query: string) => (onChange: () => void) => {
   const mql = window.matchMedia(query)
   mql.addEventListener("change", onChange)
@@ -19,6 +25,12 @@ const subscribe = subscribeTo(QUERY)
 const WIDE = "(min-width: 1024px)"
 const subscribeWide = subscribeTo(WIDE)
 
+/**
+ * Whether the window is wide enough (1024px and up) for a panel beside a form; updates as it is
+ * resized.
+ *
+ * @returns True on a wide window.
+ */
 export function useIsWide() {
   return React.useSyncExternalStore(
     subscribeWide,
@@ -27,6 +39,11 @@ export function useIsWide() {
   )
 }
 
+/**
+ * Whether the window is phone-sized (below 768px); updates as it is resized.
+ *
+ * @returns True on a phone-sized window.
+ */
 export function useIsMobile() {
   return React.useSyncExternalStore(
     subscribe,

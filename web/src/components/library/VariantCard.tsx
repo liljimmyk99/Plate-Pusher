@@ -13,13 +13,22 @@ import { cn } from "@/lib/utils";
 import { bestLabel } from "@/lib/analytics";
 import { formatDuration, formatWeight } from "@/lib/weight";
 import { TargetEditor } from "./TargetEditor";
-/** "Seated 3 × 10", or just the scheme when the variation name is hidden. */
+/**
+ * "Seated 3 × 10", or just the scheme when the variation name is hidden.
+ *
+ * @param v - The variant.
+ * @param scheme - Its scheme label.
+ * @returns The name.
+ */
 const cardName = (v: Variant, scheme: string) => (v.shown_variation_name ? `${v.shown_variation_name} ${scheme}` : scheme);
 
 /**
- * One variant: its scheme and style, its shared target load (editable in
- * place), the routines that use it and when it was last done (planned
- * until it has history). `tag` replaces the style badge (In supersets).
+ * One variant: its scheme and style, its shared target load (editable in place), the routines that
+ * use it and when it was last done (planned until it has history). `tag` replaces the style badge
+ * (In supersets).
+ *
+ * @param props - The variant, its stats, and where its detail opens.
+ * @returns The card.
  */
 export function VariantCard({
   variant,

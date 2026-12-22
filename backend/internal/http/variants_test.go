@@ -7,6 +7,10 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
 
+// newExercise creates an exercise called name in a, in the first muscle group of
+// the user of tok, and returns it. extra adds request fields: tracking, load and
+// notes go on its first variation, the rest on the exercise. t only marks it as
+// a helper.
 func newExercise(t *testing.T, a *testAPI, tok, name string, extra map[string]any) api.Exercise {
 	t.Helper()
 	first := map[string]any{}

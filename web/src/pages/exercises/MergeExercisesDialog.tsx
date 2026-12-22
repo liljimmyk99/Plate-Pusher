@@ -20,13 +20,23 @@ import { Input } from "@/components/ui/input";
 import { extraGroups, mergeRows } from "@/lib/merge";
 import { toast } from "@/lib/toast";
 
+/**
+ * A count with its word: "1 exercise", "3 exercises".
+ *
+ * @param n - The count.
+ * @param one - The word, in the singular.
+ * @returns The text.
+ */
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
- * Merge exercises (use case 19): name the new exercise, its muscle groups and
- * every variation it takes over; then a warning that it can't be undone
- * before anything changes. Tracking, load and notes stay on each variation,
- * so the sources don't have to match.
+ * Merge exercises (use case 19): name the new exercise, its muscle groups and every variation it
+ * takes over; then a warning that it can't be undone before anything changes. Tracking, load and
+ * notes stay on each variation, so the sources don't have to match.
+ *
+ * @param props - The exercises to merge, whether it is open, and `onMerged` with the new
+ *   exercise.
+ * @returns The dialog, or nothing while closed.
  */
 export function MergeExercisesDialog({
   sources,
@@ -42,6 +52,12 @@ export function MergeExercisesDialog({
   return open && sources.length > 0 ? <MergeBody sources={sources} onClose={() => onOpenChange(false)} onMerged={onMerged} /> : null;
 }
 
+/**
+ * The merge form and its confirmation, mounted only while open so they start fresh.
+ *
+ * @param props - The exercises to merge, `onClose`, and `onMerged` with the new exercise.
+ * @returns The two dialogs.
+ */
 function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClose: () => void; onMerged: (e: Exercise) => void }) {
   const groups = useMuscleGroups(true).data ?? [];
   const [step, setStep] = useState<"form" | "confirm">("form");
@@ -74,14 +90,27 @@ function MergeBody({ sources, onClose, onMerged }: { sources: Exercise[]; onClos
         : new Set(names).size !== names.length
           ? "Variation names must be different."
           : null;
+  /**
+   * A muscle group's name.
+   *
+   * @param id - The group's id.
+   * @returns The name, or an empty string until the groups load.
+   */
   const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "";
   const unnamed = sources.filter((e) => e.variations.length === 1 && e.variations[0].name === null);
   const extras = extraGroups(sources, groupIds);
   const errors = fieldErrors(merge.error);
 
   const rowIds = rows.map((r) => r.variationId);
+  /**
+   * Moves a variation to another's place.
+   *
+   * @param id - The variation's id.
+   * @param overId - The id of the variation whose place it takes.
+   */
   const move = (id: string, overId: string) => setRows(inOrder(rows, moveId(rowIds, id, overId), (r) => r.variationId));
 
+  /** Merges the exercises and opens the result; a failure goes back to the form, which shows it. */
   function run() {
     merge.mutate(undefined, {
       onSuccess: (e) => {

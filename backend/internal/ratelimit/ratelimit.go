@@ -64,14 +64,15 @@ func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 	return true, 0
 }
 
-// Len is the number of buckets held (for tests).
+// Len returns the number of buckets held (for tests).
 func (l *Limiter) Len() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.buckets)
 }
 
-// sweep evicts idle buckets, at most once per idle window. Called with mu held.
+// sweep evicts the buckets idle at the time now, at most once per idle window.
+// Called with mu held.
 func (l *Limiter) sweep(now time.Time) {
 	if now.Sub(l.lastSweep) < l.idle {
 		return

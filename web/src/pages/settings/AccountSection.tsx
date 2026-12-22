@@ -8,7 +8,12 @@ import { toast } from "../../lib/toast";
 import { displayName, initials, roleLabel } from "../../shell/me";
 import { DevicesSection } from "./DevicesSection";
 
-/** A neutral avatar with initials. Decorative: the name is shown beside it. */
+/**
+ * A neutral avatar with initials. Decorative: the name is shown beside it.
+ *
+ * @param props - The name to take the initials from, and extra classes.
+ * @returns The avatar.
+ */
 export function ProfileAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
@@ -20,7 +25,11 @@ export function ProfileAvatar({ name, className }: { name: string; className?: s
   );
 }
 
-/** Account: profile (read-only), change password, signed-in devices and Sign out. */
+/**
+ * Account: profile (read-only), change password, signed-in devices and Sign out.
+ *
+ * @returns The section's cards.
+ */
 export function AccountSection() {
   const me = useMe().data;
   const session = useSession();

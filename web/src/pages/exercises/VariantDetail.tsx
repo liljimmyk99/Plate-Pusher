@@ -26,12 +26,30 @@ import { formatDuration, formatPounds, formatWeight } from "@/lib/weight";
 
 const COMPARE_COLORS = [4, 5, 3] as const;
 
+/**
+ * What a variant is called within its exercise: variation, scheme and whether it is in a superset.
+ *
+ * @param v - The variant.
+ * @returns The name, e.g. "Seated 3 × 10".
+ */
 const nameOf = (v: Variant) => `${v.shown_variation_name ? `${v.shown_variation_name} ` : ""}${schemeLabel(v)}${v.superset_id ? " (superset)" : ""}`;
 
-/** The plotted value of a point: working weight, or duration for timed exercises. */
+/**
+ * The plotted value of a point: working weight, or duration for timed exercises.
+ *
+ * @param v - The point's variant.
+ * @param p - The point.
+ * @returns The value, or null when it has none.
+ */
 const valueOf = (v: Variant, p: VariantProgression["points"][number]) => (v.tracking === "duration" ? p.seconds : p.working_weight) ?? null;
 
-/** Lines for one variant's progression (use case 16). */
+/**
+ * Lines for one variant's progression (use case 16).
+ *
+ * @param p - The progression.
+ * @returns The lines: what was lifted (one per step for a drop set), the target, and the
+ *   estimated 1RM where there is one.
+ */
 function seriesFor(p: VariantProgression): LineSeries[] {
   const v = p.variant;
   const pts = p.points;
@@ -61,8 +79,11 @@ function seriesFor(p: VariantProgression): LineSeries[] {
 }
 
 /**
- * Compare variants on one chart (desktop): their working weights (or
- * durations) by date, joined across the dates each one skipped.
+ * Compare variants on one chart (desktop): their working weights (or durations) by date, joined
+ * across the dates each one skipped.
+ *
+ * @param props - The open variant's progression, the others', and the exercise's name.
+ * @returns The chart.
  */
 function ComparisonChart({ base, others, exerciseName }: { base: VariantProgression; others: VariantProgression[]; exerciseName: string }) {
   const all = [base, ...others];
@@ -90,7 +111,12 @@ function ComparisonChart({ base, others, exerciseName }: { base: VariantProgress
   );
 }
 
-/** Every workout this variant was done in, with every set. */
+/**
+ * Every workout this variant was done in, with every set, a page at a time.
+ *
+ * @param props - The variant.
+ * @returns The list.
+ */
 function History({ variant }: { variant: Variant }) {
   const history = useVariantHistory(variant.id);
   if (history.isError) return <LoadError message={errorMessage(history.error)} onRetry={() => void history.refetch()} />;
@@ -119,11 +145,13 @@ function History({ variant }: { variant: Variant }) {
 }
 
 /**
- * A variant's progression and history (use case 16): working weight per
- * workout (each step for a drop variant, duration for timed ones) with the
- * target as a step line and the estimated 1RM where it applies. On desktop
- * it opens under the variants and can compare with other variants; on a
+ * A variant's progression and history (use case 16): working weight per workout (each step for a
+ * drop variant, duration for timed ones) with the target as a step line and the estimated 1RM where
+ * it applies. On desktop it opens under the variants and can compare with other variants; on a
  * phone it is the whole view, with a way back.
+ *
+ * @param props - The exercise page's data, the variant, and where closing leads.
+ * @returns The section.
  */
 export function VariantDetail({ page, variant, closeHref }: { page: ExercisePageData; variant: Variant; closeHref: string }) {
   const api = useApi();

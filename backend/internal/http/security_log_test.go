@@ -16,20 +16,23 @@ type lockedBuffer struct {
 	b  bytes.Buffer
 }
 
+// Write appends p to the buffer under the lock and returns the number of bytes
+// written and any error.
 func (l *lockedBuffer) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.b.Write(p)
 }
 
+// String returns everything written so far, read under the lock.
 func (l *lockedBuffer) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.b.String()
 }
 
-// captureLogs points slog's default at the redacting JSON logger over a
-// buffer for the rest of the test.
+// captureLogs points slog's default at the redacting JSON logger over a buffer
+// for the rest of the test t, and returns that buffer.
 func captureLogs(t *testing.T) *lockedBuffer {
 	t.Helper()
 	b := &lockedBuffer{}
@@ -39,7 +42,8 @@ func captureLogs(t *testing.T) *lockedBuffer {
 	return b
 }
 
-// events returns the logged lines whose "event" is ev.
+// events returns the logged lines in b whose "event" is ev, decoded. A line that
+// isn't JSON fails t.
 func events(t *testing.T, b *lockedBuffer, ev string) []map[string]any {
 	t.Helper()
 	var out []map[string]any

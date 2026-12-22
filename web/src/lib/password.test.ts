@@ -19,6 +19,11 @@ describe("generatePassword", () => {
 });
 
 describe("newPasswordRules", () => {
+  /**
+   * Lists which rules are met.
+   * @param rules - The password rules.
+   * @returns Each rule's `ok`, in order.
+   */
   const ok = (rules: { ok: boolean }[]) => rules.map((r) => r.ok);
 
   it("checks only the length when there is no current or repeat password", () => {

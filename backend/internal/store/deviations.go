@@ -20,7 +20,10 @@ type EntryTarget struct {
 
 var errWorkoutFinished = conflict("workout_finished", "This workout is finished. Only its sets and notes can be edited.")
 
-// inProgressTx begins a transaction on a workout that must be in progress.
+// inProgressTx begins a transaction on a workout that must be in progress. ctx
+// cancels the work, db is the database, and userID and workoutID name the
+// workout. It returns the open transaction, which the caller must end,
+// ErrNotFound, or errWorkoutFinished.
 func inProgressTx(ctx context.Context, db *sql.DB, userID, workoutID int64) (*sql.Tx, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -37,8 +40,10 @@ func inProgressTx(ctx context.Context, db *sql.DB, userID, workoutID int64) (*sq
 	return tx, nil
 }
 
-// isolatedVariant resolves a variant id or spec to one of the user's
-// isolated variants, creating it from the spec if needed.
+// isolatedVariant returns the id of the user's isolated variant that t names
+// by id or spec, creating it from the spec if needed. ctx cancels the work, tx
+// is the caller's transaction and userID is the owner. A variant id that isn't
+// theirs, or belongs to a superset, is a validation error.
 func isolatedVariant(ctx context.Context, tx *sql.Tx, userID int64, t EntryTarget) (int64, error) {
 	if t.Spec != nil {
 		id, _, err := getOrCreateVariant(ctx, tx, userID, *t.Spec, nil)
@@ -54,11 +59,16 @@ func isolatedVariant(ctx context.Context, tx *sql.Tx, userID int64, t EntryTarge
 	return *t.VariantID, nil
 }
 
+// entryHasSets reports whether the entry entryID has any logged set. ctx
+// cancels the query and q is the database or a transaction.
 func entryHasSets(ctx context.Context, q queryer, entryID int64) (bool, error) {
 	return exists(ctx, q, `SELECT 1 FROM logged_sets WHERE entry_id = ?`, entryID)
 }
 
-// AddEntry adds an ad-hoc entry at the end of a workout in progress.
+// AddEntry adds an ad-hoc entry at the end of a workout in progress. ctx
+// cancels the work, db is the database, and userID and workoutID name the
+// workout. t names exactly one variant, superset or new scheme. It returns the
+// updated workout.
 func AddEntry(ctx context.Context, db *sql.DB, userID, workoutID int64, t EntryTarget) (Workout, error) {
 	n := 0
 	for _, set := range []bool{t.VariantID != nil, t.SupersetID != nil, t.Spec != nil} {
@@ -103,7 +113,10 @@ func AddEntry(ctx context.Context, db *sql.DB, userID, workoutID int64, t EntryT
 	return GetWorkout(ctx, db, userID, workoutID)
 }
 
-// ReorderEntries puts a workout's entries in the given order.
+// ReorderEntries puts the entries of a workout in progress in the order of
+// ids, which must list every entry once. ctx cancels the work, db is the
+// database, and userID and workoutID name the workout. It returns the updated
+// workout.
 func ReorderEntries(ctx context.Context, db *sql.DB, userID, workoutID int64, ids []int64) (Workout, error) {
 	tx, err := inProgressTx(ctx, db, userID, workoutID)
 	if err != nil {
@@ -146,7 +159,10 @@ func ReorderEntries(ctx context.Context, db *sql.DB, userID, workoutID int64, id
 	return GetWorkout(ctx, db, userID, workoutID)
 }
 
-// setEntryStatus skips or unskips an entry of a workout in progress.
+// setEntryStatus sets an entry of a workout in progress to status
+// (EntrySkipped or EntryPending). ctx cancels the work, db is the database,
+// and userID, workoutID and entryID name the entry. It returns the updated
+// entry, or 409 entry_has_sets when skipping one with logged sets.
 func setEntryStatus(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, status string) (Entry, error) {
 	tx, err := inProgressTx(ctx, db, userID, workoutID)
 	if err != nil {
@@ -172,18 +188,25 @@ func setEntryStatus(ctx context.Context, db *sql.DB, userID, workoutID, entryID 
 	return GetEntry(ctx, db, userID, workoutID, entryID)
 }
 
-// SkipEntry marks an entry without sets skipped.
+// SkipEntry marks an entry without sets skipped. ctx cancels the work, db is
+// the database, and userID, workoutID and entryID name the entry. It returns
+// the updated entry, or 409 entry_has_sets.
 func SkipEntry(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64) (Entry, error) {
 	return setEntryStatus(ctx, db, userID, workoutID, entryID, EntrySkipped)
 }
 
-// UnskipEntry puts a skipped entry back to pending.
+// UnskipEntry puts a skipped entry back to pending. ctx cancels the work, db
+// is the database, and userID, workoutID and entryID name the entry. It
+// returns the updated entry.
 func UnskipEntry(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64) (Entry, error) {
 	return setEntryStatus(ctx, db, userID, workoutID, entryID, EntryPending)
 }
 
-// SwapEntry points an isolated entry without sets at another isolated
-// variant, keeping the planned one as swapped_from.
+// SwapEntry points an isolated entry without sets at another isolated variant,
+// keeping the planned one as swapped_from. Swapping back to the planned one
+// clears it. ctx cancels the work, db is the database, and userID, workoutID
+// and entryID name the entry. t names the substitute by variant id or new
+// scheme. It returns the updated entry, or 409 entry_has_sets.
 func SwapEntry(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, t EntryTarget) (Entry, error) {
 	if (t.VariantID == nil) == (t.Spec == nil) || t.SupersetID != nil {
 		return Entry{}, invalid("variant_id", "send exactly one of variant_id or scheme")
@@ -232,6 +255,9 @@ func SwapEntry(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64
 }
 
 // DeleteEntry removes an ad-hoc entry without sets from a workout in progress.
+// ctx cancels the work, db is the database, and userID, workoutID and entryID
+// name the entry. It returns the updated workout, 409 entry_planned for an
+// entry from the routine, or 409 entry_has_sets.
 func DeleteEntry(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64) (Workout, error) {
 	tx, err := inProgressTx(ctx, db, userID, workoutID)
 	if err != nil {
@@ -271,7 +297,10 @@ func DeleteEntry(ctx context.Context, db *sql.DB, userID, workoutID, entryID int
 	return GetWorkout(ctx, db, userID, workoutID)
 }
 
-// UpdateEntryNotes sets or clears an entry's note (any workout).
+// UpdateEntryNotes sets an entry's note, or clears it when notes is nil or
+// blank, in any workout, finished or not. ctx cancels the work, db is the
+// database, and userID, workoutID and entryID name the entry. It returns the
+// updated entry, or a validation error over 4000 characters.
 func UpdateEntryNotes(ctx context.Context, db *sql.DB, userID, workoutID, entryID int64, notes *string) (Entry, error) {
 	n := optText(notes)
 	if n != nil && len([]rune(*n)) > 4000 {
@@ -287,7 +316,8 @@ func UpdateEntryNotes(ctx context.Context, db *sql.DB, userID, workoutID, entryI
 	return GetEntry(ctx, db, userID, workoutID, entryID)
 }
 
-// entryIDs returns a workout's entry ids in position order.
+// entryIDs returns the entry ids of workoutID in position order. ctx cancels
+// the query and tx is the caller's transaction.
 func entryIDs(ctx context.Context, tx *sql.Tx, workoutID int64) ([]int64, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM workout_entries WHERE workout_id = ? ORDER BY position`, workoutID)
 	if err != nil {
@@ -305,8 +335,10 @@ func entryIDs(ctx context.Context, tx *sql.Tx, workoutID int64) ([]int64, error)
 	return ids, rows.Err()
 }
 
-// setPositions numbers a workout's entries 1..n in the order of ids, moving
-// them out of the way first so (workout_id, position) never collides.
+// setPositions numbers the entries of workoutID 1..n in the order of ids,
+// moving them out of the way first so (workout_id, position) never collides.
+// ctx cancels the work and tx is the caller's transaction. It returns the
+// first error.
 func setPositions(ctx context.Context, tx *sql.Tx, workoutID int64, ids []int64) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE workout_entries SET position = position + 100000 WHERE workout_id = ?`, workoutID); err != nil {
 		return err

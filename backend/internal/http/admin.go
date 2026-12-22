@@ -17,6 +17,7 @@ import (
 // The admin routes are under /v1/admin/, which the auth middleware already
 // restricts to admins (403 admin_required). Handlers never see a member.
 
+// toAdminUser returns the account r as the API sends it.
 func toAdminUser(r store.AdminUserRow) api.AdminUser {
 	out := api.AdminUser{
 		Id: fmtID(r.ID), Username: r.Username, DisplayName: nullableOf(r.DisplayName), Role: api.AdminUserRole(r.Role),
@@ -30,12 +31,16 @@ func toAdminUser(r store.AdminUserRow) api.AdminUser {
 }
 
 // logAdminAction records who did what to which account (ids only: never a
-// username, password or anything about the account's data).
+// username, password or anything about the account's data). ctx carries the
+// admin, action is a logging.Action* name and targetID is the account (0 when
+// the action has none).
 func logAdminAction(ctx context.Context, action string, targetID int64) {
 	actor, _ := userID(ctx)
 	slog.Info("admin action", "event", logging.EventAdminAction, "action", action, "user_id", actor, "target_id", targetID)
 }
 
+// ListAdminUsers implements GET /v1/admin/users: it lists every account. ctx
+// carries the signed-in user. It returns the accounts, oldest first.
 func (s *Server) ListAdminUsers(ctx context.Context, _ api.ListAdminUsersRequestObject) (api.ListAdminUsersResponseObject, error) {
 	rows, err := store.ListUsers(ctx, s.data)
 	if err != nil {
@@ -48,9 +53,14 @@ func (s *Server) ListAdminUsers(ctx context.Context, _ api.ListAdminUsersRequest
 	return api.ListAdminUsers200JSONResponse(out), nil
 }
 
-// weakPassword is the 400 for an initial or reset password that breaks the rules.
+// weakPassword returns the 400 for an initial or reset password that breaks
+// the rules; issue says how.
 func weakPassword(issue string) api.Error { return weakPasswordError("password", issue) }
 
+// CreateAdminUser implements POST /v1/admin/users: it adds an account with an
+// initial password, which must be changed at first sign-in unless the request
+// says otherwise. ctx carries the signed-in user and req the request. It
+// returns the new account (201), 400 weak_password, or 409 username_taken.
 func (s *Server) CreateAdminUser(ctx context.Context, req api.CreateAdminUserRequestObject) (api.CreateAdminUserResponseObject, error) {
 	b := req.Body
 	username := strings.TrimSpace(b.Username)
@@ -94,6 +104,11 @@ func (s *Server) CreateAdminUser(ctx context.Context, req api.CreateAdminUserReq
 	return api.CreateAdminUser201JSONResponse(toAdminUser(row)), nil
 }
 
+// ResetAdminUserPassword implements POST /v1/admin/users/{id}/password: it
+// sets an account's password and signs it out everywhere. The new password
+// must be changed at next sign-in unless the request says otherwise. ctx
+// carries the signed-in user and req the request. It returns 204, 400
+// weak_password, or 404 for an unknown account.
 func (s *Server) ResetAdminUserPassword(ctx context.Context, req api.ResetAdminUserPasswordRequestObject) (api.ResetAdminUserPasswordResponseObject, error) {
 	id, err := parseID(req.Id)
 	if err != nil {
@@ -123,8 +138,9 @@ func (s *Server) ResetAdminUserPassword(ctx context.Context, req api.ResetAdminU
 	return api.ResetAdminUserPassword204Response{}, nil
 }
 
-// GetAdminStatus implements GET /v1/admin/status: values read from the
-// running server, never cached.
+// GetAdminStatus implements GET /v1/admin/status: it reads the server's
+// version, uptime, database size and last backup. Values come from the running
+// server, never cached. ctx carries the signed-in user. It returns the status.
 func (s *Server) GetAdminStatus(ctx context.Context, _ api.GetAdminStatusRequestObject) (api.GetAdminStatusResponseObject, error) {
 	size, err := store.DatabaseSize(ctx, s.data)
 	if err != nil {

@@ -1,6 +1,11 @@
 import type { LoggedSet, Superset, Variant, Workout, WorkoutEntry } from "../api";
 
-/** Generic workout fixtures (no real names or history). */
+/**
+ * Builds a pending workout entry with no sets. Like every fixture here it is generic (no real names
+ * or history).
+ * @param over - Its id, and any other fields to set.
+ * @returns The entry.
+ */
 export function entry(over: Partial<WorkoutEntry> & { id: string }): WorkoutEntry {
   return {
     position: 1,
@@ -18,10 +23,33 @@ export function entry(over: Partial<WorkoutEntry> & { id: string }): WorkoutEntr
   };
 }
 
+/**
+ * Builds an entry for an isolated variant.
+ * @param id - The entry's id.
+ * @param v - The variant.
+ * @param over - The fields to set.
+ * @returns The entry.
+ */
 export const isoEntry = (id: string, v: Variant, over: Partial<WorkoutEntry> = {}) => entry({ id, variant: v, ...over });
+
+/**
+ * Builds an entry for a superset.
+ * @param id - The entry's id.
+ * @param s - The superset.
+ * @param over - The fields to set.
+ * @returns The entry.
+ */
 export const ssEntry = (id: string, s: Superset, over: Partial<WorkoutEntry> = {}) => entry({ id, superset: s, ...over });
 
 let setSeq = 0;
+
+/**
+ * Builds a logged set with an id of its own.
+ * @param variantId - The id of the variant it was done as.
+ * @param segs - Each segment's weight (hundredths of a pound) and reps.
+ * @param over - The fields to set.
+ * @returns The set.
+ */
 export function loggedSet(variantId: string, segs: [number, number][], over: Partial<LoggedSet> = {}): LoggedSet {
   return {
     id: `s${++setSeq}`,
@@ -34,6 +62,11 @@ export function loggedSet(variantId: string, segs: [number, number][], over: Par
   };
 }
 
+/**
+ * Builds a Push workout in progress, started a minute ago.
+ * @param over - Its entries, and any other fields to set.
+ * @returns The workout.
+ */
 export function workout(over: Partial<Workout> & { entries: WorkoutEntry[] }): Workout {
   return {
     id: "w1",

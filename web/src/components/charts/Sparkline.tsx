@@ -2,8 +2,11 @@ import { cn } from "@/lib/utils";
 import { axisFor, scaleLinear, FILL, STROKE, type ChartColor } from "./scale";
 
 /**
- * A tiny trend line for variant cards (#45): no axes, the last point marked.
- * Its label says where the trend went, so it reads without the drawing.
+ * A tiny trend line for variant cards (#45): no axes, the last point marked. Its label says where
+ * the trend went, so it reads without the drawing.
+ *
+ * @param props - The values, what they are, how to write them, and the size.
+ * @returns The drawing, or nothing without values.
  */
 export function Sparkline({
   values,

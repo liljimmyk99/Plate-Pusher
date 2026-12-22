@@ -1928,7 +1928,7 @@ type ImportSummary struct {
 
 // ImportUndo defines model for ImportUndo.
 type ImportUndo struct {
-	// KeepExercises Delete only the workouts and keep the exercises, variations, variants, supersets and aliases the import created.
+	// KeepExercises Delete only the workouts and a routine the import saved, and keep the exercises, variations, variants, supersets and aliases the import created.
 	KeepExercises *bool `json:"keep_exercises,omitempty"`
 }
 

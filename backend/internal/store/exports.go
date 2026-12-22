@@ -15,12 +15,14 @@ const (
 )
 
 // StreamExportEntries calls fn once per workout entry that has logged sets, in
-// date order, for the user's finished workouts between from and to (either
-// may be empty). It is one query read row by row, so nothing is held in
-// memory but the entry being built. It writes nothing.
+// date order, for the user's finished workouts between from and to (either may
+// be empty). It is one query read row by row, so nothing is held in memory but
+// the entry being built. It writes nothing. ctx cancels the work, db is the
+// database and userID is the signed-in user. It returns the first error, from
+// the query or from fn, which stops the export.
 func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to string, fn func(imports.ExportEntry) error) error {
 	q := `SELECT w.id, w.date, w.routine_name, e.id, e.notes,
-	             s.variant_id, `+displayNameSQL("ex", "va")+`, va.tracking, va.load, s.set_number,
+	             s.variant_id, ` + displayNameSQL("ex", "va") + `, va.tracking, va.load, s.set_number,
 	             g.weight, g.reps, g.seconds, g.to_failure
 	        FROM workouts w
 	        JOIN workout_entries e ON e.workout_id = w.id
@@ -99,8 +101,10 @@ func StreamExportEntries(ctx context.Context, db *sql.DB, userID int64, from, to
 	return flush()
 }
 
-// RecordExport remembers that the user made an export of this kind just now.
-// Only the kind and the time are stored.
+// RecordExport remembers that the user made an export of this kind
+// (ExportWorkoutsCSV or ExportBackupJSON) just now. Only the kind and the time
+// are stored. ctx cancels the work, db is the database and userID is the
+// signed-in user. It returns the write's error.
 func RecordExport(ctx context.Context, db *sql.DB, userID int64, kind string) error {
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO export_log (user_id, kind, exported_at) VALUES (?, ?, ?)
@@ -108,7 +112,9 @@ func RecordExport(ctx context.Context, db *sql.DB, userID int64, kind string) er
 	return err
 }
 
-// LastExports returns when each kind of export was last made (nil if never).
+// LastExports returns when the CSV and the JSON backup were last exported (nil
+// if never). ctx cancels the work, db is the database and userID is the
+// signed-in user.
 func LastExports(ctx context.Context, db *sql.DB, userID int64) (csv, backup *string, err error) {
 	rows, err := db.QueryContext(ctx, `SELECT kind, exported_at FROM export_log WHERE user_id = ?`, userID)
 	if err != nil {
@@ -133,8 +139,9 @@ func LastExports(ctx context.Context, db *sql.DB, userID int64) (csv, backup *st
 	return csv, backup, nil
 }
 
-// DatabaseSize returns the size in bytes of the database's pages in use
-// (page count × page size). The write-ahead log is not counted.
+// DatabaseSize returns the size in bytes of the database's pages in use (page
+// count × page size). The write-ahead log is not counted. ctx cancels the
+// query and db is the database.
 func DatabaseSize(ctx context.Context, db *sql.DB) (int64, error) {
 	var n int64
 	err := db.QueryRowContext(ctx, `SELECT (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size)`).Scan(&n)

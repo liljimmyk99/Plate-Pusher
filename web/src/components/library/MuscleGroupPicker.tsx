@@ -4,9 +4,11 @@ import type { MuscleGroup } from "@/api";
 import { Chip } from "./Chip";
 
 /**
- * Muscle groups as multi-select chips, all equal (no primary): every set
- * counts toward each group picked. Deprecated groups are offered only when
- * already chosen.
+ * Muscle groups as multi-select chips, all equal (no primary): every set counts toward each group
+ * picked. Deprecated groups are offered only when already chosen.
+ *
+ * @param props - Every muscle group, the picked ids and `onChange`.
+ * @returns The picker.
  */
 export function MuscleGroupPicker({
   groups,
@@ -19,6 +21,11 @@ export function MuscleGroupPicker({
 }) {
   const id = useId();
   const visible = groups.filter((g) => !g.deprecated || value.includes(g.id));
+  /**
+   * Picks a group, or drops it when it is picked.
+   *
+   * @param gid - The muscle group's id.
+   */
   const toggle = (gid: string) => onChange(value.includes(gid) ? value.filter((x) => x !== gid) : [...value, gid]);
   return (
     <div className="flex flex-col gap-1.5">

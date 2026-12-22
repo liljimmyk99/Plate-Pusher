@@ -13,9 +13,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
 
+/**
+ * A count with its word: "1 workout", "3 workouts".
+ *
+ * @param n - The count.
+ * @param one - The word, in the singular.
+ * @param many - The plural, when it isn't just an "s" more.
+ * @returns The text.
+ */
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** What would be removed besides the workouts, as labelled lists (empty ones left out). */
+/**
+ * What would be removed besides the workouts, as labelled lists (empty ones left out).
+ *
+ * @param p - What the undo would delete.
+ * @returns The lists that have something in them.
+ */
 function extras(p: ImportUndoPreview): { label: string; names: string[] }[] {
   return [
     { label: "Exercises", names: p.exercises },
@@ -27,8 +40,13 @@ function extras(p: ImportUndoPreview): { label: string; names: string[] }[] {
 }
 
 /**
- * Undo import: says what will be deleted before anything is. The workouts always go; the exercises, variations,
- * variants, supersets and aliases the import created go too, unless the user keeps them.
+ * Undo import: says what will be deleted before anything is. The workouts always go; the exercises,
+ * variations, variants, supersets and aliases the import created go too, unless the user keeps
+ * them.
+ *
+ * @param props - The import, whether it is open, and what to call when it closes or the import is
+ *   undone.
+ * @returns The dialog.
  */
 export function UndoImportDialog({
   importId,
@@ -49,6 +67,11 @@ export function UndoImportDialog({
   const more = p ? extras(p) : [];
   const routines = p?.routines ?? [];
 
+  /**
+   * Undoes the import, then says so and closes.
+   *
+   * @param keepExercises - Whether to keep what it created besides workouts.
+   */
   function run(keepExercises: boolean) {
     undo.mutate(
       { id: importId, keepExercises },

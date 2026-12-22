@@ -5,6 +5,10 @@ import { createApiClient } from "./client";
 import { errorMessage } from "./errors";
 import { useMe } from "./me";
 
+/**
+ * Shows the state of `useMe`: loading, the error's message, or the role.
+ * @returns The state as a paragraph.
+ */
 function Who() {
   const me = useMe();
   if (me.isPending) return <p>Loading…</p>;
@@ -12,6 +16,11 @@ function Who() {
   return <p>Role: {me.data.role}</p>;
 }
 
+/**
+ * Renders `Who` over a fake API.
+ * @param response - Makes the answer to each request.
+ * @returns The fetch spy.
+ */
 function renderWith(response: () => Response) {
   const fetchMock = vi.fn(async () => response());
   const client = createApiClient({

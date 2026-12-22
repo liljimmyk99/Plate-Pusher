@@ -24,6 +24,12 @@ export type Routine = Schemas["Routine"];
 export type RoutineDetail = Schemas["RoutineDetail"];
 export type RoutineItemInput = Schemas["RoutineItemInput"];
 
+/**
+ * The user's muscle groups, in their order.
+ *
+ * @param includeDeprecated - Whether to list deprecated ones too.
+ * @returns The query; its data is the list.
+ */
 export function useMuscleGroups(includeDeprecated = false) {
   const api = useApi();
   return useQuery({
@@ -35,6 +41,12 @@ export function useMuscleGroups(includeDeprecated = false) {
   });
 }
 
+/**
+ * The exercise library.
+ *
+ * @param filter - `includeArchived` lists archived exercises too.
+ * @returns The query; its data is the list.
+ */
 export function useExercises(filter: { includeArchived?: boolean } = {}) {
   const api = useApi();
   const includeArchived = filter.includeArchived ?? false;
@@ -45,6 +57,12 @@ export function useExercises(filter: { includeArchived?: boolean } = {}) {
   });
 }
 
+/**
+ * One exercise, with its variations.
+ *
+ * @param id - The exercise's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useExercise(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -54,6 +72,12 @@ export function useExercise(id: string | undefined) {
   });
 }
 
+/**
+ * Everything the exercise page shows, as of the device's local date.
+ *
+ * @param id - The exercise's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useExercisePage(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -63,6 +87,13 @@ export function useExercisePage(id: string | undefined) {
   });
 }
 
+/**
+ * An exercise's variants.
+ *
+ * @param exerciseId - The exercise's id; nothing is fetched while it is undefined.
+ * @param includeArchived - Whether to list archived ones too.
+ * @returns The query; its data is the list.
+ */
 export function useVariants(exerciseId: string | undefined, includeArchived = false) {
   const api = useApi();
   return useQuery({
@@ -75,6 +106,12 @@ export function useVariants(exerciseId: string | undefined, includeArchived = fa
   });
 }
 
+/**
+ * The user's supersets.
+ *
+ * @param includeArchived - Whether to list archived ones too.
+ * @returns The query; its data is the list.
+ */
 export function useSupersets(includeArchived = false) {
   const api = useApi();
   return useQuery({
@@ -84,6 +121,11 @@ export function useSupersets(includeArchived = false) {
   });
 }
 
+/**
+ * The user's routine groups, in their order.
+ *
+ * @returns The query; its data is the list.
+ */
 export function useRoutineGroups() {
   const api = useApi();
   return useQuery({
@@ -92,6 +134,11 @@ export function useRoutineGroups() {
   });
 }
 
+/**
+ * Every routine, without its items.
+ *
+ * @returns The query; its data is the list.
+ */
 export function useRoutines() {
   const api = useApi();
   return useQuery({
@@ -100,6 +147,12 @@ export function useRoutines() {
   });
 }
 
+/**
+ * One routine with its items.
+ *
+ * @param id - The routine's id; nothing is fetched while it is undefined.
+ * @returns The query.
+ */
 export function useRoutine(id: string | undefined) {
   const api = useApi();
   return useQuery({
@@ -110,8 +163,11 @@ export function useRoutine(id: string | undefined) {
 }
 
 /**
- * A mutation that refreshes every library query when it succeeds. `fn`
- * gets the typed client; errors are ApiErrors (branch on `code`).
+ * A mutation that refreshes every library query when it succeeds. `fn` gets the typed client;
+ * errors are ApiErrors (branch on `code`).
+ *
+ * @param fn - Makes the API call from the client and the mutation's variables.
+ * @returns The mutation; it takes `fn`'s variables.
  */
 export function useLibMutation<TVars, TData>(fn: (api: ReturnType<typeof useApi>, vars: TVars) => Promise<TData>) {
   const api = useApi();

@@ -10,6 +10,12 @@ import { Page } from "../Page";
 const box = "m-0 flex list-none flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card p-0";
 const row = "flex min-h-16 w-full items-center gap-3.5 px-4 text-left text-foreground no-underline hover:bg-accent";
 
+/**
+ * A row's icon, name and description, with a chevron.
+ *
+ * @param props - The icon and the two texts.
+ * @returns The row's contents, for a link or a button.
+ */
 function RowContent({ Icon, label, description }: { Icon: LucideIcon; label: string; description: ReactNode }) {
   return (
     <>
@@ -23,7 +29,11 @@ function RowContent({ Icon, label, description }: { Icon: LucideIcon; label: str
   );
 }
 
-/** The phone's fifth tab: the screens that aren't on the tab bar, and Sign out. */
+/**
+ * The phone's fifth tab: the screens that aren't on the tab bar, and Sign out.
+ *
+ * @returns The page.
+ */
 export function MorePage() {
   const me = useMe().data;
   const session = useSession();

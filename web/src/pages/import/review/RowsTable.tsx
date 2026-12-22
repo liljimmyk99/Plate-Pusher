@@ -10,8 +10,11 @@ import type { Selection } from "./selection";
 const COLUMNS = "grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem] md:gap-4";
 
 /**
- * Every row of the file in one list. Those three parts share one cell so the
- * checkbox and Edit stay on screen at phone width.
+ * Every row of the file in one list. Those three parts share one cell so the checkbox and Edit stay
+ * on screen at phone width.
+ *
+ * @param props - The rows shown, the selection, and what the checkboxes and Edit call.
+ * @returns The table.
  */
 export function RowsTable({
   rows,
@@ -89,6 +92,12 @@ export function RowsTable({
   );
 }
 
+/**
+ * What the parser made of a row: its problem or its members, then its date and routine.
+ *
+ * @param props - The row.
+ * @returns The list.
+ */
 function ReadAs({ row }: { row: ImportRow }) {
   return (
     <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0 break-words">

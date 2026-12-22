@@ -60,13 +60,19 @@ type ExercisePatch struct {
 
 var errExerciseExists = conflict("exercise_exists", "An exercise with this name already exists.")
 
+// validTracking reports whether t is a known tracking type.
 func validTracking(t string) bool { return t == TrackingWeightReps || t == TrackingDuration }
+
+// validLoad reports whether l is a known load type.
 func validLoad(l string) bool {
 	return l == LoadWeighted || l == LoadBodyweight || l == LoadAssisted
 }
 
-// loadExercises fills full Exercise values for the given ids (nil means the
-// filter decides) with a fixed number of queries, never one per exercise.
+// loadExercises returns full Exercise values, by name, for the user's
+// exercises matching where, with a fixed number of queries, never one per
+// exercise. ctx cancels the query, q is the database or a transaction, and
+// userID is the owner. where is a constant "AND …" clause on e (or empty) and
+// args are its arguments.
 func loadExercises(ctx context.Context, q queryer, userID int64, where string, args ...any) ([]Exercise, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT e.id, e.name, e.archived, e.created_at,
@@ -148,7 +154,9 @@ func loadExercises(ctx context.Context, q queryer, userID int64, where string, a
 	return out, counts.Err()
 }
 
-// ListExercises returns the user's exercises sorted by name.
+// ListExercises returns the user's exercises that pass the filter f, sorted by
+// name. ctx cancels the work, db is the database and userID is the signed-in
+// user.
 func ListExercises(ctx context.Context, db *sql.DB, userID int64, f ExerciseFilter) ([]Exercise, error) {
 	var where []string
 	var args []any
@@ -171,7 +179,9 @@ func ListExercises(ctx context.Context, db *sql.DB, userID int64, f ExerciseFilt
 	return loadExercises(ctx, db, userID, clause, args...)
 }
 
-// GetExercise returns one of the user's exercises, or ErrNotFound.
+// GetExercise returns the user's exercise with this id, or ErrNotFound. ctx
+// cancels the query, q is the database or a transaction, and userID is the
+// owner.
 func GetExercise(ctx context.Context, q queryer, userID, id int64) (Exercise, error) {
 	es, err := loadExercises(ctx, q, userID, `AND e.id = ?`, id)
 	if err != nil {
@@ -186,8 +196,9 @@ func GetExercise(ctx context.Context, q queryer, userID, id int64) (Exercise, er
 var errGroupsRequired = badRequest("muscle_groups_required", "Choose at least one muscle group.")
 
 // checkGroups validates muscle group ids for field: the user's own, no
-// repeats. Deprecated groups may stay where they already are (keep) but
-// can't be newly chosen.
+// repeats. Deprecated groups may stay where they already are (keep) but can't
+// be newly chosen. ctx cancels the query, q is the database or a transaction,
+// and userID is the owner. It returns nil, or a validation error on field.
 func checkGroups(ctx context.Context, q queryer, userID int64, field string, ids []int64, keep map[int64]bool) error {
 	seen := map[int64]bool{}
 	for _, g := range ids {
@@ -210,7 +221,9 @@ func checkGroups(ctx context.Context, q queryer, userID int64, field string, ids
 	return nil
 }
 
-// writeGroups replaces an exercise's muscle groups.
+// writeGroups replaces the muscle groups of exerciseID with ids, already
+// checked. ctx cancels the work, tx is the caller's transaction and userID is
+// the owner. It returns the first error.
 func writeGroups(ctx context.Context, tx *sql.Tx, userID, exerciseID int64, ids []int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM exercise_muscle_groups WHERE exercise_id = ? AND user_id = ?`, exerciseID, userID); err != nil {
 		return err
@@ -224,8 +237,10 @@ func writeGroups(ctx context.Context, tx *sql.Tx, userID, exerciseID int64, ids 
 	return nil
 }
 
-// writeExtras replaces a variation's extra muscle groups, skipping any its
-// exercise already has (extras add, never remove).
+// writeExtras replaces the extra muscle groups of variationID with ids,
+// skipping any its exercise already has (extras add, never remove). ctx
+// cancels the work, tx is the caller's transaction and userID is the owner. It
+// returns the first error.
 func writeExtras(ctx context.Context, tx *sql.Tx, userID, variationID int64, ids []int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM variation_muscle_groups WHERE variation_id = ? AND user_id = ?`, variationID, userID); err != nil {
 		return err
@@ -242,6 +257,8 @@ func writeExtras(ctx context.Context, tx *sql.Tx, userID, variationID int64, ids
 	return nil
 }
 
+// cleanNotes returns the optional notes p trimmed (blank becomes nil), or a
+// validation error when they are over 4000 bytes.
 func cleanNotes(p *string) (*string, error) {
 	n := optText(p)
 	if n != nil && len(*n) > 4000 {
@@ -250,8 +267,10 @@ func cleanNotes(p *string) (*string, error) {
 	return n, nil
 }
 
-// CreateExercise adds an exercise, its muscle groups and its first
-// (unnamed) variation in one transaction.
+// CreateExercise adds an exercise, its muscle groups and its first (unnamed)
+// variation in one transaction. ctx cancels the work, db is the database and
+// userID is the signed-in user. n holds the new exercise's fields. It returns
+// the exercise, or 409 exercise_exists when the name is taken.
 func CreateExercise(ctx context.Context, db *sql.DB, userID int64, n NewExercise) (Exercise, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -268,7 +287,9 @@ func CreateExercise(ctx context.Context, db *sql.DB, userID int64, n NewExercise
 	return GetExercise(ctx, db, userID, id)
 }
 
-// variationFields defaults and checks a variation's tracking and load.
+// variationFields returns a variation's tracking and load with the defaults
+// (weight_reps, weighted) filled in, or a validation error for an unknown
+// value.
 func variationFields(tracking, load string) (string, string, error) {
 	if tracking == "" {
 		tracking = TrackingWeightReps
@@ -285,6 +306,9 @@ func variationFields(tracking, load string) (string, string, error) {
 	return tracking, load, nil
 }
 
+// createExerciseTx is CreateExercise inside the caller's transaction,
+// returning the new id. ctx cancels the work, tx is the caller's transaction
+// and userID is the owner. n holds the new exercise's fields.
 func createExerciseTx(ctx context.Context, tx *sql.Tx, userID int64, n NewExercise) (int64, error) {
 	name, err := cleanName("name", n.Name)
 	if err != nil {
@@ -338,7 +362,10 @@ func createExerciseTx(ctx context.Context, tx *sql.Tx, userID int64, n NewExerci
 }
 
 // UpdateExercise renames an exercise or replaces its muscle groups. It never
-// touches variations, variants or logged sets.
+// touches variations, variants or logged sets. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the exercise; p holds the
+// fields to change. It returns the updated exercise, or ErrNotFound when it
+// isn't one of the user's.
 func UpdateExercise(ctx context.Context, db *sql.DB, userID, id int64, p ExercisePatch) (Exercise, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -383,7 +410,10 @@ func UpdateExercise(ctx context.Context, db *sql.DB, userID, id int64, p Exercis
 	return GetExercise(ctx, db, userID, id)
 }
 
-// SetExerciseArchived archives or unarchives an exercise. Always allowed.
+// SetExerciseArchived archives an exercise, or unarchives it when archived is
+// false. Always allowed. ctx cancels the work, db is the database, userID is
+// the signed-in user and id is the exercise. It returns the updated exercise,
+// or ErrNotFound when it isn't one of the user's.
 func SetExerciseArchived(ctx context.Context, db *sql.DB, userID, id int64, archived bool) (Exercise, error) {
 	res, err := db.ExecContext(ctx, `UPDATE exercises SET archived = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
 		archived, nowTS(), id, userID)
@@ -397,7 +427,10 @@ func SetExerciseArchived(ctx context.Context, db *sql.DB, userID, id int64, arch
 }
 
 // DeleteExercise deletes an exercise with no history that no routine or
-// superset uses, with its variations and variants.
+// superset uses, with its variations and variants. ctx cancels the work, db is
+// the database, userID is the signed-in user and id is the exercise. It
+// returns ErrNotFound when it isn't one of the user's, 409
+// exercise_has_history or 409 exercise_in_use.
 func DeleteExercise(ctx context.Context, db *sql.DB, userID, id int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -437,9 +470,11 @@ type ExercisePage struct {
 	VariantStats   []VariantStats
 }
 
-// GetExercisePage loads an exercise, all its variants (archived included),
-// the supersets it is in and its stats, in a fixed number of queries.
-// today (YYYY-MM-DD) is the client's local date.
+// GetExercisePage loads an exercise, all its variants (archived included), the
+// supersets it is in and its stats, in a fixed number of queries. today
+// (YYYY-MM-DD) is the client's local date. ctx cancels the work, db is the
+// database, userID is the signed-in user and id is the exercise. It returns
+// ErrNotFound when it isn't one of the user's.
 func GetExercisePage(ctx context.Context, db *sql.DB, userID, id int64, today string) (ExercisePage, error) {
 	if err := validDate("today", today); err != nil {
 		return ExercisePage{}, err

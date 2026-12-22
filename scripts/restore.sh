@@ -26,7 +26,11 @@ SNAPSHOT=""
 # e2e stack's dbtool uses, so Dependabot keeps it current there.
 TOOL_IMAGE="node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5"
 
+# Prints a progress line to standard output. $* is the message.
 say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+# Prints an error to standard error and exits the script with status 1. $* is
+# the message.
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -41,12 +45,18 @@ while [ $# -gt 0 ]; do
 done
 
 command -v docker >/dev/null || die "docker is required"
+
+# Runs docker compose in the project's folder. $@ is the compose command and its
+# arguments. Prints its output and returns its exit status.
 dc() { (cd "$PROJECT_DIR" && docker compose "$@"); }
 
 API_CONTAINER="$(dc ps -aq api)"
 [ -n "$API_CONTAINER" ] || die "no api container in $PROJECT_DIR; start the stack once first (docker compose up -d)"
 
-# Runs a shell snippet as the API's user, with the API container's volumes.
+# Runs a throwaway container as the API's user, with the API container's volumes
+# and no network. $@ is the rest of docker run's arguments: options, the image and
+# its command. Passes standard input and output through and returns the command's
+# exit status.
 in_volumes() {
   docker run --rm -i --user 65532:65532 --network none --volumes-from "$API_CONTAINER" "$@"
 }

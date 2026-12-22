@@ -14,8 +14,9 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/migrations"
 )
 
-// openAt returns a database migrated up to, but not including, migration
-// version before.
+// openAt returns a database migrated up to, but not including, migration version
+// before. It is in a temporary folder of t and closed when the test ends; an
+// error fails t.
 func openAt(t *testing.T, before string) *sql.DB {
 	t.Helper()
 	db, err := Open(filepath.Join(t.TempDir(), "old.db"))
@@ -37,7 +38,8 @@ func openAt(t *testing.T, before string) *sql.DB {
 	return db
 }
 
-// dumpRows renders every row of a query as text, to compare tables exactly.
+// dumpRows returns every row of the query q on db as text, to compare tables
+// exactly. An error fails t.
 func dumpRows(t *testing.T, db *sql.DB, q string) []string {
 	t.Helper()
 	rows, err := db.Query(q)
@@ -136,6 +138,7 @@ func TestMigration0012ExerciseGroups(t *testing.T) {
 		if err := rows.Scan(&id, &name, &tracking, &load, &notes); err != nil {
 			t.Fatal(err)
 		}
+		// s returns the text of n, or "<nil>" for NULL.
 		s := func(n sql.NullString) string {
 			if !n.Valid {
 				return "<nil>"
@@ -163,6 +166,8 @@ func TestMigration0012ExerciseGroups(t *testing.T) {
 	if g := dumpRows(t, db, `SELECT variation_id, muscle_group_id FROM variation_muscle_groups`); len(g) != 1 || g[0] != "[]interface {}{2, 3}" {
 		t.Errorf("variation extras = %v", g)
 	}
+	// eff returns the ids of the effective muscle groups of the variation vid,
+	// in order.
 	eff := func(vid int64) []int64 {
 		rows, err := db.Query(`SELECT muscle_group_id FROM variation_effective_muscle_groups WHERE variation_id = ? ORDER BY 1`, vid)
 		if err != nil {

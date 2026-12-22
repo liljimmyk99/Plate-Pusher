@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { routineShare, routineShareV2, workoutShare } from "@/test/shareFixtures";
 import { decodeShareLine, detectShare, encodeShareLine, shareFileName, shareLines, shareText, ShareError } from "./share";
 
+/**
+ * Waits for a share to be read.
+ * @param p - The read in progress.
+ * @returns "ok", or the kind of ShareError it failed with.
+ */
 const kind = async (p: Promise<unknown>) => p.then(() => "ok", (e: ShareError) => e.kind);
 
 describe("share line", () => {

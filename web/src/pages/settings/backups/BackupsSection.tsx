@@ -19,7 +19,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 type BackupHealth = "on" | "behind" | "off";
 
-/** Off without a folder; Behind when the newest snapshot is over a day old. */
+/**
+ * Off without a folder; Behind when the newest snapshot is over a day old.
+ *
+ * @param list - The backups.
+ * @param now - The time now, in milliseconds.
+ * @returns The health.
+ */
 function backupHealth(list: BackupList, now = Date.now()): BackupHealth {
   if (!list.enabled) return "off";
   const newest = list.snapshots[0];
@@ -32,6 +38,12 @@ const PILL: Record<BackupHealth, { label: string; className: string }> = {
   off: { label: "Off", className: "border-danger-alert-border text-danger-alert-foreground" },
 };
 
+/**
+ * A backup status as a coloured pill.
+ *
+ * @param props - The health.
+ * @returns The pill.
+ */
 function HealthPill({ health }: { health: BackupHealth }) {
   return (
     <Badge variant="outline" className={PILL[health].className}>
@@ -40,19 +52,32 @@ function HealthPill({ health }: { health: BackupHealth }) {
   );
 }
 
-/** The status pill for the Settings menu (shares the section's query). */
+/**
+ * The status pill for the Settings menu (shares the section's query).
+ *
+ * @returns The pill, or nothing until it has loaded.
+ */
 export function BackupHealthBadge() {
   const data = useAdminBackups().data;
   return data ? <HealthPill health={backupHealth(data)} /> : null;
 }
 
-/** The status for the phone's Backups row. */
+/**
+ * The status for the phone's Backups row.
+ *
+ * @returns The text, or nothing until it has loaded.
+ */
 export function BackupHealthValue() {
   const data = useAdminBackups().data;
   return data ? PILL[backupHealth(data)].label : null;
 }
 
-/** "Today 19:15" or "Dec 11 03:00", in local time. */
+/**
+ * "Today 19:15" or "Dec 11 03:00", in local time.
+ *
+ * @param ts - The time.
+ * @returns The text.
+ */
 function when(ts: string): string {
   const d = new Date(ts);
   const time = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
@@ -60,16 +85,46 @@ function when(ts: string): string {
   return `${day} ${time}`;
 }
 
+/**
+ * How many whole days ago something was.
+ *
+ * @param ts - The time.
+ * @returns The number of days.
+ */
 const daysOld = (ts: string) => Math.floor((Date.now() - Date.parse(ts)) / DAY_MS);
+/**
+ * A backup's kind in words.
+ *
+ * @param run - The backup.
+ * @returns "Manual" or "Nightly".
+ */
 const kindLabel = (run: BackupRun) => (run.kind === "manual" ? "Manual" : "Nightly");
+/**
+ * A backup's size in words.
+ *
+ * @param run - The backup.
+ * @returns The size, or a dash while it isn't known.
+ */
 const size = (run: BackupRun) => (run.size_bytes === null ? "—" : formatBytes(run.size_bytes));
 
-/** "0:07", "12:30": time since `from`. */
+/**
+ * "0:07", "12:30": time since `from`.
+ *
+ * @param from - The start.
+ * @param now - The time now, in milliseconds.
+ * @returns The time, in minutes and seconds.
+ */
 function elapsed(from: string, now: number): string {
   const s = Math.max(0, Math.floor((now - Date.parse(from)) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/**
+ * Copies text to the clipboard and says so, or says to copy it by hand.
+ *
+ * @param text - The text.
+ * @param what - What it is, for the message, e.g. "Path".
+ */
 function copy(text: string, what: string) {
   navigator.clipboard.writeText(text).then(
     () => toast(`${what} copied`),
@@ -77,7 +132,13 @@ function copy(text: string, what: string) {
   );
 }
 
-/** A command or path in a code box with a copy button beside it. */
+/**
+ * A command or path in a code box with a copy button beside it.
+ *
+ * @param props - The text to copy, a `label` above it, the button's text, and `what` it is for
+ *   the message.
+ * @returns The box.
+ */
 function CopyLine({ label, text, button, what }: { label?: string; text: string; button: string; what: string }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -93,6 +154,12 @@ function CopyLine({ label, text, button, what }: { label?: string; text: string;
   );
 }
 
+/**
+ * One fact about the backups.
+ *
+ * @param props - The label, the value, the line below, and whether to use the code font.
+ * @returns The tile.
+ */
 function Tile({ label, value, sub, mono = false }: { label: string; value: string; sub: string; mono?: boolean }) {
   return (
     <div className="rounded-xl border border-border bg-muted px-4 py-3.5">
@@ -109,7 +176,11 @@ const STEPS = [
   { phase: "prune", dot: "Clean up old ones", label: "Removing snapshots past the 14 newest…" },
 ] as const;
 
-/** Ticks every second while mounted, for the elapsed timer. */
+/**
+ * Ticks every second while mounted, for the elapsed timer.
+ *
+ * @returns The time now, in milliseconds.
+ */
 function useNow() {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -119,6 +190,12 @@ function useNow() {
   return now;
 }
 
+/**
+ * A backup in progress: its step, bytes done and elapsed time.
+ *
+ * @param props - The backup.
+ * @returns The panel.
+ */
 function RunningPanel({ run }: { run: BackupRun }) {
   const now = useNow();
   const step = Math.max(0, STEPS.findIndex((s) => s.phase === run.phase));
@@ -155,6 +232,12 @@ function RunningPanel({ run }: { run: BackupRun }) {
   );
 }
 
+/**
+ * A finished backup: its size, where it is, and the command to copy it.
+ *
+ * @param props - The backup.
+ * @returns The panel.
+ */
 function DonePanel({ run }: { run: BackupRun }) {
   const took = run.duration_ms === null ? "" : ` in ${formatUptime(Math.round(run.duration_ms / 1000))}`;
   return (
@@ -171,6 +254,12 @@ function DonePanel({ run }: { run: BackupRun }) {
   );
 }
 
+/**
+ * A backup that failed, or that the server stopped reporting on.
+ *
+ * @param props - The backup, if anything is known of it.
+ * @returns The alert.
+ */
 function FailedPanel({ run }: { run?: BackupRun }) {
   return (
     <ErrorAlert>
@@ -180,7 +269,11 @@ function FailedPanel({ run }: { run?: BackupRun }) {
   );
 }
 
-/** Settings → Backups (admins only; root §6 use case 15). */
+/**
+ * Settings → Backups (admins only; root §6 use case 15).
+ *
+ * @returns The section's cards.
+ */
 export function BackupsSection() {
   const list = useAdminBackups();
   const start = useStartBackup();

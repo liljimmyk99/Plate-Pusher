@@ -8,7 +8,7 @@ import (
 )
 
 // GetMe implements GET /v1/me. The auth middleware has already put the
-// identity in the context; the 401 is a defensive fallback.
+// identity in ctx. It returns that user; the 401 is a defensive fallback.
 func (s *Server) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMeResponseObject, error) {
 	id, ok := auth.FromContext(ctx)
 	if !ok {
@@ -18,6 +18,7 @@ func (s *Server) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMe
 	return api.GetMe200JSONResponse(toMe(id)), nil
 }
 
+// toMe returns the identity id as the API sends it.
 func toMe(id auth.Identity) api.Me {
 	return api.Me{
 		Id:                 id.ID,

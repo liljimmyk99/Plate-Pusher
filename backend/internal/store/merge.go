@@ -30,7 +30,10 @@ var errMergeSources = badRequest("merge_sources",
 // set is written). Source names and aliases become aliases of the new
 // exercise, and the sources are deleted. It can't be undone. Sources may
 // differ in tracking and load: those live on the variations and move with
-// them.
+// them. ctx cancels the work, db is the database and userID is the signed-in
+// user. in holds the sources, the new name and groups, and every variation's
+// new name. It returns the new exercise, ErrNotFound for a source that isn't
+// the user's, or a rule error for a bad selection or a taken name.
 func MergeExercises(ctx context.Context, db *sql.DB, userID int64, in MergeInput) (Exercise, error) {
 	if len(in.SourceIDs) < 2 || len(in.SourceIDs) > 3 {
 		return Exercise{}, errMergeSources

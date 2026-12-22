@@ -21,10 +21,14 @@ type analyticsFixture struct {
 	n                          int
 }
 
+// newAnalyticsFixture returns a workout fixture with a bench, dips, pull-up and
+// plank variant added, one per load and tracking type. A setup error fails t.
 func newAnalyticsFixture(t *testing.T) *analyticsFixture {
 	t.Helper()
 	f := &analyticsFixture{workoutFixture: newWorkoutFixture(t)}
 	g := groupIDs(t, f.h, f.u)
+	// mk creates an exercise called name in the muscle group named group, with
+	// this tracking and load, and returns its variation's id.
 	mk := func(name, group, tracking, load string) int64 {
 		return mustExercise(t, f.h, f.u, NewExercise{Name: name, GroupIDs: []int64{g[group]}, Tracking: tracking, Load: load}).Variations[0].ID
 	}
@@ -37,7 +41,8 @@ func newAnalyticsFixture(t *testing.T) *analyticsFixture {
 	return f
 }
 
-// workoutWith logs a finished workout of the given variants on a date.
+// workoutWith logs a finished workout of items on date, through a new routine
+// with one item for each, and returns it. An error fails t.
 func (f *analyticsFixture) workoutWith(t *testing.T, date string, items ...done) Workout {
 	t.Helper()
 	f.n++
@@ -133,9 +138,12 @@ func TestWeeklyRangeAndTenancy(t *testing.T) {
 	}
 }
 
+// asValidation reports whether err is a ValidationError, storing it in ve when
+// it is.
 func asValidation(err error, ve **ValidationError) bool { return errors.As(err, ve) }
 
-// noMG drops the muscle-group breakdown so weeks compare as values.
+// noMG returns a copy of ws without the muscle-group breakdown, so weeks compare
+// as values.
 func noMG(ws []WeekTotals) []WeekTotals {
 	out := make([]WeekTotals, len(ws))
 	for i, w := range ws {

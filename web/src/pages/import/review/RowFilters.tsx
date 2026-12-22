@@ -3,7 +3,12 @@ import { Segmented } from "@/components/Segmented";
 import { Input } from "@/components/ui/input";
 import { hasStatus, STATUS_FILTERS, type StatusFilter } from "./selection";
 
-/** Status chips (with how many rows each holds) and a text search. */
+/**
+ * Status chips (with how many rows each holds) and a text search.
+ *
+ * @param props - Every row, the filters, and their callbacks.
+ * @returns The controls.
+ */
 export function RowFilters({
   rows,
   status,

@@ -18,11 +18,14 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/store"
 )
 
+// loginBody returns the JSON body of a sign-in as user with the password pass.
 func loginBody(user, pass string) string {
 	b, _ := json.Marshal(map[string]string{"username": user, "password": pass})
 	return string(b)
 }
 
+// login signs in to a as user with the password pass and returns the result. Any
+// status but 200 fails t.
 func login(t *testing.T, a *testAPI, user, pass string) api.LoginResult {
 	t.Helper()
 	rec := a.call("POST", "/v1/auth/login", "", loginBody(user, pass))
@@ -98,6 +101,7 @@ func TestChangePassword(t *testing.T) {
 	a := newTestAPI(t)
 	other := login(t, a, "member", testPassword) // a second device
 	const newPass = "an entirely new password"
+	// body returns the JSON body of a password change from cur to next.
 	body := func(cur, next string) string {
 		b, _ := json.Marshal(map[string]string{"current_password": cur, "new_password": next})
 		return string(b)
@@ -220,6 +224,7 @@ func TestNoSecretsInResponsesOrLogs(t *testing.T) {
 	a := newTestAPI(t)
 	const secret = "a secret nobody may see"
 	var all strings.Builder
+	// record adds the text of rec to all, the output searched for secrets.
 	record := func(rec interface{ String() string }) { all.WriteString(rec.String()) }
 
 	res := login(t, a, "member", testPassword)
@@ -250,6 +255,8 @@ func TestNoSecretsInResponsesOrLogs(t *testing.T) {
 	}
 }
 
+// bigLimits returns limits too high for a test to reach, except the lock-out: 15
+// minutes after 3 failures.
 func bigLimits() Limits {
 	big := ratelimit.Rule{Rate: 1000, Burst: 1000}
 	return Limits{PerIP: big, PerUser: big, Expensive: big, Login: big,

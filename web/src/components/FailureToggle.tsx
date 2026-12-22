@@ -1,7 +1,12 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** The "F" switch next to a count: the set runs until no more reps (or seconds) are possible. */
+/**
+ * The "F" switch next to a count: the set runs until no more reps (or seconds) are possible.
+ *
+ * @param props - Whether it is on, what it applies to, and `onChange`.
+ * @returns The toggle button.
+ */
 export function FailureToggle({
   pressed,
   onChange,

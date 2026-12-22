@@ -6,6 +6,12 @@ import { createSession, type SessionNotice } from "./session";
 import { SessionProvider } from "./SessionProvider";
 import { SignInScreen } from "./SignInScreen";
 
+/**
+ * Renders the sign-in screen.
+ * @param auth - The fake sign-in service.
+ * @param notice - Why the last session ended, if it did.
+ * @returns The service, the session and a userEvent instance.
+ */
 function renderScreen(auth: FakeAuth = fakeAuth(null), notice: SessionNotice | null = null) {
   const session = createSession(auth);
   render(
@@ -16,6 +22,12 @@ function renderScreen(auth: FakeAuth = fakeAuth(null), notice: SessionNotice | n
   return { auth, session, user: userEvent.setup() };
 }
 
+/**
+ * Fills the sign-in form and submits it.
+ * @param user - The userEvent instance.
+ * @param name - The username to type.
+ * @param pw - The password to type.
+ */
 async function submit(user: ReturnType<typeof userEvent.setup>, name = "sam", pw = "correct horse") {
   await user.type(screen.getByLabelText("Username"), name);
   await user.type(screen.getByLabelText("Password"), pw);

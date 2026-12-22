@@ -54,7 +54,12 @@ type Deps struct {
 
 var _ api.StrictServerInterface = (*Server)(nil)
 
-// NewRouter builds the API router.
+// NewRouter returns the API's HTTP handler built from the dependencies in d,
+// with the per-IP limit, authentication and per-user limits in front. A
+// missing hasher, clock or backup service gets its default. Errors a handler
+// returns become the shared error body here; the store's rule errors keep
+// their own status and code, and anything else is a 500 that logs only the
+// error's type.
 func NewRouter(d Deps) http.Handler {
 	if d.Hasher == nil {
 		d.Hasher = auth.NewDefaultHasher()

@@ -43,7 +43,9 @@ func confirmPassword(read func(prompt string) (string, error)) (string, error) {
 }
 
 // readPassword prompts without echo when in is a terminal; otherwise it reads
-// one line from in. Either way the result is checked against the password rules.
+// one line from in. Either way the result is checked against the password
+// rules. It returns the password, or an error when there is none or it breaks
+// a rule.
 func readPassword(in io.Reader) (string, error) {
 	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		return confirmPassword(func(prompt string) (string, error) {
@@ -66,6 +68,10 @@ func readPassword(in io.Reader) (string, error) {
 
 // runUser handles `api user add`, `set-password` and `revoke`: the way to
 // create the first admin and to reset or lock out an account from the server.
+// ctx cancels the database work, dbPath is the database file (migrated first),
+// args are the subcommand and its flags, in supplies the password and out gets
+// the confirmation line. It returns an error for bad arguments, a taken or
+// unknown username, or a failed write.
 func runUser(ctx context.Context, dbPath string, args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || (args[0] != "add" && args[0] != "set-password" && args[0] != "revoke") {
 		return errors.New(userUsage)

@@ -24,6 +24,12 @@ export interface SchemeDraft {
   failure?: boolean;
 }
 
+/**
+ * A new scheme's starting point: 3 × 10 with no weight, 60 seconds, and three drop steps of 10, 8
+ * and 6.
+ *
+ * @returns The draft.
+ */
 export function newDraft(): SchemeDraft {
   return {
     style: "straight",
@@ -39,7 +45,12 @@ export function newDraft(): SchemeDraft {
   };
 }
 
-/** A draft with a variant's scheme and target, to start a similar one from. */
+/**
+ * A draft with a variant's scheme and target, to start a similar one from.
+ *
+ * @param v - The variant.
+ * @returns The draft.
+ */
 export function draftFromVariant(v: Variant): SchemeDraft {
   const d = newDraft();
   return {
@@ -56,19 +67,40 @@ export function draftFromVariant(v: Variant): SchemeDraft {
   };
 }
 
+/**
+ * Reads a whole number of up to three digits.
+ *
+ * @param s - The text.
+ * @param min - The smallest accepted.
+ * @param max - The largest accepted.
+ * @returns The number, or null when it is anything else.
+ */
 const int = (s: string, min: number, max: number): number | null => {
   if (!/^\d{1,3}$/.test(s.trim())) return null;
   const n = Number(s.trim());
   return n >= min && n <= max ? n : null;
 };
 
-/** An empty weight means BW on a bodyweight exercise and Unassisted on an assisted one. */
+/**
+ * An empty weight means BW on a bodyweight exercise and Unassisted on an assisted one.
+ *
+ * @param s - The weight as typed.
+ * @param load - The variation's load type.
+ * @returns Hundredths of a pound, or null when it can't be read.
+ */
 const weightOf = (s: string, load: Variation["load"]): number | null =>
   s.trim() === "" && load !== "weighted" ? 0 : parsePounds(s);
 
 export type DraftResult = { scheme: VariantScheme; problem?: undefined } | { scheme?: undefined; problem: string };
 
-/** Turns a draft into a `VariantScheme` for a variation, or says what's wrong. */
+/**
+ * Turns a draft into a `VariantScheme` for a variation, or says what's wrong.
+ *
+ * @param d - The draft.
+ * @param variationId - The variation the scheme is for.
+ * @param ex - That variation's tracking and load.
+ * @returns The scheme, or the problem.
+ */
 export function draftToScheme(d: SchemeDraft, variationId: string, ex: Pick<Variation, "tracking" | "load">): DraftResult {
   const sets = int(d.sets, 1, 99);
   if (sets === null) return { problem: "Sets must be a whole number from 1 to 99." };
@@ -97,7 +129,13 @@ export function draftToScheme(d: SchemeDraft, variationId: string, ex: Pick<Vari
   return { scheme: { variation_id: variationId, style: "drop", sets, steps } };
 }
 
-/** Quick fill: every step at the first step's reps, each 10% lighter (to 5 lb), never below 0. */
+/**
+ * Quick fill: every step at the first step's reps, each lighter by a tenth of the first step's
+ * weight (to the nearest 5 lb), never below 0.
+ *
+ * @param steps - The steps now.
+ * @returns The filled steps; their weights are unchanged when the first can't be read.
+ */
 export function sameRepsLessWeight(steps: StepDraft[]): StepDraft[] {
   const first = parsePounds(steps[0]?.weight ?? "");
   return steps.map((s, i) => ({
@@ -107,7 +145,12 @@ export function sameRepsLessWeight(steps: StepDraft[]): StepDraft[] {
   }));
 }
 
-/** Quick fill: every step at the first step's weight, two reps fewer each time, at least 1. */
+/**
+ * Quick fill: every step at the first step's weight, two reps fewer each time, at least 1.
+ *
+ * @param steps - The steps now.
+ * @returns The filled steps; their reps are unchanged when the first can't be read.
+ */
 export function sameWeightFewerReps(steps: StepDraft[]): StepDraft[] {
   const first = int(steps[0]?.reps ?? "", 1, 999);
   return steps.map((s, i) => ({

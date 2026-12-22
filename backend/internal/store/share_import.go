@@ -102,8 +102,10 @@ type SharePreview struct {
 	RoutineNameTaken bool
 }
 
+// lc returns s trimmed and in lowercase, for comparing names.
 func lc(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
+// shareVariantCount returns how many variants the file f holds.
 func shareVariantCount(f *ShareFile) int {
 	n := 0
 	for _, e := range f.Exercises {
@@ -114,7 +116,8 @@ func shareVariantCount(f *ShareFile) int {
 	return n
 }
 
-// shareTitle names the file's content: the routine, exercise or workout.
+// shareTitle returns the name of what the file f holds: the routine, exercise
+// or workout.
 func shareTitle(f *ShareFile) string {
 	switch {
 	case f.Routine != nil:
@@ -131,6 +134,8 @@ func shareTitle(f *ShareFile) string {
 	return strings.TrimSpace(f.Exercises[0].Name)
 }
 
+// shareFileName returns the name the import of f is listed under, "Shared
+// routine · Legs A", capped at 120 characters.
 func shareFileName(f *ShareFile) string {
 	n := "Shared " + f.Kind + " · " + shareTitle(f)
 	if r := []rune(n); len(r) > 120 {
@@ -139,6 +144,8 @@ func shareFileName(f *ShareFile) string {
 	return n
 }
 
+// shareGroupNames returns the distinct muscle group names in the file f, in
+// file order.
 func shareGroupNames(f *ShareFile) []string {
 	seen := map[string]bool{}
 	var out []string
@@ -161,6 +168,9 @@ func shareGroupNames(f *ShareFile) []string {
 	return out
 }
 
+// loadGroupsByName returns the caller's muscle groups by lowercase name. ctx
+// cancels the query, q is the database or a transaction, and uid is the
+// caller.
 func loadGroupsByName(ctx context.Context, q queryer, uid int64) (map[string]*GroupRef, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, name, deprecated FROM muscle_groups WHERE user_id = ?`, uid)
 	if err != nil {
@@ -178,7 +188,10 @@ func loadGroupsByName(ctx context.Context, q queryer, uid int64) (map[string]*Gr
 	return out, rows.Err()
 }
 
-// matchShareNames matches each exercise of the file like an import does.
+// matchShareNames matches each exercise of the file f like an import does, and
+// warns where a variation differs from the one it lands on. ctx cancels the
+// queries, q is the database or a transaction, and uid is the caller. It
+// returns one match per exercise, in file order.
 func matchShareNames(ctx context.Context, q queryer, uid int64, f *ShareFile) ([]ImportName, error) {
 	names := make([]string, len(f.Exercises))
 	for i, e := range f.Exercises {
@@ -244,9 +257,10 @@ func matchShareNames(ctx context.Context, q queryer, uid int64, f *ShareFile) ([
 	return out, nil
 }
 
-// shareVariationFor is the caller's variation a file variation lands on
-// without a variation_map answer: the one of the same name (ignoring case),
-// or for an unnamed file variation the one the name picked, else the first.
+// shareVariationFor returns the variation of ex, the caller's exercise, that
+// the file variation va lands on without a variation_map answer: the one of
+// the same name (ignoring case), or for an unnamed file variation the one the
+// name picked, else the first. It returns false when there is none.
 func shareVariationFor(ex *ImportExercise, va ShareVariation) (Variation, bool) {
 	if va.Name == nil {
 		return ex.target(), true
@@ -259,6 +273,8 @@ func shareVariationFor(ex *ImportExercise, va ShareVariation) (Variation, bool) 
 	return Variation{}, false
 }
 
+// fmtLb returns w, in hundredths of a pound, as pounds without trailing zeros:
+// 250 is "2.5".
 func fmtLb(w int64) string {
 	s := strconv.FormatInt(w/100, 10)
 	if r := w % 100; r != 0 {
@@ -267,6 +283,8 @@ func fmtLb(w int64) string {
 	return s
 }
 
+// loadLabel returns the weight w as shown for this load type: "@ 135", "BW +
+// 25", "Assist 5".
 func loadLabel(load string, w int64) string {
 	switch load {
 	case LoadBodyweight:
@@ -283,7 +301,8 @@ func loadLabel(load string, w int64) string {
 	return "@ " + fmtLb(w)
 }
 
-// targetLabel is a variant's target load as a short label.
+// targetLabel returns the target load of v as a short label, or "" when it has
+// none.
 func targetLabel(v Variant) string {
 	switch {
 	case v.Style == domain.StyleDrop:
@@ -303,7 +322,9 @@ func targetLabel(v Variant) string {
 	return ""
 }
 
-// schemeLabel reads like the import grammar: 3x10, 3xF, 3x60s, 10>8>6.
+// schemeLabel returns the scheme of v, whose variation has this tracking and
+// whose scheme key is key, as the import grammar writes it: 3x10, 3xF, 3x60s,
+// 10>8>6.
 func schemeLabel(tracking string, v ShareVariant, key string) string {
 	switch {
 	case v.Style == domain.StyleDrop && v.Sets == 1:
@@ -314,8 +335,10 @@ func schemeLabel(tracking string, v ShareVariant, key string) string {
 	return key
 }
 
-// shareRoutineName is the prefilled routine name: the file's, with " (shared)"
-// added when the caller has a routine by that name.
+// shareRoutineName returns the prefilled routine name for the file f: the
+// file's, with " (shared)" added when the caller has a routine by that name
+// (taken). It is empty for exercise and library shares. ctx cancels the query,
+// q is the database or a transaction, and uid is the caller.
 func shareRoutineName(ctx context.Context, q queryer, uid int64, f *ShareFile) (name string, taken bool, err error) {
 	if f.Kind == ShareExerciseKind || f.Kind == ShareLibraryKind {
 		return "", false, nil
@@ -328,10 +351,12 @@ func shareRoutineName(ctx context.Context, q queryer, uid int64, f *ShareFile) (
 	return name, taken, err
 }
 
-// PreviewShare reviews a share file against the caller's library. It is
+// PreviewShare reviews the share file f against the caller's library. It is
 // read-only and stores nothing. Which variants exist already is judged on the
 // names that match exactly or by alias; a similar name counts as new until the
-// caller answers it at import.
+// caller answers it at import. ctx cancels the queries, q is the database or a
+// transaction, and uid is the caller. It returns the review, or 400
+// invalid_share.
 func PreviewShare(ctx context.Context, q queryer, uid int64, f *ShareFile) (SharePreview, error) {
 	if err := ValidateShare(f); err != nil {
 		return SharePreview{}, err

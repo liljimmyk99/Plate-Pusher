@@ -78,14 +78,20 @@ type syncBuffer struct {
 	b  bytes.Buffer
 }
 
+// Write appends p to the buffer under the lock and returns the number of bytes
+// written and any error.
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.b.Write(p)
 }
+
+// String returns everything written so far, read under the lock.
 func (b *syncBuffer) String() string { b.mu.Lock(); defer b.mu.Unlock(); return b.b.String() }
 
-// newService is a service whose nightly and manual runs share one folder.
+// newService returns a service on a new database, whose nightly and manual runs
+// share one folder, and the buffer its JSON logs go to. set holds its settings
+// (an empty Dir becomes a temporary folder of t), and its clock is fixed at t0.
 func newService(t *testing.T, set Settings) (*Service, *syncBuffer) {
 	t.Helper()
 	var logs syncBuffer

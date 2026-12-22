@@ -2,8 +2,11 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * A quiet one-line status (loading, empty, "nothing saved yet") in muted text.
- * `inset` pads it to a flush SectionCard's 20px edge.
+ * A quiet one-line status (loading, empty, "nothing saved yet") in muted text. `inset` pads it to a
+ * flush SectionCard's 20px edge.
+ *
+ * @param props - The text as `children`, and how to pad and announce it.
+ * @returns The line.
  */
 export function StatusLine({
   children,

@@ -97,7 +97,8 @@ type Parsed struct {
 // Superset reports whether the row is a superset row.
 func (p Parsed) Superset() bool { return len(p.Members) > 1 }
 
-// ParseRows parses every row.
+// ParseRows parses every one of rows and returns the results in the same
+// order.
 func ParseRows(rows []Row) []Parsed {
 	out := make([]Parsed, len(rows))
 	for i, r := range rows {
@@ -106,10 +107,10 @@ func ParseRows(rows []Row) []Parsed {
 	return out
 }
 
-// ParseEdited reads a row whose cells were changed during review, with the
-// grammar of the text it came from: pasted text still reads an Amount of three
-// or more x-separated numbers as one drop set. Cells are trimmed and clipped
-// like a reader's.
+// ParseEdited returns r, a row whose cells were changed during review, parsed
+// with the grammar of the text it came from: pasted text still reads an Amount
+// of three or more x-separated numbers as one drop set. Cells are trimmed and
+// clipped like a reader's.
 func ParseEdited(r Row, pasted bool) Parsed {
 	for _, c := range []*string{&r.Date, &r.Routine, &r.Name, &r.Amount, &r.Weight, &r.Notes} {
 		*c = strings.TrimSpace(clip(*c))
@@ -122,7 +123,8 @@ func ParseEdited(r Row, pasted bool) Parsed {
 	return p
 }
 
-// ParseRow parses one row.
+// ParseRow parses the row r. A row that can't be read is returned with its
+// Problem set and no members.
 func ParseRow(r Row) Parsed {
 	p := Parsed{Row: r, Routine: strings.TrimSpace(r.Routine)}
 	fail := func(format string, a ...any) Parsed {
@@ -158,11 +160,14 @@ func ParseRow(r Row) Parsed {
 }
 
 // SplitSuperset is the one place that knows the superset notation (root
-// AGENTS.md §10, Import format). A ` + ` in the Name (outside brackets)
-// makes a superset row, one member per part, and so does the whole word
-// "superset" between two names ("Iron Crosses Superset Pushups"). Amount and Weight then hold one value per member separated by ` ; `, or a single value
-// that applies to every member. A row without ` + ` is one member and its
-// Amount and Weight are returned as they are.
+// AGENTS.md §10, Import format). A ` + ` in the Name (outside brackets) makes
+// a superset row, one member per part, and so does the whole word "superset"
+// between two names ("Iron Crosses Superset Pushups"). Amount and Weight then
+// hold one value per member separated by ` ; `, or a single value that applies
+// to every member. It returns one name, amount and weight per member; a row
+// without ` + ` is one member and its cells are returned as they are. It
+// returns an error for more than 8 members or a number of values that doesn't
+// match.
 func SplitSuperset(name, amount, weight string) (names, amounts, weights []string, err error) {
 	names = splitOutside(supersetWord(name), " + ")
 	if len(names) == 1 {
@@ -196,8 +201,8 @@ func SplitSuperset(name, amount, weight string) (names, amounts, weights []strin
 
 var reSupersetWord = regexp.MustCompile(`(?i)\s+superset\s+`)
 
-// supersetWord turns the word "superset" (outside brackets, with a name on
-// each side) into " + ".
+// supersetWord returns name with the word "superset" (outside brackets, with a
+// name on each side) turned into " + ".
 func supersetWord(name string) string {
 	var b strings.Builder
 	depth, last := 0, 0
@@ -231,7 +236,8 @@ func supersetWord(name string) string {
 	return b.String()
 }
 
-// splitOutside splits s on sep where it is not inside ( ) or [ ].
+// splitOutside returns the parts of s between each sep that is not inside ( )
+// or [ ].
 func splitOutside(s, sep string) []string {
 	var parts []string
 	depth, start := 0, 0
@@ -273,8 +279,9 @@ func extractNotes(s string) (string, []string) {
 	return s, notes
 }
 
-// CleanName trims a name, drops a trailing ":" and moves ( ) and [ ] text to
-// notes ("Reverse grip lat pull downs (go wide)" → name, note "go wide").
+// CleanName returns the name in raw trimmed, without a trailing ":", and its (
+// ) and [ ] text as notes ("Reverse grip lat pull downs (go wide)" → name,
+// note "go wide").
 func CleanName(raw string) (string, []string) {
 	s, notes := extractNotes(raw)
 	s = strings.TrimSpace(reSpaces.ReplaceAllString(s, " "))
@@ -282,6 +289,9 @@ func CleanName(raw string) (string, []string) {
 	return s, notes
 }
 
+// parseMember parses one exercise of a row from its cells rawName, amount and
+// weight. It returns the exercise with its sets, or an error to show as the
+// row's problem.
 func parseMember(rawName, amount, weight string) (Member, error) {
 	name, notes := CleanName(rawName)
 	if name == "" {
@@ -345,8 +355,9 @@ func parseMember(rawName, amount, weight string) (Member, error) {
 	return m, nil
 }
 
-// spread expands a weight list to n values: one value applies to all, n
-// values apply one each, and an empty list is all zero.
+// spread returns the weights in terms expanded to n values: one value applies
+// to all, n values apply one each, and an empty list is all zero. Any other
+// number is an error, in which what names the values ("set", "step").
 func spread(terms []int64, n int, what string) ([]int64, error) {
 	out := make([]int64, n)
 	switch len(terms) {
@@ -394,13 +405,16 @@ var (
 
 const countPattern = `(?:\d+f?|f)`
 
-// normalizeAmount lowercases an Amount, drops spaces and writes every word for
-// failure as "f", before anything splits on "x" ("max" has one).
+// normalizeAmount returns the Amount s in lowercase, without spaces and with
+// every word for failure as "f", before anything splits on "x" ("max" has
+// one).
 func normalizeAmount(s string) string {
 	s = strings.ToLower(strings.Join(strings.Fields(s), ""))
 	return strings.ReplaceAll(reFailureWords.ReplaceAllString(s, "f"), "×", "x")
 }
 
+// parseAmount parses the Amount cell raw. It returns the sets it describes and
+// the notes in brackets, or an error to show as the row's problem.
 func parseAmount(raw string) (shape, []string, error) {
 	s, notes := extractNotes(raw)
 	s = normalizeAmount(s)
@@ -467,6 +481,8 @@ func parseAmount(raw string) (shape, []string, error) {
 	return shape{}, nil, bad
 }
 
+// counts parses the counts in s, separated by sep, where a trailing "f" means
+// to failure. It returns an error when one isn't 1 to maxReps.
 func counts(s, sep string) ([]count, error) {
 	var out []count
 	for _, p := range strings.Split(s, sep) {
@@ -496,6 +512,8 @@ type weightSpec struct {
 
 var reAssist = regexp.MustCompile(`assist(?:ed|ance)?`)
 
+// parseWeight parses the Weight cell raw. It returns its values and what kind
+// of weight it is, or an error to show as the row's problem.
 func parseWeight(raw string) (weightSpec, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	var w weightSpec
@@ -536,8 +554,10 @@ func parseWeight(raw string) (weightSpec, error) {
 
 var reBar = regexp.MustCompile(`^bar\s*\((.*)\)$`)
 
-// parseWeightTerm reads one weight: a number with optional lb/lbs/pound(s),
-// BW, BW + N, or a sum A + B where a part may be bar(B) or a bare Bar (0).
+// parseWeightTerm parses one weight, t: a number with optional
+// lb/lbs/pound(s), BW, BW + N, or a sum A + B where a part may be bar(B) or a
+// bare Bar (0). It returns hundredths of a pound and whether it is bodyweight,
+// or an error to show as the row's problem.
 func parseWeightTerm(t string) (int64, bool, error) {
 	t = strings.TrimSpace(t)
 	if t == "" {
@@ -572,9 +592,9 @@ func parseWeightTerm(t string) (int64, bool, error) {
 
 var reUnit = regexp.MustCompile(`\s*(?:lbs?|pounds?)$`)
 
-// parseHundredths converts "135", "52.5" or "135 lb" to hundredths of a
-// pound with integer maths only; more than two decimals is refused unless the
-// extra digits are zeros.
+// parseHundredths returns s, "135", "52.5" or "135 lb", in hundredths of a
+// pound, with integer maths only. It returns false when s isn't a weight; more
+// than two decimals is refused unless the extra digits are zeros.
 func parseHundredths(s string) (int64, bool) {
 	s = strings.TrimSpace(reUnit.ReplaceAllString(strings.TrimSpace(s), ""))
 	if s == "" {
@@ -614,8 +634,8 @@ var (
 	reUS  = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$`)
 )
 
-// ParseDate reads YYYY-MM-DD or M/D/YYYY (a spreadsheet may give M/D/YY) and
-// returns YYYY-MM-DD.
+// ParseDate reads s as YYYY-MM-DD or M/D/YYYY (a spreadsheet may give M/D/YY)
+// and returns YYYY-MM-DD, or false when it isn't a real date.
 func ParseDate(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	var y, mo, d int
@@ -639,6 +659,7 @@ func ParseDate(s string) (string, bool) {
 	return fmt.Sprintf("%04d-%02d-%02d", y, mo, d), true
 }
 
+// daysIn returns the number of days in month m of year y.
 func daysIn(y, m int) int {
 	switch m {
 	case 2:

@@ -10,9 +10,12 @@ import { sameRepsLessWeight, sameWeightFewerReps, type SchemeDraft } from "./sch
 const numField = "h-11 w-20 text-center font-semibold tabular-nums";
 
 /**
- * Sets, reps and target load for a new scheme: a Straight / Drop set toggle
- * (drop sets are weight × reps only), then sets × reps @ target, timed sets,
- * or a list of drop steps with quick fills. There is no direction rule.
+ * Sets, reps and target load for a new scheme: a Straight / Drop set toggle (drop sets are weight ×
+ * reps only), then sets × reps @ target, timed sets, or a list of drop steps with quick fills.
+ * There is no direction rule.
+ *
+ * @param props - The variation's tracking and load, the draft and `onChange`.
+ * @returns The fields, for a form around them.
  */
 export function SchemeForm({
   exercise,
@@ -23,7 +26,20 @@ export function SchemeForm({
   value: SchemeDraft;
   onChange: (d: SchemeDraft) => void;
 }) {
+  /**
+   * Changes one field of the draft.
+   *
+   * @param k - The field.
+   * @param v - Its new value.
+   */
   const set = <K extends keyof SchemeDraft>(k: K, v: SchemeDraft[K]) => onChange({ ...value, [k]: v });
+  /**
+   * Changes one field of one drop step.
+   *
+   * @param i - The step's index.
+   * @param k - The field.
+   * @param v - Its new text.
+   */
   const setStep = (i: number, k: "reps" | "weight", v: string) =>
     set("steps", value.steps.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
   const wlabel = weightFieldLabel(exercise.load);
@@ -102,6 +118,12 @@ export function SchemeForm({
   );
 }
 
+/**
+ * A small labelled number box; disabled, it shows "F" for failure.
+ *
+ * @param props - The label, the text and `onChange`, and the look (`info` colours a target blue).
+ * @returns The box.
+ */
 function NumberField({
   label,
   value,

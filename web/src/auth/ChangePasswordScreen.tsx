@@ -7,8 +7,11 @@ import { useSession } from "./context";
 import { AuthHeading, AuthLayout } from "./SignInScreen";
 
 /**
- * The forced Change password page: shown full-page, with nothing else
- * reachable, to a user whose password an admin set or reset.
+ * The forced Change password page: shown full-page, with nothing else reachable, to a user whose
+ * password an admin set or reset.
+ *
+ * @param props - `onChanged`, called once the new password is saved.
+ * @returns The page.
  */
 export function ChangePasswordScreen({ onChanged }: { onChanged: () => void }) {
   const session = useSession();

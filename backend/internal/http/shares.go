@@ -15,6 +15,8 @@ import (
 // reads as its zero value, which the store's checks then judge. The contents
 // of a share are never logged: no handler here passes one to a logger.
 
+// toStoreShare returns the API's share file a as the store's; both have the
+// same JSON.
 func toStoreShare(a api.ShareFile) (store.ShareFile, error) {
 	var f store.ShareFile
 	b, err := json.Marshal(a)
@@ -24,6 +26,8 @@ func toStoreShare(a api.ShareFile) (store.ShareFile, error) {
 	return f, err
 }
 
+// fromStoreShare returns the store's share file f as the API's; both have the
+// same JSON.
 func fromStoreShare(f store.ShareFile) (api.ShareFile, error) {
 	var a api.ShareFile
 	b, err := json.Marshal(f)
@@ -33,6 +37,8 @@ func fromStoreShare(f store.ShareFile) (api.ShareFile, error) {
 	return a, err
 }
 
+// shareOut returns the share file f as the API's. err is the error of the
+// store call that built it, which is passed on, so the two calls nest.
 func (s *Server) shareOut(f store.ShareFile, err error) (api.ShareFile, error) {
 	if err != nil {
 		return api.ShareFile{}, err
@@ -40,8 +46,13 @@ func (s *Server) shareOut(f store.ShareFile, err error) (api.ShareFile, error) {
 	return fromStoreShare(f)
 }
 
+// weightsOn reports whether p, the optional weights parameter, asks for
+// weights; they are on by default.
 func weightsOn(p *bool) bool { return p == nil || *p }
 
+// GetRoutineShare implements GET /v1/routines/{id}/share: it builds a
+// routine's share file, with weights unless left out. ctx carries the
+// signed-in user and req the request. It returns the file, or 404.
 func (s *Server) GetRoutineShare(ctx context.Context, req api.GetRoutineShareRequestObject) (api.GetRoutineShareResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -54,6 +65,9 @@ func (s *Server) GetRoutineShare(ctx context.Context, req api.GetRoutineShareReq
 	return api.GetRoutineShare200JSONResponse(f), nil
 }
 
+// GetExerciseShare implements GET /v1/exercises/{id}/share: it builds an
+// exercise's share file, with weights unless left out. ctx carries the
+// signed-in user and req the request. It returns the file, or 404.
 func (s *Server) GetExerciseShare(ctx context.Context, req api.GetExerciseShareRequestObject) (api.GetExerciseShareResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -66,6 +80,10 @@ func (s *Server) GetExerciseShare(ctx context.Context, req api.GetExerciseShareR
 	return api.GetExerciseShare200JSONResponse(f), nil
 }
 
+// GetLibraryShare implements GET /v1/shares/library: it builds the share file
+// of every exercise, with weights unless left out. ctx carries the signed-in
+// user and req the request. It returns the file, or 400 when there is nothing
+// to export or too much.
 func (s *Server) GetLibraryShare(ctx context.Context, req api.GetLibraryShareRequestObject) (api.GetLibraryShareResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -78,6 +96,10 @@ func (s *Server) GetLibraryShare(ctx context.Context, req api.GetLibraryShareReq
 	return api.GetLibraryShare200JSONResponse(f), nil
 }
 
+// GetWorkoutShare implements GET /v1/workouts/{id}/share: it builds a finished
+// workout's share file, with weights unless left out. ctx carries the
+// signed-in user and req the request. It returns the file, 404, or 409
+// workout_in_progress.
 func (s *Server) GetWorkoutShare(ctx context.Context, req api.GetWorkoutShareRequestObject) (api.GetWorkoutShareResponseObject, error) {
 	uid, id, err := userAndID(ctx, req.Id)
 	if err != nil {
@@ -90,6 +112,9 @@ func (s *Server) GetWorkoutShare(ctx context.Context, req api.GetWorkoutShareReq
 	return api.GetWorkoutShare200JSONResponse(f), nil
 }
 
+// PreviewShare implements POST /v1/shares/preview: it reviews a share file
+// against the user's library. Nothing is stored. ctx carries the signed-in
+// user and req the request. It returns the review, or 400 invalid_share.
 func (s *Server) PreviewShare(ctx context.Context, req api.PreviewShareRequestObject) (api.PreviewShareResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {
@@ -143,6 +168,10 @@ func (s *Server) PreviewShare(ctx context.Context, req api.PreviewShareRequestOb
 	return api.PreviewShare200JSONResponse(out), nil
 }
 
+// ImportShare implements POST /v1/shares/import: it copies a share file into
+// the user's library with the review's answers. ctx carries the signed-in user
+// and req the request. It returns the new import, routine and exercise ids
+// (201), 400 invalid_share, or 409 while a question is unanswered.
 func (s *Server) ImportShare(ctx context.Context, req api.ImportShareRequestObject) (api.ImportShareResponseObject, error) {
 	uid, err := mustUser(ctx)
 	if err != nil {

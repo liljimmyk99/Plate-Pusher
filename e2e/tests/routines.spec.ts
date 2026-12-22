@@ -53,6 +53,11 @@ test("build, reorder, move, duplicate and delete routines with the picker", asyn
   const save = page.getByRole("button", { name: "Save routine" });
   await expect(save).toBeDisabled();
 
+  /**
+   * Opens the Add exercise dialog and picks an exercise.
+   * @param exercise - Matches the exercise's button.
+   * @returns A locator for the dialog, on its next step.
+   */
   const pick = async (exercise: RegExp) => {
     await page.getByRole("button", { name: "Add exercise" }).click();
     const d = page.getByRole("dialog", { name: "Add exercise" });
@@ -126,6 +131,10 @@ test("modified changes on add, remove and reorder, not on rename or a target edi
   const a = await makeVariant(api, curl.variations[0].id, straight(3, 10, 30));
   const b = await makeVariant(api, curl.variations[0].id, straight(4, 8, 35));
   const r = await makeRoutine(api, "Arms A", [{ variant_id: a.id }, { variant_id: b.id }]);
+  /**
+   * Gets the routine's modified date, as the API gives it now.
+   * @returns The timestamp.
+   */
   const modified = async () => (await api.json("GET", `/v1/routines/${r.id}`)).updated_at as string;
   let last = await modified();
 
@@ -143,6 +152,10 @@ test("modified changes on add, remove and reorder, not on rename or a target edi
   expect(await modified()).toBe(last);
 
   // Reorder, remove and add each change it.
+  /**
+   * Changes the routine in the editor, saves it and checks that its modified date moved on.
+   * @param act - Makes the change.
+   */
   const step = async (act: () => Promise<void>) => {
     await page.goto(`/routines/${r.id}`);
     await act();

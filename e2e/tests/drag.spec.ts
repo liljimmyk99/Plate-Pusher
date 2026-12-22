@@ -8,18 +8,39 @@ import { makeExercise, makeGroup, makeRoutine, makeSuperset, makeVariant, makeVa
 import { Api } from "../support/stack";
 import { browserToday, startWorkout } from "../support/workouts";
 
+/**
+ * Finds a row's drag handle.
+ * @param page - The page to look in.
+ * @param name - The row's name.
+ * @returns A locator for the handle.
+ */
 const handle = (page: Page, name: string) => page.getByRole("button", { name: `Drag ${name}`, exact: true });
 
-/** Waits for sheets, dialogs and dropped rows to stop moving, so positions are final. */
+/**
+ * Waits for sheets, dialogs and dropped rows to stop moving, so positions are final.
+ * @param page - The page to wait for.
+ * @returns A promise that resolves when nothing is moving.
+ */
 const still = (page: Page) =>
   page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
 
+/**
+ * Finds the middle of an element. The element must be visible.
+ * @param l - The element.
+ * @returns Its centre, in page pixels.
+ */
 async function centre(l: Locator) {
   const b = (await l.boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
-/** Drags `from` until the pointer is `dy` from the centre of `to`. */
+/**
+ * Drags `from` with the mouse until the pointer is `dy` from the centre of `to`.
+ * @param page - The page to drag on.
+ * @param from - The handle or row to pick up.
+ * @param to - The element to drop on.
+ * @param dy - Pixels below the centre of `to`; negative is above.
+ */
 async function drag(page: Page, from: Locator, to: Locator, dy = 0) {
   await to.scrollIntoViewIfNeeded();
   await from.scrollIntoViewIfNeeded();
@@ -33,13 +54,25 @@ async function drag(page: Page, from: Locator, to: Locator, dy = 0) {
   await page.mouse.up();
 }
 
-/** Moves a picked-up row one place. dnd-kit listens for keys a few milliseconds after the pickup, so a press that quick is repeated. */
+/**
+ * Moves a picked-up row one place. dnd-kit listens for keys a few milliseconds after the pickup, so
+ * a press that quick is repeated.
+ * @param page - The page with the picked-up row.
+ * @param key - The arrow key to press.
+ * @param announced - The announcement that shows the row has moved.
+ * @returns A promise that resolves once the move is announced.
+ */
 const arrow = (page: Page, key: string, announced: string) =>
   expect(async () => {
     await page.keyboard.press(key);
     await expect(page.getByText(announced)).toBeAttached({ timeout: 1000 });
   }).toPass();
 
+/**
+ * Collects the Content Security Policy errors the page logs from now on.
+ * @param page - The page to watch.
+ * @returns The messages, filled in as they come.
+ */
 const watchCsp = (page: Page) => {
   const violations: string[] = [];
   page.on("console", (m) => {
@@ -48,6 +81,11 @@ const watchCsp = (page: Page) => {
   return violations;
 };
 
+/**
+ * Creates three leg exercises (Squat, Leg Press, Calf Raise), each with a 3 × 10 @ 100 variant.
+ * @param api - The user's API client.
+ * @returns The three variants, in that order.
+ */
 async function threeVariants(api: Api) {
   const out = [];
   for (const name of ["Squat", "Leg Press", "Calf Raise"]) {
@@ -64,8 +102,17 @@ test("routines drag within a group, to another group, to an empty one and to No 
   const [legs, back, arms] = [await makeGroup(api, "Legs"), await makeGroup(api, "Back"), await makeGroup(api, "Arms")];
   for (const n of ["Legs A", "Legs B", "Legs C"]) await makeRoutine(api, n, [{ variant_id: v.id }], legs.id);
   await makeRoutine(api, "Back A", [{ variant_id: v.id }], back.id);
+  /**
+   * Makes a check of which routines a group holds, for `expect.poll`.
+   * @param id - The group's id, or null for No group.
+   * @returns A function that gets the group's routine names, in order.
+   */
   const inGroup = (id: string | null) => async () =>
     (await api.json<{ items: { name: string; group_id: string | null }[] }>("GET", "/v1/routines")).items.filter((r) => r.group_id === id).map((r) => r.name);
+  /**
+   * Waits until a drop is saved and the handles work again.
+   * @returns A promise that resolves when they do.
+   */
   const settled = () => expect(handle(page, "Legs A")).toBeEnabled();
 
   await page.goto("/routines");
@@ -201,6 +248,12 @@ test("workout entries reorder by touch, keep the current entry, and stay after a
   const a = await centre(handle(page, "Squat"));
   const b = await centre(handle(page, "Calf Raise"));
   const touch = await page.context().newCDPSession(page);
+  /**
+   * Sends a touch event at the dragged handle's x position.
+   * @param type - The event to send.
+   * @param y - The finger's y position; left out when it lifts.
+   * @returns A promise that resolves when the event is sent.
+   */
   const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
     touch.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: a.x, y }] });
   await send("touchStart", a.y);

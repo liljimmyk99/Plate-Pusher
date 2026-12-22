@@ -11,12 +11,14 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/api"
 )
 
-// shareFixture builds a routine in tokMember's library that holds every
+// shareFixture builds a routine in tokMember's library in a that holds every
 // kind of variant: straight, failure, drop, timed, bodyweight, assisted and a
-// superset. It returns the routine id.
+// superset. It returns the routine id. t only marks it as a helper.
 func shareFixture(t *testing.T, a *testAPI) string {
 	t.Helper()
 	tok := tokMember
+	// variant creates a variant with the scheme in body, for the variation with
+	// id variation, and returns it.
 	variant := func(variation string, body map[string]any) api.Variant {
 		body["variation_id"] = variation
 		var v api.Variant
@@ -38,6 +40,8 @@ func shareFixture(t *testing.T, a *testAPI) string {
 	assisted := variant(pull.Variations[0].Id, map[string]any{"style": "straight", "sets": 3, "reps": 6, "target_weight": 5000})
 	curl := newExercise(t, a, tok, "Curl", nil)
 	push := newExercise(t, a, tok, "Pushdown", nil)
+	// member returns the request body of a superset member: 3 straight sets of
+	// reps at weight w for the variation with id variation.
 	member := func(variation string, reps, w int) map[string]any {
 		return map[string]any{"scheme": map[string]any{"variation_id": variation, "style": "straight", "sets": 3, "reps": reps, "target_weight": w}}
 	}
@@ -54,7 +58,8 @@ func shareFixture(t *testing.T, a *testAPI) string {
 	return r.Id
 }
 
-// scrub drops ids and bookkeeping so two accounts' plans compare equal.
+// scrub drops ids and bookkeeping from v, decoded JSON, so two accounts' plans
+// compare equal. It changes v in place and returns it.
 func scrub(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
@@ -75,6 +80,8 @@ func scrub(v any) any {
 	return v
 }
 
+// scrubbed gets path from a as the user of tok and returns the decoded answer
+// without its ids and bookkeeping (see scrub). Any status but 200 fails t.
 func scrubbed(t *testing.T, a *testAPI, tok, path string) any {
 	t.Helper()
 	rec := a.call("GET", path, tok, "")
@@ -86,6 +93,8 @@ func scrubbed(t *testing.T, a *testAPI, tok, path string) any {
 	return scrub(v)
 }
 
+// shareBody gets the share at path from a as the user of tok and returns it as
+// decoded JSON. t only marks it as a helper.
 func shareBody(t *testing.T, a *testAPI, tok, path string) map[string]any {
 	t.Helper()
 	var m map[string]any
@@ -93,7 +102,8 @@ func shareBody(t *testing.T, a *testAPI, tok, path string) map[string]any {
 	return m
 }
 
-// answers marks every name new, as a recipient with an empty library would.
+// newAnswers returns answers marking every exercise name in share as new, as a
+// recipient with an empty library would. t, a and tok are unused.
 func newAnswers(t *testing.T, a *testAPI, tok string, share map[string]any) []any {
 	var out []any
 	for _, e := range share["exercises"].([]any) {
@@ -411,7 +421,10 @@ func TestWorkoutShareIsReadOnlyAndBecomesARoutine(t *testing.T) {
 func TestShareValidation(t *testing.T) {
 	a := newTestAPI(t)
 	rid := shareFixture(t, a)
+	// base returns a fresh copy of the routine's share, for a case to break.
 	base := func() map[string]any { return shareBody(t, a, tokMember, "/v1/routines/"+rid+"/share") }
+	// variantOf returns the first variant in the share m with this style. It
+	// fails the test when there is none.
 	variantOf := func(m map[string]any, style string) map[string]any {
 		for _, ex := range m["exercises"].([]any) {
 			for _, va := range ex.(map[string]any)["variations"].([]any) {
@@ -425,6 +438,8 @@ func TestShareValidation(t *testing.T) {
 		t.Fatal("no " + style)
 		return nil
 	}
+	// exOf returns the exercise called name in the share m. It fails the test
+	// when there is none.
 	exOf := func(m map[string]any, name string) map[string]any {
 		for _, ex := range m["exercises"].([]any) {
 			if ex.(map[string]any)["name"] == name {

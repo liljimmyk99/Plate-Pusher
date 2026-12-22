@@ -11,6 +11,8 @@ import (
 // keeps the defaults whatever its environment says (docs/security.md).
 func TestRateLimitOverridesNeedTestMode(t *testing.T) {
 	env := map[string]string{"RATE_LIMIT_PER_IP": "500/1000", "RATE_LIMIT_PER_USER": "500/1000", "RATE_LIMIT_LOGIN": "500/1000"}
+	// load loads the config from env, setting APP_TEST_MODE=1 first when
+	// testMode is true, and returns it. A config error fails the test.
 	load := func(testMode bool) config.Config {
 		if testMode {
 			env["APP_TEST_MODE"] = "1"

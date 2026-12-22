@@ -8,14 +8,20 @@ import (
 	"github.com/liljimmyk99/plate-pusher/backend/internal/domain"
 )
 
+// straight returns the spec of a straight variant of variationID: sets × reps at
+// the target weight (hundredths of a pound).
 func straight(variationID, sets, reps, weight int64) VariantSpec {
 	return VariantSpec{VariationID: variationID, Scheme: domain.Scheme{Style: domain.StyleStraight, Sets: sets, Reps: &reps, TargetWeight: &weight}}
 }
 
+// drop returns the spec of a one-set drop variant of variationID with these
+// steps.
 func drop(variationID int64, steps ...domain.Step) VariantSpec {
 	return VariantSpec{VariationID: variationID, Scheme: domain.Scheme{Style: domain.StyleDrop, Sets: 1, Steps: steps}}
 }
 
+// mustVariant creates the variant spec describes for userID in h, or finds the
+// one with that scheme, and returns it. An error fails t.
 func mustVariant(t *testing.T, h *testDBHandle, userID int64, spec VariantSpec) Variant {
 	t.Helper()
 	v, _, err := CreateVariant(context.Background(), h.db, userID, spec)
@@ -32,6 +38,9 @@ type variantFixture struct {
 	std, inc int64 // variation ids
 }
 
+// newVariantFixture returns a new database with two users, the first with an
+// exercise Curl that has a Standard and an Incline variation. A setup error
+// fails t.
 func newVariantFixture(t *testing.T) *variantFixture {
 	t.Helper()
 	ctx := context.Background()

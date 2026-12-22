@@ -12,6 +12,13 @@ const pull = exercise({ name: "Pull-up", load: "assisted" });
 const vb = variant(bench, { id: "vb", sets: 3, reps: 10, target_weight: 13500 });
 const vp = variant(pull, { id: "vp", sets: 3, reps: 8, target_weight: 5000 });
 
+/**
+ * Builds the page of an exercise with one variant.
+ * @param e - The exercise.
+ * @param v - Its variant.
+ * @param e1rm - The estimated 1RMs, one workout each, oldest first.
+ * @returns The page.
+ */
 const page = (e: typeof bench, v: typeof vb, e1rm: number[]): ExercisePage =>
   exercisePage({
   exercise: e,
@@ -26,6 +33,12 @@ const page = (e: typeof bench, v: typeof vb, e1rm: number[]): ExercisePage =>
   variant_stats: [{ variant_id: v.id, best_weight: 14000, best_seconds: null, best_e1rm: null, trend: [] }],
   });
 
+/**
+ * Builds a progression of two workouts, from 50 to 35 against a target of 50.
+ * @param v - The variant.
+ * @param lower - Whether less is better (an assisted variant).
+ * @returns The progression.
+ */
 const progression = (v: typeof vb, lower: boolean): VariantProgression => ({
   variant: v,
   lower_is_better: lower,
@@ -35,6 +48,11 @@ const progression = (v: typeof vb, lower: boolean): VariantProgression => ({
   ],
 });
 
+/**
+ * Renders the Analytics page over a fake API with five weeks of data.
+ * @param opts - `records`, the recent PRs to show.
+ * @returns What `renderApp` returns.
+ */
 function render(opts: { records?: ReturnType<typeof pr>[] } = {}) {
   return renderApp({
     path: "/analytics",

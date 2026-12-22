@@ -2,6 +2,7 @@ package domain
 
 import "testing"
 
+// p returns a pointer to v.
 func p(v int64) *int64 { return &v }
 
 func TestValidateScheme(t *testing.T) {

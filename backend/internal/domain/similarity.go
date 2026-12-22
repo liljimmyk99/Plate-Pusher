@@ -13,9 +13,9 @@ var abbreviations = map[string]string{
 	"oh": "overhead",
 }
 
-// NormalizeName is the form names are compared in: lowercase, abbreviations
-// (DB, BB, KB, OH) expanded as whole words, and spaces, hyphens and
-// punctuation dropped. "DB Bench-Press" and "dumbbell bench press" both
+// NormalizeName returns s in the form names are compared in: lowercase,
+// abbreviations (DB, BB, KB, OH) expanded as whole words, and spaces, hyphens
+// and punctuation dropped. "DB Bench-Press" and "dumbbell bench press" both
 // become "dumbbellbenchpress".
 func NormalizeName(s string) string {
 	var b strings.Builder
@@ -30,10 +30,11 @@ func NormalizeName(s string) string {
 	return b.String()
 }
 
-// Similar reports whether two names are probably the same exercise: equal
-// after normalising, or within a small edit distance (Damerau–Levenshtein ≤ 2,
-// and ≤ 1 when the shorter name is under 8 characters, so short names don't
-// match by accident). Two names that normalise to nothing are never similar.
+// Similar reports whether the names a and b are probably the same exercise:
+// equal after normalising, or within a small edit distance
+// (Damerau–Levenshtein ≤ 2, and ≤ 1 when the shorter name is under 8
+// characters, so short names don't match by accident). Two names that
+// normalise to nothing are never similar.
 func Similar(a, b string) bool {
 	na, nb := NormalizeName(a), NormalizeName(b)
 	if na == "" || nb == "" {
@@ -53,6 +54,7 @@ func Similar(a, b string) bool {
 	return editDistance(ra, rb) <= limit
 }
 
+// abs returns n without its sign.
 func abs(n int) int {
 	if n < 0 {
 		return -n
@@ -60,8 +62,9 @@ func abs(n int) int {
 	return n
 }
 
-// editDistance is the optimal-string-alignment form of Damerau–Levenshtein:
-// insert, delete, substitute or swap two neighbours, each costing one.
+// editDistance returns how many edits turn a into b, using the
+// optimal-string-alignment form of Damerau–Levenshtein: insert, delete,
+// substitute or swap two neighbours, each costing one.
 func editDistance(a, b []rune) int {
 	prev2 := make([]int, len(b)+1)
 	prev := make([]int, len(b)+1)

@@ -4,12 +4,15 @@ import { cn } from "@/lib/utils";
 import { SectionLabel } from "@/components/SectionLabel";
 
 /**
- * A titled section of a screen on Card (#177): a region named by its `h2`
- * (the 18px/600 section title), an optional description and an action on the
- * right of the header (a toggle or a button), then the content.
+ * A titled section of a screen on Card (#177): a region named by its `h2` (the 18px/600 section
+ * title), an optional description and an action on the right of the header (a toggle or a button),
+ * then the content.
  *
- * `flush` (#176) drops the content's side padding and stacks it 16px apart, so a
- * Table runs edge to edge; pad anything else in it with `px-5`.
+ * `flush` (#176) drops the content's side padding and stacks it 16px apart, so a Table runs edge to
+ * edge; pad anything else in it with `px-5`.
+ *
+ * @param props - The title and what goes around it, with the content as `children`.
+ * @returns The section.
  */
 export function SectionCard({
   id: givenId,

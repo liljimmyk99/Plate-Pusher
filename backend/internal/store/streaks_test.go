@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+// freq returns the user's frequency and streaks over n weeks, with today as the
+// local date. An error fails t.
 func (f *analyticsFixture) freq(t *testing.T, today string, n int) Frequency {
 	t.Helper()
 	fr, err := GetFrequency(f.ctx, f.h.db, f.u, today, n)
@@ -14,6 +16,8 @@ func (f *analyticsFixture) freq(t *testing.T, today string, n int) Frequency {
 	return fr
 }
 
+// times finishes one workout of the fixture's routine on each of dates. An error
+// fails t.
 func (f *analyticsFixture) times(t *testing.T, dates ...string) {
 	t.Helper()
 	for _, d := range dates {
