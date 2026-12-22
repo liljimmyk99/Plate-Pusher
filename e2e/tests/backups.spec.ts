@@ -43,8 +43,7 @@ test("`api backup now` writes a snapshot and Status shows it", async ({ page }) 
   expect(Date.parse(s.last_backup!.at)).toBeGreaterThanOrEqual(taken);
   await api.dispose();
 
-  await signIn(page, admin, "/admin");
-  await page.getByRole("tab", { name: "Status" }).click();
+  await signIn(page, admin, "/settings/admin");
   const status = page.getByLabel("Server status");
   await expect(status).toContainText(/Last backup\s*\w{3} \d{1,2} · [\d.]+ (B|KB|MB)/);
 });

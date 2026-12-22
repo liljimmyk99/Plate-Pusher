@@ -11,7 +11,7 @@ test("an admin adds a user who must change their password at first sign-in", asy
   await signIn(page, admin);
   await profileButton(page).click();
   await page.getByRole("menuitem", { name: /^Admin/ }).click();
-  await expect(heading(page)).toHaveText("Admin");
+  await expect(page).toHaveURL(/\/settings\/admin$/);
 
   const username = newUsername("added");
   await page.getByRole("button", { name: "Add user" }).click();
@@ -69,8 +69,8 @@ test("an admin resets a password, which signs that person out everywhere", async
   const memberApi = await Api.as(member);
   expect((await memberApi.get("/v1/me")).status()).toBe(200);
 
-  await signIn(page, admin, "/admin");
-  await expect(heading(page)).toHaveText("Admin");
+  await signIn(page, admin, "/settings/admin");
+  await expect(heading(page)).toHaveText("Settings");
   await page.getByRole("button", { name: `Reset password for ${member.username}` }).click();
   const dialog = page.getByRole("dialog", { name: `Reset password for ${member.username}` });
   const next = newPassword();
@@ -89,8 +89,7 @@ test("an admin resets a password, which signs that person out everywhere", async
 
 test("Status shows the running server's version, uptime, database size and backups", async ({ page, request }) => {
   const admin = createAccount("boss", { role: "admin" });
-  await signIn(page, admin, "/admin");
-  await page.getByRole("tab", { name: "Status" }).click();
+  await signIn(page, admin, "/settings/admin");
   const status = page.getByLabel("Server status");
   await expect(status).toContainText("Version");
   await expect(status).toContainText("Uptime");
@@ -111,7 +110,7 @@ test("Status shows the running server's version, uptime, database size and backu
 });
 
 test("members can't open Admin or call its routes", async ({ signedIn: page, account }) => {
-  await page.goto("/admin");
+  await page.goto("/settings/admin");
   await expect(heading(page)).toHaveText("Page not found");
   const api = await Api.as(account);
   for (const path of ["/v1/admin/users", "/v1/admin/status", "/v1/admin/backups"]) {
@@ -128,7 +127,6 @@ test("Settings → Backups: Back up now shows progress, then where the file is a
   const admin = createAccount("boss", { role: "admin" });
   await signIn(page, admin, "/settings");
   const menu = page.getByRole("navigation", { name: "Settings sections" });
-  await expect(menu.getByText("Server · admins only")).toBeVisible();
   await menu.getByRole("link", { name: /^Backups/ }).click();
   await expect(page).toHaveURL(/\/settings\/backups$/);
   const card = page.getByRole("region", { name: "Backups", exact: true });
@@ -172,10 +170,10 @@ test("Settings → Backups: Back up now shows progress, then where the file is a
   await api.dispose();
 });
 
-test("on a phone, admins get the Server group with Backups @phone", async ({ page }) => {
+test("on a phone, admins get the Admin group with Backups @phone", async ({ page }) => {
   const admin = createAccount("boss", { role: "admin" });
   await signIn(page, admin, "/settings");
-  await expect(page.getByRole("heading", { name: "Server · admins only" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
   await page.getByRole("link", { name: /^Backups/ }).click();
   await expect(heading(page)).toHaveText("Backups");
   await expect(page.getByRole("button", { name: "Back up now" })).toBeVisible();

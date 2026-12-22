@@ -15,7 +15,7 @@ import { Api } from "../support/stack";
  */
 const menu = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Settings sections" });
 
-test("the section menu opens each section, deep links work, and members see no Server group", async ({ signedIn: page }) => {
+test("the section tabs open each section, deep links work, and members see no admin tabs", async ({ signedIn: page }) => {
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(heading(page)).toHaveText("Settings");
@@ -30,33 +30,28 @@ test("the section menu opens each section, deep links work, and members see no S
   await menu(page).getByRole("link", { name: "Data" }).click();
   await expect(page.getByRole("region", { name: "Export", exact: true })).toBeVisible();
 
-  // A deep link opens its section; an unknown one lands on Account.
+  // A deep link opens its section; an unknown one, or an admin one, is not found.
   await page.goto("/settings/muscle-groups");
   await expect(menu(page).getByRole("link", { name: /^Muscle groups/ })).toHaveAttribute("aria-current", "page");
-  await page.goto("/settings/nothing-here");
-  await expect(page).toHaveURL(/\/settings\/account$/);
-
-  // Members never see the Server group, and Backups sends them to Account.
-  await expect(menu(page).getByText("Server · admins only")).toHaveCount(0);
-  await expect(menu(page).getByRole("link", { name: /Backups/ })).toHaveCount(0);
-  await page.goto("/settings/backups");
-  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(menu(page).getByRole("link", { name: /Backups|^Admin/ })).toHaveCount(0);
+  for (const path of ["/settings/nothing-here", "/settings/backups", "/settings/admin"]) {
+    await page.goto(path);
+    await expect(heading(page)).toHaveText("Page not found");
+  }
 });
 
 test("on a phone, Settings is a list that opens each section with a way back @phone", async ({ signedIn: page }) => {
   await page.goto("/settings");
   await expect(heading(page)).toHaveText("Settings");
-  await expect(page.getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^Preferences/ })).toContainText("Goal 3");
-  await expect(page.getByRole("link", { name: /^Muscle groups/ })).toContainText("6 active");
-  await expect(page.getByText("Server · admins only")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your lists" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admin", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Backups/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: /^Preferences/ }).click();
   await expect(page).toHaveURL(/\/settings\/preferences$/);
   await expect(heading(page)).toHaveText("Preferences");
   await expect(page.getByRole("region", { name: "Weekly workout goal" })).toBeVisible();
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "All settings" }).click();
   await expect(page).toHaveURL(/\/settings$/);
 
   await page.getByRole("link", { name: /^Data/ }).click();
@@ -171,5 +166,21 @@ test("Data: undo a recent import, after a confirm that says what it deletes", as
   await expect(row).toContainText("Undone");
   await expect(row.getByRole("button", { name: "Undo import log.md" })).toHaveCount(0);
   expect((await api.json<{ items: unknown[] }>("GET", "/v1/workouts")).items).toHaveLength(0);
+  await api.dispose();
+});
+
+test("deleting all data takes the typed word and leaves you signed in with nothing logged", async ({ signedIn: page, account }) => {
+  const api = await Api.as(account);
+  await api.json("POST", "/v1/workouts", { date: "2026-01-05" }, 201);
+  await page.goto("/settings/data");
+  await page.getByRole("button", { name: "Delete all data" }).click();
+  const dialog = page.getByRole("alertdialog");
+  const confirm = dialog.getByRole("button", { name: "Delete everything" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await confirm.click();
+  await expect(page.getByText(/^Deleted 1 workout/)).toBeVisible();
+  expect((await api.get("/v1/me")).status()).toBe(200);
+  expect((await api.json<{ items: unknown[] }>("GET", "/v1/muscle-groups")).items).toHaveLength(6);
   await api.dispose();
 });

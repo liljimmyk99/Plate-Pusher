@@ -132,7 +132,8 @@ test("changing your password in Settings signs out your other sessions", async (
   try {
     const chosen = newPassword();
     await page.goto("/settings");
-    const section = page.getByRole("region", { name: "Change password" });
+    await page.getByRole("button", { name: "Change password" }).click();
+    const section = page.getByRole("dialog", { name: "Change password" });
     await section.getByLabel("Current password").fill(account.password);
     await section.getByLabel("New password", { exact: true }).fill(chosen);
     await section.getByLabel("Repeat new password").fill(chosen);

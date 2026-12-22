@@ -107,6 +107,33 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Change your display name
+         * @description The name is trimmed; null or an empty string clears it. Username and role are set by an admin.
+         */
+        patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/v1/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete all your training data
+         * @description Permanently deletes your workouts and logged sets (including one in progress), routines,
+         *     supersets, exercises (with variations, variants, targets and aliases) and imports. Your
+         *     login, sessions, settings, muscle groups and routine groups stay. The body must carry
+         *     `confirm: "DELETE"`; anything else is `400 invalid_request`.
+         */
+        delete: operations["deleteAllData"];
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -2289,6 +2316,18 @@ export interface components {
             /** @description False until the user has chosen a split at first sign-in (M1). */
             onboarded: boolean;
         };
+        MeUpdate: {
+            display_name: string | null;
+        };
+        DeleteAllDataRequest: {
+            /** @description The word the user typed, exactly `DELETE`. */
+            confirm: string;
+        };
+        DeleteAllDataResult: {
+            workouts: number;
+            routines: number;
+            exercises: number;
+        };
         LoginRequest: {
             username: string;
             /** Format: password */
@@ -4056,6 +4095,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+        };
+    };
+    deleteAllData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAllDataRequest"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteAllDataResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
         };
     };
     listMuscleGroups: {

@@ -59,9 +59,7 @@ describe("Settings", () => {
     const menu = await screen.findByRole("navigation", { name: "Settings sections" });
     expect(within(menu).getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Profile", "Change password", "Signed-in devices", "Sign out"]);
-    // Five active groups in the fixtures (Legs is deprecated).
-    expect(await within(menu).findByRole("link", { name: "Muscle groups 5" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Profile", "Password & sign-in", "Signed-in devices"]);
 
     await user.click(within(menu).getByRole("link", { name: "Preferences" }));
     expect(within(menu).getByRole("link", { name: "Preferences" })).toHaveAttribute("aria-current", "page");
@@ -75,19 +73,58 @@ describe("Settings", () => {
     expect(screen.getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows the Server group to admins only", async () => {
+  it("shows the admin tabs to admins only", async () => {
     const backups = { enabled: true, folder: "/backups", host_folder: null, running: null, next_nightly_at: null, snapshots: [] };
     render("/settings/backups", { "GET /v1/admin/backups": backups }, { ...testMe, role: "admin" });
-    expect(await screen.findByText("Server · admins only")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Backups Nightly on" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/settings/admin");
     expect(await screen.findByRole("region", { name: "Backups" })).toBeInTheDocument();
   });
 
-  it("sends a member from Backups to Account, with no Server group", async () => {
-    render("/settings/backups");
-    expect(await screen.findByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByText("Server · admins only")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Backups" })).not.toBeInTheDocument();
+  it.each(["/settings/backups", "/settings/admin", "/settings/nope"])("shows a member Page not found at %s", async (path) => {
+    render(path);
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  });
+
+  it("saves the display name", async () => {
+    const { user, api } = render("/settings/account", { "PATCH /v1/me": { ...testMe, display_name: "Sammy" } });
+    const profile = await screen.findByRole("region", { name: "Profile" });
+    const save = within(profile).getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    const name = within(profile).getByLabelText("Display name");
+    await user.clear(name);
+    await user.type(name, " Sammy ");
+    await user.click(save);
+    await waitFor(() => expect(api.called("PATCH", "/v1/me")[0]?.body).toEqual({ display_name: "Sammy" }));
+  });
+
+  it("deletes all data only once DELETE is typed", async () => {
+    const { user, api } = render("/settings/data", { "DELETE /v1/me/data": { workouts: 1, routines: 2, exercises: 3 } });
+    await user.click(await screen.findByRole("button", { name: "Delete all data" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Delete all data?" });
+    const confirm = within(dialog).getByRole("button", { name: "Delete everything" });
+    await user.type(within(dialog).getByLabelText("Type DELETE to confirm"), "delete");
+    expect(confirm).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText("Type DELETE to confirm"));
+    await user.type(within(dialog).getByLabelText("Type DELETE to confirm"), "DELETE");
+    await user.click(confirm);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(api.called("DELETE", "/v1/me/data")[0].body).toEqual({ confirm: "DELETE" });
+  });
+
+  it("shows the server's version and turns single-key shortcuts off", async () => {
+    const { user } = render("/settings/server", { "GET /healthz": { status: "ok", version: "9.9.9", uptime_seconds: 1 } });
+    expect(await screen.findByText("9.9.9")).toBeInTheDocument();
+    expect(screen.getByText("Connected")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Keyboard shortcuts" }));
+    await user.click(screen.getByRole("switch", { name: "Keyboard shortcuts" }));
+    expect(prefs().shortcuts).toBe(false);
+    await user.keyboard("gr");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
+    await user.click(screen.getByRole("switch", { name: "Keyboard shortcuts" }));
+    await user.keyboard("gr");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Routines");
   });
 
   it("saves the weekly goal on the server", async () => {
@@ -323,21 +360,18 @@ describe("Settings on a phone", () => {
     window.matchMedia = desktop;
   });
 
-  it("lists the sections and opens each on its own screen with a back button", async () => {
+  it("lists the sections in groups and opens each on its own screen with a back button", async () => {
     const { user } = render();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
-    expect(screen.queryByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Server · admins only")).not.toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /Muscle groups 5 active/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["You", "Your lists", "Data & server"]);
+    expect(await screen.findByRole("link", { name: /2 devices/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: /Preferences/ }));
+    await user.click(screen.getByRole("link", { name: /^Preferences/ }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Preferences");
     expect(screen.getByRole("region", { name: "Weekly workout goal" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Settings" }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
-    await user.click(screen.getByRole("link", { name: /Account · password, devices/ }));
+    await user.click(screen.getByRole("link", { name: "All settings" }));
+    await user.click(screen.getByRole("link", { name: /^Account/ }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Account");
     expect(await screen.findByRole("listitem", { name: "Mac · Chrome" })).toBeInTheDocument();
   });
@@ -356,9 +390,9 @@ describe("Settings on a phone", () => {
     expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("shows the Server group to admins", async () => {
+  it("shows the Admin group to admins", async () => {
     render("/settings", {}, { ...testMe, role: "admin" });
-    expect(screen.getByRole("heading", { name: "Server · admins only" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Backups/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Admin" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Backups/ })).toBeInTheDocument();
   });
 });

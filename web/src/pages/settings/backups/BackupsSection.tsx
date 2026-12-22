@@ -53,23 +53,13 @@ function HealthPill({ health }: { health: BackupHealth }) {
 }
 
 /**
- * The status pill for the Settings menu (shares the section's query).
+ * The status pill for the Settings tabs and phone list (shares the section's query).
  *
  * @returns The pill, or nothing until it has loaded.
  */
 export function BackupHealthBadge() {
   const data = useAdminBackups().data;
   return data ? <HealthPill health={backupHealth(data)} /> : null;
-}
-
-/**
- * The status for the phone's Backups row.
- *
- * @returns The text, or nothing until it has loaded.
- */
-export function BackupHealthValue() {
-  const data = useAdminBackups().data;
-  return data ? PILL[backupHealth(data)].label : null;
 }
 
 /**

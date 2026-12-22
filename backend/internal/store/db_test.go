@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/liljimmyk99/plate-pusher/backend/migrations"
 )
@@ -105,5 +106,38 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 	db.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&applied)
 	if rows != 0 || applied != 1 {
 		t.Fatalf("rows = %d, applied = %d; want 0 and 1", rows, applied)
+	}
+}
+
+// Every request writes sessions.last_used_at, so a transaction that reads and
+// then writes must not fail because another write arrived in between.
+func TestTransactionSurvivesConcurrentWrite(t *testing.T) {
+	db := NewTestDB(t)
+	if _, err := db.Exec(`CREATE TABLE t (n INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var n int
+	if err := tx.QueryRow(`SELECT count(*) FROM t`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	other := make(chan error, 1)
+	go func() {
+		_, err := db.Exec(`INSERT INTO t VALUES (1)`)
+		other <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // let the other write arrive
+	if _, err := tx.Exec(`INSERT INTO t VALUES (2)`); err != nil {
+		t.Fatalf("write after read: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-other; err != nil {
+		t.Fatalf("other write: %v", err)
 	}
 }

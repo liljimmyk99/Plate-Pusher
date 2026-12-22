@@ -22,6 +22,9 @@ func Open(path string) (*sql.DB, error) {
 	for _, p := range []string{"foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)", "journal_mode(WAL)"} {
 		q.Add("_pragma", p)
 	}
+	// Transactions take the write lock at BEGIN, where busy_timeout applies. A
+	// deferred one fails at its first write if anything wrote since it read.
+	q.Set("_txlock", "immediate")
 	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
 	if err != nil {
 		return nil, err
