@@ -22,14 +22,17 @@ const NEW = "new";
  * 2 · Sets & reps for it: an existing variant (with the routines using it)
  * or New scheme. Picking an existing scheme reuses its variant. A
  * single-variation exercise skips step 1 and offers "+ Add a variation".
+ * `variationId` is a variation already chosen, which skips step 1 too.
  */
 export function VariationPicker({
   exercise,
+  variationId: preset,
   target,
   onPicked,
   onClose,
 }: {
   exercise: Exercise;
+  variationId?: string;
   target: PickTarget;
   onPicked: (r: PickResult) => void;
   onClose: () => void;
@@ -40,7 +43,7 @@ export function VariationPicker({
   const isolated = (variationId: string) => all.filter((v) => v.variation_id === variationId && v.superset_id === null);
 
   const single = variations.length === 1;
-  const firstVariation = variations[0]?.id ?? OTHER;
+  const firstVariation = preset ?? variations[0]?.id ?? OTHER;
   const [variation, setVariation] = useState<string>(firstVariation);
   // Other… and "+ Add a variation" open the add-variation sheet, which names an unnamed first variation too.
   const [adding, setAdding] = useState(false);
@@ -58,7 +61,7 @@ export function VariationPicker({
   const variationName = current?.name ?? "";
   // A new variation starts with the first one's tracking and load (the server's default).
   const fields = current ?? variations[0] ?? { tracking: "weight_reps" as const, load: "weighted" as const };
-  const showStep1 = !single;
+  const showStep1 = !single && !preset;
 
   const pick = useLibMutation(async (api): Promise<PickResult> => {
     const variationId = variation;
@@ -95,7 +98,7 @@ export function VariationPicker({
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-primary bg-card p-3">
       <div className="flex items-center gap-2">
-        <span className="flex-1 font-semibold">{exercise.name}</span>
+        <span className="flex-1 font-semibold">{preset ? current?.display_name : exercise.name}</span>
         <Button variant="ghost" size="icon-sm" aria-label={`Close ${exercise.name}`} onClick={onClose}>
           <X aria-hidden />
         </Button>

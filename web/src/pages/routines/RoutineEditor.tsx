@@ -1,6 +1,6 @@
 import { DragOverlay, useDndContext } from "@dnd-kit/core";
 import { Plus, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   errorMessage,
@@ -11,7 +11,6 @@ import {
   useRoutine,
   useRoutineGroups,
   useRoutines,
-  type Exercise,
   type RoutineDetail,
   type RoutineGroup,
   type Routine,
@@ -131,16 +130,17 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
   const keys = items.map((it) => it.key);
   const move = (id: string, overId: string) => setItems(inOrder(items, moveId(keys, id, overId), (it) => it.key));
 
-  // An exercise from the library panel, waiting for its variation and scheme. Without `overId` it goes last.
+  // An exercise from the library panel, waiting for its scheme (and variation, unless that was chosen). Without `overId` it goes last.
   const wide = useIsWide();
-  const [placing, setPlacing] = useState<{ exerciseId: string; overId: string | null; after: boolean } | null>(null);
+  const [placing, setPlacing] = useState<{ exerciseId: string; variationId?: string; overId: string | null; after: boolean } | null>(null);
   const insert = (variant: Variant) => {
     const it = keyed({ variant });
     setItems(inOrder([...items, it], insertId(keys, it.key, placing!.overId, placing!.after), (x) => x.key));
   };
   const onDrop = (d: Drop) => {
     if (d.sameList) return d.id !== d.overId && move(d.id, d.overId);
-    setPlacing({ exerciseId: d.id.split(":")[1], overId: d.overId, after: d.after });
+    const [, exerciseId, variationId] = d.id.split(":");
+    setPlacing({ exerciseId, variationId, overId: d.overId, after: d.after });
   };
   return (
     <Page title={routine ? routine.name : "New routine"}>
@@ -247,12 +247,12 @@ function EditorForm({ routine, groups, routines }: { routine?: RoutineDetail; gr
               </Button>
             </div>
           </form>
-          {wide && <LibraryPanel onPick={(e) => setPlacing({ exerciseId: e.id, overId: null, after: false })} />}
+          {wide && <LibraryPanel onPick={(e, variationId) => setPlacing({ exerciseId: e.id, variationId, overId: null, after: false })} />}
         </div>
         <DraggedExercise />
       </DragArea>
 
-      {placing && <PickSchemeDialog title="Add to routine" exerciseId={placing.exerciseId} onClose={() => setPlacing(null)} onPicked={insert} />}
+      {placing && <PickSchemeDialog title="Add to routine" exerciseId={placing.exerciseId} variationId={placing.variationId} onClose={() => setPlacing(null)} onPicked={insert} />}
       <AddExerciseDialog open={picking} onOpenChange={setPicking} target="routine" onPicked={(r) => r.kind === "variant" && setItems([...items, keyed({ variant: r.variant })])} />
       <AddSupersetDialog open={addingSuperset} onOpenChange={setAddingSuperset} onDone={(s) => setItems([...items, keyed({ superset: s })])} />
       {routine && (
@@ -307,15 +307,15 @@ function CopyFrom({ routines, onPick }: { routines: Routine[]; onPick: (id: stri
 const itemTitle = (it: Item) => (it.variant ? it.variant.display_name : supersetName(it.superset!));
 
 /** The exercise library beside the editor (wide screens): drag one to its place, or click to add it at the end. */
-function LibraryPanel({ onPick }: { onPick: (e: Exercise) => void }) {
+function LibraryPanel({ onPick }: Pick<ComponentProps<typeof ExerciseList>, "onPick">) {
   const [query, setQuery] = useState("");
   return (
-    <aside aria-label="Exercise library" className="sticky top-4 flex w-80 shrink-0 flex-col gap-3 rounded-2xl border bg-card p-4">
+    <aside aria-label="Exercise library" className="sticky top-4 flex max-h-[calc(100dvh-14.5rem)] min-h-96 w-88 shrink-0 flex-col gap-3 rounded-2xl border bg-card p-4 xl:w-md 2xl:w-xl">
       <div>
         <SectionLabel as="h2" className="m-0">Exercise library</SectionLabel>
-        <p className="m-0 text-meta text-muted-foreground">Drag one into place, or click to add it last</p>
+        <p className="m-0 text-meta text-muted-foreground">Drag into place, or click to add last. Open an exercise to pick a variation</p>
       </div>
-      <ExerciseList draggable query={query} onQuery={setQuery} onPick={onPick} className="max-h-[calc(100dvh-27rem)] min-h-60" />
+      <ExerciseList draggable query={query} onQuery={setQuery} onPick={onPick} className="min-h-0 flex-1" />
     </aside>
   );
 }
@@ -425,7 +425,7 @@ function SupersetRows({ superset, routineId, onChange }: { superset: Superset; r
 }
 
 /** Pick a variation and scheme of one exercise: to change an item, or place one from the library panel. */
-function PickSchemeDialog({ title, exerciseId, onClose, onPicked }: { title: string; exerciseId: string; onClose: () => void; onPicked: (v: Variant) => void }) {
+function PickSchemeDialog({ title, exerciseId, variationId, onClose, onPicked }: { title: string; exerciseId: string; variationId?: string; onClose: () => void; onPicked: (v: Variant) => void }) {
   const exercise = useExercise(exerciseId);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -436,6 +436,7 @@ function PickSchemeDialog({ title, exerciseId, onClose, onPicked }: { title: str
         {exercise.data ? (
           <VariationPicker
             exercise={exercise.data}
+            variationId={variationId}
             target="routine"
             onClose={onClose}
             onPicked={(r) => {

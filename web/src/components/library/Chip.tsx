@@ -27,7 +27,7 @@ export function Chip({
   );
 }
 
-/** A horizontally scrolling row of chips (web/AGENTS.md: chip rows that can overflow scroll sideways). */
+/** A row of chips. Too many scroll sideways on a phone and wrap from 768px, where a mouse can't swipe. */
 export function ChipRow({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 pb-1", className)} {...props} />;
+  return <div className={cn("-mx-1 flex shrink-0 gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap", className)} {...props} />;
 }
