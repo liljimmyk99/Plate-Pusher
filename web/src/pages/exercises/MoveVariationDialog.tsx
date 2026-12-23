@@ -1,3 +1,4 @@
+import { RadioGroup } from "@/components/ui/radio-group";
 import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { errorMessage, fieldErrors, unwrap, useExercises, useLibMutation, useMuscleGroups, useVariants, type Exercise, type Variation } from "@/api";
@@ -209,21 +210,21 @@ function MoveBody({ exercise, variation, onClose }: { exercise: Exercise; variat
               </div>
               <div className="flex flex-col gap-1.5">
                 <SectionLabel id={`${id}-t`}>{`In ${dest.name}`}</SectionLabel>
-                <div role="radiogroup" aria-labelledby={`${id}-t`} className="flex flex-col gap-1.5">
-                  {dest.id !== exercise.id && <Option checked={own} onSelect={() => setTarget(OWN)} title="Keep it as its own variation" />}
+                <RadioGroup.Root value={target ?? ""} onValueChange={setTarget} aria-labelledby={`${id}-t`} className="flex flex-col gap-1.5">
+                  {dest.id !== exercise.id && <Option value={OWN} checked={own} title="Keep it as its own variation" />}
                   {dest.variations
                     .filter((v) => v.id !== variation.id)
                     .map((v) => (
                       <Option
                         key={v.id}
+                        value={v.id}
                         checked={target === v.id}
-                        onSelect={() => setTarget(v.id)}
                         disabled={mismatch(v)}
                         title={`Merge into ${v.name ?? dest.name}${v.archived ? " (archived)" : ""}`}
                         meta={mismatch(v) ? `Can't combine: it's ${loadText(v)}, this is ${loadText(variation)}` : undefined}
                       />
                     ))}
-                </div>
+                </RadioGroup.Root>
               </div>
               {unnamed && (
                 <FormField label={`Name the variation ${dest.name} already has`} error={errors.existing_variation_name}>
@@ -301,14 +302,11 @@ const loadText = (v: Variation) => `${LOAD_LABELS[v.load].toLowerCase()}, ${v.tr
  * @param props - Whether it is chosen, its text, and whether it is allowed.
  * @returns The option.
  */
-function Option({ checked, onSelect, title, meta, disabled }: { checked: boolean; onSelect: () => void; title: string; meta?: string; disabled?: boolean }) {
+function Option({ value, checked, title, meta, disabled }: { value: string; checked: boolean; title: string; meta?: string; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
+    <RadioGroup.Item
+      value={value}
       disabled={disabled}
-      onClick={onSelect}
       className={cn(
         "flex min-h-12 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-left focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none disabled:border-dashed disabled:bg-transparent disabled:text-muted-foreground",
         checked ? "border-primary bg-primary/10" : "border-border bg-muted",
@@ -319,6 +317,6 @@ function Option({ checked, onSelect, title, meta, disabled }: { checked: boolean
         <span className="text-sm font-semibold">{title}</span>
         {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
       </span>
-    </button>
+    </RadioGroup.Item>
   );
 }

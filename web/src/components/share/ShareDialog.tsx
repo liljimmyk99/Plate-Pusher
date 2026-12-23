@@ -106,7 +106,8 @@ function ShareBody({ share, mode, onDone }: { share: ShareFile; mode: "text" | "
     <div className="flex flex-col gap-3">
       <p className="m-0 font-semibold">{shareSummary(share)}</p>
       {mode === "text" ? (
-        <pre aria-label="Text to copy" className="m-0 max-h-56 overflow-auto rounded-lg border bg-muted p-3 font-mono text-meta whitespace-pre-wrap break-all">
+        // Focusable so the keyboard can scroll it.
+        <pre tabIndex={0} aria-label="Text to copy" className="m-0 max-h-56 overflow-auto rounded-lg border bg-muted p-3 font-mono text-meta whitespace-pre-wrap break-all">
           {shareLines(share).join("\n")}
           {"\n\nTo import, paste this whole message on the Import tab in Plate Pusher.\n"}
           {text ? text.slice(text.lastIndexOf("\n") + 1) : "…"}

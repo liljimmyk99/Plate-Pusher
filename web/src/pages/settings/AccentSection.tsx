@@ -1,3 +1,4 @@
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { SectionCard } from "@/components/SectionCard";
@@ -49,14 +50,19 @@ export function AccentSection() {
       action={<ThisDevice />}
     >
       <div className="flex flex-col gap-4">
-        <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2">
+        <RadioGroup.Root
+          value={custom ? "custom" : accent}
+          onValueChange={(v) => {
+            if (v !== "custom") choose(v as Accent);
+            else if (hexOk) choose(hex.toLowerCase() as Accent);
+          }}
+          aria-label="Accent colour"
+          className="flex flex-wrap gap-2"
+        >
           {(Object.keys(ACCENTS) as AccentName[]).map((a) => (
-            <button
+            <RadioGroup.Item
               key={a}
-              type="button"
-              role="radio"
-              aria-checked={accent === a}
-              onClick={() => choose(a)}
+              value={a}
               className={cn(
                 "flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none",
                 accent === a ? "border-foreground" : "border-input hover:bg-accent",
@@ -66,19 +72,16 @@ export function AccentSection() {
                 {accent === a && <Check className="size-3.5 text-black" />}
               </span>
               {NAMES[a]}
-            </button>
+            </RadioGroup.Item>
           ))}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={custom}
-            onClick={() => hexOk && choose(hex.toLowerCase() as Accent)}
+          <RadioGroup.Item
+            value="custom"
             disabled={!hexOk}
             className={cn("flex min-h-11 items-center rounded-full border px-3 text-sm font-semibold disabled:opacity-50", custom ? "border-foreground" : "border-input")}
           >
             Custom
-          </button>
-        </div>
+          </RadioGroup.Item>
+        </RadioGroup.Root>
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {

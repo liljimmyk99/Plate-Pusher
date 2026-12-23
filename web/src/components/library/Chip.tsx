@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A rounded chip button (filters, muscle groups, variations). As a toggle it carries
- * `aria-pressed`; inside a `role="radiogroup"` pass `role="radio"` and `aria-checked` instead. At
+ * `aria-pressed`; as a one-of-N choice wrap it in a Radix `RadioGroup.Item asChild`. At
  * least 44px tall, our touch target.
  *
  * @param props - Whether it is selected, and any button props.

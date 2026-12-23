@@ -75,13 +75,13 @@ function AddVariant({ exercise, variation }: { exercise: Exercise; variation: Va
     return (
       <button
         type="button"
-        aria-label={`Add a variant to ${name}`}
         onClick={() => setDraft(newDraft())}
         className="flex min-h-30 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-planned-border text-sm font-semibold text-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none"
       >
         <Plus aria-hidden className="size-5 text-muted-foreground" />
-        Add variant
+        Add variant{" "}
         <span className="text-xs font-medium text-muted-foreground">sets × reps or drop set</span>
+        <span className="sr-only">, {name}</span>
       </button>
     );
   const exists = add.error instanceof ApiError && add.error.code === "variant_exists";

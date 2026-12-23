@@ -175,7 +175,7 @@ export function VariantDetail({ page, variant, closeHref }: { page: ExercisePage
       description={target ? `Target ${target}` : undefined}
       action={
         <Button asChild variant="ghost" size="sm">
-          <Link to={closeHref} aria-label="Close variant">
+          <Link to={closeHref} aria-label="Back, close variant">
             <ArrowLeft aria-hidden className="lg:hidden" />
             <X aria-hidden className="max-lg:hidden" />
             <span className="lg:hidden">Back</span>

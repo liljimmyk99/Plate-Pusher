@@ -11,6 +11,9 @@ import { entryLoad, entryName, setLabel } from "@/lib/logging";
 import { TargetPromptCard } from "./TargetPromptCard";
 import { SectionLabel } from "@/components/SectionLabel";
 
+/** Focuses the element as it appears (a stable ref, so only once). */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 /**
  * The finish summary (use cases 6, 9, 11): totals with volume, the PRs this workout set, then every
  * target prompt not answered during the workout, each with Update / Keep. It survives a reload (the
@@ -29,10 +32,11 @@ export function SummaryPage() {
   const totals = summary?.totals;
   const open = w?.entries.filter(unanswered) ?? [];
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 bg-background px-4 py-6 text-foreground">
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 bg-background px-4 py-6 text-foreground">
       <header className="flex flex-col gap-1">
         <SectionLabel as="p" className="m-0">Workout done</SectionLabel>
-        <h1 className="m-0 font-heading text-3xl font-semibold">{w ? (w.routine_name ?? "Empty workout") : "Summary"}</h1>
+        {/* Takes focus on arrival, so finishing a workout doesn't leave it on the removed button. */}
+        <h1 ref={focusOnMount} tabIndex={-1} className="m-0 font-heading text-3xl font-semibold focus:outline-none">{w ? (w.routine_name ?? "Empty workout") : "Summary"}</h1>
       </header>
       {workout.isError ? (
         <LoadError message={errorMessage(workout.error)} onRetry={() => void workout.refetch()} />
@@ -97,6 +101,6 @@ export function SummaryPage() {
         </>
       )}
       <Toaster />
-    </div>
+    </main>
   );
 }

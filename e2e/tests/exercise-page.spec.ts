@@ -112,7 +112,7 @@ test("on a phone a variant opens as its own view with a way back @phone", async 
   const detail = page.getByRole("region", { name: "Curl · Standard 3 × 10" });
   await expect(detail.getByRole("img", { name: "Curl · Standard 3 × 10: progression" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Variations", exact: true })).toBeHidden();
-  await detail.getByRole("link", { name: "Close variant" }).click();
+  await detail.getByRole("link", { name: "Back, close variant" }).click();
   await expect(page.getByRole("heading", { name: "Variations", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Curl · Standard 3 × 10" })).toHaveCount(0);
   await api.dispose();
