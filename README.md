@@ -1,49 +1,139 @@
+<div align="center">
+
+<img src="web/public/icon.svg" width="88" alt="">
+
 # Plate Pusher
 
-A personal workout planner and tracker: keep a library of exercises, build routines from them (supersets and drop sets included), log every set on your phone at the gym, and review history, analytics and strength progression on a bigger screen. Past workouts can be imported from Markdown, a spreadsheet or pasted text; everything can be exported; and a routine, exercise or workout can be shared as a file or text. Self-hosted, reached over Tailscale.
+**Plan your lifts. Log every set. Watch the numbers climb.**
 
-Requirements, scope and decisions live in [AGENTS.md](AGENTS.md); each folder has its own `AGENTS.md`.
+A self-hosted workout planner and tracker: fast on your phone at the gym, detailed on your laptop at home.
 
-## Layout
+[Features](#features) · [Try it](#try-it-in-one-command) · [Self-host](#self-host-it) · [Docs](#documentation)
 
-| Folder | What |
-|---|---|
-| `backend/` | Go API, SQLite migrations, Dockerfile |
-| `web/` | React app (Vite, shadcn/ui, the Forge theme) |
-| `api/` | OpenAPI spec, the contract both sides generate code from |
-| `e2e/` | Playwright suite on the Docker stack (milestone gates) |
-| `docs/` | Running locally, demo data, first admin, deploying, backups, security, hosting on the shared Mac mini (`shared-host.md`) |
-| `scripts/` | `web.sh`: run the app locally with a demo account; `restore.sh`: restore the database from a backup |
-| `deploy/` | The site block for the Mac mini's host reverse proxy |
+<img src="docs/images/hero.webp" alt="The Today screen on a desktop, showing a completed week and an 8-week streak, with a workout being logged on a phone in front of it">
 
-## Try it with demo data
+</div>
+
+## Why
+
+Plate Pusher replaces workouts kept in a notes app, where a new weight has to be edited into every workout that uses the exercise, supersets have no structure, and nothing ever adds up to a trend.
+
+Its answer is to keep **the plan** (what you intend to lift) apart from **the log** (what you actually lifted):
+
+- **Change a target once.** Every routine that uses that lift shows the new weight.
+- **History stays put.** Changing a plan never rewrites a set you logged.
+- **Each way of doing a lift stands alone.** 3 × 14 and 4 × 10 curls, incline curls and curls inside a superset each keep their own weight and trend.
+
+## Features
+
+### Log a workout with one thumb
+
+Start a routine and every set is already filled in. Tap **Done**, or adjust the weight first. Each set saves as you log it, so you can reload or switch devices and carry on.
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/images/phone-workout.webp" alt="Logging Incline Bench Press: one set done, two prefilled sets with weight controls and Done buttons"></td>
+    <td width="25%"><img src="docs/images/phone-drop.webp" alt="A drop set of Lateral Raises with three weight steps"></td>
+    <td width="25%"><img src="docs/images/phone-superset.webp" alt="Round 1 of 3 of a superset of Incline Curls and Tricep Pushdowns"></td>
+    <td width="25%"><img src="docs/images/phone-summary.webp" alt="The finish summary with totals, two new personal records and a target to review"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>One-tap sets</b><br>with last time's numbers</td>
+    <td align="center"><b>Drop sets</b><br>planned or on the fly</td>
+    <td align="center"><b>Supersets</b><br>logged round by round</td>
+    <td align="center"><b>Finish summary</b><br>with new PRs</td>
+  </tr>
+</table>
+
+- **Type it in shorthand:** `3x10 @135`, `3x60s`, `10@135 > 8@115 > 6@95`, or `3xF @135` for sets to failure.
+- **Change the plan mid-workout:** skip, swap, reorder or add exercises, or start with an empty workout.
+- **Lifted something different?** The app asks whether to update your target. What you logged is kept either way.
+
+### Build routines by dragging
+
+Group routines by training day, then drag exercises in from your library. Mix straight sets, drop sets, timed holds and supersets, with bodyweight and assisted lifts handled properly.
+
+<img src="docs/images/routine-editor.webp" alt="The routine editor: Push B Volume with straight sets, a drop set and a superset, beside the exercise library">
+
+### See every lift progress
+
+Each lift has its own chart of working weight, target and estimated one-rep max, above every set you have done.
+
+<img src="docs/images/progression.webp" alt="Bench Press 4 by 8 progression: working weight, target and estimated 1RM rising from October to December, with set history below">
+
+### Know where your training stands
+
+Weekly volume and reps, volume by muscle group, personal records, and streaks counted in weeks, so rest days never break one.
+
+<img src="docs/images/analytics.webp" alt="Analytics: an 8-week goal streak, weekly volume and reps charts, workouts per week and volume by muscle group">
+
+### Bring your old workouts with you
+
+Paste a table from your notes, or upload Markdown, `.xlsx` or `.csv`. Plate Pusher spots misspelled exercise names, flags rows it can't read and lets you fix them before anything is saved. Any import can be undone.
+
+<img src="docs/images/import-review.webp" alt="Import review asking whether a misspelled Bench Press is the same exercise, with the new exercises it found below">
+
+### And the rest
+
+- **Share** a routine, exercise or workout as text or a file. The other person gets their own copy.
+- **Export** your log as CSV, or everything as JSON.
+- **Search** exercises, routines and workouts from one box.
+- **Work from the keyboard**, with single-key shortcuts and a ⌘K / Ctrl+K command palette.
+- **Host several people**, each with private data, managed from an admin panel.
+- **Back up nightly**, or on demand from Settings.
+
+Weights are in pounds, and the app needs a connection to your server; there is no offline mode yet.
+
+## Try it in one command
+
+With Go, Node 24 and `curl` installed:
 
 ```bash
 scripts/web.sh
 ```
 
-Then open http://localhost:5173 and sign in as `demo` / `demo-password-123` (made-up, local only). More in [docs/demo-data.md](docs/demo-data.md).
+Open http://localhost:5173 and sign in as `demo` / `demo-password-123` (made up, local only). The account comes with about eight weeks of sample workouts. More in [docs/demo-data.md](docs/demo-data.md).
 
-## Quick start
+## Self-host it
+
+With Docker, start the app:
 
 ```bash
 docker compose up -d --build
+```
+
+Create your account (there is no public sign-up):
+
+```bash
 docker compose exec api /api user add --username <you> --role admin
 ```
 
-Then open http://127.0.0.1:8180 and sign in. More in [docs/running-locally.md](docs/running-locally.md) and [docs/first-admin.md](docs/first-admin.md).
+Then open http://127.0.0.1:8180 and sign in. It listens on this machine only. To reach it from your phone, follow [docs/deploy.md](docs/deploy.md); it is designed for a private network such as Tailscale, not the open internet.
 
-## On a server
+## How it's built
 
-[docs/deploy.md](docs/deploy.md) covers deploying and upgrading, [docs/backups.md](docs/backups.md) the nightly backups and restoring one, and [docs/security.md](docs/security.md) every security measure.
+| Part | Built with |
+|---|---|
+| Web app | React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui |
+| API | Go, described by an [OpenAPI spec](api/openapi.yaml) that both sides generate code from |
+| Data | One SQLite file |
+| Tests | Go tests, Vitest, and Playwright on the full Docker stack |
 
-## Checks
+## Documentation
 
-```bash
-make check        # the PR checks: spec lint, Go vet and tests, web lint, types and tests, generated code
-make generate     # after changing api/openapi.yaml
-```
+| Guide | What it covers |
+|---|---|
+| [Running locally](docs/running-locally.md) | The demo script, Docker Compose and native development |
+| [Demo data](docs/demo-data.md) | The sample account, and opening it from your phone |
+| [First admin](docs/first-admin.md) | Creating accounts and resetting passwords |
+| [Deploying](docs/deploy.md) | Installing and upgrading on a server |
+| [Backups](docs/backups.md) | Nightly snapshots and restoring one |
+| [Security](docs/security.md) | Every security measure |
+| [Development](docs/development.md) | Repo layout, checks and code generation |
+| [AGENTS.md](AGENTS.md) | Requirements, scope and decisions |
 
-```bash
-cd e2e && npm ci && npx playwright install chromium && npm test   # the milestone gate
-```
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change and share Plate Pusher for any noncommercial purpose, such as running it for yourself. Commercial use isn't allowed.
+
+Required Notice: Copyright liljimmyk99 (https://github.com/liljimmyk99/Plate-Pusher)

@@ -3,8 +3,8 @@ info:
   title: Plate Pusher API
   version: 2.4.0
   license:
-    name: Proprietary
-    identifier: LicenseRef-Proprietary
+    name: PolyForm Noncommercial License 1.0.0
+    identifier: PolyForm-Noncommercial-1.0.0
   summary: The contract between the Go backend and the React web app.
   description: |
     Read `/AGENTS.md` and `/api/AGENTS.md` first. This file is the single source of truth
