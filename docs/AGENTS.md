@@ -2,6 +2,8 @@
 
 Read the root `AGENTS.md` first. Supporting notes for running and operating Plate Pusher.
 
+- `development.md`: the repo layout, and the checks to run.
+- `images/`: the root README's screenshots, taken from demo data only.
 - `running-locally.md`: `scripts/web.sh`, Compose and native development.
 - `demo-data.md`: the demo account and sample data `scripts/web.sh` creates, resetting it, troubleshooting.
 - `deploy.md`: deploying on the Mac mini behind the host reverse proxy, the host's `.env`, upgrades, and the deployment checklist.

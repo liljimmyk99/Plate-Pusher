@@ -30,6 +30,7 @@ Delivered as a responsive web app backed by one self-hosted API. A native iOS ap
 /scripts    web.sh: run the app locally with a seeded demo account (docs/demo-data.md); restore.sh: restore a backup (docs/backups.md)
 /deploy     the app's site block for the host reverse proxy, Tailscale Service config, backup notes
 AGENTS.md   this file (each folder adds a short AGENTS.md with local rules)
+LICENSE.md  PolyForm Noncommercial 1.0.0
 docker-compose.yml
 ```
 
